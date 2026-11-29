@@ -11,11 +11,15 @@
     "preview": "vite preview",
     "app:sync": "vite build && cap sync",
     "android": "cap open android",
+    "android:apk": "vite build && cap sync android && node scripts/gradle.mjs assembleDebug",
+    "android:bundle": "vite build && cap sync android && node scripts/gradle.mjs bundleRelease",
     "ios": "cap open ios",
     "desktop": "vite build && npm --prefix electron start",
     "desktop:win": "vite build && npm --prefix electron run dist:win",
     "desktop:mac": "vite build && npm --prefix electron run dist:mac",
-    "icons": "node scripts/icons.mjs && capacitor-assets generate --android --ios --iconBackgroundColor \"#256ef4\" --iconBackgroundColorDark \"#256ef4\" --splashBackgroundColor \"#ffffff\" --splashBackgroundColorDark \"#131416\""
+    "icons": "node scripts/icons.mjs && capacitor-assets generate --android --ios --iconBackgroundColor \"#256ef4\" --iconBackgroundColorDark \"#256ef4\" --splashBackgroundColor \"#ffffff\" --splashBackgroundColorDark \"#131416\"",
+    "store:graphics": "node scripts/store-graphics.mjs",
+    "store:screenshots": "vite build && npm --prefix electron run shots"
   },
   "devDependencies": {
     "@capacitor/android": "8.6.2",

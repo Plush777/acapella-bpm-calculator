@@ -1,0 +1,20 @@
+/* 개인정보처리방침처럼 글을 읽는 페이지 */
+.doc { max-width: 760px; gap: 32px; }
+
+.doc section { display: grid; gap: 8px; }
+
+.doc h1 { margin-bottom: 4px; }
+
+.doc p { color: var(--ink); }
+
+.doc .note { color: var(--mute); }
+
+.doc a { color: var(--strong); text-underline-offset: 3px; }
+
+.summary {
+  padding: 24px;
+  background: var(--intro);
+  border-radius: var(--radius-xlarge);
+}
+
+.back { font-size: var(--size-small); }

@@ -323,3 +323,7 @@ tr.on td { color: var(--ink); font-weight: 700; background: var(--row-on); }
 @media (prefers-reduced-motion: reduce) {
   .sheet[open] { animation: none; }
 }
+
+/* ---------- 바닥글 ---------- */
+.footer { text-align: center; font-size: var(--size-small); }
+.footer a { color: var(--mute); text-underline-offset: 3px; }

@@ -112,10 +112,29 @@ npm run desktop:mac             # Mac 설치 파일 만들기 (Mac에서)
 
 ### 안드로이드 앱 (Capacitor)
 
-1. Android Studio를 설치합니다.
-2. `npm run app:sync`로 최신 화면을 안드로이드 프로젝트에 복사합니다.
-3. `npm run android`로 Android Studio를 엽니다.
-4. 폰을 연결하고 실행하거나, **Build > Build App Bundle(s) / APK(s) > Build APK(s)** 로 설치 파일을 만듭니다.
+Android Studio와 **Java 21**이 필요합니다. Android Studio에 들어 있는 Java가 25 이상이면 빌드 도구가 지원하지 않으니, Java 21(예: [Eclipse Temurin 21](https://adoptium.net/temurin/releases/?version=21))을 설치하고 Android Studio의 **Settings > Build, Execution, Deployment > Build Tools > Gradle > Gradle JDK**를 21로 바꿉니다. 명령으로 빌드할 때는 `JAVA_HOME`을 Java 21 폴더로 지정합니다.
+
+```bash
+npm run android:apk      # 테스트용 APK 만들기
+npm run android          # Android Studio로 열기
+```
+
+테스트용 APK는 `android/app/build/outputs/apk/debug` 폴더에 만들어집니다.
+
+### 플레이스토어용 빌드 (AAB)
+
+플레이스토어에는 서명 키로 서명한 AAB 파일을 올립니다. 앱 버전은 `package.json`의 `version`을 따르며, 스토어에 새로 올릴 때마다 올려야 합니다.
+
+1. 서명 키를 만듭니다. Android Studio의 **Build > Generate Signed App Bundle or APK**에서 새로 만들거나, 아래 명령을 씁니다. 키 파일은 저장소 밖에 두고 따로 백업하세요. 잃어버리면 앱을 업데이트하기 어렵습니다.
+
+   ```bash
+   keytool -genkeypair -v -keystore ../acapella-upload-key.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+   ```
+
+2. `android/keystore.properties.example`을 `android/keystore.properties`로 복사하고 키 파일 경로와 비밀번호를 채웁니다. 이 파일과 키 파일은 `.gitignore`에 들어 있어 저장소에 올라가지 않습니다.
+3. `npm run android:bundle`을 실행합니다. AAB는 `android/app/build/outputs/bundle/release` 폴더에 만들어집니다.
+
+스토어 설명 문구, 이미지, 정책 양식 답변은 [store/README.md](store/README.md)에 정리되어 있습니다.
 
 ### iOS 앱 (Capacitor, Mac에서)
 
@@ -133,11 +152,14 @@ npm run desktop:mac             # Mac 설치 파일 만들기 (Mac에서)
 | 위치 | 내용 |
 |---|---|
 | `index.html` | 화면 구조와 문구 |
+| `privacy.html`, `src/css/document.css` | 개인정보처리방침 페이지 |
 | `vite.config.js` | Vite 설정 |
 | `capacitor.config.json` | 앱 이름과 ID 등 모바일 앱 설정 |
 | `android`, `ios` | 모바일 앱 프로젝트 (Capacitor가 만든 것) |
 | `electron` | PC 앱 (Electron) |
 | `assets`, `scripts/icons.mjs` | 앱 아이콘과 시작 화면 원본, 만드는 스크립트 |
+| `store` | 플레이스토어 등록 자료 (설명 문구, 아이콘, 그래픽 이미지, 스크린샷) |
+| `scripts` | 아이콘, 스토어 이미지, 안드로이드 빌드용 스크립트 |
 | `src/css/fonts.css` | 프로젝트에 포함한 Pretendard 글꼴 |
 | `src/css/tokens.css` | 색상, 글자 크기, 둥글기, 어두운 화면 |
 | `src/css/base.css` | 기본 글자 |

@@ -10,7 +10,8 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win",
-    "dist:mac": "electron-builder --mac"
+    "dist:mac": "electron-builder --mac",
+    "shots": "electron store-shots.cjs"
   },
   "devDependencies": {
     "electron": "45.3.2",
@@ -26,6 +27,7 @@
     },
     "files": [
       "main.cjs",
+      "serve.cjs",
       "package.json",
       { "from": "../dist", "to": "web" }
     ],

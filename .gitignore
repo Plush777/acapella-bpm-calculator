@@ -3,3 +3,8 @@ dist/
 release/
 *.log
 .DS_Store
+
+# 안드로이드 배포용 서명 정보와 키
+android/keystore.properties
+*.jks
+*.keystore
