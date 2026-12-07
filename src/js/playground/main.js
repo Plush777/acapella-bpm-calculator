@@ -1,0 +1,983 @@
+// 플레이그라운드 시작점. 프로젝트 상태를 들고, 도구 모음, 트랙 화면, 콘솔, 소리 엔진을 이어 붙인다.
+
+import { fitRatio } from '../core/selectors.js';
+import { hydrate } from '../core/state.js';
+import { load } from '../features/storage.js';
+import { byId, on } from '../views/dom.js';
+import { createArranger, percentText } from './arranger.js';
+import { createConsole, meterLevel } from './console.js';
+import { createEngine } from './engine.js';
+import { createLibrary } from './library.js';
+import {
+  barsBeats, clamp, clipOf, clock, createClip, createProject, createTrack, formatDb, MAX_RATIO, MIN_DB, MIN_RATIO,
+  newId, stretchClip,
+} from './project.js';
+import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
+import {
+  download, EXTENSION, loadFromBrowser, packProject, safeName, saveToBrowser, unpackProject,
+} from './project-file.js';
+import { createMenubar } from './menubar.js';
+import { attachSplitter } from './splitter.js';
+import { encodeWav } from './wav.js';
+
+const AUDIO_FILE = /\.(mp3|wav|wave|ogg|oga|opus|m4a|aac|flac|webm|aif|aiff)$/i;
+const HISTORY_LIMIT = 100;
+const MIN_PPS = 4;
+const MAX_PPS = 800;
+
+/* ---------- 상태 ---------- */
+
+// 계산기에 넣어 둔 BPM으로 새 프로젝트의 템포와 '계산기 비율'을 정한다.
+const calculator = hydrate(load());
+const calcRatio = fitRatio(calculator);
+
+const library = createLibrary();
+let project = createProject(calculator.bpm.bi);
+const view = {
+  pps: 60,              // 1초를 몇 픽셀로 그릴지
+  selected: null,       // 고른 클립
+  track: null,          // 고른 트랙. 붙여넣기는 이 트랙에 한다.
+  clipboard: null,      // 복사한 클립
+  playhead: 0,          // 재생선 위치(초)
+  playFrom: 0,          // 정지하면 돌아갈 위치
+  recordTracks: null,   // 녹음 중인 트랙들
+  dirty: false,
+  takes: 0,
+};
+const history = { past: [], future: [] };
+let mixBase = null;     // 페이더를 끄는 동안 실행 취소용으로 붙잡아 둔 처음 상태
+
+const getProject = () => project;
+
+const engine = createEngine({ getProject, library });
+
+/* ---------- 알림 ---------- */
+
+let toastTimer = 0;
+const toast = (message, ms = 2600) => {
+  const el = byId('toast');
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+};
+
+/* ---------- 바꾸기 ---------- */
+
+const renderTitle = () => {
+  // 저장하지 않은 내용이 있으면 이름 앞에 *를 붙인다.
+  document.title = `${view.dirty ? '*' : ''}${project.name} - 플레이그라운드`;
+};
+
+const markDirty = () => {
+  if (!view.dirty) {
+    view.dirty = true;
+    renderTitle();
+  }
+};
+
+const remember = (previous) => {
+  history.past.push(previous);
+  if (history.past.length > HISTORY_LIMIT) history.past.shift();
+  history.future = [];
+};
+
+/**
+ * 새 프로젝트 상태로 바꾸고 화면과 소리에 반영한다.
+ * clips: 클립이 바뀌어 재생 중이면 다시 예약해야 할 때
+ */
+const commit = (next, { clips = false, record = true } = {}) => {
+  if (next === project) return;
+  if (record) remember(project);
+  project = next;
+  markDirty();
+  engine.syncMix();
+  if (clips) engine.refresh();
+  renderAll();
+};
+
+const replaceTrack = (id, change) => ({
+  ...project,
+  tracks: project.tracks.map((track) => (track.id === id ? { ...track, ...change(track) } : track)),
+});
+
+const replaceClip = (clip) => ({
+  ...project,
+  clips: project.clips.map((c) => (c.id === clip.id ? clip : c)),
+});
+
+const undo = () => {
+  if (!history.past.length) return;
+  history.future.push(project);
+  project = history.past.pop();
+  afterHistory();
+};
+
+const redo = () => {
+  if (!history.future.length) return;
+  history.past.push(project);
+  project = history.future.pop();
+  afterHistory();
+};
+
+const afterHistory = () => {
+  markDirty();
+  if (view.selected && !clipOf(project, view.selected)) view.selected = null;
+  engine.syncMix();
+  engine.refresh();
+  renderAll();
+};
+
+/* ---------- 파일 불러오기 ---------- */
+
+const baseName = (name) => name.replace(/\.[^.]+$/, '');
+
+const isDefaultName = (track, index) => track.name === `트랙 ${index + 1}`;
+
+/**
+ * 오디오 파일을 트랙에 놓는다. 첫 파일은 trackId 트랙에, 나머지는 그 아래 트랙에 차례로 놓고
+ * 트랙이 모자라면 새로 만든다. trackId가 없으면 모두 새 트랙에 놓는다.
+ */
+const importFiles = async (files, trackId, time) => {
+  const projectFile = files.find((file) => file.name.toLowerCase().endsWith(EXTENSION));
+  if (projectFile) {
+    openProjectFile(projectFile);
+    return;
+  }
+  const audio = files.filter((file) => file.type.startsWith('audio/') || AUDIO_FILE.test(file.name));
+  if (!audio.length) {
+    toast('mp3, wav 같은 오디오 파일만 놓을 수 있습니다.');
+    return;
+  }
+
+  toast(`${audio.length}개 파일을 불러오는 중…`, 60000);
+  const context = engine.ensureContext();
+  let next = project;
+  const failed = [];
+  let index = trackId ? next.tracks.findIndex((track) => track.id === trackId) : next.tracks.length;
+  // 아직 아무것도 없는 새 프로젝트라면 비어 있는 첫 트랙부터 쓴다.
+  if (!trackId && !next.clips.length) index = 0;
+
+  for (const file of audio) {
+    let source;
+    try {
+      source = await library.add(context, { name: file.name, bytes: await file.arrayBuffer(), type: file.type });
+    } catch {
+      failed.push(file.name);
+      continue;
+    }
+    let track = next.tracks[index];
+    if (!track) {
+      track = createTrack(next.tracks.length, baseName(file.name));
+      next = { ...next, tracks: [...next.tracks, track] };
+    } else if (isDefaultName(track, index) && !next.clips.some((clip) => clip.trackId === track.id)) {
+      const renamed = { ...track, name: baseName(file.name) };
+      next = { ...next, tracks: next.tracks.map((t) => (t.id === track.id ? renamed : t)) };
+      track = renamed;
+    }
+    const clip = createClip({ trackId: track.id, sourceId: source.id, name: baseName(file.name), start: time, duration: source.duration });
+    next = { ...next, clips: [...next.clips, clip] };
+    index += 1;
+  }
+
+  commit(next, { clips: true });
+  const placed = audio.length - failed.length;
+  toast(failed.length
+    ? `${placed}개를 놓았습니다. 열 수 없는 파일: ${failed.join(', ')}`
+    : `${placed}개 파일을 놓았습니다.`, failed.length ? 5000 : 2600);
+};
+
+/* ---------- 재생과 녹음 ---------- */
+
+const renderTransport = () => {
+  const playing = engine.isPlaying();
+  const recording = engine.isRecording();
+  byId('playicon').setAttribute('href', `img/icons.svg#${playing ? 'stop' : 'play'}`);
+  byId('play').setAttribute('aria-label', playing ? '정지' : '재생');
+  byId('record').setAttribute('aria-pressed', String(recording));
+  document.body.classList.toggle('is-recording', recording);
+};
+
+const startPlay = () => {
+  view.playFrom = view.playhead;
+  engine.play(view.playhead);
+  renderTransport();
+};
+
+/** 녹음한 소리를 녹음 대기였던 트랙마다 클립으로 놓는다. */
+const addTake = async ({ blob, start }, trackIds) => {
+  view.takes += 1;
+  const name = `녹음 ${view.takes}`;
+  let source;
+  try {
+    source = await library.add(engine.ensureContext(), { name, bytes: await blob.arrayBuffer(), type: blob.type });
+  } catch {
+    toast('녹음한 소리를 열지 못했습니다.');
+    return;
+  }
+  // 지연을 당기다가 0초보다 앞으로 가면 그만큼 앞을 잘라 낸다.
+  const cut = Math.max(0, -start);
+  const clips = trackIds
+    .filter((id) => project.tracks.some((track) => track.id === id))
+    .map((trackId) => {
+      const clip = createClip({ trackId, sourceId: source.id, name, start: Math.max(0, start), duration: source.duration });
+      return { ...clip, offset: cut, length: Math.max(0.05, clip.length - cut) };
+    });
+  // 메트로놈에 맞춰 녹음했으므로 원본 템포는 녹음할 때의 프로젝트 템포다.
+  const tempos = { ...project.tempos, [source.id]: { bpm: project.bpm, from: 'record' } };
+  commit({ ...project, tempos, clips: [...project.clips, ...clips] });
+  toast(`${name}을(를) 놓았습니다.`);
+};
+
+const stopTransport = async () => {
+  if (engine.isRecording()) {
+    const trackIds = view.recordTracks;
+    view.recordTracks = null;
+    const take = await engine.finishRecording();
+    engine.stop();
+    arranger.showTakes(null);
+    view.playhead = view.playFrom;
+    renderTransport();
+    arranger.movePlayhead(view.playhead);
+    if (take) await addTake(take, trackIds);
+    return;
+  }
+  engine.stop();
+  view.playhead = view.playFrom;
+  renderTransport();
+  arranger.movePlayhead(view.playhead);
+};
+
+const togglePlay = () => (engine.isPlaying() ? stopTransport() : startPlay());
+
+const toggleRecord = async () => {
+  if (engine.isRecording()) {
+    stopTransport();
+    return;
+  }
+  const armed = project.tracks.filter((track) => track.arm).map((track) => track.id);
+  if (!armed.length) {
+    toast('녹음할 트랙의 R 버튼을 먼저 눌러 주세요.');
+    return;
+  }
+  if (engine.isPlaying()) engine.stop();
+  view.playFrom = view.playhead;
+  try {
+    await engine.startRecording(view.playhead);
+    view.recordTracks = armed;
+  } catch (error) {
+    engine.stop();
+    toast(error?.name === 'NotAllowedError' ? '마이크 사용을 허락해 주세요.' : error?.message || '녹음을 시작하지 못했습니다.', 4000);
+  }
+  renderTransport();
+};
+
+const seek = (time) => {
+  view.playhead = Math.max(0, time);
+  if (engine.isRecording()) return;
+  if (engine.isPlaying()) {
+    view.playFrom = view.playhead;
+    engine.play(view.playhead);
+  }
+  arranger.movePlayhead(view.playhead);
+};
+
+/* ---------- 트랙 화면과 콘솔에서 오는 조작 ---------- */
+
+const TOGGLES = new Set(['mute', 'solo', 'arm', 'phase']);
+
+const actions = {
+  select: (id) => {
+    view.selected = id;
+    arranger.render();
+    renderInspector();
+  },
+  seek,
+  setLoop: (loop) => commit({ ...project, loop }, { clips: true }),
+  updateClip: (clip, stretched) => {
+    if (stretched) library.prepare(clip);
+    commit(replaceClip(clip), { clips: true });
+  },
+  addTrack: () => commit({ ...project, tracks: [...project.tracks, createTrack(project.tracks.length)] }),
+  removeTrack: (id) => {
+    const track = project.tracks.find((t) => t.id === id);
+    if (!track) return;
+    if (view.selected && clipOf(project, view.selected)?.trackId === id) view.selected = null;
+    if (view.track === id) view.track = null;
+    commit({
+      ...project,
+      tracks: project.tracks.filter((t) => t.id !== id),
+      clips: project.clips.filter((clip) => clip.trackId !== id),
+    }, { clips: true });
+    toast(`'${track.name}' 트랙을 지웠습니다. Ctrl+Z로 되돌릴 수 있습니다.`);
+  },
+  toggleTrack: (id, key) => {
+    if (!TOGGLES.has(key) || id === 'master') return;
+    commit(replaceTrack(id, (track) => ({ [key]: !track[key] })));
+  },
+  renameTrack: (id, name) => {
+    const trimmed = name.trim();
+    if (trimmed) commit(replaceTrack(id, () => ({ name: trimmed })));
+    else renderAll();
+  },
+  zoom: (factor, clientX) => {
+    const old = view.pps;
+    view.pps = clamp(old * factor, MIN_PPS, MAX_PPS);
+    if (view.pps !== old) arranger.zoomAround(old, clientX);
+  },
+  dropFiles: importFiles,
+  /** 콘솔의 페이더, 팬, EQ. 끄는 동안에는 소리만 바꾸고, 손을 떼면 실행 취소 기록에 남긴다. */
+  mix: (id, key, value, final) => {
+    if (!mixBase) mixBase = project;
+    if (id === 'master') {
+      project = { ...project, master: { ...project.master, [key]: value } };
+    } else if (key.startsWith('eq.')) {
+      const band = key.slice(3);
+      project = replaceTrack(id, (track) => ({ eq: { ...track.eq, [band]: value } }));
+    } else {
+      project = replaceTrack(id, () => ({ [key]: value }));
+    }
+    markDirty();
+    engine.syncMix();
+    if (final) {
+      remember(mixBase);
+      mixBase = null;
+    }
+  },
+};
+
+const arranger = createArranger({
+  root: byId('arranger'),
+  sheet: byId('sheet'),
+  getProject,
+  view,
+  library,
+  actions,
+});
+
+const mixer = createConsole({ root: byId('strips'), getProject, actions });
+
+/* ---------- 고른 클립 ---------- */
+
+const selectedClip = () => (view.selected ? clipOf(project, view.selected) : null);
+
+const deleteSelected = () => {
+  const clip = selectedClip();
+  if (!clip) return;
+  view.selected = null;
+  commit({ ...project, clips: project.clips.filter((c) => c.id !== clip.id) }, { clips: true });
+};
+
+/** 고른 클립을 복사해 둔다. 붙여넣기 전에 원본 클립을 바꾸거나 지워도 복사한 내용은 그대로다. */
+const copySelected = () => {
+  const clip = selectedClip();
+  if (!clip) {
+    toast('복사할 리전을 더블클릭해 먼저 골라 주세요.');
+    return;
+  }
+  view.clipboard = { ...clip };
+  toast(`'${clip.name}' 리전을 복사했습니다. 붙여넣을 트랙을 누르고 Ctrl+V를 누르세요.`);
+};
+
+/** 복사한 클립을 고른 트랙의 재생선 위치에 놓는다. 고른 트랙이 없으면 원래 트랙에 놓는다. */
+const pasteClip = () => {
+  const copied = view.clipboard;
+  if (!copied || !library.get(copied.sourceId)) {
+    toast('붙여넣을 리전이 없습니다. 리전을 고르고 Ctrl+C로 먼저 복사해 주세요.');
+    return;
+  }
+  let next = project;
+  let track = next.tracks.find((t) => t.id === view.track) || next.tracks.find((t) => t.id === copied.trackId);
+  if (!track) {
+    track = createTrack(next.tracks.length);
+    next = { ...next, tracks: [...next.tracks, track] };
+  }
+  const clip = { ...copied, id: newId('c'), trackId: track.id, start: view.playhead };
+  view.selected = clip.id;
+  view.track = track.id;
+  library.prepare(clip);
+  commit({ ...next, clips: [...next.clips, clip] }, { clips: true });
+  toast(`'${track.name}' 트랙 ${clock(clip.start)} 위치에 붙여넣었습니다.`);
+};
+
+const setRatio = (ratio) => {
+  const clip = selectedClip();
+  if (!clip || !Number.isFinite(ratio)) return;
+  actions.updateClip(stretchClip(clip, ratio), true);
+};
+
+const renderInspector = () => {
+  const clip = selectedClip();
+  // 고르기 전과 후의 높이가 같아서, 고를 때 트랙 화면이 밀리지 않는다.
+  byId('ins-empty').hidden = Boolean(clip);
+  byId('ins-body').hidden = !clip;
+  if (!clip) return;
+  byId('ins-name').textContent = clip.name;
+  byId('ins-start').textContent = `${barsBeats(project, clip.start).split('.').join(' ')}\n${clock(clip.start)}`;
+  byId('ins-length').textContent = `${clip.length.toFixed(3)}초`;
+  const input = byId('ins-ratio');
+  if (document.activeElement !== input) input.value = (clip.ratio * 100).toFixed(2);
+
+  // 템포: 원본 템포와 늘인 뒤의 템포, 프로젝트 템포와 같은지
+  const tempo = clipTempo(project, clip, library.get(clip.sourceId));
+  const bpmInput = byId('ins-bpm');
+  if (document.activeElement !== bpmInput) bpmInput.value = tempo ? bpmText(tempo.source) : '';
+  bpmInput.title = tempo ? `${TEMPO_FROM[tempo.from]}. 값을 고치면 이 소리의 원본 템포로 씁니다.` : '원본 템포를 넣으면 늘인 뒤의 템포를 보여 줍니다.';
+  byId('ins-bpm-from').textContent = tempo ? TEMPO_FROM[tempo.from] : '모름';
+  const now = byId('ins-tempo');
+  now.textContent = tempo ? `${bpmText(tempo.bpm)} BPM\n${tempo.match ? '프로젝트와 같음' : '프로젝트와 다름'}` : '-';
+  now.classList.toggle('match', Boolean(tempo?.match));
+  now.classList.toggle('off', Boolean(tempo && !tempo.match));
+  const fit = byId('ins-fit');
+  const fitRatioValue = tempo ? tempo.source / project.bpm : 1;
+  fit.hidden = !tempo || tempo.match || fitRatioValue < MIN_RATIO || fitRatioValue > MAX_RATIO;
+  fit.textContent = `${bpmText(project.bpm)} BPM에 맞추기`;
+  fit.title = tempo ? `프로젝트 템포에 맞춥니다. 원본 ${bpmText(tempo.source)} BPM을 ${percentText(fitRatioValue)}로 늘입니다.` : '';
+
+  const calc = byId('ins-calc');
+  calc.hidden = !(Number.isFinite(calcRatio) && Math.abs(calcRatio - 1) > 1e-6);
+  calc.textContent = `계산기 비율 ${percentText(calcRatio)}`;
+  calc.title = `계산기에 넣은 반주 ${calculator.bpm.bi} BPM, 아카펠라 ${calculator.bpm.bv} BPM으로 구한 길이 비율을 적용합니다.`;
+};
+
+/* ---------- 도구 모음 ---------- */
+
+const setPressed = (id, on) => byId(id).setAttribute('aria-pressed', String(on));
+
+const renderBar = () => {
+  const bpm = byId('bpm');
+  if (document.activeElement !== bpm) bpm.value = String(project.bpm);
+  byId('meter').value = String(project.beatsPerBar);
+  const name = byId('pname');
+  if (document.activeElement !== name) name.value = project.name;
+  setPressed('metro', project.metronome);
+  setPressed('snap', project.snap);
+  setPressed('loop', project.loop.on);
+};
+
+const renderAll = () => {
+  renderBar();
+  renderTitle();
+  arranger.render();
+  mixer.render();
+  renderInspector();
+};
+
+let lastLcd = '';
+const renderLcd = (time) => {
+  const text = `${barsBeats(project, time)}|${clock(time)}`;
+  if (text === lastLcd) return;
+  lastLcd = text;
+  // LCD에서는 1.1.000 대신 칸을 띄워 1 1 000으로 보여 준다.
+  byId('pos-bars').textContent = barsBeats(project, time).split('.').join(' ');
+  byId('pos-time').textContent = clock(time);
+};
+
+/** 맨 위의 가로 마스터 미터 */
+const drawMasterBar = () => {
+  const canvas = byId('master-meter');
+  const state = mixer.masterState();
+  const ctx = canvas.getContext('2d');
+  const { width, height } = canvas;
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillRect(0, 0, width, height);
+  if (!state) return;
+  const row = (height - 1) / 2;
+  state.shown.forEach((db, c) => {
+    const level = meterLevel(db);
+    ctx.fillStyle = db > 0 ? '#e0604f' : db > -6 ? '#e6c84f' : '#2fbf71';
+    ctx.fillRect(0, c * (row + 1), level * width, row);
+  });
+  ctx.fillStyle = state.peak > 0 ? '#ff5a4f' : '#f2f2f2';
+  if (state.peak > MIN_DB) ctx.fillRect(meterLevel(state.peak) * width - 1, 0, 2, height);
+  const text = formatDb(state.peak);
+  const out = byId('master-db');
+  if (out.textContent !== text) out.textContent = text;
+  out.classList.toggle('over', state.peak > 0);
+};
+
+/* ---------- 저장, 열기, 내보내기 ---------- */
+
+const save = async () => {
+  try {
+    await saveToBrowser(packProject(project, library.all()));
+    view.dirty = false;
+    renderTitle();
+    toast('브라우저에 저장했습니다. 다음에 열면 이어서 작업할 수 있습니다.');
+  } catch {
+    toast('저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.', 4000);
+  }
+};
+
+const loadProject = async (blob) => {
+  const { project: loaded, sources } = await unpackProject(blob);
+  if (engine.isPlaying()) await stopTransport();
+  library.clear();
+  const context = engine.ensureContext();
+  const failed = [];
+  for (const source of sources) {
+    try {
+      await library.add(context, source);
+    } catch {
+      failed.push(source.name);
+    }
+  }
+  const ids = new Set(library.all().map((source) => source.id));
+  project = { ...loaded, clips: loaded.clips.filter((clip) => ids.has(clip.sourceId)) };
+  history.past = [];
+  history.future = [];
+  Object.assign(view, { selected: null, track: null, clipboard: null, playhead: 0, playFrom: 0, dirty: false });
+  view.takes = sources.filter((s) => s.name.startsWith('녹음 ')).length;
+  project.clips.forEach((clip) => library.prepare(clip));
+  engine.syncMix();
+  renderAll();
+  if (failed.length) toast(`열지 못한 소리가 있습니다: ${failed.join(', ')}`, 5000);
+};
+
+const openProjectFile = async (file) => {
+  if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 프로젝트를 열까요?')) return;
+  try {
+    await loadProject(file);
+    toast(`'${project.name}' 프로젝트를 열었습니다.`);
+  } catch (error) {
+    toast(error?.message || '프로젝트를 열지 못했습니다.', 4000);
+  }
+};
+
+const newProject = async () => {
+  if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 새 프로젝트를 만들까요?')) return;
+  if (engine.isPlaying()) await stopTransport();
+  library.clear();
+  project = createProject(calculator.bpm.bi);
+  history.past = [];
+  history.future = [];
+  Object.assign(view, { selected: null, track: null, clipboard: null, playhead: 0, playFrom: 0, dirty: false, takes: 0 });
+  engine.syncMix();
+  renderAll();
+};
+
+const exportWav = async () => {
+  if (!project.clips.length) {
+    toast('내보낼 클립이 없습니다.');
+    return;
+  }
+  if (view.exporting) return;
+  view.exporting = true;
+  toast('WAV 파일을 만드는 중…', 60000);
+  try {
+    const buffer = await engine.renderMix();
+    download(encodeWav(buffer), `${safeName(project.name)}.wav`);
+    toast('WAV 파일로 내보냈습니다.');
+  } catch (error) {
+    toast(error?.message || '내보내지 못했습니다.', 4000);
+  } finally {
+    view.exporting = false;
+  }
+};
+
+const downloadProject = () => download(packProject(project, library.all()), `${safeName(project.name)}${EXTENSION}`);
+const openHelp = () => { if (!byId('help').open) byId('help').showModal(); };
+
+/* ---------- 입력 연결 ---------- */
+
+const bindBar = () => {
+  on('play', 'click', togglePlay);
+  on('record', 'click', toggleRecord);
+  on('rewind', 'click', () => seek(0));
+  on('loop', 'click', () => commit({ ...project, loop: { ...project.loop, on: !project.loop.on } }, { clips: true }));
+  on('metro', 'click', () => commit({ ...project, metronome: !project.metronome }));
+  on('snap', 'click', () => commit({ ...project, snap: !project.snap }));
+
+  on('bpm', 'change', ({ target }) => {
+    const bpm = parseFloat(target.value);
+    if (bpm >= 20 && bpm <= 400) commit({ ...project, bpm }, { clips: true });
+    else {
+      target.value = String(project.bpm);
+      toast('BPM은 20부터 400까지 넣을 수 있습니다.');
+    }
+  });
+  on('meter', 'change', ({ target }) => commit({ ...project, beatsPerBar: Number(target.value) }, { clips: true }));
+  on('pname', 'change', ({ target }) => {
+    const name = target.value.trim();
+    if (name) commit({ ...project, name });
+    else target.value = project.name;
+  });
+
+  on('file-audio', 'change', ({ target }) => {
+    const files = [...target.files];
+    target.value = '';
+    if (files.length) importFiles(files, null, view.playhead);
+  });
+  on('file-project', 'change', ({ target }) => {
+    const [file] = target.files;
+    target.value = '';
+    if (file) openProjectFile(file);
+  });
+
+  bindMenubar();
+
+  // 인스펙터와 콘솔은 버튼으로 보이고 숨긴다. 경계 손잡이도 함께 숨긴다.
+  const panelToggle = (buttonId, panelId, splitterId) => on(buttonId, 'click', ({ currentTarget }) => {
+    const hidden = byId(panelId).toggleAttribute('hidden');
+    byId(splitterId).hidden = hidden;
+    currentTarget.setAttribute('aria-pressed', String(!hidden));
+  });
+  panelToggle('console-toggle', 'console', 'split-console');
+};
+
+/* ---------- 메뉴 줄 ---------- */
+
+const bindMenubar = () => {
+  const zoomBy = (factor) => actions.zoom(factor, null);
+  const commands = {
+    new: newProject,
+    open: () => byId('file-project').click(),
+    save,
+    'save-as': downloadProject,
+    import: () => byId('file-audio').click(),
+    export: exportWav,
+    home: () => { window.location.href = 'index.html'; },
+    undo,
+    redo,
+    delete: deleteSelected,
+    copy: copySelected,
+    paste: pasteClip,
+    deselect: () => actions.select(null),
+    snap: () => byId('snap').click(),
+    inspector: () => byId('show-inspector').click(),
+    console: () => byId('console-toggle').click(),
+    'zoom-in': () => zoomBy(1.25),
+    'zoom-out': () => zoomBy(0.8),
+    'add-track': actions.addTrack,
+    play: togglePlay,
+    record: toggleRecord,
+    rewind: () => seek(0),
+    loop: () => byId('loop').click(),
+    metronome: () => byId('metro').click(),
+    help: openHelp,
+  };
+  createMenubar(byId('menubar'), {
+    onAction: (act) => commands[act]?.(),
+    // 메뉴를 열 때마다 지금 할 수 없는 항목은 끄고, 켜져 있는 기능에는 체크 표시를 한다.
+    getState: () => ({
+      disabled: new Set([
+        !history.past.length && 'undo',
+        !history.future.length && 'redo',
+        !view.selected && 'delete',
+        !view.selected && 'copy',
+        !view.clipboard && 'paste',
+        !view.selected && 'deselect',
+        (!project.clips.length || view.exporting) && 'export',
+        view.pps >= MAX_PPS && 'zoom-in',
+        view.pps <= MIN_PPS && 'zoom-out',
+      ].filter(Boolean)),
+      checked: {
+        snap: project.snap,
+        inspector: !byId('inspector').hidden,
+        console: !byId('console').hidden,
+        loop: project.loop.on,
+        metronome: project.metronome,
+      },
+    }),
+  });
+};
+
+/* ---------- 패널 크기 ---------- */
+
+const LAYOUT_KEY = 'acapella-playground-layout';
+const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 350 };
+const BAR_HEIGHT = 52 + 28;   // 컨트롤 바와 메뉴 줄 높이를 더한 값
+const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
+const CONSOLE_BAR = 28;     // 콘솔을 끝까지 줄였을 때 남는 바 높이. playground.css의 --console-bar와 같다.
+const CONSOLE_SNAP = 120;   // 이보다 낮게 줄이면 바만 남긴다.
+const INSPECTOR_MIN = 170;   // 인스펙터를 펼쳐 둘 때 가장 좁은 폭
+const INSPECTOR_SNAP = 120;  // 이보다 좁게 줄이고 손을 떼면 인스펙터를 닫는다.
+
+const loadLayout = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY)) || {};
+    return Object.fromEntries(Object.entries(LAYOUT_DEFAULT)
+      .map(([key, value]) => [key, Number.isFinite(saved[key]) ? saved[key] : value]));
+  } catch {
+    return { ...LAYOUT_DEFAULT };
+  }
+};
+
+const layout = loadLayout();
+
+const saveLayout = () => {
+  try {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+  } catch {
+    // 저장하지 못하면 다음에 처음 크기로 열린다.
+  }
+};
+
+let headFrame = 0;
+const setHead = (width) => {
+  layout.head = width;
+  view.head = width;
+  document.body.style.setProperty('--head', `${width}px`);
+  // 끄는 동안 너무 자주 다시 그리지 않도록 화면이 바뀔 때 한 번만 그린다.
+  cancelAnimationFrame(headFrame);
+  headFrame = requestAnimationFrame(() => arranger.render());
+};
+
+const bindLayout = () => {
+  const inspector = byId('inspector');
+  const consolePanel = byId('console');
+  const fold = byId('console-fold');
+  const splitInspector = byId('split-inspector');
+  const inspectorButton = byId('show-inspector');
+  let inspectorOpen = Math.max(INSPECTOR_MIN, layout.inspector);   // 닫기 전 폭. 다시 열 때 쓴다.
+
+  const setInspector = (width) => {
+    layout.inspector = width;
+    inspector.style.width = `${width}px`;
+    // 닫힐 만큼 좁히면 흐리게 보여 손을 떼면 닫힌다는 것을 알린다.
+    inspector.classList.toggle('closing', width < INSPECTOR_SNAP);
+  };
+
+  /** 인스펙터를 열고 닫는다. 닫아도 폭은 기억해 두었다가 다시 열 때 쓴다. */
+  const showInspector = (open) => {
+    inspector.hidden = !open;
+    splitInspector.hidden = !open;
+    inspectorButton.setAttribute('aria-pressed', String(open));
+    inspector.classList.remove('closing');
+    layout.inspector = inspectorOpen;
+    inspector.style.width = `${inspectorOpen}px`;
+  };
+  inspectorButton.addEventListener('click', () => showInspector(inspector.hidden));
+
+  // 접기 전 높이. 다시 펼 때 쓴다. 접힌 채로 열었으면 처음 높이로 편다.
+  let lastOpen = layout.console >= CONSOLE_SNAP ? layout.console : LAYOUT_DEFAULT.console;
+  const isFolded = () => consolePanel.classList.contains('folded');
+
+  /** 콘솔 높이를 정한다. 아주 낮으면 바만 남기고, 안쪽 배치는 그대로 둔 채 아래가 가려진다. */
+  const setConsole = (height) => {
+    const folded = height < CONSOLE_SNAP;
+    const next = folded ? CONSOLE_BAR : height;
+    layout.console = next;
+    consolePanel.style.height = `${next}px`;
+    consolePanel.classList.toggle('folded', folded);
+    fold.setAttribute('aria-expanded', String(!folded));
+    const label = folded ? '콘솔 펼치기' : '콘솔 접기';
+    fold.title = label;
+    fold.setAttribute('aria-label', label);
+  };
+
+  const splitters = [
+    attachSplitter(splitInspector, {
+      axis: 'x',
+      label: '인스펙터 폭',
+      initial: LAYOUT_DEFAULT.inspector,
+      get: () => layout.inspector,
+      set: setInspector,
+      min: () => 0,     // 끝까지 줄일 수 있고, 손을 떼면 닫힌다.
+      max: () => 480,
+      onEnd: () => {
+        if (layout.inspector < INSPECTOR_SNAP) {
+          showInspector(false);
+        } else {
+          if (layout.inspector < INSPECTOR_MIN) splitters[0].apply(INSPECTOR_MIN);
+          // 끄는 도중의 폭이 아니라 다 끈 뒤의 폭을 기억한다.
+          inspectorOpen = layout.inspector;
+        }
+        saveLayout();
+      },
+    }),
+    attachSplitter(byId('split-head'), {
+      axis: 'x',
+      label: '트랙 헤더 폭',
+      initial: LAYOUT_DEFAULT.head,
+      get: () => layout.head,
+      set: setHead,
+      min: () => 160,
+      max: () => Math.max(160, Math.min(520, byId('arranger').clientWidth - 200)),
+      onEnd: saveLayout,
+    }),
+    attachSplitter(byId('split-console'), {
+      axis: 'y',
+      label: '콘솔 높이',
+      initial: LAYOUT_DEFAULT.console,
+      invert: true,   // 위로 끌면 콘솔이 커진다.
+      get: () => layout.console,
+      set: setConsole,
+      min: () => CONSOLE_BAR,
+      // 처음 높이보다 크게는 늘리지 않는다. 창이 낮으면 트랙 영역을 남길 만큼만 늘린다.
+      max: () => Math.max(CONSOLE_BAR, Math.min(LAYOUT_DEFAULT.console, window.innerHeight - BAR_HEIGHT - MIN_ARRANGER)),
+      // 끄는 도중의 높이가 아니라 다 끈 뒤의 높이를 기억한다.
+      onEnd: () => {
+        if (!isFolded()) lastOpen = layout.console;
+        saveLayout();
+      },
+    }),
+  ];
+
+  const toggleFold = () => {
+    splitters[2].apply(isFolded() ? lastOpen : CONSOLE_BAR);
+    saveLayout();
+  };
+  fold.addEventListener('click', toggleFold);
+  byId('console-bar').addEventListener('dblclick', (event) => {
+    if (!event.target.closest('button')) toggleFold();
+  });
+  const fit = () => {
+    if (!inspector.hidden) splitters[0].apply(layout.inspector);
+    splitters[1].apply(layout.head);
+    splitters[2].apply(layout.console);
+  };
+  fit();
+  // 창이 작아지면 콘솔과 헤더가 화면을 넘지 않도록 다시 맞춘다.
+  window.addEventListener('resize', fit);
+};
+
+const bindInspector = () => {
+  on('ins-ratio', 'change', ({ target }) => {
+    const percent = parseFloat(target.value);
+    if (percent >= 25 && percent <= 400) setRatio(percent / 100);
+    else toast('늘이기 비율은 25%부터 400%까지 넣을 수 있습니다.');
+    renderInspector();
+  });
+  on('ins-ratio', 'keydown', (event) => {
+    if (event.key === 'Enter') event.target.blur();
+  });
+  on('ins-calc', 'click', () => setRatio(calcRatio));
+  on('ins-fit', 'click', () => {
+    const clip = selectedClip();
+    const tempo = clip && clipTempo(project, clip, library.get(clip.sourceId));
+    if (tempo) setRatio(tempo.source / project.bpm);
+  });
+  // 원본 템포를 직접 고친다. 비우면 파일 이름이나 자동 추정 값으로 돌아간다.
+  on('ins-bpm', 'change', ({ target }) => {
+    const clip = selectedClip();
+    if (!clip) return;
+    const tempos = { ...project.tempos };
+    const value = parseFloat(target.value);
+    if (target.value.trim() === '') delete tempos[clip.sourceId];
+    else if (value >= MIN_BPM && value <= MAX_BPM) tempos[clip.sourceId] = { bpm: value, from: 'user' };
+    else {
+      toast(`원본 템포는 ${MIN_BPM}부터 ${MAX_BPM} BPM까지 넣을 수 있습니다.`);
+      renderInspector();
+      return;
+    }
+    commit({ ...project, tempos });
+  });
+  on('ins-bpm', 'keydown', (event) => {
+    if (event.key === 'Enter') event.target.blur();
+  });
+  on('ins-reset', 'click', () => setRatio(1));
+  on('ins-delete', 'click', deleteSelected);
+};
+
+const isTyping = (target) =>
+  target.matches?.('input:not([type=range]):not([type=checkbox]), select, textarea');
+
+const bindKeys = () => {
+  window.addEventListener('keydown', (event) => {
+    const mod = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    if (mod && key === 's') {
+      event.preventDefault();
+      if (event.shiftKey) downloadProject();
+      else save();
+      return;
+    }
+    if (mod && key === 'o') {
+      event.preventDefault();
+      byId('file-project').click();
+      return;
+    }
+    if (event.key === 'F1') {
+      event.preventDefault();
+      openHelp();
+      return;
+    }
+    if (isTyping(event.target) || byId('help').open) return;
+
+    if (mod && !event.shiftKey && (key === 'c' || key === 'v')) {
+      event.preventDefault();
+      if (key === 'c') copySelected();
+      else pasteClip();
+      return;
+    }
+    if (mod && (key === 'z' || key === 'y')) {
+      event.preventDefault();
+      if (key === 'y' || event.shiftKey) redo();
+      else undo();
+      return;
+    }
+    if (mod || event.altKey) return;
+
+    const handlers = {
+      Space: togglePlay,
+      KeyR: toggleRecord,
+      KeyL: () => byId('loop').click(),
+      KeyM: () => byId('metro').click(),
+      KeyI: () => byId('show-inspector').click(),
+      KeyX: () => byId('console-toggle').click(),
+      Home: () => seek(0),
+      Delete: deleteSelected,
+      Backspace: deleteSelected,
+      Escape: () => actions.select(null),
+    };
+    const handle = handlers[event.code];
+    if (!handle) return;
+    event.preventDefault();
+    handle();
+  });
+
+  window.addEventListener('beforeunload', (event) => {
+    if (view.dirty && project.clips.length) event.preventDefault();
+  });
+};
+
+/* ---------- 매 화면마다 ---------- */
+
+const frame = () => {
+  engine.tick();
+  const position = engine.position();
+  if (position !== null) {
+    view.playhead = position;
+    arranger.movePlayhead(position);
+    arranger.follow(position);
+    if (view.recordTracks) {
+      arranger.extend(position);
+      arranger.showTakes(view.recordTracks, view.playFrom, position);
+    }
+  }
+  renderLcd(view.playhead);
+  mixer.drawMeters(engine.levels());
+  drawMasterBar();
+  requestAnimationFrame(frame);
+};
+
+/* ---------- 시작 ---------- */
+
+// 늘이기 계산이 시작되거나 끝나면 클립 표시를 바꾸고, 재생 중이면 늘인 소리로 바꿔 들려준다.
+library.subscribe(() => {
+  arranger.render();
+  engine.refresh();
+});
+
+new ResizeObserver(() => arranger.render()).observe(byId('arranger'));
+
+bindBar();
+bindInspector();
+bindLayout();
+bindKeys();
+renderAll();
+byId('boot').remove();
+document.documentElement.classList.remove('loading');
+requestAnimationFrame(frame);
+
+loadFromBrowser().then(async (blob) => {
+  if (!blob) return;
+  try {
+    await loadProject(blob);
+    if (project.clips.length) toast(`저장해 둔 '${project.name}' 프로젝트를 이어서 엽니다.`);
+  } catch {
+    // 저장된 내용이 망가졌으면 새 프로젝트로 시작한다.
+  }
+});

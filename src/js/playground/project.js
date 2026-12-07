@@ -1,0 +1,133 @@
+// 프로젝트의 모양과 계산. 시간 단위는 초, 볼륨은 dB, 팬은 -1(왼쪽)부터 1(오른쪽)까지다.
+
+export const TRACK_COLORS = ['#4a90e2', '#e2574c', '#57b65f', '#e8a93b', '#9c6ade', '#3fb5c2', '#e5743c', '#8f9ba8'];
+
+export const MIN_DB = -60;          // 이보다 작으면 소리를 끈다.
+export const MAX_DB = 6;
+export const MIN_RATIO = 0.25;      // 클립을 1/4까지 줄이거나
+export const MAX_RATIO = 4;         // 4배까지 늘릴 수 있다.
+export const MIN_CLIP = 0.05;
+
+let counter = 0;
+export const newId = (prefix) => `${prefix}${Date.now().toString(36)}${(counter += 1).toString(36)}`;
+
+export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+export const dbToGain = (db) => (db <= MIN_DB ? 0 : 10 ** (db / 20));
+
+export const gainToDb = (gain) => (gain > 0 ? 20 * Math.log10(gain) : -Infinity);
+
+export const formatDb = (db) => (db <= MIN_DB || !Number.isFinite(db) ? '-∞' : `${db > 0 ? '+' : ''}${db.toFixed(1)}`);
+
+export const formatPan = (pan) => {
+  const value = Math.round(pan * 100);
+  if (value === 0) return 'C';
+  return value < 0 ? `L${-value}` : `R${value}`;
+};
+
+export const createTrack = (index, name) => ({
+  id: newId('t'),
+  name: name || `트랙 ${index + 1}`,
+  color: TRACK_COLORS[index % TRACK_COLORS.length],
+  volume: 0,
+  pan: 0,
+  mute: false,
+  solo: false,
+  arm: false,
+  phase: false,                     // 위상 반전
+  eq: { low: 0, mid: 0, high: 0 },  // 각 대역 ±12dB
+});
+
+export const createProject = (bpm = 120) => ({
+  name: '새 프로젝트',
+  bpm,
+  beatsPerBar: 4,
+  metronome: true,
+  snap: true,
+  loop: { on: false, start: 0, end: (60 / bpm) * 4 * 4 },
+  master: { volume: 0 },
+  tempos: {},   // 원본 소리마다 사용자가 정한 템포 { [원본 id]: { bpm, from } }
+  tracks: [createTrack(0)],
+  clips: [],
+});
+
+/* ---------- 박자 ---------- */
+
+export const beatSeconds = ({ bpm }) => 60 / bpm;
+
+export const barSeconds = (project) => beatSeconds(project) * project.beatsPerBar;
+
+/** 가장 가까운 박에 붙인다. */
+export const snapTime = (project, time, force = false) => {
+  if (!project.snap && !force) return time;
+  const beat = beatSeconds(project);
+  return Math.round(time / beat) * beat;
+};
+
+/** 1.1.000 형식의 마디.박.틱 */
+export const barsBeats = (project, time) => {
+  const beat = beatSeconds(project);
+  const beats = Math.max(0, time) / beat;
+  const whole = Math.floor(beats + 1e-9);
+  const bar = Math.floor(whole / project.beatsPerBar) + 1;
+  const inBar = (whole % project.beatsPerBar) + 1;
+  const ticks = Math.floor((beats - whole) * 960);
+  return `${bar}.${inBar}.${String(Math.max(0, ticks)).padStart(3, '0')}`;
+};
+
+export const clock = (time) => {
+  const t = Math.max(0, time);
+  const minutes = Math.floor(t / 60);
+  const seconds = t - minutes * 60;
+  return `${String(minutes).padStart(2, '0')}:${seconds.toFixed(3).padStart(6, '0')}`;
+};
+
+/* ---------- 트랙 ---------- */
+
+export const trackOf = (project, id) => project.tracks.find((track) => track.id === id);
+
+export const anySolo = (project) => project.tracks.some((track) => track.solo);
+
+/** 뮤트와 솔로를 따져 실제로 소리가 나는지 */
+export const isAudible = (project, track) => !track.mute && (!anySolo(project) || track.solo);
+
+/* ---------- 클립 ---------- */
+
+export const clipOf = (project, id) => project.clips.find((clip) => clip.id === id);
+
+export const clipEnd = (clip) => clip.start + clip.length;
+
+export const projectEnd = (project) => project.clips.reduce((end, clip) => Math.max(end, clipEnd(clip)), 0);
+
+/** 원본 길이가 duration인 소스로 만든 새 클립 */
+export const createClip = ({ trackId, sourceId, name, start, duration }) => ({
+  id: newId('c'),
+  trackId,
+  sourceId,
+  name,
+  start: Math.max(0, start),
+  offset: 0,            // 늘인 소리에서 클립이 시작하는 위치
+  length: duration,     // 클립 길이 (늘인 뒤 기준)
+  ratio: 1,             // 늘인 비율. 1.1이면 원본보다 10% 길다.
+});
+
+/** 클립을 늘이거나 줄인다. 잘라 낸 위치와 길이도 같은 비율로 바뀐다. */
+export const stretchClip = (clip, ratio) => {
+  const next = clamp(ratio, MIN_RATIO, MAX_RATIO);
+  const scale = next / clip.ratio;
+  return { ...clip, ratio: next, offset: clip.offset * scale, length: clip.length * scale };
+};
+
+/** 오른쪽 끝을 끌어 길이를 바꾼다. 소리가 있는 곳까지만 늘어난다. */
+export const trimEnd = (clip, length, duration) => {
+  const full = duration * clip.ratio;
+  return { ...clip, length: clamp(length, MIN_CLIP, full - clip.offset) };
+};
+
+/** 왼쪽 끝을 끌어 시작 위치를 바꾼다. 끝 위치는 그대로다. */
+export const trimStart = (clip, start) => {
+  const end = clipEnd(clip);
+  const earliest = Math.max(0, clip.start - clip.offset);
+  const next = clamp(start, earliest, end - MIN_CLIP);
+  return { ...clip, start: next, offset: clip.offset + (next - clip.start), length: end - next };
+};

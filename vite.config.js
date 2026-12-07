@@ -7,9 +7,10 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     rollupOptions: {
-      // 계산기 화면과 개인정보처리방침 페이지
+      // 계산기 화면, 플레이그라운드, 개인정보처리방침 페이지
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
+        playground: resolve(import.meta.dirname, 'playground.html'),
         privacy: resolve(import.meta.dirname, 'privacy.html'),
       },
     },

@@ -1,0 +1,325 @@
+// 맨 아래 콘솔. 트랙마다 EQ 노브 3개, 팬 노브, 볼륨 페이더와 dB 눈금, 레벨 미터, M/S/R/Ø 버튼,
+// 맨 아래 이름표를 두고 오른쪽 끝에 마스터를 둔다.
+
+import { formatDb, formatPan, gainToDb, MAX_DB, MIN_DB } from './project.js';
+
+const BANDS = [['low', 'LO'], ['mid', 'MID'], ['high', 'HI']];
+const SCALE = [6, 0, -6, -12, -24, -36, -60];
+const HOLD_MS = 1200;           // 가장 큰 값을 잠시 붙잡아 보여 준다.
+const FALL_DB_PER_FRAME = 1.2;  // 미터가 내려오는 속도
+const KNOB_TRAVEL = 150;        // 노브를 끝에서 끝까지 돌리는 데 드는 픽셀
+const ANGLE = 135;              // 노브가 돌아가는 각도(가운데에서 양쪽으로)
+
+const escape = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+const formatEq = (db) => (db === 0 ? '0' : `${db > 0 ? '+' : ''}${db}`);
+
+/*
+ * 페이더 곡선. dB를 그대로 나누면 자주 쓰는 0dB 근처가 위에 몰리므로,
+ * 소리 크기(배율)의 네제곱근을 써서 0dB 근처를 넓게 쓴다. 미터와 눈금도 같은 곡선을 쓴다.
+ */
+const MAX_GAIN = 10 ** (MAX_DB / 20);
+const FLOOR = (10 ** (MIN_DB / 20) / MAX_GAIN) ** 0.25;
+
+/** dB를 높이 비율(0~1)로 */
+export const meterLevel = (db) => {
+  if (!(db > MIN_DB)) return 0;
+  const x = (10 ** (db / 20) / MAX_GAIN) ** 0.25;
+  return Math.max(0, Math.min(1, (x - FLOOR) / (1 - FLOOR)));
+};
+
+/** 높이 비율을 dB로. 0.1dB 단위로 맞춘다. */
+const levelToDb = (level) => {
+  if (level <= 0) return MIN_DB;
+  const x = level * (1 - FLOOR) + FLOOR;
+  return Math.max(MIN_DB, Math.min(MAX_DB, Math.round(200 * Math.log10(MAX_GAIN * x ** 4)) / 10));
+};
+
+const FADER_STEPS = 1000;
+const faderValue = (db) => String(Math.round(meterLevel(db) * FADER_STEPS));
+const faderDb = (fader) => levelToDb(Number(fader.value) / FADER_STEPS);
+
+/* ---------- 노브 ---------- */
+
+// 노브 값은 화면 단위로 다룬다. 팬은 -100~100, 프로젝트에는 -1~1로 넣는다.
+const toModel = (key, value) => (key === 'pan' ? value / 100 : value);
+const toUi = (key, value) => (key === 'pan' ? Math.round(value * 100) : value);
+
+const display = (key, value) => {
+  if (key === 'volume') return formatDb(value);
+  if (key === 'pan') return formatPan(value / 100);
+  return formatEq(value);
+};
+
+const polar = (r, deg) => {
+  const a = ((deg - 90) * Math.PI) / 180;
+  return [16 + r * Math.cos(a), 16 + r * Math.sin(a)];
+};
+
+const arc = (r, from, to) => {
+  if (to - from < 0.5) return '';
+  const [x1, y1] = polar(r, from);
+  const [x2, y2] = polar(r, to);
+  return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+};
+
+/** 가운데(0)에서 지금 값까지 빛나는 호를 그린다. */
+const knobSvg = (value, min, max) => {
+  const angleOf = (v) => -ANGLE + ((v - min) / (max - min)) * 2 * ANGLE;
+  const angle = angleOf(value);
+  const zero = angleOf(Math.max(min, Math.min(max, 0)));
+  const [x1, y1] = polar(4, angle);
+  const [x2, y2] = polar(9, angle);
+  return `<svg viewBox="0 0 32 32" aria-hidden="true">
+    <path class="k-track" d="${arc(13.5, -ANGLE, ANGLE)}"/>
+    <path class="k-value" d="${arc(13.5, Math.min(zero, angle), Math.max(zero, angle))}"/>
+    <circle class="k-cap" cx="16" cy="16" r="10.5"/>
+    <line class="k-ptr" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}"/>
+  </svg>`;
+};
+
+const knobHtml = ({ key, min, max, step, value, label, size }) =>
+  `<div class="knob ${size}" role="slider" tabindex="0" aria-label="${label}"
+    aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${value}" aria-valuetext="${display(key, value)}"
+    data-k="${key}" data-min="${min}" data-max="${max}" data-step="${step}" data-value="${value}">${knobSvg(value, min, max)}</div>`;
+
+const setKnob = (knob, value) => {
+  const { min, max } = knob.dataset;
+  knob.dataset.value = String(value);
+  knob.innerHTML = knobSvg(value, Number(min), Number(max));
+  knob.setAttribute('aria-valuenow', String(value));
+  knob.setAttribute('aria-valuetext', display(knob.dataset.k, value));
+};
+
+/* ---------- 채널 스트립 ---------- */
+
+const faderHtml = (name, volume) => `
+  <div class="readouts">
+    <output class="db" data-out="volume" title="볼륨">${formatDb(volume)}</output>
+    <output class="peak" title="최대 레벨. 누르면 지웁니다.">-∞</output>
+  </div>
+  <div class="fader-area">
+    <div class="fader-slot">
+      <input class="fader" type="range" min="0" max="${FADER_STEPS}" step="1" value="${faderValue(volume)}"
+        data-k="volume" data-default="0" aria-label="${name} 볼륨">
+    </div>
+    <div class="db-scale" aria-hidden="true">
+      ${SCALE.map((db) => `<span style="bottom:${meterLevel(db) * 100}%">${db === MIN_DB ? '∞' : Math.abs(db)}</span>`).join('')}
+    </div>
+    <canvas class="vmeter" width="12" height="160" aria-hidden="true"></canvas>
+  </div>`;
+
+const button = (act, text, on, title) =>
+  `<button type="button" class="msr ${act}" data-act="${act}" aria-pressed="${on}" title="${title}">${text}</button>`;
+
+const stripHtml = (track, i) => {
+  const name = escape(track.name);
+  const eq = BANDS.map(([band, label]) => `<div class="knob-cell">
+      ${knobHtml({ key: `eq.${band}`, min: -12, max: 12, step: 0.5, value: track.eq[band], label: `${name} EQ ${label}`, size: 'sm' })}
+      <span class="knob-lab">${label}</span></div>`).join('');
+  const pan = toUi('pan', track.pan);
+
+  return `<div class="strip" data-id="${track.id}" style="--c:${track.color}">
+    <div class="slot-label">EQ</div>
+    <div class="eq" title="3밴드 EQ (±12dB)">${eq}</div>
+    <div class="pan-cell">
+      ${knobHtml({ key: 'pan', min: -100, max: 100, step: 1, value: pan, label: `${name} 팬`, size: 'md' })}
+      <output class="pan-out" data-out="pan">${formatPan(track.pan)}</output>
+    </div>
+    ${faderHtml(name, track.volume)}
+    <div class="strip-btns">
+      ${button('mute', 'M', track.mute, '뮤트')}${button('solo', 'S', track.solo, '솔로')}
+      ${button('arm', 'R', track.arm, '녹음 대기')}${button('phase', 'Ø', track.phase, '위상 반전')}
+    </div>
+    <div class="strip-name" title="${name}"><span class="strip-num">${i + 1}</span>${name}</div>
+  </div>`;
+};
+
+const masterHtml = (master) => `<div class="strip master" data-id="master">
+    <div class="slot-label">출력</div>
+    <div class="master-out">Stereo<br>1–2</div>
+    ${faderHtml('마스터', master.volume)}
+    <div class="strip-btns master-gap"></div>
+    <div class="strip-name">마스터</div>
+  </div>`;
+
+/* ---------- 콘솔 ---------- */
+
+export const createConsole = ({ root, getProject, actions }) => {
+  const holds = new Map();
+
+  const render = () => {
+    const project = getProject();
+    root.innerHTML = `<div class="strip-list">${project.tracks.map(stripHtml).join('')}</div>${masterHtml(project.master)}`;
+  };
+
+  const stripOf = (el) => el.closest('.strip');
+
+  const showValue = (strip, key, value) => {
+    const out = strip.querySelector(`[data-out="${key}"]`);
+    if (out) out.textContent = display(key, value);
+  };
+
+  /** 노브나 페이더 값을 바꾼다. value는 화면 단위다. */
+  const change = (el, value, final) => {
+    const strip = stripOf(el);
+    const { k: key } = el.dataset;
+    showValue(strip, key, value);
+    actions.mix(strip.dataset.id, key, toModel(key, value), final);
+  };
+
+  /* ----- 페이더 (기본 입력 칸) ----- */
+
+  root.addEventListener('input', ({ target }) => {
+    if (target.classList.contains('fader')) change(target, faderDb(target), false);
+  });
+
+  root.addEventListener('change', ({ target }) => {
+    if (target.classList.contains('fader')) change(target, faderDb(target), true);
+  });
+
+  /* ----- 노브: 위아래로 끌어 돌린다 ----- */
+
+  const quantize = (knob, value) => {
+    const { min, max, step } = knob.dataset;
+    const snapped = Math.round(value / Number(step)) * Number(step);
+    return Math.max(Number(min), Math.min(Number(max), Number(snapped.toFixed(3))));
+  };
+
+  const turnKnob = (event, knob) => {
+    event.preventDefault();
+    knob.focus();
+    knob.setPointerCapture(event.pointerId);
+    knob.classList.add('turning');
+    const startY = event.clientY;
+    const start = Number(knob.dataset.value);
+    const span = Number(knob.dataset.max) - Number(knob.dataset.min);
+    let moved = false;
+
+    const onMove = (ev) => {
+      const travel = ev.shiftKey ? KNOB_TRAVEL * 4 : KNOB_TRAVEL;
+      const value = quantize(knob, start + ((startY - ev.clientY) * span) / travel);
+      if (value === Number(knob.dataset.value)) return;
+      moved = true;
+      setKnob(knob, value);
+      change(knob, value, false);
+    };
+    const onUp = () => {
+      knob.removeEventListener('pointermove', onMove);
+      knob.removeEventListener('pointerup', onUp);
+      knob.removeEventListener('pointercancel', onUp);
+      knob.classList.remove('turning');
+      if (moved) change(knob, Number(knob.dataset.value), true);
+    };
+    knob.addEventListener('pointermove', onMove);
+    knob.addEventListener('pointerup', onUp);
+    knob.addEventListener('pointercancel', onUp);
+  };
+
+  root.addEventListener('keydown', (event) => {
+    const knob = event.target.closest('.knob');
+    const dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
+    if (!knob || !dir) return;
+    event.preventDefault();
+    const step = Number(knob.dataset.step) * (event.shiftKey ? 10 : 1);
+    const value = quantize(knob, Number(knob.dataset.value) + dir * step);
+    setKnob(knob, value);
+    change(knob, value, true);
+  });
+
+  // 더블클릭하면 처음 값(0)으로
+  root.addEventListener('dblclick', (event) => {
+    const el = event.target.closest('.knob, .fader');
+    if (!el) return;
+    if (el.classList.contains('knob')) setKnob(el, 0);
+    else el.value = faderValue(0);
+    change(el, 0, true);
+  });
+
+  root.addEventListener('pointerdown', (event) => {
+    const knob = event.target.closest('.knob');
+    if (knob) {
+      turnKnob(event, knob);
+      return;
+    }
+    // 미터나 최대 레벨 표시를 누르면 넘침 표시를 지운다.
+    if (event.target.closest('.vmeter, .peak')) {
+      const state = holds.get(stripOf(event.target).dataset.id);
+      if (state) {
+        state.over = false;
+        state.max = MIN_DB;
+      }
+    }
+  });
+
+  root.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-act]');
+    if (btn) actions.toggleTrack(stripOf(btn).dataset.id, btn.dataset.act);
+  });
+
+  /* ---------- 레벨 미터 ---------- */
+
+  /** 왼쪽, 오른쪽 소리 크기(배율)를 받아 dB로 바꾸고 붙잡아 둘 값을 정한다. */
+  const hold = (id, peaks) => {
+    const now = performance.now();
+    const state = holds.get(id) || { shown: [MIN_DB, MIN_DB], peak: MIN_DB, peakAt: 0, over: false, max: MIN_DB };
+    state.shown = peaks.map((gain, c) => Math.max(gainToDb(gain), state.shown[c] - FALL_DB_PER_FRAME, MIN_DB));
+    const top = Math.max(...peaks.map(gainToDb));
+    if (top >= state.peak || now - state.peakAt > HOLD_MS) {
+      state.peak = Math.max(top, MIN_DB);
+      state.peakAt = now;
+    }
+    state.max = Math.max(state.max ?? MIN_DB, top);
+    if (top > 0) state.over = true;
+    holds.set(id, state);
+    return state;
+  };
+
+  const drawVertical = (canvas, state) => {
+    const ctx = canvas.getContext('2d');
+    const { width, height } = canvas;
+    const bar = (width - 1) / 2;
+    ctx.fillStyle = '#0d0d0e';
+    ctx.fillRect(0, 0, width, height);
+
+    const gradient = ctx.createLinearGradient(0, height, 0, 0);
+    gradient.addColorStop(0, '#2fae3f');
+    gradient.addColorStop(meterLevel(-18), '#46d052');
+    gradient.addColorStop(meterLevel(-6), '#e3d33b');
+    gradient.addColorStop(meterLevel(-0.5), '#e8a23a');
+    gradient.addColorStop(meterLevel(0), '#ec3d32');
+    ctx.fillStyle = gradient;
+    state.shown.forEach((db, c) => {
+      const h = Math.round(meterLevel(db) * height);
+      ctx.fillRect(c * (bar + 1), height - h, bar, h);
+    });
+
+    // LED처럼 칸을 나눈다.
+    ctx.fillStyle = 'rgba(13,13,14,0.55)';
+    for (let y = height - 2; y > 0; y -= 3) ctx.fillRect(0, y, width, 1);
+
+    if (state.peak > MIN_DB) {
+      ctx.fillStyle = state.peak > 0 ? '#ff4a3d' : '#e9e9e9';
+      ctx.fillRect(0, Math.max(0, height - meterLevel(state.peak) * height - 1), width, 2);
+    }
+  };
+
+  /** @param {{ master: number[], tracks: Map<string, number[]> } | null} levels */
+  const drawMeters = (levels) => {
+    root.querySelectorAll('.strip').forEach((strip) => {
+      const { id } = strip.dataset;
+      const peaks = (id === 'master' ? levels?.master : levels?.tracks.get(id)) || [0, 0];
+      const state = hold(id, peaks);
+      drawVertical(strip.querySelector('.vmeter'), state);
+      const out = strip.querySelector('.peak');
+      const text = formatDb(state.max);
+      if (out.textContent !== text) out.textContent = text;
+      out.classList.toggle('over', state.over);
+    });
+  };
+
+  /** 마스터의 지금 소리 크기. 컨트롤 바에 보여 준다. */
+  const masterState = () => holds.get('master');
+
+  return { render, drawMeters, masterState };
+};
