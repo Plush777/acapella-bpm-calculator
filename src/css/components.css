@@ -5,19 +5,6 @@ h2 { display: flex; align-items: center; gap: 8px; }
 
 h2 .icon { width: 28px; height: 28px; color: var(--strong); }
 
-.logo {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 56px;
-  height: 56px;
-  color: var(--gray-0);
-  background: var(--primary-50);
-  border-radius: var(--radius-xlarge);
-}
-
-.logo .icon { width: 34px; height: 34px; }
-
 /* ---------- 카드 ---------- */
 .panel {
   display: grid;
@@ -306,8 +293,6 @@ tr.on td { color: var(--ink); font-weight: 700; background: var(--row-on); }
 
   .sheet[open] { animation: sheet-up .2s ease-out; }
 
-  .logo { width: 44px; height: 44px; border-radius: var(--radius-large); }
-  .logo .icon { width: 28px; height: 28px; }
   .panel, .guide { padding: 20px 16px; }
   .facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
   .facts dt { font-size: var(--size-xsmall); }
