@@ -78,7 +78,26 @@ input[type=number], input[type=text], textarea {
 
 textarea { padding-block: 10px; resize: none; }
 
-input:focus, textarea:focus {
+select {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 40px 0 16px;
+  font: 400 var(--size-body)/1.5 var(--font);
+  color: var(--ink);
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) right 22px center / 6px 6px no-repeat,
+    linear-gradient(135deg, currentColor 50%, transparent 50%) right 16px center / 6px 6px no-repeat,
+    var(--input);
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius-medium);
+  appearance: none;
+  cursor: pointer;
+}
+
+select option { color: var(--ink); background: var(--panel); }
+
+input:focus, textarea:focus, select:focus {
   border-color: var(--primary-50);
   outline: 2px solid var(--primary-50);
   outline-offset: -2px;
@@ -141,6 +160,12 @@ button:disabled {
 /* ---------- 선택 버튼 묶음 ---------- */
 .seg { display: flex; flex-wrap: wrap; gap: 8px; }
 
+.mode-note, .scale-note { margin-top: 8px; }
+
+/* 아카펠라 BPM: 이름 아래에 바뀐 BPM을 작게 보여 준다 */
+.seg.scale button { flex-direction: column; gap: 0; padding-block: 6px; line-height: 1.3; }
+.seg.scale small { font-size: var(--size-xsmall); font-weight: 400; opacity: .8; font-variant-numeric: tabular-nums; }
+
 .seg button { flex: 1 1 0; color: var(--mute); background: var(--panel); border-color: var(--border); }
 
 .seg button[aria-pressed=true] {
@@ -158,6 +183,8 @@ button:disabled {
   button.main:not(:disabled):hover { background: var(--primary-60); }
   button.sub:not(:disabled):hover { background: var(--sub-hover); }
   .seg button:not(:disabled, [aria-pressed=true]):hover { background: var(--tab-hover); }
+  /* 이미 고른 버튼은 마우스를 올려도 그대로 둔다 */
+  .seg button[aria-pressed=true]:hover { background: var(--tab-on); cursor: default; }
 }
 
 /* ---------- 박자 비교 (메트로놈 조작과 그래프) ---------- */

@@ -48,7 +48,8 @@
 
 @media (min-width: 1140px) {
   .player-controls { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 5fr); }
-  .player-controls #play { grid-column: auto; }
+  /* 옆 칸의 안내 문구 때문에 줄이 높아져도 버튼은 원래 높이를 지킨다 */
+  .player-controls #play { grid-column: auto; align-self: start; }
 }
 
 @media (max-width: 600px) {

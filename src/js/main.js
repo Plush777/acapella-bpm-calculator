@@ -49,10 +49,10 @@ const bindInputs = () => {
   INPUTS.forEach((id) =>
     on(id, 'input', ({ target }) => dispatch({ type: 'field', id, value: target.value })));
 
-  onButton('meter', ({ dataset }) => dispatch({ type: 'meter', value: Number(dataset.v) }));
+  on('meter', 'change', ({ target }) => dispatch({ type: 'meter', value: Number(target.value) }));
   onButton('bars', ({ dataset }) => dispatch({ type: 'bars', value: Number(dataset.v) }));
   onButton('mode', ({ dataset }) => dispatch({ type: 'mode', value: dataset.v }));
-  onButton('scale', ({ dataset }) => dispatch({ type: 'scaleVocal', factor: Number(dataset.m) }));
+  onButton('scale', ({ dataset }) => dispatch({ type: 'vocalScale', factor: Number(dataset.v) }));
 
   on('play', 'click', () => player.toggle(songOf(getState())));
 };

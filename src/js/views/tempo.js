@@ -36,7 +36,7 @@ const newLength = (text, ratio) => {
   return Number.isNaN(original) ? '길이를 입력해 주세요' : duration(original * ratio);
 };
 
-export const renderTempo = ({ bpm, fields, beatsPerBar }) => {
+export const renderTempo = ({ fields, beatsPerBar, vocalBase, vocalScale }) => {
   const error = bpmError(fields);
 
   BPM_NAMES.forEach(([id]) => {
@@ -45,17 +45,22 @@ export const renderTempo = ({ bpm, fields, beatsPerBar }) => {
   });
   setText('err', error);
   setHidden('err', !error);
-  setPressed('meter', beatsPerBar);
+  setValue('meter', String(beatsPerBar));
+  setPressed('scale', vocalScale);
   byId('scale').querySelectorAll('button').forEach((button) => {
-    button.disabled = !isValidBpm(scaledBpm(bpm.bv, Number(button.dataset.m)));
+    const value = scaledBpm(vocalBase, Number(button.dataset.v));
+    button.disabled = !isValidBpm(value);
+    button.querySelector('small').textContent = isValidBpm(value) ? `${trimNumber(value)} BPM` : '범위 밖';
   });
 };
 
 export const renderRatio = (state) => {
   const { bpm, fields } = state;
   const ratio = fitRatio(state);
-  const closest = closestReading(bpm.bi, bpm.bv);
-  const isFine = closest.factor === 1 || !isValidBpm(closest.bpm);
+  // 직접 넣은 BPM을 기준으로 절반, 그대로, 2배 가운데 가장 알맞은 것을 고르고, 지금 고른 것과 다를 때만 알린다
+  const closest = closestReading(bpm.bi, state.vocalBase);
+  const isFine = closest.factor === state.vocalScale || !isValidBpm(closest.bpm);
+  const choice = { 0.5: '절반', 1: '그대로', 2: '2배' }[closest.factor];
 
   ratioCounter.countTo(ratio * 100);
   setText('ratio-sr', `${percent2(ratio)}%`);
@@ -70,5 +75,5 @@ export const renderRatio = (state) => {
   setHidden('half', isFine);
   setText('half', isFine
     ? ''
-    : `아카펠라 BPM이 실제로는 ${trimNumber(closest.bpm)}일 수 있습니다. 맞다면 설정에서 ${closest.factor < 1 ? '절반으로' : '2배로'} 바꿔 주세요.`);
+    : `아카펠라 BPM이 실제로는 ${trimNumber(closest.bpm)}일 수 있습니다. 맞다면 설정의 아카펠라 BPM에서 '${choice}'를 골라 주세요.`);
 };
