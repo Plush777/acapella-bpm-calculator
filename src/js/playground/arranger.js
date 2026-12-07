@@ -1,0 +1,430 @@
+// 왼쪽 트랙 목록과 오른쪽 클립 화면. 그리기와 마우스 조작을 함께 맡는다.
+//
+// 클립 조작
+//   끌기                         위치 옮기기 (위아래로 끌면 다른 트랙으로)
+//   양쪽 끝 끌기                 앞뒤 자르기
+//   Ctrl+Shift + 오른쪽 끝 끌기  고른 클립을 타임 스트레치
+//   Alt를 누른 채 끌기           박에 붙이지 않는다.
+//
+// 트랙 헤더나 트랙 줄을 누르면 그 트랙을 고른다. 붙여넣기는 고른 트랙에 한다.
+
+import {
+  barSeconds, beatSeconds, clipEnd, clipOf, MIN_CLIP, projectEnd, snapTime, stretchClip, trimEnd, trimStart,
+} from './project.js';
+import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
+import { drawWaveform } from './waveform.js';
+
+const WAVE_COLOR = 'rgba(12, 14, 18, 0.62)';
+const DRAG_START = 3;      // 이만큼 움직여야 끌기로 본다.
+const TAIL = 60;           // 마지막 클립 뒤로 더 보여 줄 시간(초)
+
+const escape = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/icons.svg#${name}"/></svg>`;
+
+export const percentText = (ratio) => `${(ratio * 100).toFixed(2)}%`;
+
+export const createArranger = ({ root, sheet, getProject, view, library, actions }) => {
+  const px = (time) => time * view.pps;
+  const HEAD_DEFAULT = 232;
+  // 트랙 헤더 폭. 경계를 끌어 바꿀 수 있고, CSS의 --head로도 쓴다.
+  const head = () => view.head || HEAD_DEFAULT;
+  // Ctrl(맥은 Cmd)과 Shift를 누르고 있는지. 이벤트 값과 키 입력을 함께 본다.
+  const held = { ctrl: false, shift: false };
+  const stretchKeys = (event) =>
+    (event.ctrlKey || event.metaKey || held.ctrl) && (event.shiftKey || held.shift);
+  let dragging = false;      // 끄는 동안에는 다시 그리지 않고 미뤄 둔다.
+  let deferred = false;
+  const timeAt = (clientX) => (clientX - sheet.getBoundingClientRect().left - head()) / view.pps;
+
+  /* ---------- 그리기 ---------- */
+
+  const laneWidth = (project) => {
+    const content = Math.max(projectEnd(project), project.loop.end, view.playhead) + TAIL;
+    return Math.max(root.clientWidth - head(), content * view.pps);
+  };
+
+  const rulerHtml = (project, width) => {
+    const bar = px(barSeconds(project));
+    const every = [1, 2, 4, 8, 16, 32, 64, 128].find((n) => n * bar >= 44) || 128;
+    const labels = [];
+    for (let i = 0; i * bar < width; i += every) labels.push(`<span class="bar-no" style="left:${i * bar}px">${i + 1}</span>`);
+    const { loop } = project;
+    return `<div class="ruler" title="클릭하면 이 위치로 이동하고, 끌면 반복 구간을 정합니다.">
+      <div class="loop-range${loop.on ? ' on' : ''}" style="left:${px(loop.start)}px;width:${px(loop.end - loop.start)}px"></div>
+      ${labels.join('')}
+    </div>`;
+  };
+
+  /** 늘인 비율과 지금 템포 표시. 템포가 프로젝트 템포와 같으면 초록, 다르면 주황 */
+  const fillTags = (tags, clip) => {
+    const project = getProject();
+    const ratio = tags.querySelector('.clip-ratio');
+    const bpm = tags.querySelector('.clip-bpm');
+    ratio.hidden = Math.abs(clip.ratio - 1) < 1e-6;
+    ratio.textContent = percentText(clip.ratio);
+    const tempo = clipTempo(project, clip, library.get(clip.sourceId));
+    bpm.hidden = !tempo;
+    if (!tempo) return;
+    bpm.textContent = `${bpmText(tempo.bpm)} BPM`;
+    bpm.classList.toggle('match', tempo.match);
+    bpm.title = [
+      `원본 ${bpmText(tempo.source)} BPM(${TEMPO_FROM[tempo.from]})`,
+      ratio.hidden ? '' : `을 ${percentText(clip.ratio)}로 늘여 ${bpmText(tempo.bpm)} BPM`,
+      tempo.match ? `. 프로젝트 템포 ${bpmText(project.bpm)} BPM과 같습니다.` : `. 프로젝트 템포 ${bpmText(project.bpm)} BPM과 다릅니다.`,
+    ].join('');
+  };
+
+  const clipHtml = (clip) => {
+    const classes = ['clip'];
+    if (view.selected === clip.id) classes.push('sel');
+    if (library.isPending(clip)) classes.push('pending');
+    return `<div class="${classes.join(' ')}" data-clip="${clip.id}" style="left:${px(clip.start)}px;width:${px(clip.length)}px">
+      <canvas aria-hidden="true"></canvas>
+      <span class="clip-name">${escape(clip.name)}</span>
+      <span class="clip-tags"><span class="clip-ratio" hidden></span><span class="clip-bpm" hidden></span></span>
+      <span class="clip-busy">늘이는 중…</span>
+      <span class="edge l" data-edge="l"></span><span class="edge r" data-edge="r"></span>
+    </div>`;
+  };
+
+  const pressed = (on) => `aria-pressed="${on}"`;
+
+  const trackClass = (track) => (view.track === track.id ? ' tsel' : '');
+
+  const headHtml = (track, i) => `<div class="thead${trackClass(track)}" data-track="${track.id}" style="--c:${track.color}">
+    <span class="tnum">${i + 1}</span>
+    <span class="ticon">${icon('wave')}</span>
+    <input class="tname" type="text" value="${escape(track.name)}" data-act="rename" aria-label="트랙 ${i + 1} 이름" spellcheck="false">
+    <button type="button" class="tdel" data-act="remove" title="트랙 지우기" aria-label="트랙 ${i + 1} 지우기">${icon('trash')}</button>
+    <div class="msr-row">
+      <button type="button" class="msr m" data-act="mute" ${pressed(track.mute)} title="뮤트">M</button>
+      <button type="button" class="msr s" data-act="solo" ${pressed(track.solo)} title="솔로">S</button>
+      <button type="button" class="msr r" data-act="arm" ${pressed(track.arm)} title="녹음 대기">R</button>
+    </div>
+  </div>`;
+
+  const render = () => {
+    if (dragging) {
+      deferred = true;
+      return;
+    }
+    deferred = false;
+    const project = getProject();
+    const width = laneWidth(project);
+    const beat = px(beatSeconds(project));
+    sheet.style.setProperty('--lane', `${width}px`);
+    sheet.style.setProperty('--beat', `${beat}px`);
+    sheet.style.setProperty('--bar', `${px(barSeconds(project))}px`);
+    sheet.classList.toggle('dense', beat < 8);
+
+    const rows = project.tracks.map((track, i) => {
+      const clips = project.clips.filter((clip) => clip.trackId === track.id).map(clipHtml).join('');
+      return `${headHtml(track, i)}<div class="lane${trackClass(track)}" data-track="${track.id}" style="--c:${track.color}">${clips}</div>`;
+    }).join('');
+
+    const { loop } = project;
+    sheet.innerHTML = `
+      <div class="corner">
+        <span class="corner-title">트랙 ${project.tracks.length}</span>
+        <button type="button" class="cbtn small" data-act="add" title="트랙 추가" aria-label="트랙 추가">${icon('plus')}</button>
+        <span class="zoom">
+          <button type="button" class="cbtn small" data-act="zoom-out" title="축소 (Ctrl+휠)" aria-label="축소">−</button>
+          <button type="button" class="cbtn small" data-act="zoom-in" title="확대 (Ctrl+휠)" aria-label="확대">+</button>
+        </span>
+      </div>
+      ${rulerHtml(project, width)}
+      ${rows}
+      <div class="thead add-row"><button type="button" class="add-track" data-act="add">${icon('plus')}<span>트랙 추가</span></button></div>
+      <div class="lane drop-lane"></div>
+      ${loop.on ? `<div class="loop-shade" style="left:${head() + px(loop.start)}px;width:${px(loop.end - loop.start)}px"></div>` : ''}
+      <div class="playhead" id="playhead"></div>
+    `;
+
+    sheet.querySelectorAll('.clip').forEach((el) => {
+      fillTags(el.querySelector('.clip-tags'), clipOf(project, el.dataset.clip));
+      drawClip(el);
+    });
+    movePlayhead(view.playhead);
+  };
+
+  const drawClip = (el, draft) => {
+    const project = getProject();
+    const clip = draft || clipOf(project, el.dataset.clip);
+    // 색을 채운 리전 위에 어두운 파형을 그린다.
+    drawWaveform(el.querySelector('canvas'), clip, library.get(clip.sourceId), WAVE_COLOR);
+  };
+
+  const movePlayhead = (time) => {
+    const head = sheet.querySelector('#playhead');
+    if (head) head.style.transform = `translateX(${px(time)}px)`;
+  };
+
+  /** 재생 중에 재생선이 화면 밖으로 나가면 따라간다. */
+  /** 녹음이 길어져 화면 끝에 다가가면 오른쪽을 넓힌다. */
+  const extend = (time) => {
+    if (px(time) > parseFloat(sheet.style.getPropertyValue('--lane')) - 200) render();
+  };
+
+  const follow = (time) => {
+    const x = px(time);
+    const visible = root.clientWidth - head();
+    if (x < root.scrollLeft || x > root.scrollLeft + visible - 40) root.scrollLeft = Math.max(0, x - 40);
+  };
+
+  /** 녹음하는 동안 녹음 대기 트랙에 빨간 띠를 그린다. */
+  const showTakes = (trackIds, from, to) => {
+    sheet.querySelectorAll('.take').forEach((el) => el.remove());
+    if (!trackIds) return;
+    trackIds.forEach((id) => {
+      const lane = sheet.querySelector(`.lane[data-track="${id}"]`);
+      if (!lane) return;
+      const take = document.createElement('div');
+      take.className = 'take';
+      take.style.left = `${px(from)}px`;
+      take.style.width = `${px(Math.max(0, to - from))}px`;
+      lane.append(take);
+    });
+  };
+
+  /* ---------- 클립 끌기 ---------- */
+
+  const trackLanes = () => [...sheet.querySelectorAll('.lane[data-track]')];
+
+  const laneAt = (clientY) => {
+    const lanes = trackLanes();
+    return lanes.find((lane) => {
+      const rect = lane.getBoundingClientRect();
+      return clientY >= rect.top && clientY < rect.bottom;
+    }) || (clientY < lanes[0].getBoundingClientRect().top ? lanes[0] : lanes[lanes.length - 1]);
+  };
+
+  const place = (el, clip) => {
+    el.style.left = `${px(clip.start)}px`;
+    el.style.width = `${px(clip.length)}px`;
+    fillTags(el.querySelector('.clip-tags'), clip);
+    drawClip(el, clip);
+  };
+
+  const dragClip = (event, el, mode) => {
+    const project = getProject();
+    const clip = clipOf(project, el.dataset.clip);
+    const source = library.get(clip.sourceId);
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const originLane = el.parentElement;
+    let draft = clip;
+    let moved = false;
+
+    el.setPointerCapture(event.pointerId);
+    dragging = true;
+    el.classList.add('dragging', `drag-${mode}`);
+    if (mode === 'stretch') root.classList.add('stretching');
+
+    const onMove = (ev) => {
+      if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_START) return;
+      moved = true;
+      const dx = (ev.clientX - startX) / view.pps;
+      const snap = (time) => (ev.altKey ? time : snapTime(project, time));
+
+      if (mode === 'move') {
+        const lane = laneAt(ev.clientY);
+        draft = { ...clip, start: Math.max(0, snap(clip.start + dx)), trackId: lane.dataset.track };
+        el.style.transform = `translateY(${lane.offsetTop - originLane.offsetTop}px)`;
+      } else if (mode === 'trim-end') {
+        draft = trimEnd(clip, snap(clipEnd(clip) + dx) - clip.start, source.duration);
+      } else if (mode === 'trim-start') {
+        draft = trimStart(clip, snap(clip.start + dx));
+      } else {
+        const length = Math.max(MIN_CLIP, snap(clipEnd(clip) + dx) - clip.start);
+        draft = stretchClip(clip, (clip.ratio * length) / clip.length);
+      }
+      place(el, draft);
+    };
+
+    const onUp = () => {
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
+      el.classList.remove('dragging', `drag-${mode}`);
+      root.classList.remove('stretching');
+      el.style.transform = '';
+      dragging = false;
+      if (moved && draft !== clip) actions.updateClip(draft, mode === 'stretch');
+      else if (deferred) render();
+    };
+
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
+  };
+
+  /* ---------- 눈금자 끌기: 재생 위치와 반복 구간 ---------- */
+
+  const dragRuler = (event, ruler) => {
+    const project = getProject();
+    const startX = event.clientX;
+    const from = Math.max(0, timeAt(startX));
+    const range = ruler.querySelector('.loop-range');
+    let loop = null;
+
+    ruler.setPointerCapture(event.pointerId);
+
+    const onMove = (ev) => {
+      if (!loop && Math.abs(ev.clientX - startX) < DRAG_START) return;
+      const snap = (time) => (ev.altKey ? time : snapTime(project, time, true));
+      const a = snap(from);
+      const b = snap(Math.max(0, timeAt(ev.clientX)));
+      loop = { on: true, start: Math.min(a, b), end: Math.max(a, b) };
+      range.classList.add('on');
+      range.style.left = `${px(loop.start)}px`;
+      range.style.width = `${px(loop.end - loop.start)}px`;
+    };
+
+    const onUp = () => {
+      ruler.removeEventListener('pointermove', onMove);
+      ruler.removeEventListener('pointerup', onUp);
+      ruler.removeEventListener('pointercancel', onUp);
+      if (loop && loop.end - loop.start > 0.05) actions.setLoop(loop);
+      else actions.seek(from);
+    };
+
+    ruler.addEventListener('pointermove', onMove);
+    ruler.addEventListener('pointerup', onUp);
+    ruler.addEventListener('pointercancel', onUp);
+  };
+
+  /* ---------- 트랙 고르기 ---------- */
+
+  /** 트랙을 고른다. 다시 그리지 않고 표시만 바꾼다. */
+  const selectTrack = (id) => {
+    if (!id || view.track === id) return;
+    view.track = id;
+    sheet.querySelectorAll('.thead[data-track], .lane[data-track]').forEach((el) => {
+      el.classList.toggle('tsel', el.dataset.track === id);
+    });
+  };
+
+  /* ---------- 입력 연결 ---------- */
+
+  sheet.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    // 트랙 헤더(버튼과 이름 칸 포함)나 트랙 줄, 리전을 누르면 그 트랙을 고른다.
+    selectTrack(event.target.closest('.thead[data-track], .lane[data-track]')?.dataset.track);
+    if (event.target.closest('button, input')) return;
+    const ruler = event.target.closest('.ruler');
+    if (ruler) {
+      dragRuler(event, ruler);
+      return;
+    }
+    const el = event.target.closest('.clip');
+    if (el) {
+      event.preventDefault();
+      const edge = event.target.closest('.edge')?.dataset.edge;
+      const selected = view.selected === el.dataset.clip;
+      if (edge === 'r' && stretchKeys(event) && selected) dragClip(event, el, 'stretch');
+      else if (edge) dragClip(event, el, edge === 'l' ? 'trim-start' : 'trim-end');
+      else dragClip(event, el, 'move');
+      return;
+    }
+    if (event.target.closest('.lane')) actions.seek(Math.max(0, timeAt(event.clientX)));
+  });
+
+  // 맥에서 Ctrl을 누른 채 누르면 뜨는 메뉴가 스트레치를 가리지 않게 한다.
+  sheet.addEventListener('contextmenu', (event) => {
+    if (event.target.closest('.clip')) event.preventDefault();
+  });
+
+  sheet.addEventListener('dblclick', (event) => {
+    const el = event.target.closest('.clip');
+    if (el) actions.select(el.dataset.clip);
+    else if (event.target.closest('.lane')) actions.select(null);
+  });
+
+  sheet.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-act]');
+    if (!button) return;
+    const trackId = button.closest('.thead')?.dataset.track;
+    const act = button.dataset.act;
+    if (act === 'add') actions.addTrack();
+    else if (act === 'zoom-in') actions.zoom(1.5);
+    else if (act === 'zoom-out') actions.zoom(1 / 1.5);
+    else if (act === 'remove') actions.removeTrack(trackId);
+    else actions.toggleTrack(trackId, act);
+  });
+
+  sheet.addEventListener('change', (event) => {
+    if (event.target.dataset.act === 'rename') {
+      actions.renameTrack(event.target.closest('.thead').dataset.track, event.target.value);
+    }
+  });
+
+  sheet.addEventListener('keydown', (event) => {
+    if (event.target.dataset.act === 'rename' && event.key === 'Enter') event.target.blur();
+  });
+
+  root.addEventListener('wheel', (event) => {
+    if (!event.ctrlKey) return;
+    event.preventDefault();
+    actions.zoom(event.deltaY < 0 ? 1.25 : 0.8, event.clientX);
+  }, { passive: false });
+
+  // Ctrl과 Shift를 함께 누르고 있는 동안 고른 클립의 오른쪽 끝을 스트레치 모양으로 보여 준다.
+  const trackKeys = (event) => {
+    const down = event.type === 'keydown';
+    if (event.key === 'Control' || event.key === 'Meta') held.ctrl = down;
+    else if (event.key === 'Shift') held.shift = down;
+    else {
+      held.ctrl = event.ctrlKey || event.metaKey;
+      held.shift = event.shiftKey;
+    }
+    root.classList.toggle('stretch-mode', held.ctrl && held.shift);
+  };
+  window.addEventListener('keydown', trackKeys);
+  window.addEventListener('keyup', trackKeys);
+  window.addEventListener('blur', () => {
+    held.ctrl = false;
+    held.shift = false;
+    root.classList.remove('stretch-mode');
+  });
+
+  /* ---------- 파일 끌어 놓기 ---------- */
+
+  const clearDrop = () => sheet.querySelectorAll('.drop-target').forEach((el) => el.classList.remove('drop-target'));
+
+  root.addEventListener('dragover', (event) => {
+    if (![...event.dataTransfer.types].includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    const lane = event.target.closest('.lane');
+    if (lane && !lane.classList.contains('drop-target')) {
+      clearDrop();
+      lane.classList.add('drop-target');
+    }
+  });
+
+  root.addEventListener('dragleave', (event) => {
+    if (!root.contains(event.relatedTarget)) clearDrop();
+  });
+
+  root.addEventListener('drop', (event) => {
+    event.preventDefault();
+    clearDrop();
+    const files = [...event.dataTransfer.files];
+    if (!files.length) return;
+    const lane = event.target.closest('.lane[data-track]');
+    const time = Math.max(0, snapTime(getProject(), timeAt(event.clientX)));
+    actions.dropFiles(files, lane?.dataset.track || null, time);
+  });
+
+  /** 확대한 뒤에도 기준점(clientX)의 시간이 그대로 보이도록 스크롤을 맞춘다. */
+  const zoomAround = (oldPps, clientX) => {
+    const anchor = clientX ?? root.getBoundingClientRect().left + head() + (root.clientWidth - head()) / 2;
+    const offset = anchor - root.getBoundingClientRect().left - head();
+    const time = (root.scrollLeft + offset) / oldPps;
+    render();
+    root.scrollLeft = Math.max(0, time * view.pps - offset);
+  };
+
+  return { render, movePlayhead, follow, extend, showTakes, zoomAround };
+};
