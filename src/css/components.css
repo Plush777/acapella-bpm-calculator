@@ -187,7 +187,12 @@ button:disabled {
 
 .mode-note, .scale-note { margin-top: 8px; }
 
-/* 아카펠라 BPM: 이름 아래에 바뀐 BPM을 작게 보여 준다 */
+/* 박자와 아카펠라 BPM은 어느 화면에서나 위아래로 놓는다 */
+#options { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+
+/* 아카펠라 BPM: 세 버튼을 늘 한 줄에 두고, 이름 아래에 바뀐 BPM을 작게 보여 준다 */
+.seg.scale { flex-wrap: nowrap; }
+.seg.scale button { min-width: 0; }
 .seg.scale button { flex-direction: column; gap: 0; padding-block: 6px; line-height: 1.3; }
 .seg.scale small { font-size: var(--size-xsmall); font-weight: 400; opacity: .8; font-variant-numeric: tabular-nums; }
 
@@ -296,8 +301,6 @@ tr.on td { color: var(--ink); font-weight: 700; background: var(--row-on); }
 }
 
 .sheet[open] { display: grid; gap: 24px; }
-
-.sheet #options { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 
 .sheet::backdrop { background: rgb(0 0 0 / 50%); }
 
