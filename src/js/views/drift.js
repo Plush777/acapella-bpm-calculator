@@ -7,6 +7,12 @@ import { each, setHTML, setPressed, setText } from './dom.js';
 
 const TABLE_BARS = [1, 2, 4, 8, 16, 32];
 
+/** 재생할 아카펠라 버튼 아래 안내. 낮은 소리가 반주, 높은 소리가 아카펠라다. */
+const MODE_NOTE = {
+  fit: '길이를 맞춘 아카펠라를 들려줍니다. 낮은 소리(반주)와 높은 소리(아카펠라)가 끝까지 같이 맞습니다.',
+  raw: '손대지 않은 아카펠라를 들려줍니다. 낮은 소리(반주)와 높은 소리(아카펠라)가 점점 엇갈리는지 들어 보세요.',
+};
+
 const headline = (state, { sec, beats }) =>
   (isNegligible(sec)
     ? `원본 그대로 써도 ${state.bars}마디 끝까지 박자가 맞습니다.`
@@ -41,6 +47,7 @@ export const renderDrift = (state) => {
   const drift = driftAt(state, state.bars);
 
   setPressed('mode', state.mode);
+  setText('modenote', MODE_NOTE[state.mode]);
   setPressed('bars', state.bars);
   setText('drift', headline(state, drift));
   setText('drift2', detail(state, drift));
