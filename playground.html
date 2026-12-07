@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="ko" class="loading">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="DAW를 설치하지 않고 웹에서 아카펠라와 반주를 얹어 보고, 타임 스트레치로 길이를 맞춰 볼 수 있는 플레이그라운드">
+  <title>플레이그라운드 - 아카펠라 박자 계산기</title>
+
+  <link rel="stylesheet" href="/src/css/inter.css">
+  <link rel="stylesheet" href="/src/css/tokens.css">
+  <link rel="stylesheet" href="/src/css/base.css">
+  <link rel="stylesheet" href="/src/css/playground.css">
+
+  <script type="module" src="/src/js/playground/main.js"></script>
+</head>
+<body class="pg">
+  <p class="boot" id="boot">플레이그라운드를 불러오지 못했습니다. 파일을 직접 열지 말고 웹사이트 주소로 접속해 주세요.</p>
+
+  <div class="pg-app">
+
+    <!-- 메뉴 줄: 데스크톱 프로그램처럼 맨 위 왼쪽에 둔다 -->
+    <nav class="menubar" id="menubar" role="menubar" aria-label="메뉴">
+      <a class="mb-app" href="index.html" title="계산기로 돌아가기" aria-label="계산기로 돌아가기">
+        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#music"/></svg>
+      </a>
+      <div class="mb-item">
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-file">파일</button>
+        <div class="mb-menu" role="menu" aria-labelledby="mb-file" hidden>
+          <button type="button" role="menuitem" data-act="new"><span>새 프로젝트</span></button>
+          <button type="button" role="menuitem" data-act="open"><span>프로젝트 파일 열기…</span><kbd>Ctrl+O</kbd></button>
+          <hr role="separator">
+          <button type="button" role="menuitem" data-act="save"><span>저장</span><kbd>Ctrl+S</kbd></button>
+          <button type="button" role="menuitem" data-act="save-as"><span>프로젝트 파일로 저장…</span><kbd>Ctrl+Shift+S</kbd></button>
+          <hr role="separator">
+          <button type="button" role="menuitem" data-act="import"><span>오디오 파일 가져오기…</span></button>
+          <button type="button" role="menuitem" data-act="export"><span>WAV로 내보내기…</span></button>
+          <hr role="separator">
+          <button type="button" role="menuitem" data-act="home"><span>계산기로 돌아가기</span></button>
+        </div>
+      </div>
+      <div class="mb-item">
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-edit">편집</button>
+        <div class="mb-menu" role="menu" aria-labelledby="mb-edit" hidden>
+          <button type="button" role="menuitem" data-act="undo"><span>실행 취소</span><kbd>Ctrl+Z</kbd></button>
+          <button type="button" role="menuitem" data-act="redo"><span>다시 실행</span><kbd>Ctrl+Shift+Z</kbd></button>
+          <hr role="separator">
+          <button type="button" role="menuitem" data-act="copy"><span>복사</span><kbd>Ctrl+C</kbd></button>
+          <button type="button" role="menuitem" data-act="paste"><span>붙여넣기</span><kbd>Ctrl+V</kbd></button>
+          <button type="button" role="menuitem" data-act="delete"><span>리전 지우기</span><kbd>Delete</kbd></button>
+          <button type="button" role="menuitem" data-act="deselect"><span>선택 해제</span><kbd>Esc</kbd></button>
+          <hr role="separator">
+          <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="snap"><span>박에 붙이기(스냅)</span></button>
+        </div>
+      </div>
+      <div class="mb-item">
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-view">보기</button>
+        <div class="mb-menu" role="menu" aria-labelledby="mb-view" hidden>
+          <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="inspector"><span>인스펙터</span><kbd>I</kbd></button>
+          <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="console"><span>콘솔</span><kbd>X</kbd></button>
+          <hr role="separator">
+          <button type="button" role="menuitem" data-act="zoom-in"><span>확대</span><kbd>Ctrl+휠</kbd></button>
+          <button type="button" role="menuitem" data-act="zoom-out"><span>축소</span></button>
+        </div>
+      </div>
+      <div class="mb-item">
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-track">트랙</button>
+        <div class="mb-menu" role="menu" aria-labelledby="mb-track" hidden>
+          <button type="button" role="menuitem" data-act="add-track"><span>새 트랙 추가</span></button>
+        </div>
+      </div>
+      <div class="mb-item">
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-transport">재생</button>
+        <div class="mb-menu" role="menu" aria-labelledby="mb-transport" hidden>
+          <button type="button" role="menuitem" data-act="play"><span>재생 / 정지</span><kbd>Space</kbd></button>
+          <button type="button" role="menuitem" data-act="record"><span>녹음</span><kbd>R</kbd></button>
+          <button type="button" role="menuitem" data-act="rewind"><span>처음으로</span><kbd>Home</kbd></button>
+          <hr role="separator">
+          <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="loop"><span>반복 구간</span><kbd>L</kbd></button>
+          <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="metronome"><span>메트로놈</span><kbd>M</kbd></button>
+        </div>
+      </div>
+      <div class="mb-item">
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-help">도움말</button>
+        <div class="mb-menu" role="menu" aria-labelledby="mb-help" hidden>
+          <button type="button" role="menuitem" data-act="help"><span>단축키와 사용법</span><kbd>F1</kbd></button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- 컨트롤 바: 왼쪽은 화면 전환, 가운데는 재생과 LCD, 오른쪽은 마스터 볼륨 -->
+    <header class="bar" aria-label="컨트롤 바">
+      <div class="bar-side">
+        <span class="seg-group">
+          <button type="button" class="cbtn" id="show-inspector" title="인스펙터 (I)" aria-label="인스펙터" aria-pressed="true">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#sidebar"/></svg>
+          </button>
+          <button type="button" class="cbtn" id="console-toggle" title="콘솔 (X)" aria-label="콘솔" aria-pressed="true">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#sliders"/></svg>
+          </button>
+        </span>
+        <input class="project-name" id="pname" type="text" aria-label="프로젝트 이름" spellcheck="false">
+      </div>
+
+      <div class="bar-center">
+        <span class="seg-group transport" role="group" aria-label="재생">
+          <button type="button" class="cbtn" id="rewind" title="처음으로 (Home)" aria-label="처음으로">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#rewind"/></svg>
+          </button>
+          <button type="button" class="cbtn play" id="play" title="재생 / 정지 (Space)" aria-label="재생">
+            <svg class="icon" aria-hidden="true"><use id="playicon" href="img/icons.svg#play"/></svg>
+          </button>
+          <button type="button" class="cbtn rec" id="record" title="녹음 (R)" aria-label="녹음" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#record"/></svg>
+          </button>
+        </span>
+
+        <div class="lcd" aria-label="현재 위치와 템포">
+          <div class="lcd-cell lcd-pos">
+            <span class="lcd-val" id="pos-bars">1 1 000</span>
+            <span class="lcd-lab">마디 박 틱</span>
+          </div>
+          <div class="lcd-cell lcd-clock">
+            <span class="lcd-val lcd-time" id="pos-time">00:00.000</span>
+            <span class="lcd-lab">시간</span>
+          </div>
+          <label class="lcd-cell">
+            <input class="lcd-input" id="bpm" type="number" inputmode="decimal" min="20" max="400" step="any">
+            <span class="lcd-lab">템포</span>
+          </label>
+          <label class="lcd-cell">
+            <select class="lcd-input" id="meter">
+              <option value="4">4/4</option>
+              <option value="3">3/4</option>
+            </select>
+            <span class="lcd-lab">박자</span>
+          </label>
+        </div>
+
+        <span class="seg-group" role="group" aria-label="모드">
+          <button type="button" class="cbtn cycle" id="loop" title="반복 구간 (L). 눈금자를 끌어 구간을 정합니다." aria-label="반복 구간" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#loop"/></svg>
+          </button>
+          <button type="button" class="cbtn" id="metro" title="메트로놈 (M)" aria-label="메트로놈" aria-pressed="true">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#metronome"/></svg>
+          </button>
+          <button type="button" class="cbtn" id="snap" title="박에 붙이기. Alt를 누른 채 끌면 잠시 끕니다." aria-label="스냅" aria-pressed="true">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#magnet"/></svg>
+          </button>
+        </span>
+      </div>
+
+      <div class="bar-side end">
+        <div class="master-view" aria-label="마스터 볼륨">
+          <canvas class="hmeter" id="master-meter" width="120" height="10" aria-hidden="true"></canvas>
+          <output class="master-db" id="master-db">-∞</output>
+        </div>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- 인스펙터: 고른 리전 -->
+      <aside class="inspector" id="inspector" aria-label="인스펙터">
+        <h2 class="insp-head">리전</h2>
+        <p class="ins-empty" id="ins-empty">리전을 <b>더블클릭</b>해 고르면 위치, 길이, 늘이기 비율을 보고 바꿀 수 있습니다.</p>
+        <div class="ins-body" id="ins-body" hidden>
+          <strong class="clip-title" id="ins-name"></strong>
+          <dl class="insp-rows">
+            <div><dt>위치</dt><dd id="ins-start"></dd></div>
+            <div><dt>길이</dt><dd id="ins-length"></dd></div>
+            <div>
+              <dt><label for="ins-ratio">늘이기</label></dt>
+              <dd class="insp-ratio"><input id="ins-ratio" type="number" inputmode="decimal" min="25" max="400" step="0.01"><span>%</span></dd>
+            </div>
+            <div>
+              <dt><label for="ins-bpm">원본</label></dt>
+              <dd class="insp-ratio"><input id="ins-bpm" type="number" inputmode="decimal" min="20" max="400" step="0.01" placeholder="BPM"><span>BPM</span><small class="insp-from" id="ins-bpm-from"></small></dd>
+            </div>
+            <div><dt>템포</dt><dd class="insp-tempo" id="ins-tempo"></dd></div>
+          </dl>
+          <div class="insp-actions">
+            <button type="button" class="ibtn accent" id="ins-fit" hidden></button>
+            <button type="button" class="ibtn accent" id="ins-calc" hidden></button>
+            <button type="button" class="ibtn" id="ins-reset">100%로 되돌리기</button>
+            <button type="button" class="ibtn danger" id="ins-delete">
+              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg>리전 지우기
+            </button>
+          </div>
+        </div>
+
+        <h2 class="insp-head">사용법</h2>
+        <ul class="insp-tips">
+          <li><b>파일</b>을 트랙으로 끌어 놓기</li>
+          <li><b>더블클릭</b>으로 리전 고르기</li>
+          <li><kbd>Ctrl</kbd><kbd>Shift</kbd> + 오른쪽 끝 끌기: <b>타임 스트레치</b></li>
+          <li>끝 끌기: 자르기</li>
+          <li><kbd>Ctrl</kbd><kbd>C</kbd> 복사, 트랙을 누르고 <kbd>Ctrl</kbd><kbd>V</kbd> 붙여넣기</li>
+          <li><kbd>Alt</kbd> + 끌기: 스냅 끄기</li>
+          <li>눈금자 끌기: 반복 구간</li>
+        </ul>
+      </aside>
+      <div class="splitter v" id="split-inspector"></div>
+
+      <!-- 트랙(왼쪽 헤더)과 리전. 헤더 오른쪽 경계를 끌어 헤더 폭을 바꾼다. -->
+      <div class="arranger-wrap">
+        <main class="arranger" id="arranger" aria-label="트랙과 리전">
+          <div class="sheet" id="sheet"></div>
+        </main>
+        <div class="splitter v" id="split-head"></div>
+      </div>
+    </div>
+
+    <div class="splitter h" id="split-console"></div>
+
+    <!-- 콘솔 -->
+    <section class="console" id="console" aria-label="콘솔">
+      <!-- 콘솔을 끝까지 줄이면 이 바만 남는다. 더블클릭하거나 버튼을 누르면 접고 편다. -->
+      <div class="console-bar" id="console-bar">
+        <span class="console-title">
+          <svg class="icon" aria-hidden="true"><use href="img/icons.svg#sliders"/></svg>콘솔
+        </span>
+        <button type="button" class="cbtn small" id="console-fold" aria-expanded="true" title="콘솔 접기" aria-label="콘솔 접기">
+          <svg class="icon fold-icon" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
+        </button>
+      </div>
+      <div class="strips" id="strips"></div>
+    </section>
+  </div>
+
+  <input type="file" id="file-audio" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.aac,.webm" multiple hidden>
+  <input type="file" id="file-project" accept=".abpm" hidden>
+
+  <p class="toast" id="toast" role="status" aria-live="polite"></p>
+
+  <dialog class="help" id="help" aria-labelledby="help-title">
+    <h2 id="help-title">단축키와 사용법</h2>
+    <dl>
+      <div><dt><kbd>Space</kbd></dt><dd>재생 / 정지</dd></div>
+      <div><dt><kbd>R</kbd></dt><dd>녹음 (트랙의 R 버튼을 먼저 켭니다)</dd></div>
+      <div><dt><kbd>L</kbd></dt><dd>반복 구간 켜기 / 끄기. 눈금자를 끌어 구간을 정합니다.</dd></div>
+      <div><dt><kbd>M</kbd></dt><dd>메트로놈 켜기 / 끄기</dd></div>
+      <div><dt><kbd>I</kbd> / <kbd>X</kbd></dt><dd>인스펙터 / 콘솔 보이기</dd></div>
+      <div><dt><kbd>Home</kbd></dt><dd>처음으로</dd></div>
+      <div><dt>더블클릭</dt><dd>리전 고르기. 빈 곳을 더블클릭하면 고른 것을 풉니다.</dd></div>
+      <div><dt><kbd>Delete</kbd></dt><dd>고른 리전 지우기</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>C</kbd> / <kbd>Ctrl</kbd> <kbd>V</kbd></dt><dd>고른 리전 복사 / 붙여넣기. 트랙 헤더나 트랙 줄을 눌러 고른 트랙의 재생선 위치에 놓입니다.</dd></div>
+      <div><dt>리전 끌기</dt><dd>위치 옮기기. 다른 트랙으로도 옮길 수 있습니다.</dd></div>
+      <div><dt>리전 끝 끌기</dt><dd>앞뒤 자르기</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> + 오른쪽 끝 끌기</dt><dd>고른 리전을 타임 스트레치 (음높이는 그대로, 길이만 바뀝니다)</dd></div>
+      <div><dt><kbd>Alt</kbd> + 끌기</dt><dd>박에 붙이지 않고 자유롭게 옮기기</dd></div>
+      <div><dt><kbd>Ctrl</kbd> + 휠</dt><dd>확대 / 축소</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>실행 취소 (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd> 다시 실행)</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>브라우저에 저장. 다음에 열면 이어서 작업할 수 있습니다.</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd></dt><dd>프로젝트 파일(.abpm)로 저장</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>O</kbd></dt><dd>프로젝트 파일 열기</dd></div>
+      <div><dt><kbd>F10</kbd></dt><dd>메뉴 줄로 이동. 방향키로 메뉴를 옮기고 <kbd>Enter</kbd>로 고릅니다.</dd></div>
+      <div><dt><kbd>F1</kbd></dt><dd>이 도움말</dd></div>
+    </dl>
+    <p class="note">노브는 위아래로 끌어 돌립니다(<kbd>Shift</kbd>를 누르면 세밀하게). 페이더나 노브를 더블클릭하면 처음 값으로 돌아갑니다.</p>
+    <form method="dialog"><button class="ibtn accent">닫기</button></form>
+  </dialog>
+</body>
+</html>

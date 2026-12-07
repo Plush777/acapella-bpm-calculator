@@ -127,6 +127,31 @@ button {
 
 .icon-btn { width: 48px; padding: 0; border-color: transparent; }
 
+/* ---------- 메뉴 ---------- */
+/* 제목 영역이 없어 줄 하나를 차지한다. 링크는 오른쪽 끝에 둔다. */
+.nav { display: flex; justify-content: flex-end; }
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  font-weight: 700;
+  color: var(--sub-text);
+  text-decoration: none;
+  background: var(--sub);
+  border: 1px solid var(--primary-50);
+  border-radius: var(--radius-medium);
+}
+
+.nav-link:hover { background: var(--sub-hover); }
+
+@media (max-width: 600px) {
+  .nav-link { width: 48px; padding: 0; justify-content: center; }
+  .nav-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
 /* 설정 버튼은 좁은 화면에서만 보인다 */
 .settings-btn { display: none; border-color: var(--btn-line); }
 

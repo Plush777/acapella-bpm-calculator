@@ -1,0 +1,156 @@
+// 불러온 소리를 모아 둔다. 원본 파일, 풀어 놓은 소리, 파형 요약, 늘인 소리를 함께 보관한다.
+
+import { newId } from './project.js';
+import { bpmFromName, estimateBpm } from './tempo.js';
+
+const PEAK_SAMPLES = 256;   // 파형 요약 한 칸에 담는 샘플 수
+
+/** 파형을 그릴 때 쓰는 요약. 칸마다 가장 큰 소리 크기를 담는다. */
+const computePeaks = (buffer) => {
+  const count = Math.ceil(buffer.length / PEAK_SAMPLES);
+  const peaks = new Float32Array(count);
+  for (let c = 0; c < buffer.numberOfChannels; c += 1) {
+    const data = buffer.getChannelData(c);
+    for (let p = 0; p < count; p += 1) {
+      let max = peaks[p];
+      const end = Math.min(data.length, (p + 1) * PEAK_SAMPLES);
+      for (let i = p * PEAK_SAMPLES; i < end; i += 1) {
+        const value = Math.abs(data[i]);
+        if (value > max) max = value;
+      }
+      peaks[p] = max;
+    }
+  }
+  return { peaks, perPeak: PEAK_SAMPLES / buffer.sampleRate };
+};
+
+const ratioKey = (ratio) => ratio.toFixed(5);
+
+export const createLibrary = () => {
+  const sources = new Map();
+  const listeners = new Set();
+  const jobs = new Map();
+  let worker = null;
+  let jobCounter = 0;
+
+  const notify = () => listeners.forEach((listener) => listener());
+
+  const getWorker = () => {
+    if (!worker) {
+      worker = new Worker(new URL('./stretch-worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => {
+        const job = jobs.get(data.id);
+        jobs.delete(data.id);
+        if (job) job.resolve(data.channels);
+      };
+    }
+    return worker;
+  };
+
+  const runStretch = (buffer, ratio) => {
+    jobCounter += 1;
+    const id = jobCounter;
+    const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).slice());
+    return new Promise((resolve) => {
+      jobs.set(id, { resolve });
+      getWorker().postMessage(
+        { id, channels, ratio, sampleRate: buffer.sampleRate },
+        channels.map((channel) => channel.buffer),
+      );
+    }).then((result) => {
+      const out = new AudioBuffer({
+        length: result[0].length,
+        numberOfChannels: result.length,
+        sampleRate: buffer.sampleRate,
+      });
+      result.forEach((channel, c) => out.copyToChannel(channel, c));
+      return out;
+    });
+  };
+
+  /**
+   * 파일 내용을 풀어 소리로 보관한다.
+   * @param {ArrayBuffer} bytes 원본 파일 그대로. 프로젝트를 저장할 때 다시 쓴다.
+   */
+  const add = async (context, { name, bytes, type = '', id = newId('s') }) => {
+    const buffer = await context.decodeAudioData(bytes.slice(0));
+    const source = { id, name, type, bytes, buffer, duration: buffer.duration, ...computePeaks(buffer), stretched: new Map() };
+    // 원본 템포: 파일 이름에 있으면 그 값을, 없으면 소리를 분석해 어림한다.
+    const named = bpmFromName(name);
+    source.bpm = named ?? estimateBpm(source.peaks, source.perPeak);
+    source.bpmFrom = named ? 'name' : 'detect';
+    sources.set(id, source);
+    return source;
+  };
+
+  const get = (id) => sources.get(id);
+
+  /**
+   * 클립에서 쓸 소리. 늘인 소리가 아직 준비되지 않았으면 원본을 돌려주고, 계산을 시작한다.
+   * @returns {{ buffer: AudioBuffer, ready: boolean }}
+   */
+  const bufferFor = (clip) => {
+    const source = sources.get(clip.sourceId);
+    if (!source) return null;
+    if (Math.abs(clip.ratio - 1) < 1e-6) return { buffer: source.buffer, ready: true };
+
+    const entry = source.stretched.get(ratioKey(clip.ratio));
+    if (entry?.buffer) return { buffer: entry.buffer, ready: true };
+    if (!entry) prepare(clip);
+    return { buffer: source.buffer, ready: false };
+  };
+
+  /** 늘인 소리를 미리 계산한다. 끝나면 구독자에게 알린다. */
+  const prepare = (clip) => {
+    const source = sources.get(clip.sourceId);
+    if (!source || Math.abs(clip.ratio - 1) < 1e-6) return Promise.resolve();
+    const key = ratioKey(clip.ratio);
+    const existing = source.stretched.get(key);
+    if (existing) return existing.promise;
+
+    const entry = { buffer: null, promise: null };
+    entry.promise = runStretch(source.buffer, clip.ratio).then((buffer) => {
+      entry.buffer = buffer;
+      notify();
+    });
+    source.stretched.set(key, entry);
+    notify();
+    return entry.promise;
+  };
+
+  const isPending = (clip) => {
+    const entry = sources.get(clip.sourceId)?.stretched.get(ratioKey(clip.ratio));
+    return Boolean(entry && !entry.buffer);
+  };
+
+  /** 쓰지 않는 소리와 늘인 소리를 지운다. */
+  const prune = (clips) => {
+    const used = new Map();
+    clips.forEach((clip) => {
+      if (!used.has(clip.sourceId)) used.set(clip.sourceId, new Set());
+      used.get(clip.sourceId).add(ratioKey(clip.ratio));
+    });
+    [...sources.keys()].forEach((id) => {
+      if (!used.has(id)) {
+        sources.delete(id);
+        return;
+      }
+      const keys = used.get(id);
+      const { stretched } = sources.get(id);
+      [...stretched.keys()].forEach((key) => {
+        if (!keys.has(key) && stretched.get(key).buffer) stretched.delete(key);
+      });
+    });
+  };
+
+  const clear = () => sources.clear();
+
+  const all = () => [...sources.values()];
+
+  const subscribe = (listener) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+
+  return { add, get, all, bufferFor, prepare, isPending, prune, clear, subscribe };
+};
