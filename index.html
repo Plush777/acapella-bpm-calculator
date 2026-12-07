@@ -49,19 +49,25 @@
         <!-- 넓은 화면에서는 여기, 좁은 화면에서는 설정 창 안에 놓인다 -->
         <div class="options-home" id="options-home">
           <div class="pair" id="options">
+            <div>
+              <label for="meter">박자</label>
+              <select id="meter">
+                <option value="2">2/4</option>
+                <option value="3">3/4</option>
+                <option value="4">4/4</option>
+                <option value="5">5/4</option>
+                <option value="6">6/4</option>
+                <option value="7">7/4</option>
+              </select>
+            </div>
             <fieldset>
-              <legend>박자</legend>
-              <div class="seg" id="meter">
-                <button type="button" data-v="4">4/4</button>
-                <button type="button" data-v="3">3/4</button>
+              <legend>아카펠라 BPM</legend>
+              <div class="seg scale" id="scale">
+                <button type="button" data-v="0.5">절반<small></small></button>
+                <button type="button" data-v="1">그대로<small></small></button>
+                <button type="button" data-v="2">2배<small></small></button>
               </div>
-            </fieldset>
-            <fieldset>
-              <legend>아카펠라 BPM 변경</legend>
-              <div class="seg" id="scale">
-                <button type="button" data-m="0.5">절반으로</button>
-                <button type="button" data-m="2">2배로</button>
-              </div>
+              <p class="note scale-note">입력한 BPM이 실제보다 2배 빠르거나 느리게 잡혔을 때 고릅니다.</p>
             </fieldset>
           </div>
         </div>
@@ -118,6 +124,7 @@
               <button type="button" data-v="fit">길이 조절 후</button>
               <button type="button" data-v="raw">원본</button>
             </div>
+            <p class="note mode-note" id="modenote" aria-live="polite"></p>
           </fieldset>
           <fieldset>
             <legend>구간</legend>
