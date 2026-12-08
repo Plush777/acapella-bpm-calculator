@@ -39,6 +39,7 @@
 ### 글자와 둥글기
 
 - 글꼴: Pretendard (`--font`, 저장소에 포함: `fonts.css`).
+- 줄바꿈은 단어 단위(`word-break: keep-all`, `overflow-wrap: anywhere`).
 - 크기: `--size-display` 60, `--size-h1` 40, `--size-h2` 24, `--size-h3` 19, `--size-body` 17, `--size-small` 15, `--size-xsmall` 13 (px).
   600px 이하 화면에서는 큰 글자를 줄인다.
 - 둥글기: `--radius-small` 4, `--radius-medium` 6, `--radius-large` 10, `--radius-xlarge` 12 (px).
@@ -85,6 +86,7 @@
 - 숫자는 고정폭(`tabular-nums`)이라 시간과 수치가 흔들리지 않는다.
 - 기본 12px. 메뉴·단추 11~11.5px, 표 머리 11px, 툴팁·안내 11.5px, 확인 창 본문 12.5px.
 - 화면 글자는 고를 수 없다(`user-select: none`). 입력칸만 고를 수 있다.
+- 줄바꿈은 단어 단위(`word-break: keep-all`)다. 이메일처럼 칸보다 긴 한 단어만 아무 데서나 끊는다(`overflow-wrap: anywhere`). 계산기(`base.css`)도 같다.
 
 ### 질감
 
