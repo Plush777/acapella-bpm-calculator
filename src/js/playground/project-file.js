@@ -2,7 +2,7 @@
 //
 // 파일 모양: 'ABPMPRJ1' (8바이트) + 설명 길이 (4바이트) + 설명(JSON) + 소리 파일들을 이어 붙인 것
 
-import { createTrack } from './project.js';
+import { createProject, createTrack } from './project.js';
 
 const MAGIC = 'ABPMPRJ1';
 const DB_NAME = 'acapella-playground';
@@ -27,6 +27,8 @@ export const packProject = (project, sources) => {
 
 /** 예전 파일이나 빠진 값이 있어도 열리도록 기본값을 채운다. */
 const normalize = (project) => ({
+  // 스냅, 메트로놈, 박자 같은 값이 없는 예전 파일은 새 프로젝트의 기본값을 쓴다.
+  ...createProject(project.bpm),
   ...project,
   loop: { on: false, start: 0, end: 8, ...project.loop },
   master: { volume: 0, ...project.master },
@@ -51,27 +53,118 @@ export const unpackProject = async (blob) => {
   return { project: normalize(header.project), sources };
 };
 
-/* ---------- 브라우저 저장소 ---------- */
+/* ---------- 브라우저 저장소: 저장한 프로젝트 목록 ---------- */
+//
+// 프로젝트마다 한 칸씩 저장한다. 칸 모양: { id, name, savedAt, clips, tracks, size, blob }
+// 예전에는 'projects' 저장소의 'last' 칸 하나에만 저장했다. 처음 열 때 그 칸을 목록으로 옮긴다.
+
+const SAVES = 'saves';
+const CURRENT_KEY = 'acapella-playground-current';   // 마지막으로 열거나 저장한 칸 id (localStorage)
 
 const openDb = () => new Promise((resolve, reject) => {
-  const request = indexedDB.open(DB_NAME, 1);
-  request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+  const request = indexedDB.open(DB_NAME, 2);
+  request.onupgradeneeded = () => {
+    const db = request.result;
+    if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+    if (!db.objectStoreNames.contains(SAVES)) db.createObjectStore(SAVES, { keyPath: 'id' });
+  };
   request.onsuccess = () => resolve(request.result);
   request.onerror = () => reject(request.error);
 });
 
-const transact = async (mode, run) => {
+const transact = async (name, mode, run) => {
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const request = run(db.transaction(STORE, mode).objectStore(STORE));
+    const request = run(db.transaction(name, mode).objectStore(name));
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   }).finally(() => db.close());
 };
 
-export const saveToBrowser = (blob) => transact('readwrite', (store) => store.put(blob, LAST));
+/** 파일 앞머리의 설명(JSON)만 읽는다. 소리는 읽지 않는다. */
+const readHeader = async (blob) => {
+  const head = await blob.slice(0, 12).arrayBuffer();
+  if (new TextDecoder().decode(head.slice(0, 8)) !== MAGIC) throw new Error('플레이그라운드 프로젝트 파일이 아닙니다.');
+  const size = new DataView(head, 8, 4).getUint32(0, true);
+  const header = JSON.parse(new TextDecoder().decode(await blob.slice(12, 12 + size).arrayBuffer()));
+  return { header, size };
+};
 
-export const loadFromBrowser = () => transact('readonly', (store) => store.get(LAST)).catch(() => null);
+/** 소리는 그대로 두고 파일 안의 프로젝트 이름만 바꾼다. */
+const renameBlob = async (blob, name) => {
+  const { header, size } = await readHeader(blob);
+  const next = new TextEncoder().encode(JSON.stringify({ ...header, project: { ...header.project, name } }));
+  const length = new DataView(new ArrayBuffer(4));
+  length.setUint32(0, next.byteLength, true);
+  return new Blob([MAGIC, length, next, blob.slice(12 + size)], { type: blob.type || 'application/octet-stream' });
+};
+
+const describe = ({ blob, ...meta }) => meta;
+
+/** 저장한 프로젝트 목록. 최근에 저장한 것부터. 소리 데이터는 빼고 돌려준다. */
+export const listSaves = async () => {
+  const all = await transact(SAVES, 'readonly', (store) => store.getAll());
+  return all.map(describe).sort((a, b) => b.savedAt - a.savedAt);
+};
+
+export const getSave = (id) => transact(SAVES, 'readonly', (store) => store.get(id));
+
+/** 프로젝트를 칸에 넣는다. 같은 id가 있으면 덮어쓴다. */
+export const putSave = async (id, project, blob) => {
+  const entry = {
+    id,
+    name: project.name,
+    savedAt: Date.now(),
+    clips: project.clips.length,
+    tracks: project.tracks.length,
+    size: blob.size,
+    blob,
+  };
+  await transact(SAVES, 'readwrite', (store) => store.put(entry));
+  return describe(entry);
+};
+
+export const deleteSave = (id) => transact(SAVES, 'readwrite', (store) => store.delete(id));
+
+/** 칸의 이름을 바꾼다. 다음에 열거나 파일로 받을 때도 새 이름이 되도록 파일 안 이름도 바꾼다. */
+export const renameSave = async (id, name) => {
+  const entry = await getSave(id);
+  if (!entry) return;
+  const blob = await renameBlob(entry.blob, name);
+  await transact(SAVES, 'readwrite', (store) => store.put({ ...entry, name, blob }));
+};
+
+/** 예전 방식으로 하나만 저장해 둔 프로젝트가 있으면 목록으로 옮기고 그 칸의 id를 돌려준다. */
+export const migrateLegacy = async (id) => {
+  const blob = await transact(STORE, 'readonly', (store) => store.get(LAST)).catch(() => null);
+  if (!blob) return null;
+  try {
+    const { project } = (await readHeader(blob)).header;
+    await putSave(id, normalize(project), blob);
+  } catch {
+    // 망가진 저장이면 옮기지 않고 지운다.
+    id = null;
+  }
+  await transact(STORE, 'readwrite', (store) => store.delete(LAST));
+  return id;
+};
+
+export const getCurrentSave = () => {
+  try {
+    return localStorage.getItem(CURRENT_KEY);
+  } catch {
+    return null;
+  }
+};
+
+export const setCurrentSave = (id) => {
+  try {
+    if (id) localStorage.setItem(CURRENT_KEY, id);
+    else localStorage.removeItem(CURRENT_KEY);
+  } catch {
+    // 저장하지 못하면 다음에 빈 프로젝트로 시작할 뿐이다.
+  }
+};
 
 /* ---------- 파일 내려받기 ---------- */
 

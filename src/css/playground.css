@@ -890,6 +890,25 @@ select.lcd-input option { color: #000; }
 
 .clip.drag-stretch { box-shadow: 0 0 0 2px var(--cycle); }
 
+/* Alt를 누르고 있으면 클립 위에서 커서가 가위로 바뀌고, 누르면 그 자리에서 자른다. */
+.cut-mode .clip,
+.cut-mode .clip .edge {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23fff' stroke-width='4'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cpath d='M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12'/%3E%3C/g%3E%3Cg stroke='%23000' stroke-width='2'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cpath d='M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12'/%3E%3C/g%3E%3C/svg%3E") 12 12, crosshair;
+}
+
+/* 자를 자리를 보여 주는 세로선 */
+.cut-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  margin-left: -1px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6);
+  pointer-events: none;
+  z-index: 1;
+}
+
 .take {
   position: absolute;
   top: 2px;
@@ -1245,6 +1264,96 @@ select.lcd-input option { color: #000; }
 .help .note { color: var(--tx-3); font-size: 12px; }
 
 .help form { margin-top: 14px; text-align: right; }
+
+/* 저장한 프로젝트 창 */
+.saves { width: min(680px, calc(100vw - 32px)); }
+
+.saves-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+
+.saves-head h2 { margin-bottom: 0; }
+
+.saves-count { color: var(--tx-3); font-size: 12px; }
+
+.saves .note { margin-bottom: 12px; line-height: 1.5; }
+
+.saves .note b { color: var(--tx-2); font-weight: 600; }
+
+.save-list {
+  display: grid;
+  gap: 2px;
+  max-height: min(420px, calc(100dvh - 240px));
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  background: #1f1f21;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.save-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 6px 4px 4px;
+  border-radius: 6px;
+}
+
+.save-row:hover { background: rgb(255 255 255 / 0.05); }
+
+.save-row.current { background: rgb(63 140 240 / 0.14); box-shadow: inset 3px 0 0 var(--blue); }
+
+.save-main {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+  padding: 4px 8px;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.save-main:focus-visible { outline: 2px solid var(--blue); }
+
+.save-name { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+
+.save-meta { color: var(--tx-3); font-family: var(--num); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+.save-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  margin: 0 4px;
+  padding: 0 8px;
+  font: 600 13px var(--pg-font);
+  color: var(--tx-1);
+  background: #141416;
+  border: 1px solid var(--blue);
+  border-radius: 5px;
+}
+
+.save-badge {
+  flex: none;
+  padding: 2px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #9cc6ff;
+  background: rgb(63 140 240 / 0.18);
+  border-radius: 4px;
+}
+
+.save-actions { display: flex; flex: none; gap: 4px; }
+
+.save-empty { padding: 28px 12px; color: var(--tx-3); text-align: center; line-height: 1.7; }
+
+.saves-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+
+.saves-foot form { margin-top: 0; }
 
 /* ---------- 좁은 화면 ---------- */
 

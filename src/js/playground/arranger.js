@@ -4,7 +4,10 @@
 //   끌기                         위치 옮기기 (위아래로 끌면 다른 트랙으로)
 //   양쪽 끝 끌기                 앞뒤 자르기
 //   Ctrl+Shift + 오른쪽 끝 끌기  고른 클립을 타임 스트레치
-//   Alt를 누른 채 끌기           박에 붙이지 않는다.
+//   Alt를 누른 채 클립 누르기    그 자리에서 클립을 둘로 자른다 (커서가 가위로 바뀐다).
+//
+// 스냅이 켜져 있으면 옮기기, 끝 자르기, 가위로 자르기, 재생 위치, 반복 구간이 모두 박에 붙는다.
+// 끄면 박과 상관없이 마우스가 가리킨 자리 그대로 쓴다. 켜져 있어도 Alt를 누른 채 끌면 잠시 끈다.
 //
 // 트랙 헤더나 트랙 줄을 누르면 그 트랙을 고른다. 붙여넣기는 고른 트랙에 한다.
 
@@ -29,8 +32,9 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   const HEAD_DEFAULT = 232;
   // 트랙 헤더 폭. 경계를 끌어 바꿀 수 있고, CSS의 --head로도 쓴다.
   const head = () => view.head || HEAD_DEFAULT;
-  // Ctrl(맥은 Cmd)과 Shift를 누르고 있는지. 이벤트 값과 키 입력을 함께 본다.
-  const held = { ctrl: false, shift: false };
+  // Ctrl(맥은 Cmd), Shift, Alt를 누르고 있는지. 이벤트 값과 키 입력을 함께 본다.
+  const held = { ctrl: false, shift: false, alt: false };
+  const cutKey = (event) => event.altKey || held.alt;
   const stretchKeys = (event) =>
     (event.ctrlKey || event.metaKey || held.ctrl) && (event.shiftKey || held.shift);
   let dragging = false;      // 끄는 동안에는 다시 그리지 않고 미뤄 둔다.
@@ -38,9 +42,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   const timeAt = (clientX) => (clientX - sheet.getBoundingClientRect().left - head()) / view.pps;
   // 맨 앞 몇 픽셀 안을 누르면 0초로 본다. 헤더 경계 바로 옆이라 정확히 누르기 어렵다.
   const START_SNAP = 6;
-  const seekTimeAt = (clientX) => {
+  const seekTimeAt = (clientX, free = false) => {
     const time = timeAt(clientX);
-    return px(time) < START_SNAP ? 0 : time;
+    if (px(time) < START_SNAP) return 0;
+    return free ? Math.max(0, time) : Math.max(0, snapTime(getProject(), time));
   };
 
   /* ---------- 그리기 ---------- */
@@ -275,7 +280,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   const dragRuler = (event, ruler) => {
     const project = getProject();
     const startX = event.clientX;
-    const from = seekTimeAt(startX);
+    const from = seekTimeAt(startX, event.altKey);
     const range = ruler.querySelector('.loop-range');
     let loop = null;
 
@@ -283,7 +288,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
     const onMove = (ev) => {
       if (!loop && Math.abs(ev.clientX - startX) < DRAG_START) return;
-      const snap = (time) => (ev.altKey ? time : snapTime(project, time, true));
+      const snap = (time) => (ev.altKey ? time : snapTime(project, time));
       const a = snap(from);
       const b = snap(Math.max(0, timeAt(ev.clientX)));
       loop = { on: true, start: Math.min(a, b), end: Math.max(a, b) };
@@ -316,6 +321,52 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     });
   };
 
+  /* ---------- 가위: Alt를 누른 채 클립 자르기 ---------- */
+
+  /** 클립 안에서 자를 시간. 스냅이 켜져 있으면 박에 붙이고, 클립 밖으로 나가지 않게 막는다. */
+  const cutTimeAt = (el, clientX) => {
+    const project = getProject();
+    const clip = clipOf(project, el.dataset.clip);
+    return Math.min(clipEnd(clip), Math.max(clip.start, snapTime(project, timeAt(clientX))));
+  };
+
+  // 마지막 마우스 위치. Alt를 누르는 순간 마우스가 이미 클립 위에 있으면 바로 자를 선을 보여 준다.
+  let pointer = null;
+
+  /** Alt를 누르고 클립 위에 있으면 자를 자리에 세로선을 그린다. */
+  const showCutLine = () => {
+    const target = pointer && held.alt && !dragging ? document.elementFromPoint(pointer.x, pointer.y) : null;
+    const el = target?.closest('.clip');
+    sheet.querySelectorAll('.cut-line').forEach((line) => {
+      if (line.parentElement !== el) line.remove();
+    });
+    if (!el || !sheet.contains(el)) return;
+    let line = el.querySelector('.cut-line');
+    if (!line) {
+      line = document.createElement('span');
+      line.className = 'cut-line';
+      el.append(line);
+    }
+    line.style.left = `${px(cutTimeAt(el, pointer.x) - clipOf(getProject(), el.dataset.clip).start)}px`;
+  };
+
+  sheet.addEventListener('pointermove', (event) => {
+    pointer = { x: event.clientX, y: event.clientY };
+    // 창 밖에서 Alt를 누른 채 들어오면 키 입력이 오지 않으니 마우스 이벤트 값으로 켠다.
+    // 끄는 것은 키를 뗄 때(keyup)와 창을 벗어날 때(blur)만 한다. 환경에 따라 Alt를 누르고 있어도
+    // 마우스 이벤트의 altKey가 false로 오는 일이 있어서, 이 값으로 끄면 자르기가 풀려 버린다.
+    if (event.altKey && !held.alt) {
+      held.alt = true;
+      root.classList.add('cut-mode');
+    }
+    showCutLine();
+  });
+
+  sheet.addEventListener('pointerleave', () => {
+    pointer = null;
+    showCutLine();
+  });
+
   /* ---------- 입력 연결 ---------- */
 
   sheet.addEventListener('pointerdown', (event) => {
@@ -333,6 +384,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       event.preventDefault();
       const edge = event.target.closest('.edge')?.dataset.edge;
       const selected = view.selected === el.dataset.clip;
+      if (cutKey(event)) {
+        actions.splitClip(el.dataset.clip, cutTimeAt(el, event.clientX));
+        return;
+      }
       if (edge === 'r' && stretchKeys(event) && selected) dragClip(event, el, 'stretch');
       else if (edge) dragClip(event, el, edge === 'l' ? 'trim-start' : 'trim-end');
       else dragClip(event, el, 'move');
@@ -340,7 +395,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     }
     // 트랙 줄뿐 아니라 트랙 아래 빈 곳(시트 바탕)을 눌러도 그 자리로 옮긴다. 왼쪽 헤더 칸 아래는 빼고.
     const onEmpty = event.target === sheet && timeAt(event.clientX) >= 0;
-    if (event.target.closest('.lane') || onEmpty) actions.seek(seekTimeAt(event.clientX));
+    if (event.target.closest('.lane') || onEmpty) actions.seek(seekTimeAt(event.clientX, event.altKey));
   });
 
   // 트랙이 적어 시트가 화면 아래까지 닿지 않으면 그 밑은 바깥 상자(root)다. 여기를 눌러도 그 자리로 옮긴다.
@@ -351,7 +406,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     const onScrollbar = event.clientX >= rect.left + root.clientLeft + root.clientWidth
       || event.clientY >= rect.top + root.clientTop + root.clientHeight;
     if (onScrollbar || timeAt(event.clientX) < 0) return;
-    actions.seek(seekTimeAt(event.clientX));
+    actions.seek(seekTimeAt(event.clientX, event.altKey));
   });
 
   // 맥에서 Ctrl을 누른 채 누르면 뜨는 메뉴가 스트레치를 가리지 않게 한다.
@@ -360,6 +415,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   });
 
   sheet.addEventListener('dblclick', (event) => {
+    // Alt를 누른 채 빠르게 두 번 자르면 더블클릭이 되는데, 이때 고른 클립이 바뀌지 않게 한다.
+    if (event.altKey) return;
     const el = event.target.closest('.clip');
     if (el) actions.select(el.dataset.clip);
     else if (event.target.closest('.lane')) actions.select(null);
@@ -396,18 +453,27 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     const down = event.type === 'keydown';
     if (event.key === 'Control' || event.key === 'Meta') held.ctrl = down;
     else if (event.key === 'Shift') held.shift = down;
-    else {
+    else if (event.key === 'Alt') {
+      held.alt = down;
+      // 윈도우 브라우저가 Alt를 메뉴 열기로 가로채지 않게 한다.
+      event.preventDefault();
+    } else {
       held.ctrl = event.ctrlKey || event.metaKey;
       held.shift = event.shiftKey;
+      held.alt = event.altKey;
     }
     root.classList.toggle('stretch-mode', held.ctrl && held.shift);
+    root.classList.toggle('cut-mode', held.alt);
+    showCutLine();
   };
   window.addEventListener('keydown', trackKeys);
   window.addEventListener('keyup', trackKeys);
   window.addEventListener('blur', () => {
     held.ctrl = false;
     held.shift = false;
-    root.classList.remove('stretch-mode');
+    held.alt = false;
+    root.classList.remove('stretch-mode', 'cut-mode');
+    showCutLine();
   });
 
   /* ---------- 파일 끌어 놓기 ---------- */

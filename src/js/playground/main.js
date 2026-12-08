@@ -10,13 +10,16 @@ import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
 import {
   barsBeats, clamp, clipOf, clock, createClip, createProject, createTrack, formatDb, MAX_RATIO, MIN_DB, MIN_RATIO,
-  newId, stretchClip,
+  newId, splitClip, stretchClip,
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
 import {
-  download, EXTENSION, loadFromBrowser, packProject, safeName, saveToBrowser, unpackProject,
+  deleteSave, download, EXTENSION, getCurrentSave, getSave, listSaves, migrateLegacy, packProject, putSave, renameSave,
+  safeName, setCurrentSave, unpackProject,
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
+import { createSaves } from './saves.js';
+import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
 import { encodeWav } from './wav.js';
 
@@ -42,6 +45,7 @@ const view = {
   playFrom: 0,          // 정지하면 돌아갈 위치
   recordTracks: null,   // 녹음 중인 트랙들
   dirty: false,
+  saveId: null,         // 저장 목록에서 지금 프로젝트가 들어 있는 칸. 아직 저장하지 않았으면 null
   takes: 0,
 };
 const history = { past: [], future: [] };
@@ -298,6 +302,17 @@ const actions = {
     if (stretched) library.prepare(clip);
     commit(replaceClip(clip), { clips: true });
   },
+  /** 클립을 time 위치에서 둘로 자른다. 고른 클립을 잘랐으면 뒤 조각을 고른 채로 둔다. */
+  splitClip: (id, time) => {
+    const clip = clipOf(project, id);
+    const pieces = clip && splitClip(clip, time);
+    if (!pieces) return;
+    if (view.selected === id) view.selected = pieces[1].id;
+    commit({
+      ...project,
+      clips: project.clips.flatMap((c) => (c.id === id ? pieces : [c])),
+    }, { clips: true });
+  },
   addTrack: () => commit({ ...project, tracks: [...project.tracks, createTrack(project.tracks.length)] }),
   removeTrack: (id) => {
     const track = project.tracks.find((t) => t.id === id);
@@ -499,16 +514,106 @@ const drawMasterBar = () => {
 
 /* ---------- 저장, 열기, 내보내기 ---------- */
 
+/** 지금 프로젝트를 저장 목록의 제 칸에 저장한다. 처음 저장하면 새 칸을 만든다. */
 const save = async () => {
   try {
-    await saveToBrowser(packProject(project, library.all()));
+    const id = view.saveId || newId('p');
+    const entry = await putSave(id, project, packProject(project, library.all()));
+    view.saveId = id;
+    setCurrentSave(id);
     view.dirty = false;
     renderTitle();
-    toast('브라우저에 저장했습니다. 다음에 열면 이어서 작업할 수 있습니다.');
+    toast(`'${entry.name}' 프로젝트를 저장했습니다. 파일 → 저장한 프로젝트에서 볼 수 있습니다.`);
+    saves.refresh();
   } catch {
     toast('저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.', 4000);
   }
 };
+
+/**
+ * 저장 목록에 '이름 사본'으로 새 칸을 만들고, 목록 창을 열어 바로 이름을 고칠 수 있게 한다. 원래 칸은 그대로 남는다.
+ * 데스크톱 앱(Electron)은 window.prompt를 지원하지 않아서 이름은 목록 창에서 받는다.
+ */
+const saveCopy = async () => {
+  project = { ...project, name: `${project.name} 사본` };
+  view.saveId = null;
+  renderBar();
+  await save();
+  if (!view.saveId) return;
+  await saves.open();
+  saves.rename(view.saveId);
+};
+
+/** 저장 목록의 한 칸을 연다. */
+const openSaved = async (id) => {
+  if (id === view.saveId && !view.dirty) {
+    saves.close();
+    return;
+  }
+  if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 프로젝트를 열까요?')) return;
+  try {
+    const entry = await getSave(id);
+    if (!entry) {
+      toast('저장한 프로젝트를 찾지 못했습니다.');
+      saves.refresh();
+      return;
+    }
+    await loadProject(entry.blob);
+    project = { ...project, name: entry.name };
+    view.saveId = id;
+    setCurrentSave(id);
+    renderAll();
+    saves.close();
+    toast(`'${entry.name}' 프로젝트를 열었습니다.`);
+  } catch (error) {
+    toast(error?.message || '프로젝트를 열지 못했습니다.', 4000);
+  }
+};
+
+const renameSaved = async (id, name) => {
+  try {
+    await renameSave(id, name);
+    if (id === view.saveId) {
+      project = { ...project, name };
+      renderBar();
+      renderTitle();
+    }
+  } catch {
+    toast('이름을 바꾸지 못했습니다.', 4000);
+  }
+};
+
+const removeSaved = async (id, name) => {
+  if (!window.confirm(`'${name}' 프로젝트를 저장 목록에서 지울까요? 되돌릴 수 없습니다.`)) return;
+  try {
+    await deleteSave(id);
+    // 지금 열려 있는 프로젝트를 지웠으면 화면에는 남기고, 저장하지 않은 상태로 둔다.
+    if (id === view.saveId) {
+      view.saveId = null;
+      setCurrentSave(null);
+      markDirty();
+    }
+    toast(`'${name}' 프로젝트를 지웠습니다.`);
+  } catch {
+    toast('지우지 못했습니다.', 4000);
+  }
+  saves.refresh();
+};
+
+const downloadSaved = async (id) => {
+  const entry = await getSave(id).catch(() => null);
+  if (entry) download(entry.blob, `${safeName(entry.name)}${EXTENSION}`);
+};
+
+const saves = createSaves(byId('saves'), {
+  list: listSaves,
+  currentId: () => view.saveId,
+  open: openSaved,
+  save,
+  rename: renameSaved,
+  remove: removeSaved,
+  download: downloadSaved,
+});
 
 const loadProject = async (blob) => {
   const { project: loaded, sources } = await unpackProject(blob);
@@ -539,6 +644,9 @@ const openProjectFile = async (file) => {
   if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 프로젝트를 열까요?')) return;
   try {
     await loadProject(file);
+    // 파일에서 연 프로젝트는 저장하면 목록에 새 칸으로 들어간다.
+    view.saveId = null;
+    setCurrentSave(null);
     toast(`'${project.name}' 프로젝트를 열었습니다.`);
   } catch (error) {
     toast(error?.message || '프로젝트를 열지 못했습니다.', 4000);
@@ -553,6 +661,8 @@ const newProject = async () => {
   history.past = [];
   history.future = [];
   Object.assign(view, { selected: null, track: null, clipboard: null, playhead: 0, playFrom: 0, dirty: false, takes: 0 });
+  view.saveId = null;
+  setCurrentSave(null);
   engine.syncMix();
   renderAll();
 };
@@ -569,6 +679,52 @@ const exportWav = async () => {
     const buffer = await engine.renderMix();
     download(encodeWav(buffer), `${safeName(project.name)}.wav`);
     toast('WAV 파일로 내보냈습니다.');
+  } catch (error) {
+    toast(error?.message || '내보내지 못했습니다.', 4000);
+  } finally {
+    view.exporting = false;
+  }
+};
+
+/**
+ * 클립이 있는 트랙마다 WAV 하나(스템)를 만들어 ZIP 하나로 내려받는다. 브라우저는 파일 여러 개를 한 번에 받는 것을 막는다.
+ * 모든 스템은 0초에서 시작하고 길이가 같아서, 어느 DAW에서든 0초에 놓으면 제자리에 맞는다.
+ * 트랙의 볼륨, 팬, EQ, 위상과 마스터 볼륨이 들어가고, 뮤트와 솔로는 따지지 않는다.
+ */
+const exportStems = async () => {
+  const tracks = project.tracks.filter((track) => project.clips.some((clip) => clip.trackId === track.id));
+  if (!tracks.length) {
+    toast('내보낼 클립이 없습니다.');
+    return;
+  }
+  if (view.exporting) return;
+  view.exporting = true;
+  try {
+    const digits = String(tracks.length).length;
+    const files = [];
+    for (const [i, track] of tracks.entries()) {
+      toast(`트랙별 WAV를 만드는 중… (${i + 1}/${tracks.length}) ${track.name}`, 60000);
+      // eslint-disable-next-line no-await-in-loop
+      const wav = encodeWav(await engine.renderMix(track.id));
+      // eslint-disable-next-line no-await-in-loop
+      const data = new Uint8Array(await wav.arrayBuffer());
+      files.push({ name: `${String(i + 1).padStart(digits, '0')} ${safeName(track.name)}.wav`, data });
+    }
+    const info = [
+      `프로젝트: ${project.name}`,
+      `템포: ${bpmText(project.bpm)} BPM`,
+      `박자: ${project.beatsPerBar}/4`,
+      '',
+      '트랙마다 WAV 파일이 하나씩 들어 있습니다. 모든 파일은 0초에서 시작하고 길이가 같습니다.',
+      'DAW에서 프로젝트 템포를 위 값으로 맞추고, 파일을 모두 0초 위치에 놓으면 그대로 맞습니다.',
+      '볼륨, 팬, EQ, 마스터 볼륨이 적용된 소리이고, 뮤트나 솔로와 상관없이 모든 트랙을 담았습니다.',
+      '',
+      ...files.map((file) => file.name),
+    ].join('\r\n');
+    // 윈도우 메모장에서 한글이 깨지지 않게 맨 앞에 BOM을 붙인다.
+    files.push({ name: '읽어 주세요.txt', data: `\ufeff${info}\r\n` });
+    download(createZip(files), `${safeName(project.name)} 스템.zip`);
+    toast(`트랙 ${tracks.length}개를 WAV로 내보냈습니다. ZIP을 풀고 DAW에서 모두 0초 위치에 놓으세요.`, 5000);
   } catch (error) {
     toast(error?.message || '내보내지 못했습니다.', 4000);
   } finally {
@@ -633,9 +789,12 @@ const bindMenubar = () => {
     new: newProject,
     open: () => byId('file-project').click(),
     save,
+    'save-copy': saveCopy,
+    saves: saves.open,
     'save-as': downloadProject,
     import: () => byId('file-audio').click(),
     export: exportWav,
+    'export-stems': exportStems,
     home: () => { window.location.href = 'index.html'; },
     undo,
     redo,
@@ -668,6 +827,7 @@ const bindMenubar = () => {
         !view.clipboard && 'paste',
         !view.selected && 'deselect',
         (!project.clips.length || view.exporting) && 'export',
+        (!project.clips.length || view.exporting) && 'export-stems',
         view.pps >= MAX_PPS && 'zoom-in',
         view.pps <= MIN_PPS && 'zoom-out',
       ].filter(Boolean)),
@@ -899,7 +1059,7 @@ const bindKeys = () => {
       openHelp();
       return;
     }
-    if (isTyping(event.target) || byId('help').open) return;
+    if (isTyping(event.target) || byId('help').open || saves.isOpen()) return;
 
     if (mod && !event.shiftKey && (key === 'c' || key === 'v')) {
       event.preventDefault();
@@ -983,12 +1143,27 @@ byId('boot').remove();
 document.documentElement.classList.remove('loading');
 requestAnimationFrame(frame);
 
-loadFromBrowser().then(async (blob) => {
-  if (!blob) return;
+// 마지막으로 열거나 저장한 프로젝트를 이어서 연다. 예전 방식으로 하나만 저장해 둔 것이 있으면 먼저 목록으로 옮긴다.
+(async () => {
+  let id = getCurrentSave();
+  const migrated = await migrateLegacy(newId('p')).catch(() => null);
+  if (migrated) {
+    id = migrated;
+    setCurrentSave(id);
+  }
+  if (!id) return;
+  const entry = await getSave(id).catch(() => null);
+  if (!entry) {
+    setCurrentSave(null);
+    return;
+  }
   try {
-    await loadProject(blob);
+    await loadProject(entry.blob);
+    project = { ...project, name: entry.name };
+    view.saveId = id;
+    renderAll();
     if (project.clips.length) toast(`저장해 둔 '${project.name}' 프로젝트를 이어서 엽니다.`);
   } catch {
     // 저장된 내용이 망가졌으면 새 프로젝트로 시작한다.
   }
-});
+})();

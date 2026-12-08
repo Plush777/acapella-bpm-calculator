@@ -301,8 +301,11 @@ export const createEngine = ({ getProject, library }) => {
 
   /* ----- 내보내기 ----- */
 
-  /** 프로젝트 전체를 처음부터 끝까지 섞어 하나의 소리로 만든다. */
-  const renderMix = async () => {
+  /**
+   * 프로젝트 전체를 처음부터 끝까지 섞어 하나의 소리로 만든다.
+   * onlyTrack을 주면 그 트랙만 만든다(스템). 이때는 뮤트와 솔로를 따지지 않고, 길이는 전체와 같다.
+   */
+  const renderMix = async (onlyTrack = null) => {
     const project = getProject();
     const end = projectEnd(project);
     if (end <= 0) throw new Error('내보낼 클립이 없습니다.');
@@ -314,9 +317,9 @@ export const createEngine = ({ getProject, library }) => {
     out.apply(project.master);
 
     const pass = { at: 0, from: 0, to: Infinity };
-    project.tracks.forEach((track) => {
+    project.tracks.filter((track) => !onlyTrack || track.id === onlyTrack).forEach((track) => {
       const channel = createChannel(offline, out.input, false);
-      channel.apply(track, isAudible(project, track));
+      channel.apply(track, onlyTrack ? true : isAudible(project, track));
       project.clips
         .filter((clip) => clip.trackId === track.id)
         .forEach((clip) => {

@@ -27,13 +27,17 @@
         <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-file">파일</button>
         <div class="mb-menu" role="menu" aria-labelledby="mb-file" hidden>
           <button type="button" role="menuitem" data-act="new"><span>새 프로젝트</span></button>
-          <button type="button" role="menuitem" data-act="open"><span>프로젝트 파일 열기…</span><kbd>Ctrl+O</kbd></button>
+          <button type="button" role="menuitem" data-act="saves"><span>저장한 프로젝트…</span></button>
           <hr role="separator">
           <button type="button" role="menuitem" data-act="save"><span>저장</span><kbd>Ctrl+S</kbd></button>
+          <button type="button" role="menuitem" data-act="save-copy"><span>새 이름으로 저장…</span></button>
+          <hr role="separator">
+          <button type="button" role="menuitem" data-act="open"><span>프로젝트 파일 열기…</span><kbd>Ctrl+O</kbd></button>
           <button type="button" role="menuitem" data-act="save-as"><span>프로젝트 파일로 저장…</span><kbd>Ctrl+Shift+S</kbd></button>
           <hr role="separator">
           <button type="button" role="menuitem" data-act="import"><span>오디오 파일 가져오기…</span></button>
           <button type="button" role="menuitem" data-act="export"><span>WAV로 내보내기…</span></button>
+          <button type="button" role="menuitem" data-act="export-stems"><span>트랙별 WAV(스템)로 내보내기…</span></button>
           <hr role="separator">
           <button type="button" role="menuitem" data-act="home"><span>계산기로 돌아가기</span></button>
         </div>
@@ -135,7 +139,7 @@
           <button type="button" class="cbtn" id="metro" title="메트로놈 (M)" aria-label="메트로놈" aria-pressed="true">
             <svg class="icon" aria-hidden="true"><use href="img/icons.svg#metronome"/></svg>
           </button>
-          <button type="button" class="cbtn" id="snap" title="박에 붙이기. Alt를 누른 채 끌면 잠시 끕니다." aria-label="스냅" aria-pressed="true">
+          <button type="button" class="cbtn" id="snap" title="박에 붙이기. 켜면 클립 옮기기와 자르기, 재생 위치, 반복 구간이 박에 맞춰지고, 끄면 자유롭게 놓입니다. Alt를 누른 채 끌면 잠시 끕니다." aria-label="스냅" aria-pressed="true">
             <svg class="icon" aria-hidden="true"><use href="img/icons.svg#magnet"/></svg>
           </button>
         </span>
@@ -194,7 +198,7 @@
           <li><kbd>Ctrl</kbd><kbd>Shift</kbd> + 오른쪽 끝 끌기: <b>타임 스트레치</b></li>
           <li>끝 끌기: 자르기</li>
           <li><kbd>Ctrl</kbd><kbd>C</kbd> 복사, 트랙을 누르고 <kbd>Ctrl</kbd><kbd>V</kbd> 붙여넣기</li>
-          <li><kbd>Alt</kbd> + 끌기: 스냅 끄기</li>
+          <li><kbd>Alt</kbd> + 클립 누르기: <b>클립 자르기</b></li>
           <li>눈금자 끌기: 반복 구간</li>
         </ul>
       </aside>
@@ -231,6 +235,21 @@
 
   <p class="toast" id="toast" role="status" aria-live="polite"></p>
 
+  <dialog class="help saves" id="saves" aria-labelledby="saves-title">
+    <div class="saves-head">
+      <h2 id="saves-title">저장한 프로젝트</h2>
+      <span class="saves-count" id="saves-count"></span>
+    </div>
+    <p class="note">이 브라우저의 <b id="saves-origin"></b> 주소에 저장됩니다. 주소나 브라우저가 바뀌면 보이지 않으니, 다른 곳에서 쓰려면 <b>파일로 받기</b>로 .abpm 파일을 내려받으세요.</p>
+    <ul class="save-list" id="save-list"></ul>
+    <div class="saves-foot">
+      <button type="button" class="ibtn accent" data-act="save-now">
+        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#save"/></svg>지금 프로젝트 저장
+      </button>
+      <form method="dialog"><button class="ibtn">닫기</button></form>
+    </div>
+  </dialog>
+
   <dialog class="help" id="help" aria-labelledby="help-title">
     <h2 id="help-title">단축키와 사용법</h2>
     <dl>
@@ -246,10 +265,12 @@
       <div><dt>클립 끌기</dt><dd>위치 옮기기. 다른 트랙으로도 옮길 수 있습니다.</dd></div>
       <div><dt>클립 끝 끌기</dt><dd>앞뒤 자르기</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> + 오른쪽 끝 끌기</dt><dd>고른 클립을 타임 스트레치 (음높이는 그대로, 길이만 바뀝니다)</dd></div>
-      <div><dt><kbd>Alt</kbd> + 끌기</dt><dd>박에 붙이지 않고 자유롭게 옮기기</dd></div>
+      <div><dt>스냅 버튼</dt><dd>켜면 클립 옮기기·자르기, 재생 위치, 반복 구간이 박에 맞춰집니다. 끄면 박과 상관없이 자유롭게 놓입니다.</dd></div>
+      <div><dt><kbd>Alt</kbd> + 끌기</dt><dd>스냅이 켜져 있어도 잠시 끄고 자유롭게 옮기기 (클립은 이미 끄는 중일 때 <kbd>Alt</kbd>를 누릅니다)</dd></div>
+      <div><dt><kbd>Alt</kbd> + 클립 누르기</dt><dd>누른 자리에서 클립을 둘로 자르기. <kbd>Alt</kbd>를 누르면 커서가 가위로 바뀝니다.</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>→</kbd> / <kbd>Ctrl</kbd> <kbd>←</kbd></dt><dd>확대 / 축소 (<kbd>Ctrl</kbd> + 휠도 됩니다)</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>실행 취소 (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd> 다시 실행)</dd></div>
-      <div><dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>브라우저에 저장. 다음에 열면 이어서 작업할 수 있습니다.</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>저장 목록에 저장. 파일 → 저장한 프로젝트에서 여러 프로젝트를 열고, 이름을 바꾸고, 지울 수 있습니다. 다음에 열면 마지막 프로젝트를 이어서 엽니다.</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd></dt><dd>프로젝트 파일(.abpm)로 저장</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>O</kbd></dt><dd>프로젝트 파일 열기</dd></div>
       <div><dt><kbd>F10</kbd></dt><dd>메뉴 줄로 이동. 방향키로 메뉴를 옮기고 <kbd>Enter</kbd>로 고릅니다.</dd></div>
