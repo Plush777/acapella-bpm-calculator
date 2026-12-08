@@ -9,7 +9,7 @@
 // 트랙 헤더나 트랙 줄을 누르면 그 트랙을 고른다. 붙여넣기는 고른 트랙에 한다.
 
 import {
-  barSeconds, beatSeconds, clipEnd, clipOf, MIN_CLIP, projectEnd, snapTime, stretchClip, trimEnd, trimStart,
+  barSeconds, beatSeconds, clipEnd, clipOf, isAudible, MIN_CLIP, projectEnd, snapTime, stretchClip, trimEnd, trimStart,
 } from './project.js';
 import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
 import { drawWaveform } from './waveform.js';
@@ -36,6 +36,12 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   let dragging = false;      // 끄는 동안에는 다시 그리지 않고 미뤄 둔다.
   let deferred = false;
   const timeAt = (clientX) => (clientX - sheet.getBoundingClientRect().left - head()) / view.pps;
+  // 맨 앞 몇 픽셀 안을 누르면 0초로 본다. 헤더 경계 바로 옆이라 정확히 누르기 어렵다.
+  const START_SNAP = 6;
+  const seekTimeAt = (clientX) => {
+    const time = timeAt(clientX);
+    return px(time) < START_SNAP ? 0 : time;
+  };
 
   /* ---------- 그리기 ---------- */
 
@@ -90,7 +96,16 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   const pressed = (on) => `aria-pressed="${on}"`;
 
-  const trackClass = (track) => (view.track === track.id ? ' tsel' : '');
+  // 고른 트랙(tsel), 뮤트(muted), 솔로(soloed), 그리고 지금 소리가 안 나는 트랙(silent).
+  // 다른 트랙이 솔로라서 안 들리는 트랙도 silent가 되어 흐리게 보인다.
+  const trackClass = (track) => {
+    const classes = [];
+    if (view.track === track.id) classes.push('tsel');
+    if (track.mute) classes.push('muted');
+    if (track.solo) classes.push('soloed');
+    if (!isAudible(getProject(), track)) classes.push('silent');
+    return classes.map((name) => ` ${name}`).join('');
+  };
 
   const headHtml = (track, i) => `<div class="thead${trackClass(track)}" data-track="${track.id}" style="--c:${track.color}">
     <span class="tnum">${i + 1}</span>
@@ -128,10 +143,6 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       <div class="corner">
         <span class="corner-title">트랙 ${project.tracks.length}</span>
         <button type="button" class="cbtn small" data-act="add" title="트랙 추가" aria-label="트랙 추가">${icon('plus')}</button>
-        <span class="zoom">
-          <button type="button" class="cbtn small" data-act="zoom-out" title="축소 (Ctrl+휠)" aria-label="축소">−</button>
-          <button type="button" class="cbtn small" data-act="zoom-in" title="확대 (Ctrl+휠)" aria-label="확대">+</button>
-        </span>
       </div>
       ${rulerHtml(project, width)}
       ${rows}
@@ -151,7 +162,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   const drawClip = (el, draft) => {
     const project = getProject();
     const clip = draft || clipOf(project, el.dataset.clip);
-    // 색을 채운 리전 위에 어두운 파형을 그린다.
+    // 색을 채운 클립 위에 어두운 파형을 그린다.
     drawWaveform(el.querySelector('canvas'), clip, library.get(clip.sourceId), WAVE_COLOR);
   };
 
@@ -264,7 +275,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   const dragRuler = (event, ruler) => {
     const project = getProject();
     const startX = event.clientX;
-    const from = Math.max(0, timeAt(startX));
+    const from = seekTimeAt(startX);
     const range = ruler.querySelector('.loop-range');
     let loop = null;
 
@@ -309,7 +320,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   sheet.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
-    // 트랙 헤더(버튼과 이름 칸 포함)나 트랙 줄, 리전을 누르면 그 트랙을 고른다.
+    // 트랙 헤더(버튼과 이름 칸 포함)나 트랙 줄, 클립을 누르면 그 트랙을 고른다.
     selectTrack(event.target.closest('.thead[data-track], .lane[data-track]')?.dataset.track);
     if (event.target.closest('button, input')) return;
     const ruler = event.target.closest('.ruler');
@@ -327,7 +338,20 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       else dragClip(event, el, 'move');
       return;
     }
-    if (event.target.closest('.lane')) actions.seek(Math.max(0, timeAt(event.clientX)));
+    // 트랙 줄뿐 아니라 트랙 아래 빈 곳(시트 바탕)을 눌러도 그 자리로 옮긴다. 왼쪽 헤더 칸 아래는 빼고.
+    const onEmpty = event.target === sheet && timeAt(event.clientX) >= 0;
+    if (event.target.closest('.lane') || onEmpty) actions.seek(seekTimeAt(event.clientX));
+  });
+
+  // 트랙이 적어 시트가 화면 아래까지 닿지 않으면 그 밑은 바깥 상자(root)다. 여기를 눌러도 그 자리로 옮긴다.
+  // 스크롤바를 누른 것은 빼고, 왼쪽 헤더 칸 아래도 뺀다.
+  root.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || event.target !== root) return;
+    const rect = root.getBoundingClientRect();
+    const onScrollbar = event.clientX >= rect.left + root.clientLeft + root.clientWidth
+      || event.clientY >= rect.top + root.clientTop + root.clientHeight;
+    if (onScrollbar || timeAt(event.clientX) < 0) return;
+    actions.seek(seekTimeAt(event.clientX));
   });
 
   // 맥에서 Ctrl을 누른 채 누르면 뜨는 메뉴가 스트레치를 가리지 않게 한다.
@@ -347,8 +371,6 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     const trackId = button.closest('.thead')?.dataset.track;
     const act = button.dataset.act;
     if (act === 'add') actions.addTrack();
-    else if (act === 'zoom-in') actions.zoom(1.5);
-    else if (act === 'zoom-out') actions.zoom(1 / 1.5);
     else if (act === 'remove') actions.removeTrack(trackId);
     else actions.toggleTrack(trackId, act);
   });

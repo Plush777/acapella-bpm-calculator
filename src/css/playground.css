@@ -16,7 +16,7 @@
   /* 강조 */
   --blue: #3f8cf0;
   --mute: #4aa3f5;
-  --solo: #f0cc3c;
+  --solo: #4ccf6a;
   --rec: #ec3d32;
   --cycle: #e8c547;
   --lcd: #d7e3f2;
@@ -420,6 +420,39 @@ select.lcd-input option { color: #000; }
 /* 닫힐 만큼 좁히면 흐려진다. 이때 손을 떼면 닫힌다. */
 .inspector.closing { opacity: 0.4; }
 
+/* 첫 제목 줄 왼쪽 위에 ◀◀ 닫기 버튼 */
+.insp-top { display: flex; align-items: center; gap: 6px; padding-left: 4px; }
+
+.insp-close, .insp-rail {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--tx-2);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.insp-close { width: 20px; height: 18px; border-radius: 3px; }
+
+.insp-close:hover, .insp-rail:hover { color: #fff; background: rgb(255 255 255 / 0.1); }
+
+.insp-close .icon, .insp-rail .icon { width: 13px; height: 13px; }
+
+/* 인스펙터를 닫으면 남는 좁은 띠. 맨 위의 ▶▶를 누르거나 띠 아무 데나 누르면 다시 연다. */
+.insp-rail {
+  flex: none;
+  align-content: start;
+  width: 20px;
+  padding-top: 6px;
+  background: var(--bg-1);
+  border-right: 1px solid var(--line);
+}
+
+.insp-rail:hover { background: #3a3a3d; }
+
+.icon.flip { transform: scaleX(-1); }
+
 .insp-head {
   padding: 5px 10px;
   font-size: 11px;
@@ -487,7 +520,7 @@ select.lcd-input option { color: #000; }
 
 .insp-tips b { color: var(--tx-2); font-weight: 600; }
 
-/* ---------- 트랙과 리전 ---------- */
+/* ---------- 트랙과 클립 ---------- */
 
 .arranger {
   position: relative;
@@ -520,7 +553,7 @@ select.lcd-input option { color: #000; }
   position: sticky;
   top: 0;
   left: 0;
-  z-index: 6;
+  z-index: 7;   /* 위로 스크롤된 트랙 헤더보다 위 */
   display: flex;
   align-items: center;
   gap: 4px;
@@ -531,8 +564,6 @@ select.lcd-input option { color: #000; }
 }
 
 .corner-title { flex: 1; font-size: 11px; font-weight: 600; color: var(--tx-2); }
-
-.zoom { display: inline-flex; gap: 2px; }
 
 .ruler {
   position: sticky;
@@ -591,7 +622,7 @@ select.lcd-input option { color: #000; }
 .thead {
   position: sticky;
   left: 0;
-  z-index: 4;
+  z-index: 6;   /* 재생선(5)보다 위: 가로로 스크롤하면 재생선이 헤더 뒤로 숨는다. */
   display: grid;
   grid-template-columns: 18px 28px minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
@@ -676,7 +707,7 @@ select.lcd-input option { color: #000; }
 
 .msr.m[aria-pressed="true"], .msr.mute[aria-pressed="true"] { color: #08223d; background: linear-gradient(#7cc0ff, var(--mute)); }
 
-.msr.s[aria-pressed="true"], .msr.solo[aria-pressed="true"] { color: #2d2505; background: linear-gradient(#ffe27a, var(--solo)); }
+.msr.s[aria-pressed="true"], .msr.solo[aria-pressed="true"] { color: #06290f; background: linear-gradient(#86ec9a, var(--solo)); }
 
 .msr.r[aria-pressed="true"], .msr.arm[aria-pressed="true"] { color: #fff; background: linear-gradient(#ff6a5f, var(--rec)); }
 
@@ -707,7 +738,7 @@ select.lcd-input option { color: #000; }
 
 .add-track .icon { width: 12px; height: 12px; }
 
-/* 리전 자리 */
+/* 클립 자리 */
 .lane {
   position: relative;
   background:
@@ -724,6 +755,19 @@ select.lcd-input option { color: #000; }
 
 .lane.tsel, .dense .lane.tsel { background-color: #46464b; }
 
+/* 뮤트·솔로 상태: 버튼을 안 봐도 트랙 모양으로 알 수 있게 한다.
+   솔로 트랙은 헤더 오른쪽에 초록 띠, 뮤트 트랙은 파란 띠.
+   지금 소리가 안 나는 트랙(뮤트했거나 다른 트랙이 솔로)은 헤더와 클립이 흐려진다. */
+.thead.soloed { box-shadow: inset 0 1px 0 var(--edge-hi), inset 3px 0 0 var(--c, transparent), inset -3px 0 0 var(--solo); }
+
+.thead.muted { box-shadow: inset 0 1px 0 var(--edge-hi), inset 3px 0 0 var(--c, transparent), inset -3px 0 0 var(--mute); }
+
+.thead.silent .tnum, .thead.silent .ticon, .thead.silent .tname { opacity: 0.4; }
+
+.lane.silent .clip { opacity: 0.35; filter: saturate(0.2); }
+
+.lane.soloed { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--solo), transparent 55%); }
+
 .dense .lane { background: repeating-linear-gradient(to right, rgb(0 0 0 / 0.28) 0 1px, transparent 1px var(--bar)), var(--bg-3); }
 
 .lane.drop-target { background-color: #3d4a5e; box-shadow: inset 0 0 0 2px var(--blue); }
@@ -736,7 +780,7 @@ select.lcd-input option { color: #000; }
 }
 
 
-/* 리전: 트랙 색으로 채우고 위쪽에 이름 줄 */
+/* 클립: 트랙 색으로 채우고 위쪽에 이름 줄 */
 .clip {
   position: absolute;
   top: 2px;
@@ -807,7 +851,7 @@ select.lcd-input option { color: #000; }
 
 .clip.pending canvas { opacity: 0.35; }
 
-/* 고른 리전은 이름 줄이 어두워지고 테두리가 밝아진다. */
+/* 고른 클립은 이름 줄이 어두워지고 테두리가 밝아진다. */
 .clip.sel { border-color: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5); }
 
 .clip.sel .clip-name { color: #fff; background: rgb(0 0 0 / 0.55); }
@@ -820,7 +864,7 @@ select.lcd-input option { color: #000; }
 
 .edge.r { right: 0; }
 
-/* Ctrl+Shift를 누르고 있으면 고른 리전의 오른쪽 끝이 스트레치 손잡이로 바뀐다. */
+/* Ctrl+Shift를 누르고 있으면 고른 클립의 오른쪽 끝이 스트레치 손잡이로 바뀐다. */
 .stretch-mode .clip.sel .edge.r,
 .clip.drag-stretch .edge.r {
   width: 12px;
@@ -893,8 +937,11 @@ select.lcd-input option { color: #000; }
 
 .splitter.h { height: 6px; margin: -3px 0; cursor: row-resize; }
 
-/* 트랙 헤더 경계는 스크롤과 상관없이 헤더 오른쪽 끝에 붙어 있다. */
-#split-head { position: absolute; top: 0; bottom: 0; left: calc(var(--head) - 3px); margin: 0; }
+/* 트랙 헤더 경계는 스크롤과 상관없이 헤더 오른쪽 끝에 붙어 있다.
+   손잡이를 헤더 안쪽에만 두어 0초 자리를 가리지 않게 한다. 파란 선은 경계에 붙여 그린다. */
+#split-head { position: absolute; top: 0; bottom: 0; left: calc(var(--head) - 6px); margin: 0; }
+
+#split-head::after { left: 4px; }
 
 .splitter::after {
   content: "";
@@ -1208,7 +1255,7 @@ select.lcd-input option { color: #000; }
 }
 
 @media (max-width: 900px) {
-  .inspector, #split-inspector { display: none; }
+  .inspector, #split-inspector, .insp-rail { display: none; }
   .bar { grid-template-columns: auto 1fr auto; gap: 6px; }
   .project-name, .master-view { display: none; }
 }
