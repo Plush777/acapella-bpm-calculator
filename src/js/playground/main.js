@@ -638,6 +638,12 @@ const uploadSaved = async (id) => {
 };
 
 const receiveCloud = async (item) => {
+  // 다른 탭에 열려 있으면 그 탭으로 가서 받는다. 그 탭이 옛 내용으로 남아 있다가 저장하면 받은 것을 덮어쓰기 때문이다.
+  const opened = tabs.find((tab) => tab !== activeTab && tabInfo(tab).saveId === item.id);
+  if (opened) {
+    await selectTab(opened.id);
+    if (activeTab !== opened) return;
+  }
   const local = await getSave(item.id).catch(() => null);
   if (local && local.savedAt > item.savedAt
     && !window.confirm(`기기에 저장한 '${local.name}'이(가) 클라우드보다 최근입니다. 클라우드 것으로 덮어쓸까요?`)) return;
