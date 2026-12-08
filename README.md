@@ -113,7 +113,7 @@ npx firebase-tools deploy --only firestore:rules,storage --project <프로젝트
 
 규칙(`firestore.rules`, `storage.rules`)은 로그인한 본인 폴더만 읽고 쓰게 하고, 파일 하나를 200MB로 제한합니다.
 
-6. Storage 버킷에 CORS를 설정합니다. 이것이 없으면 올리기는 되지만 **기기로 받기**가 브라우저에서 막힙니다. [Google Cloud 콘솔](https://console.cloud.google.com)의 Cloud Shell에서 `storage-cors.json`을 올리고 실행합니다. 배포 주소나 개발 서버 포트가 바뀌면 파일의 `origin`을 고치고 다시 실행합니다.
+6. Storage 버킷에 CORS를 설정합니다. 이것이 없으면 올리기는 되지만 **이 브라우저로 가져오기**가 브라우저에서 막힙니다. [Google Cloud 콘솔](https://console.cloud.google.com)의 Cloud Shell에서 `storage-cors.json`을 올리고 실행합니다. 배포 주소나 개발 서버 포트가 바뀌면 파일의 `origin`을 고치고 다시 실행합니다.
 
 ```bash
 gcloud storage buckets update gs://<프로젝트 ID>.firebasestorage.app --cors-file=storage-cors.json

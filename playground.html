@@ -315,7 +315,9 @@
             <table class="win-table" id="cloud-list"></table>
           </div>
           <div class="win-side" id="cloud-side">
-            <button type="button" class="win-btn" data-act="receive">기기로 받기</button>
+            <button type="button" class="win-btn" data-act="receive" aria-describedby="tip-receive"
+              data-tip="클라우드에 있는 프로젝트를 이 브라우저의 저장 목록으로 가져옵니다. 가져온 뒤 위 목록에서 엽니다.&#10;클라우드의 것은 그대로 남습니다. 이 브라우저에 더 최근에 저장한 것이 있으면 덮어쓸지 먼저 묻습니다.">이 브라우저로 가져오기</button>
+            <span class="sr-only" id="tip-receive">클라우드에 있는 프로젝트를 이 브라우저의 저장 목록으로 가져옵니다. 가져온 뒤 위 목록에서 엽니다. 클라우드의 것은 그대로 남습니다.</span>
             <span class="win-side-gap"></span>
             <button type="button" class="win-btn" data-act="cloud-remove">지우기</button>
           </div>
