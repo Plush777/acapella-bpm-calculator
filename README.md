@@ -203,7 +203,7 @@ npm run android          # Android Studio로 열기
 | `src/js/views` | 화면 그리기 |
 | `public/img/icons.svg` | 아이콘 (빌드할 때 그대로 복사) |
 | `playground.html`, `src/js/playground`, `src/css/playground.css` | 플레이그라운드 ([docs/playground.md](docs/playground.md)) |
-| `docs` | 기능 문서: 플레이그라운드, 로그인과 클라우드 저장 |
+| `docs` | 문서: [플레이그라운드 기능](docs/playground.md), [로그인과 클라우드 저장](docs/cloud-login.md), [디자인 시스템](docs/design-system.md) |
 
 ## 라이선스
 
