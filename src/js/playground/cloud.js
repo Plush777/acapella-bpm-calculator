@@ -24,28 +24,57 @@ const isApp = () => Boolean(window.Capacitor?.isNativePlatform?.()) || !/^https?
 export const cloudEnabled = Boolean(config.apiKey && config.projectId && config.storageBucket) && !isApp();
 
 let ready = null;
+let dataReady = null;
 
+// 로그인(Auth)은 페이지를 열 때 로그인 상태를 보려고 바로 불러온다.
 const sdk = () => {
   ready ??= (async () => {
-    const [{ initializeApp }, auth, store, storage] = await Promise.all([
+    const [{ initializeApp }, auth] = await Promise.all([
       import('firebase/app'),
       import('firebase/auth'),
+    ]);
+    const app = initializeApp(config);
+    return { app, auth, authApp: auth.getAuth(app) };
+  })();
+  return ready;
+};
+
+// App Check: 이 사이트에서 보낸 요청에만 토큰(reCAPTCHA Enterprise)을 붙인다.
+// Firebase 콘솔에서 Firestore, Storage를 시행(Enforce)하면 토큰 없는 요청은 규칙을 보기 전에 막힌다.
+// 사이트 키가 없으면 켜지 않는다(시행 전에는 그래도 동작한다).
+const appCheck = async (app) => {
+  const siteKey = import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY;
+  if (!siteKey) return;
+  const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import('firebase/app-check');
+  // 개발 서버(vite)에서는 reCAPTCHA 대신 디버그 토큰을 쓴다. 처음 쓸 때 브라우저 콘솔에 토큰이 찍히고,
+  // 그 값을 Firebase 콘솔 → App Check → 앱 → 디버그 토큰 관리에 등록한다.
+  if (import.meta.env.DEV) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(siteKey),
+    isTokenAutoRefreshEnabled: true,
+  });
+};
+
+// 저장소(Firestore, Storage)는 로그인한 사람이 처음 목록을 보거나 올릴 때 불러온다.
+// App Check도 이때 켠다. 로그인하지 않은 방문자에게는 reCAPTCHA를 돌리지 않는다.
+const data = () => {
+  dataReady ??= (async () => {
+    const { app } = await sdk();
+    await appCheck(app);   // Firestore, Storage를 만들기 전에 켠다
+    const [store, storage] = await Promise.all([
       import('firebase/firestore/lite'),   // 실시간 구독이 필요 없어서 가벼운 판을 쓴다
       import('firebase/storage'),
     ]);
-    const app = initializeApp(config);
     const bucket = storage.getStorage(app);
     // 기본값은 실패해도 10분 동안 다시 시도해서 '받는 중…'에 오래 멈춰 보인다. 그 전에 그만두고 알린다.
     bucket.maxOperationRetryTime = 30 * 1000;
     bucket.maxUploadRetryTime = 2 * 60 * 1000;
-    return {
-      auth, store, storage,
-      authApp: auth.getAuth(app),
-      db: store.getFirestore(app),
-      bucket,
-    };
-  })();
-  return ready;
+    return { store, storage, db: store.getFirestore(app), bucket };
+  })().catch((error) => {
+    dataReady = null;   // 불러오기에 실패했으면 다음에 다시 시도한다
+    throw error;
+  });
+  return dataReady;
 };
 
 // 로그인 창을 사용자가 닫았거나 겹쳐 열어서 그만둔 경우. 알릴 것이 없다.
@@ -118,30 +147,30 @@ const paths = async (id) => {
 
 /** 클라우드에 올린 프로젝트 목록. 최근에 올린 것부터. */
 export const listCloud = async () => {
-  const { store, db } = await sdk();
   const { list } = await paths('_');
+  const { store, db } = await data();
   const snap = await store.getDocs(store.query(store.collection(db, list), store.orderBy('savedAt', 'desc')));
   return snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
 };
 
 /** 이 브라우저 저장 목록의 칸 하나를 올린다. entry: { id, name, savedAt, clips, tracks, size, blob } */
 export const uploadCloud = async ({ id, name, savedAt, clips, tracks, size, blob }) => {
-  const { store, storage, db, bucket } = await sdk();
   const where = await paths(id);
+  const { store, storage, db, bucket } = await data();
   await storage.uploadBytes(storage.ref(bucket, where.file), blob, { contentType: 'application/octet-stream' });
   await store.setDoc(store.doc(db, where.doc), { name, savedAt, clips, tracks, size });
 };
 
 /** 클라우드의 프로젝트 파일을 받는다. */
 export const downloadCloud = async (id) => {
-  const { storage, bucket } = await sdk();
   const where = await paths(id);
+  const { storage, bucket } = await data();
   return storage.getBlob(storage.ref(bucket, where.file));
 };
 
 export const deleteCloud = async (id) => {
-  const { store, storage, db, bucket } = await sdk();
   const where = await paths(id);
+  const { store, storage, db, bucket } = await data();
   await storage.deleteObject(storage.ref(bucket, where.file)).catch((error) => {
     if (error?.code !== 'storage/object-not-found') throw error;
   });

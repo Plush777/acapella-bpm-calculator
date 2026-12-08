@@ -15,6 +15,10 @@ description: 플레이그라운드의 클라우드 저장(Firebase Auth, Firesto
 - Storage `users/{uid}/projects/{id}.abpm` = 프로젝트 파일 (200MB 미만, 이름 `[A-Za-z0-9_-]+[.]abpm`)
 - `id`는 이 브라우저 저장 목록의 칸 id와 같다. 다시 올리면 덮어쓴다.
 - SDK는 `cloud.js`에서 `import()`로 필요할 때만 불러온다. Firestore는 `firebase/firestore/lite`.
+  Auth는 페이지를 열 때(`sdk()`), Firestore·Storage·App Check는 로그인한 사람이 처음 클라우드를 쓸 때(`data()`) 불러온다.
+- App Check: reCAPTCHA Enterprise 웹 키(`VITE_FIREBASE_APPCHECK_SITE_KEY`, Google Cloud → 보안 → Fraud Defense).
+  로그인하지 않은 방문자에게는 돌리지 않는다(개인정보처리방침 2-1에 적은 범위). 개발 서버는 디버그 토큰.
+  시행은 서비스 단위라, 앱(Android는 Play Integrity, Electron은 공식 제공자 없음)에서 클라우드를 켜기 전에 토큰 받는 방법부터 정한다.
 - Storage `maxOperationRetryTime`은 30초(기본 10분이면 실패해도 오래 '처리 중'으로 멈춰 보인다).
 - 웹에서만 켠다. 앱(Capacitor 웹뷰, Electron `app://`)에서는 Google 로그인 창이 열리지 않는다.
 

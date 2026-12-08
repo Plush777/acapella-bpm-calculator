@@ -119,6 +119,13 @@ npx firebase-tools deploy --only firestore:rules,storage --project <프로젝트
 gcloud storage buckets update gs://<프로젝트 ID>.firebasestorage.app --cors-file=storage-cors.json
 ```
 
+7. App Check를 켭니다. 이 사이트를 거치지 않고 Firestore, Storage에 직접 보내는 요청(스크립트)을 막습니다.
+   1. [Google Cloud 콘솔](https://console.cloud.google.com)의 **보안 → Fraud Defense**에서 **웹** 유형 reCAPTCHA 키를 만들고, 도메인에 `acapella-bpm-calculator.onrender.com`을 넣습니다. 도메인 확인은 켜 둡니다. 개발 서버용 `localhost`는 넣지 않습니다(디버그 토큰을 씁니다).
+   2. Firebase 콘솔 **App Check → 앱**에서 웹 앱에 **reCAPTCHA Enterprise**를 고르고 키 ID를 넣습니다. 토큰 수명은 기본 1시간이면 됩니다.
+   3. 키 ID를 `.env.local`과 Render의 `VITE_FIREBASE_APPCHECK_SITE_KEY`에 넣고 다시 배포합니다.
+   4. 개발 서버(`npx vite`)에서는 로그인한 뒤 클라우드를 처음 쓸 때 브라우저 콘솔에 디버그 토큰이 찍힙니다. **App Check → 앱 → ⋮ → 디버그 토큰 관리**에 등록합니다.
+   5. 며칠 동안 **App Check → API**에서 Cloud Firestore와 Cloud Storage의 요청이 대부분 "확인됨"인지 본 뒤, 둘 다 **시행**합니다. 시행하면 토큰 없는 요청은 규칙을 보기 전에 막힙니다. App Check는 서비스 단위로 시행되므로, 앱(Android, Windows)에서 클라우드를 켜기 전에 그 앱도 토큰을 받게 해야 합니다.
+
 ## 앱으로 만들기
 
 같은 웹 코드로 PC 앱, 안드로이드 앱, iOS 앱을 만듭니다. 앱은 화면 파일을 안에 담고 있어서 인터넷 없이도 동작합니다.
