@@ -1,0 +1,58 @@
+# AGENTS.md
+
+이 저장소에서 일하는 에이전트(사람 포함)를 위한 규칙. 기능 설명은 `docs/`와 README에 있고, 여기에는 **작업할 때 지킬 것**만 적는다.
+
+## 프로젝트
+
+- 아카펠라 박자 계산기(`index.html`)와 웹 DAW 플레이그라운드(`playground.html`)가 있는 Vite 멀티 페이지 정적 사이트. Render에 배포한다.
+- 같은 빌드(`dist`)를 Capacitor(Android, iOS)와 Electron(Windows, macOS, `app://`로 연다) 앱이 감싼다.
+- 프레임워크 없이 순수 JS 모듈과 CSS. 테스트 도구와 린터는 없다. 바꾼 뒤에는 `npx vite build`가 통과하는지와 브라우저에서 직접 확인한다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `npm run dev` | 개발 서버 (기본 5173) |
+| `npx vite build` | 빌드. 바꾼 뒤 늘 돌린다 |
+| `npm run desktop`, `npm run android:apk` 등 | 앱 빌드 (README "앱으로 만들기") |
+
+## 문서
+
+| 문서 | 내용 |
+|---|---|
+| `docs/playground.md` | 플레이그라운드 기능 전체 |
+| `docs/cloud-login.md` | 로그인, 로그아웃, 클라우드 저장 흐름 |
+| `docs/design-system.md` | 색, 글자, 질감, 부품 규칙 |
+| `README.md` | 사용법, 실행, 배포, Firebase 설정, 폴더 구조 |
+
+**기능이나 모양을 바꾸면 해당 문서도 같은 커밋에서 고친다.** 단추 이름을 바꿨으면 `grep`으로 문서와 README에 옛 이름이 남았는지 확인한다.
+
+## 글쓰기
+
+- 화면 글, 코드 주석, 문서, 커밋 메시지는 **한국어**로, 쉬운 말로 쓴다. 주석은 "무엇을 왜"를 적는다.
+- 같은 것은 같은 이름으로 부른다. 저장 위치는 **이 브라우저**(IndexedDB)와 **클라우드**(Firebase)다. "기기", "로컬" 같은 말을 섞지 않는다.
+  - 예외: 저장한 프로젝트 창 위 칸 제목 `이 기기`는 그대로 둔다.
+- 커밋 메시지는 `플레이그라운드: <무엇을 했는지>`(문서만이면 `문서: …`) 한 줄 + 빈 줄 + 이유와 내용.
+
+## 코드 규칙
+
+- 파일 줄 끝은 CRLF(`core.autocrlf=true`). 스크립트로 바꿀 때는 줄 끝을 맞춘다.
+- 플레이그라운드 CSS는 모두 `.pg` 안에 있고, 계산기 CSS(`tokens.css` 등)와 섞지 않는다.
+  - 새 클래스에는 `win-`(대화상자), `mb-`(메뉴 줄), `ask-`(확인 창)처럼 앞말을 붙인다. 계산기의 `.note` 같은 공통 클래스와 겹치면 안 된다.
+- 플레이그라운드에서는 브라우저 기본 `confirm`/`alert`/`prompt`를 쓰지 않는다. Electron은 `prompt`를 지원하지 않고, 모양도 맞지 않는다.
+  - 묻기: `ask.js`의 `confirmAsk(title, message, { ok, danger, items })`나 `ask({ buttons })`
+  - 알리기: `toast(text, ms)`
+  - 이름 받기: 목록 안에서 바로 고치기(`saves.rename`)
+- 웹과 앱 구분은 `window.Capacitor?.isNativePlatform?.() || !/^https?:$/.test(location.protocol)`로 한다. **User-Agent는 쓰지 않는다**(Orca 같은 Electron 브라우저가 앱으로 잘못 잡힌다).
+- 화면 모양은 `docs/design-system.md`를 따른다. 플레이그라운드 화면을 바꿀 때는 `.claude/skills/playground-ui`를 본다.
+
+## 클라우드 (Firebase)
+
+- Google 로그인만 쓰고, 웹에서만 켠다. Firebase SDK는 `cloud.js`에서 필요할 때 불러온다(`import()`).
+- 설정값은 `VITE_FIREBASE_*` 환경 변수(`.env.local`, git에 넣지 않는다). 값이 없으면 클라우드 칸이 숨고 나머지는 동작한다.
+- 저장은 늘 이 브라우저에 먼저 하고, 로그인했으면 클라우드에도 올린다. 로그인 전에 저장한 것을 말없이 올리지 않는다(클라우드에서 일부러 지운 것이 되살아나면 안 된다).
+- 데이터 모양, 보안 규칙, 모으는 개인정보를 바꾸면 `.claude/skills/firebase-cloud`의 점검표를 따른다(규칙, CORS, 개인정보처리방침, 문서).
+
+## Git
+
+- `main`에서 직접 작업하지 않는다. 기능마다 브랜치(`Plush777/…`)를 쓴다.
+- `prod` 브랜치는 `main`이 아닌 모든 작업 브랜치를 합친 **시험용**이다. 만들고 갱신하는 법은 `.claude/skills/prod-branch`.
+- 비밀 값(`.env.local`, 서명 키 `*.jks`, `android/keystore.properties`)은 커밋하지 않는다.
