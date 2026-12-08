@@ -1374,7 +1374,28 @@ select.lcd-input option { color: #000; }
 /* 저장한 프로젝트 창 */
 .saves { width: min(680px, calc(100vw - 32px)); }
 
-.saves-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.saves-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+
+/* 대화상자 제목 오른쪽의 닫기(X) 단추 */
+.dialog-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px -4px auto;
+  padding: 0;
+  color: var(--tx-2);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.dialog-close:hover { color: var(--tx-1); background: rgb(255 255 255 / 0.08); }
+
+.dialog-close:focus-visible { outline: 2px solid var(--blue); }
+
+.dialog-close .icon { width: 16px; height: 16px; }
 
 .saves-head h2 { margin-bottom: 0; }
 
@@ -1426,7 +1447,10 @@ select.lcd-input option { color: #000; }
 
 .save-main:focus-visible { outline: 2px solid var(--blue); }
 
-.save-name { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+/* 이름과 그 옆의 상태 표시(지금 연 프로젝트, 클라우드 저장됨 등) */
+.save-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+
+.save-name { min-width: 0; overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 
 .save-meta { color: var(--tx-3); font-family: var(--num); font-size: 11px; font-variant-numeric: tabular-nums; }
 
@@ -1446,7 +1470,10 @@ select.lcd-input option { color: #000; }
 .save-badge.open { color: var(--tx-2); background: rgb(255 255 255 / 0.08); }
 
 .save-badge {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: 3px;
   padding: 2px 6px;
   font-size: 10.5px;
   font-weight: 600;
@@ -1455,7 +1482,18 @@ select.lcd-input option { color: #000; }
   border-radius: 4px;
 }
 
-.save-actions { display: flex; flex: none; gap: 4px; }
+.save-badge .icon { width: 12px; height: 12px; }
+
+.save-badge.muted { color: var(--tx-3); background: rgb(255 255 255 / 0.06); }
+
+.save-badge.fail { color: #ff8a80; background: rgb(224 96 79 / 0.16); }
+
+.save-actions { display: flex; flex: none; align-items: center; gap: 4px; }
+
+/* 지우기 단추 앞의 칸막이. 자주 쓰는 단추와 떨어뜨려 잘못 누르지 않게 한다. */
+.save-sep { width: 1px; height: 16px; margin: 0 2px; background: var(--line); }
+
+.ibtn.icon-only { width: 24px; padding: 0; }
 
 .save-empty { padding: 28px 12px; color: var(--tx-3); text-align: center; line-height: 1.7; }
 
@@ -1490,9 +1528,7 @@ select.lcd-input option { color: #000; }
 .cloud-msg { min-height: 16px; margin: 6px 0 0; color: #ff8a80; font-size: 12px; }
 
 
-.saves-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
 
-.saves-foot form { margin-top: 0; }
 
 /* ---------- 좁은 화면 ---------- */
 

@@ -47,34 +47,45 @@ export const createSaves = (dialog, actions, cloud = null) => {
     return item.savedAt > remote.savedAt ? 'newer' : 'same';
   };
 
+  const tag = (text, kind = '', iconName = '') => `<span class="save-badge ${kind}">${iconName ? icon(iconName) : ''}${text}</span>`;
+
   /**
-   * 기기 칸의 클라우드 상태. 로그인해 있으면 저장할 때 자동으로 올라가므로 보통은 '클라우드 저장됨'만 보인다.
+   * 기기 칸의 클라우드 상태: 이름 옆 표시와, 필요할 때만 보이는 '저장' 단추.
+   * 로그인해 있으면 저장할 때 자동으로 올라가므로 보통은 '클라우드 저장됨' 표시만 보인다.
    * 올리지 못했거나 로그인 전에 저장한 칸에만 단추를 보인다.
    */
   const cloudStatus = (item) => {
-    if (!user || cloudError) return '';
-    if (cloud.uploading(item.id)) return '<span class="save-badge cloud-badge pending">클라우드에 저장하는 중…</span>';
-    if (cloudState(item) === 'same') return '<span class="save-badge cloud-badge" title="클라우드에도 저장되어 있습니다">클라우드 저장됨</span>';
-    if (cloud.failed(item.id)) return `<button type="button" class="ibtn" data-act="upload" title="클라우드에 다시 올리기">${icon('save')}다시 시도</button>`;
-    const title = cloudState(item) === 'newer' ? '바뀐 내용을 클라우드에 올리기' : '로그인하기 전에 저장한 프로젝트입니다. 클라우드에 올리기';
-    return `<button type="button" class="ibtn" data-act="upload" title="${title}">${icon('save')}클라우드에 올리기</button>`;
+    if (!user || cloudError) return { tag: '', button: '' };
+    if (cloud.uploading(item.id)) return { tag: tag('클라우드에 저장하는 중…', 'cloud-badge pending', 'cloud-up'), button: '' };
+    if (cloudState(item) === 'same') return { tag: tag('클라우드 저장됨', 'cloud-badge', 'cloud-check'), button: '' };
+    const failed = cloud.failed(item.id);
+    const title = failed ? '클라우드에 다시 저장' : cloudState(item) === 'newer' ? '바뀐 내용을 클라우드에 저장' : '클라우드에 저장';
+    return {
+      tag: failed ? tag('클라우드 저장 실패', 'fail') : tag('클라우드에 없음', 'muted'),
+      button: `<button type="button" class="ibtn accent" data-act="upload" title="${title}">${icon('cloud-up')}${failed ? '다시 저장' : '저장'}</button>`,
+    };
   };
 
   const rowHtml = (item) => {
     const current = item.id === actions.currentId();
     const open = !current && actions.openIds().has(item.id);
+    const status = cloudStatus(item);
     return `<li class="save-row${current ? ' current' : ''}" data-id="${escape(item.id)}">
       <button type="button" class="save-main" data-act="open" title="열기">
-        <span class="save-name">${escape(item.name)}</span>
+        <span class="save-title">
+          <span class="save-name">${escape(item.name)}</span>
+          ${current ? tag('지금 연 프로젝트') : ''}
+          ${open ? tag('다른 탭에 열림', 'open') : ''}
+          ${status.tag}
+        </span>
         <span class="save-meta">${metaText(item)}</span>
       </button>
-      ${current ? '<span class="save-badge">지금 연 프로젝트</span>' : ''}
-      ${open ? '<span class="save-badge open">다른 탭에 열림</span>' : ''}
       <span class="save-actions">
-        ${cloudStatus(item)}
-        <button type="button" class="ibtn" data-act="rename">이름 바꾸기</button>
+        ${status.button}
+        <button type="button" class="ibtn" data-act="rename" title="이름 변경">${icon('pencil')}이름변경</button>
         <button type="button" class="ibtn" data-act="download" title="${escape(item.name)}.abpm 파일로 내려받기">${icon('export')}파일로 받기</button>
-        <button type="button" class="ibtn danger" data-act="remove" title="지우기" aria-label="${escape(item.name)} 지우기">${icon('trash')}</button>
+        <span class="save-sep" aria-hidden="true"></span>
+        <button type="button" class="ibtn icon-only danger" data-act="remove" title="이 기기에서 지우기" aria-label="${escape(item.name)} 지우기">${icon('trash')}</button>
       </span>
     </li>`;
   };
@@ -82,19 +93,22 @@ export const createSaves = (dialog, actions, cloud = null) => {
   const cloudRowHtml = (item) => {
     const local = items.find((entry) => entry.id === item.id);
     let label = '';
-    if (local) label = local.savedAt > item.savedAt ? '기기에 더 최근 저장이 있음' : '기기에 있음';
+    if (local) label = local.savedAt > item.savedAt ? tag('기기에 더 최근 저장이 있음', 'muted') : tag('기기에 있음', 'cloud-badge', 'check');
     const receive = busy.has(item.id)
       ? '<button type="button" class="ibtn" disabled>받는 중…</button>'
       : `<button type="button" class="ibtn" data-act="receive" title="기기 저장 목록으로 받기">${icon('export')}기기로 받기</button>`;
     return `<li class="save-row" data-id="${escape(item.id)}">
       <div class="save-main static">
-        <span class="save-name">${escape(item.name)}</span>
+        <span class="save-title">
+          <span class="save-name">${escape(item.name)}</span>
+          ${label}
+        </span>
         <span class="save-meta">${metaText(item)}</span>
       </div>
-      ${label ? `<span class="save-badge cloud-badge">${label}</span>` : ''}
       <span class="save-actions">
         ${receive}
-        <button type="button" class="ibtn danger" data-act="cloud-remove" title="클라우드에서 지우기" aria-label="${escape(item.name)} 클라우드에서 지우기">${icon('trash')}</button>
+        <span class="save-sep" aria-hidden="true"></span>
+        <button type="button" class="ibtn icon-only danger" data-act="cloud-remove" title="클라우드에서 지우기" aria-label="${escape(item.name)} 클라우드에서 지우기">${icon('trash')}</button>
       </span>
     </li>`;
   };
@@ -202,7 +216,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
     else if (act === 'upload') cloud.upload(item.id);
   });
 
-  dialog.querySelector('[data-act="save-now"]').addEventListener('click', () => actions.save());
+  dialog.querySelector('[data-act="close"]').addEventListener('click', () => dialog.close());
 
   if (cloud) {
     cloudEl.hidden = false;
