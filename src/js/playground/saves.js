@@ -1,7 +1,7 @@
 // 저장한 프로젝트 창. Windows 대화상자처럼 목록(표)에서 칸을 고르고 오른쪽 단추로 열기, 이름변경, 지우기 등을 한다.
 // 더블클릭이나 Enter는 열기, F2는 이름변경, Delete는 지우기, 위아래 화살표는 고르기다.
 // 창 전체에서 고른 칸은 하나다. 한쪽 목록에서 고르면 다른 쪽 목록의 선택이 풀리고, 그쪽 단추가 꺼진다.
-// (클라우드 칸을 골라 놓고 '이름변경'을 눌렀는데 기기 칸 이름이 바뀌는 일이 없게)
+// (클라우드 칸을 골라 놓고 '이름변경'을 눌렀는데 이 브라우저 칸 이름이 바뀌는 일이 없게)
 // 실제 저장과 열기는 main.js가 넘겨준 actions가 한다.
 // cloud를 넘기면 아래에 클라우드 구역(로그인, 클라우드 목록)을 보인다.
 
@@ -44,7 +44,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
   let cloudError = '';
   let user = null;
   let active = 'local';       // 지금 고르고 있는 목록: 'local' | 'cloud'. 다른 쪽은 고른 칸이 없다.
-  let selectedLocal = null;   // 고른 기기 칸 id
+  let selectedLocal = null;   // 고른 이 브라우저 칸 id
   let selectedCloud = null;   // 고른 클라우드 칸 id
 
   /** side 목록의 id 칸을 고르고, 다른 목록의 선택은 푼다. */
@@ -58,7 +58,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
 
   const signedIn = () => Boolean(cloud && user && !cloudError);
 
-  /** 기기 칸이 클라우드와 어떤 관계인지: 'none' 올린 적 없음, 'same' 같음, 'newer' 기기가 더 최근 */
+  /** 이 브라우저 칸이 클라우드와 어떤 관계인지: 'none' 올린 적 없음, 'same' 같음, 'newer' 이 브라우저가 더 최근 */
   const cloudState = (item) => {
     const remote = cloudItems.find((entry) => entry.id === item.id);
     if (!remote) return 'none';
@@ -71,7 +71,8 @@ export const createSaves = (dialog, actions, cloud = null) => {
     const state = cloudState(item);
     if (state === 'same') return { text: '저장됨', kind: 'ok' };
     if (cloud.failed(item.id)) return { text: '저장 실패', kind: 'fail' };
-    return state === 'newer' ? { text: '기기가 더 최근', kind: 'muted' } : { text: '없음', kind: 'muted' };
+    // 'newer': 클라우드에 있는 것은 이 브라우저보다 예전에 저장한 판이다.
+    return state === 'newer' ? { text: '예전 판', kind: 'muted' } : { text: '없음', kind: 'muted' };
   };
 
   const rowOf = (table, id) => [...table.querySelectorAll('tr[data-id]')].find((row) => row.dataset.id === id);
@@ -120,7 +121,8 @@ export const createSaves = (dialog, actions, cloud = null) => {
       const local = items.find((entry) => entry.id === item.id);
       let state = { text: '', kind: 'muted' };
       if (busy.has(item.id)) state = { text: '처리 중…', kind: 'busy' };
-      else if (local) state = local.savedAt > item.savedAt ? { text: '기기가 더 최근', kind: 'muted' } : { text: '있음', kind: 'ok' };
+      // 이 브라우저에 더 최근에 저장한 판이 있으면 '더 최근 판'
+      else if (local) state = local.savedAt > item.savedAt ? { text: '더 최근 판', kind: 'muted' } : { text: '있음', kind: 'ok' };
       const selected = item.id === selectedCloud;
       return `<tr data-id="${escape(item.id)}" class="${selected ? 'selected' : ''}" aria-selected="${selected}">
         <td class="c-name"><span class="name">${escape(item.name)}</span></td>
@@ -135,7 +137,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
     if (cloudError) body = emptyRow(6, escape(cloudError));
     else if (!rows) body = emptyRow(6, '아직 클라우드에 저장한 프로젝트가 없습니다. 프로젝트를 저장하면 여기에도 자동으로 저장됩니다.');
     cloudTable.innerHTML = `<thead><tr>
-        <th class="c-name">이름</th><th class="c-time">저장한 시각</th><th class="c-num">트랙</th><th class="c-num">클립</th><th class="c-num c-size">크기</th><th class="c-state">이 기기</th>
+        <th class="c-name">이름</th><th class="c-time">저장한 시각</th><th class="c-num">트랙</th><th class="c-num">클립</th><th class="c-num c-size">크기</th><th class="c-state">이 브라우저</th>
       </tr></thead>
       <tbody>${body}</tbody>`;
   };
@@ -153,7 +155,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
     ['receive', 'cloud-remove'].forEach((act) => { button(cloudSide, act).disabled = !remote || busy.has(remote.id); });
   };
 
-  /** side 목록에서 처음 고를 칸: 기기는 지금 연 프로젝트, 아니면 맨 위 칸 */
+  /** side 목록에서 처음 고를 칸: 이 브라우저 목록은 지금 연 프로젝트, 아니면 맨 위 칸 */
   const firstOf = (side) => (side === 'local'
     ? (items.find((item) => item.id === actions.currentId()) ?? items[0])?.id
     : cloudItems[0]?.id) ?? null;
@@ -192,7 +194,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
 
   const scrollToSelected = (wrap) => wrap.querySelector('tr.selected')?.scrollIntoView({ block: 'nearest' });
 
-  /** 표 하나(기기 또는 클라우드)에 클릭, 더블클릭, 키보드를 붙인다. */
+  /** 표 하나(이 브라우저 또는 클라우드)에 클릭, 더블클릭, 키보드를 붙인다. */
   const bindList = (wrap, { side, list, get, set, activate, keys }) => {
     // Tab으로 들어오거나 빈 곳을 눌러 이 목록으로 옮겨 오면 이 목록의 칸을 고른다(다른 목록의 선택은 풀린다).
     wrap.addEventListener('focus', () => {
@@ -366,12 +368,12 @@ export const createSaves = (dialog, actions, cloud = null) => {
   }
 
   const open = async () => {
-    // 창을 새로 열 때는 기기 목록에서 지금 연 프로젝트를 고른 채 시작한다.
+    // 창을 새로 열 때는 이 브라우저 목록에서 지금 연 프로젝트를 고른 채 시작한다.
     if (!dialog.open) select('local', null);
     await render();
     if (dialog.open) return;
     dialog.showModal();
-    // 열자마자 닫기(X) 단추에 포커스 테두리가 생기지 않게 기기 목록에 포커스를 둔다. 바로 화살표로 고를 수 있다.
+    // 열자마자 닫기(X) 단추에 포커스 테두리가 생기지 않게 이 브라우저 목록에 포커스를 둔다. 바로 화살표로 고를 수 있다.
     localWrap.focus();
     scrollToSelected(localWrap);
   };
