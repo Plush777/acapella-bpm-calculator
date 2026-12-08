@@ -3,7 +3,7 @@
 // 저장 위치 (uid는 로그인한 사람):
 //   Firestore  users/{uid}/projects/{id}       { name, savedAt, clips, tracks, size }
 //   Storage    users/{uid}/projects/{id}.abpm  프로젝트 파일 그대로
-// id는 기기 저장 목록의 칸 id와 같다. 같은 프로젝트를 다시 올리면 덮어쓴다.
+// id는 이 브라우저 저장 목록의 칸 id와 같다. 같은 프로젝트를 다시 올리면 덮어쓴다.
 //
 // Firebase 코드는 처음 쓸 때 불러온다. 설정이 없거나 앱(Android, iOS, Windows)에서 열면 켜지 않는다.
 
@@ -124,7 +124,7 @@ export const listCloud = async () => {
   return snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
 };
 
-/** 기기 저장 목록의 칸 하나를 올린다. entry: { id, name, savedAt, clips, tracks, size, blob } */
+/** 이 브라우저 저장 목록의 칸 하나를 올린다. entry: { id, name, savedAt, clips, tracks, size, blob } */
 export const uploadCloud = async ({ id, name, savedAt, clips, tracks, size, blob }) => {
   const { store, storage, db, bucket } = await sdk();
   const where = await paths(id);

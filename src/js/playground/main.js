@@ -638,7 +638,7 @@ const downloadSaved = async (id) => {
 //
 // 저장은 늘 이 브라우저에 먼저 하고, 로그인해 있으면 그 칸을 클라우드에도 올린다(자동 저장).
 // 로그인하기 전에 저장해 둔 칸은 말없이 올리지 않는다. 클라우드에서 일부러 지운 프로젝트가
-// 기기에 남아 있다고 다시 올라가면 안 되기 때문이다. 대신 직접 로그인할 때 올릴지 묻는다(offerSync).
+// 이 브라우저에 남아 있다고 다시 올라가면 안 되기 때문이다. 대신 직접 로그인할 때 올릴지 묻는다(offerSync).
 // 로그아웃할 때는 이 브라우저에 남은 프로젝트도 지울지 묻는다(공용 컴퓨터).
 
 let cloudUser = null;
@@ -817,7 +817,7 @@ const uploadSaved = (id, { quiet = false } = {}) => {
       do {
         uploadAgain.delete(id);
         entry = await getSave(id);
-        if (!entry) return false;   // 그사이 기기에서 지웠으면 올리지 않는다.
+        if (!entry) return false;   // 그사이 이 브라우저에서 지웠으면 올리지 않는다.
         await uploadCloud(entry);
       } while (uploadAgain.has(id));
       if (!quiet) toast(`'${entry.name}' 프로젝트를 클라우드에도 저장했습니다.`);
@@ -866,7 +866,7 @@ const receiveCloud = async (item) => {
       project = { ...project, name: item.name };
       renderAll();
     }
-    toast(`'${item.name}' 프로젝트를 기기 저장 목록으로 받았습니다.`);
+    toast(`'${item.name}' 프로젝트를 이 브라우저 저장 목록으로 가져왔습니다.`);
   } catch (error) {
     toast(cloudMessage(error, '클라우드에서 받지 못했습니다.'), 4000);
   }
