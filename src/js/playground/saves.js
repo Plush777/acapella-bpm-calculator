@@ -79,6 +79,10 @@ export const createSaves = (dialog, actions, cloud = null) => {
 
   /* ---------- 그리기 ---------- */
 
+  /** 열 이름 옆 ⓘ 단추. 설명 상자(id)는 창에 있고 bindTips가 띄운다. */
+  const tipButton = (id, label) => `<button type="button" class="win-tip-btn in-head" data-tip="${id}" aria-label="${label}" aria-describedby="${id}">`
+    + '<svg class="icon" aria-hidden="true"><use href="img/icons.svg#info"/></svg></button>';
+
   const emptyRow = (cols, text) => `<tr class="empty"><td colspan="${cols}">${text}</td></tr>`;
 
   const paintLocal = () => {
@@ -101,7 +105,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
     }).join('');
     localTable.innerHTML = `<thead><tr>
         <th class="c-name">이름</th><th class="c-time">저장한 시각</th><th class="c-num">트랙</th><th class="c-num">클립</th><th class="c-num c-size">크기</th>
-        ${withCloud ? '<th class="c-state">클라우드</th>' : ''}
+        ${withCloud ? `<th class="c-state">클라우드${tipButton('tip-state-local', '클라우드 열 설명')}</th>` : ''}
       </tr></thead>
       <tbody>${rows || emptyRow(withCloud ? 6 : 5, '아직 저장한 프로젝트가 없습니다. Ctrl+S를 누르면 지금 프로젝트가 여기에 저장됩니다.')}</tbody>`;
   };
@@ -137,7 +141,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
     if (cloudError) body = emptyRow(6, escape(cloudError));
     else if (!rows) body = emptyRow(6, '아직 클라우드에 저장한 프로젝트가 없습니다. 프로젝트를 저장하면 여기에도 자동으로 저장됩니다.');
     cloudTable.innerHTML = `<thead><tr>
-        <th class="c-name">이름</th><th class="c-time">저장한 시각</th><th class="c-num">트랙</th><th class="c-num">클립</th><th class="c-num c-size">크기</th><th class="c-state">이 브라우저</th>
+        <th class="c-name">이름</th><th class="c-time">저장한 시각</th><th class="c-num">트랙</th><th class="c-num">클립</th><th class="c-num c-size">크기</th><th class="c-state">이 브라우저${tipButton('tip-state-cloud', '이 브라우저 열 설명')}</th>
       </tr></thead>
       <tbody>${body}</tbody>`;
   };
@@ -300,6 +304,37 @@ export const createSaves = (dialog, actions, cloud = null) => {
   });
 
   $('[data-act="close"]').addEventListener('click', () => dialog.close());
+
+  /* ---------- 열 이름 옆 ⓘ 설명 ---------- */
+  // 표는 다시 그릴 때마다 바뀌므로 창에서 한꺼번에 받는다. 마우스를 올리거나 눌러 포커스하면 ⓘ 아래 왼쪽에 띄운다.
+  let tipTimer = 0;
+  const hideTips = () => {
+    clearTimeout(tipTimer);
+    dialog.querySelectorAll('.win-tip-box.floating.show').forEach((box) => box.classList.remove('show'));
+  };
+  const showTip = (button, delay) => {
+    const box = dialog.querySelector(`#${button.dataset.tip}`);
+    if (!box) return;
+    hideTips();
+    tipTimer = setTimeout(() => {
+      const area = dialog.getBoundingClientRect();
+      const at = button.getBoundingClientRect();
+      const left = Math.max(8, Math.min(at.right - area.left - box.offsetWidth + 6, area.width - box.offsetWidth - 8));
+      let top = at.bottom - area.top + 6;
+      if (top + box.offsetHeight > area.height - 8) top = at.top - area.top - box.offsetHeight - 6;   // 아래에 자리가 없으면 위로
+      Object.assign(box.style, { left: `${left}px`, top: `${Math.max(8, top)}px` });
+      box.classList.add('show');
+    }, delay);
+  };
+  const tipOf = (event) => event.target.closest?.('.win-tip-btn[data-tip]');
+  dialog.addEventListener('mouseover', (event) => { const b = tipOf(event); if (b) showTip(b, 150); });
+  dialog.addEventListener('mouseout', (event) => { if (tipOf(event) && !tipOf(event).contains(event.relatedTarget)) hideTips(); });
+  dialog.addEventListener('focusin', (event) => { const b = tipOf(event); if (b) showTip(b, 0); });
+  dialog.addEventListener('focusout', (event) => { if (tipOf(event)) hideTips(); });
+  // ⓘ를 눌러도 표의 칸 고르기나 열 정렬로 넘어가지 않게 한다.
+  dialog.addEventListener('mousedown', (event) => { if (tipOf(event)) event.stopPropagation(); }, true);
+  dialog.addEventListener('scroll', hideTips, true);
+  dialog.addEventListener('close', hideTips);
 
   /* ---------- 클라우드 ---------- */
 
