@@ -1,40 +1,70 @@
-// 소리를 16비트 WAV 파일로 만든다.
+// 소리를 WAV 파일로 만든다. 비트 깊이는 16비트, 24비트(정수 PCM)와 32비트 float를 쓸 수 있다.
+// 샘플레이트는 buffer의 것을 그대로 쓴다(내보낼 때 engine.renderMix가 프로젝트 설정에 맞춰 만든다).
+
+const PCM = 1;
+const IEEE_FLOAT = 3;
 
 /** 넘치는 소리는 잘라 낸다. */
-const toInt16 = (value) => {
-  const v = Math.max(-1, Math.min(1, value));
-  return v < 0 ? v * 0x8000 : v * 0x7fff;
-};
+const clip = (value) => Math.max(-1, Math.min(1, value));
 
-/** @param {AudioBuffer} buffer */
-export const encodeWav = (buffer) => {
+/**
+ * @param {AudioBuffer} buffer
+ * @param {16 | 24 | 32} bitDepth 32는 float
+ */
+export const encodeWav = (buffer, bitDepth = 16) => {
+  const float = bitDepth === 32;
   const channels = buffer.numberOfChannels;
   const frames = buffer.length;
-  const bytesPerFrame = channels * 2;
+  const bytesPerSample = bitDepth / 8;
+  const bytesPerFrame = channels * bytesPerSample;
   const dataSize = frames * bytesPerFrame;
-  const view = new DataView(new ArrayBuffer(44 + dataSize));
+  // float는 규격대로 fmt를 18바이트(cbSize 포함)로 쓰고 fact 칸(프레임 수)을 더한다.
+  const fmtSize = float ? 18 : 16;
+  const factSize = float ? 12 : 0;
+  const headerSize = 12 + 8 + fmtSize + factSize + 8;
+  const view = new DataView(new ArrayBuffer(headerSize + dataSize));
 
   const text = (offset, value) => [...value].forEach((ch, i) => view.setUint8(offset + i, ch.charCodeAt(0)));
-  text(0, 'RIFF');
-  view.setUint32(4, 36 + dataSize, true);
-  text(8, 'WAVE');
-  text(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);                               // PCM
-  view.setUint16(22, channels, true);
-  view.setUint32(24, buffer.sampleRate, true);
-  view.setUint32(28, buffer.sampleRate * bytesPerFrame, true);
-  view.setUint16(32, bytesPerFrame, true);
-  view.setUint16(34, 16, true);
-  text(36, 'data');
-  view.setUint32(40, dataSize, true);
+  let p = 0;
+  text(p, 'RIFF');
+  view.setUint32(p + 4, headerSize - 8 + dataSize, true);
+  text(p + 8, 'WAVE');
+  p = 12;
+  text(p, 'fmt ');
+  view.setUint32(p + 4, fmtSize, true);
+  view.setUint16(p + 8, float ? IEEE_FLOAT : PCM, true);
+  view.setUint16(p + 10, channels, true);
+  view.setUint32(p + 12, buffer.sampleRate, true);
+  view.setUint32(p + 16, buffer.sampleRate * bytesPerFrame, true);
+  view.setUint16(p + 20, bytesPerFrame, true);
+  view.setUint16(p + 22, bitDepth, true);
+  if (float) view.setUint16(p + 24, 0, true);   // cbSize
+  p += 8 + fmtSize;
+  if (float) {
+    text(p, 'fact');
+    view.setUint32(p + 4, 4, true);
+    view.setUint32(p + 8, frames, true);
+    p += factSize;
+  }
+  text(p, 'data');
+  view.setUint32(p + 4, dataSize, true);
+  p += 8;
 
   const data = Array.from({ length: channels }, (_, c) => buffer.getChannelData(c));
-  let offset = 44;
   for (let i = 0; i < frames; i += 1) {
     for (let c = 0; c < channels; c += 1) {
-      view.setInt16(offset, toInt16(data[c][i]), true);
-      offset += 2;
+      const v = clip(data[c][i]);
+      if (float) {
+        view.setFloat32(p, v, true);
+      } else if (bitDepth === 24) {
+        const n = Math.round(v < 0 ? v * 0x800000 : v * 0x7fffff);
+        view.setUint8(p, n & 0xff);
+        view.setUint8(p + 1, (n >> 8) & 0xff);
+        view.setUint8(p + 2, (n >> 16) & 0xff);
+      } else {
+        view.setInt16(p, Math.round(v < 0 ? v * 0x8000 : v * 0x7fff), true);
+      }
+      p += bytesPerSample;
     }
   }
   return new Blob([view], { type: 'audio/wav' });

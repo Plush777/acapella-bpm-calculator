@@ -311,7 +311,8 @@ export const createEngine = ({ getProject, library }) => {
     if (end <= 0) throw new Error('내보낼 클립이 없습니다.');
     await Promise.all(project.clips.map((clip) => library.prepare(clip)));
 
-    const sampleRate = library.all()[0]?.buffer.sampleRate || 44100;
+    // 프로젝트 설정의 샘플레이트로 만든다. 원본 소리의 샘플레이트가 달라도 Web Audio가 맞춰 바꾼다.
+    const { sampleRate } = project.exportFormat;
     const offline = new OfflineAudioContext(2, Math.ceil((end + 0.05) * sampleRate), sampleRate);
     const out = createChannel(offline, offline.destination, false);
     out.apply(project.master);

@@ -29,6 +29,7 @@
           <button type="button" role="menuitem" data-act="new"><span>새 프로젝트…</span></button>
           <button type="button" role="menuitem" data-act="close-tab"><span>탭 닫기</span></button>
           <button type="button" role="menuitem" data-act="saves"><span>저장한 프로젝트…</span></button>
+          <button type="button" role="menuitem" data-act="project-settings"><span>프로젝트 설정…</span></button>
           <hr role="separator">
           <button type="button" role="menuitem" data-act="save"><span>저장</span><kbd>Ctrl+S</kbd></button>
           <button type="button" role="menuitem" data-act="save-copy"><span>새 이름으로 저장…</span></button>
@@ -289,12 +290,29 @@
           <option value="4">4/4</option>
           <option value="3">3/4</option>
         </select>
+
+        <!-- 내보내기 형식: 재생은 장치의 샘플레이트로 하고, WAV·스템으로 내보낼 때만 이 값을 쓴다 -->
+        <label class="np-label" for="np-rate">샘플레이트</label>
+        <select class="np-input" id="np-rate" aria-describedby="np-format-note">
+          <option value="44100">44.1kHz</option>
+          <option value="48000">48kHz</option>
+          <option value="88200">88.2kHz</option>
+          <option value="96000">96kHz</option>
+        </select>
+
+        <label class="np-label" for="np-depth">비트 깊이</label>
+        <select class="np-input" id="np-depth" aria-describedby="np-format-note">
+          <option value="16">16비트</option>
+          <option value="24">24비트</option>
+          <option value="32">32비트 float</option>
+        </select>
+        <p class="np-note" id="np-format-note">샘플레이트와 비트 깊이는 WAV·스템으로 내보낼 때 씁니다.</p>
       </div>
 
       <p class="np-msg" id="np-msg" role="alert"></p>
 
       <div class="np-label" id="np-template-label">트랙 구성</div>
-      <div class="np-templates" role="radiogroup" aria-labelledby="np-template-label">
+      <div class="np-templates" id="np-templates" role="radiogroup" aria-labelledby="np-template-label">
         <label class="np-template">
           <input type="radio" name="np-template" value="1">
           <span class="np-template-name">기본</span><span class="np-template-note">트랙 1개</span>
@@ -315,7 +333,7 @@
     </form>
     <div class="ask-buttons">
       <button type="button" class="win-btn" data-act="close">취소</button>
-      <button type="submit" class="win-btn default" form="np-form">만들기</button>
+      <button type="submit" class="win-btn default" id="np-ok" form="np-form">만들기</button>
     </div>
   </dialog>
 

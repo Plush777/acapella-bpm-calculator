@@ -9,7 +9,7 @@ import { createConsole, meterLevel } from './console.js';
 import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
 import {
-  barsBeats, clamp, clipOf, clock, createClip, createProject, createTrack, formatDb, MAX_RATIO, MIN_DB, MIN_RATIO,
+  barsBeats, clamp, clipOf, clock, createClip, createProject, createTrack, formatDb, formatText, MAX_RATIO, MIN_DB, MIN_RATIO,
   newId, splitClip, stretchClip,
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
@@ -1155,15 +1155,39 @@ const openProjectFile = async (file) => {
 const newProject = async () => {
   const options = await newProjectDialog.open({ bpm: calculator.bpm.bi });
   if (!options) return;
-  const { name, bpm, beatsPerBar, tracks } = options;
+  const {
+    name, bpm, beatsPerBar, exportFormat, tracks,
+  } = options;
   const base = createProject(bpm);
   await addTab({
     ...base,
     name,
     beatsPerBar,
+    exportFormat,
     loop: { ...base.loop, end: (60 / bpm) * beatsPerBar * 4 },   // 처음 반복 구간은 4마디
     tracks: Array.from({ length: tracks }, (_, i) => createTrack(i)),
   });
+};
+
+/** 지금 프로젝트의 이름, 템포, 박자, 내보내기 형식을 새 프로젝트 창으로 고친다. 실행 취소할 수 있다. */
+const editProjectSettings = async () => {
+  const options = await newProjectDialog.open({
+    edit: true,
+    name: project.name,
+    bpm: project.bpm,
+    beatsPerBar: project.beatsPerBar,
+    exportFormat: project.exportFormat,
+  });
+  if (!options) return;
+  const {
+    name, bpm, beatsPerBar, exportFormat,
+  } = options;
+  const same = name === project.name && bpm === project.bpm && beatsPerBar === project.beatsPerBar
+    && exportFormat.sampleRate === project.exportFormat.sampleRate && exportFormat.bitDepth === project.exportFormat.bitDepth;
+  if (same) return;
+  commit({
+    ...project, name, bpm, beatsPerBar, exportFormat,
+  }, { clips: bpm !== project.bpm || beatsPerBar !== project.beatsPerBar });
 };
 
 const exportWav = async () => {
@@ -1173,11 +1197,12 @@ const exportWav = async () => {
   }
   if (view.exporting) return;
   view.exporting = true;
-  toast('WAV 파일을 만드는 중…', 60000);
+  const format = formatText(project.exportFormat);
+  toast(`WAV 파일을 만드는 중… (${format})`, 60000);
   try {
     const buffer = await engine.renderMix();
-    download(encodeWav(buffer), `${safeName(project.name)}.wav`);
-    toast('WAV 파일로 내보냈습니다.');
+    download(encodeWav(buffer, project.exportFormat.bitDepth), `${safeName(project.name)}.wav`);
+    toast(`WAV 파일로 내보냈습니다. (${format})`);
   } catch (error) {
     toast(error?.message || '내보내지 못했습니다.', 4000);
   } finally {
@@ -1204,7 +1229,7 @@ const exportStems = async () => {
     for (const [i, track] of tracks.entries()) {
       toast(`트랙별 WAV를 만드는 중… (${i + 1}/${tracks.length}) ${track.name}`, 60000);
       // eslint-disable-next-line no-await-in-loop
-      const wav = encodeWav(await engine.renderMix(track.id));
+      const wav = encodeWav(await engine.renderMix(track.id), project.exportFormat.bitDepth);
       // eslint-disable-next-line no-await-in-loop
       const data = new Uint8Array(await wav.arrayBuffer());
       files.push({ name: `${String(i + 1).padStart(digits, '0')} ${safeName(track.name)}.wav`, data });
@@ -1213,6 +1238,7 @@ const exportStems = async () => {
       `프로젝트: ${project.name}`,
       `템포: ${bpmText(project.bpm)} BPM`,
       `박자: ${project.beatsPerBar}/4`,
+      `형식: ${formatText(project.exportFormat)} WAV`,
       '',
       '트랙마다 WAV 파일이 하나씩 들어 있습니다. 모든 파일은 0초에서 시작하고 길이가 같습니다.',
       'DAW에서 프로젝트 템포를 위 값으로 맞추고, 파일을 모두 0초 위치에 놓으면 그대로 맞습니다.',
@@ -1286,6 +1312,7 @@ const bindMenubar = () => {
   const zoomBy = (factor) => actions.zoom(factor, null);
   const commands = {
     new: newProject,
+    'project-settings': editProjectSettings,
     'close-tab': () => closeTab(activeTab.id),
     open: () => byId('file-project').click(),
     save,
