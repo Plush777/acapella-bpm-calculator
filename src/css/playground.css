@@ -1472,38 +1472,21 @@ select.lcd-input option { color: #000; }
 
 .cloud-account { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; color: var(--tx-2); font-size: 12px; }
 
-/* .help form(오른쪽 정렬)보다 앞서도록 .help를 붙인다 */
-.help .cloud-login { margin-top: 6px; text-align: left; }
+.cloud-login { margin-top: 6px; }
 
 .cloud-login .note { margin-bottom: 8px; }
 
-.cloud-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* Google 로그인 단추. Google 안내에 맞춰 흰 바탕에 색 로고를 쓴다. */
+.ibtn.google-btn { height: 30px; padding: 0 14px; font-size: 12px; color: #1f1f1f; background: #fff; border-color: #dadce0; }
 
-.cloud-fields input {
-  flex: 1 1 160px;
-  min-width: 0;
-  height: 26px;
-  padding: 0 8px;
-  font: 12px var(--pg-font);
-  color: var(--tx-1);
-  background: #141416;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  user-select: text;
-  -webkit-user-select: text;
-}
+.ibtn.google-btn:hover { background: #f2f2f2; }
 
-.cloud-fields input:focus { border-color: var(--blue); outline: none; }
-
-.ibtn.link { color: var(--tx-3); background: none; border-color: transparent; box-shadow: none; }
-
-.ibtn.link:hover { color: var(--tx-1); background: none; }
+.ibtn.google-btn .icon { width: 16px; height: 16px; }
 
 .ibtn:disabled { opacity: 0.55; cursor: default; }
 
 .cloud-msg { min-height: 16px; margin: 6px 0 0; color: #ff8a80; font-size: 12px; }
 
-.cloud-msg.ok { color: #8fd6a8; }
 
 .saves-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
 

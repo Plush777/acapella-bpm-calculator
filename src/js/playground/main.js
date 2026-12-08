@@ -21,8 +21,7 @@ import { createMenubar } from './menubar.js';
 import { createSaves } from './saves.js';
 import { createTabs } from './tabs.js';
 import {
-  cloudEnabled, cloudMessage, deleteCloud, downloadCloud, listCloud, resetPassword, signIn, signOut, signUp, uploadCloud,
-  watchUser,
+  cloudEnabled, cloudMessage, deleteCloud, downloadCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
 } from './cloud.js';
 import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
@@ -687,9 +686,7 @@ const saves = createSaves(byId('saves'), {
 }, cloudEnabled ? {
   watchUser,
   signIn,
-  signUp,
   signOut,
-  resetPassword,
   list: listCloud,
   upload: uploadSaved,
   receive: receiveCloud,

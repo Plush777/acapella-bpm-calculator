@@ -20,7 +20,7 @@ const metaText = (item) => `${timeText(item.savedAt)} · 트랙 ${item.tracks} �
 /**
  * @param {HTMLDialogElement} dialog
  * @param {{ list, currentId, openIds, open, save, rename, remove, download }} actions
- * @param {{ watchUser, signIn, signUp, signOut, resetPassword, list, upload, receive, remove, message } | null} cloud
+ * @param {{ watchUser, signIn, signOut, list, upload, receive, remove, message } | null} cloud
  */
 export const createSaves = (dialog, actions, cloud = null) => {
   const listEl = dialog.querySelector('#save-list');
@@ -213,49 +213,26 @@ export const createSaves = (dialog, actions, cloud = null) => {
       else if (button.dataset.act === 'cloud-remove') runBusy(item.id, () => cloud.remove(item));
     });
 
-    const field = (name) => loginEl.elements.namedItem(name);
-    const say = (text, ok = false) => {
-      cloudMsgEl.textContent = text;
-      cloudMsgEl.classList.toggle('ok', ok);
-    };
+    const say = (text) => { cloudMsgEl.textContent = text; };
 
-    /** 로그인 칸의 단추를 누르는 동안에는 다시 누르지 못하게 한다. */
-    const attempt = async (work) => {
-      const buttons = loginEl.querySelectorAll('button');
-      buttons.forEach((button) => { button.disabled = true; });
+    // Google 로그인 창이 열려 있는 동안에는 단추를 다시 누르지 못하게 한다.
+    const signInButton = loginEl.querySelector('[data-act="sign-in"]');
+    signInButton.addEventListener('click', async () => {
+      signInButton.disabled = true;
       say('');
       try {
-        await work(field('email').value.trim(), field('password').value);
+        await cloud.signIn();
       } catch (error) {
         say(cloud.message(error));
       } finally {
-        buttons.forEach((button) => { button.disabled = false; });
+        signInButton.disabled = false;
       }
-    };
-
-    loginEl.addEventListener('submit', (event) => {
-      event.preventDefault();
-      attempt((email, password) => cloud.signIn(email, password));
-    });
-    loginEl.querySelector('[data-act="sign-up"]').addEventListener('click', () => {
-      if (!loginEl.reportValidity()) return;
-      attempt((email, password) => cloud.signUp(email, password));
-    });
-    loginEl.querySelector('[data-act="reset"]').addEventListener('click', () => {
-      if (!field('email').reportValidity()) return;
-      attempt(async (email) => {
-        await cloud.resetPassword(email);
-        say(`${email}로 비밀번호 재설정 메일을 보냈습니다.`, true);
-      });
     });
     accountEl.querySelector('[data-act="sign-out"]').addEventListener('click', () => cloud.signOut());
 
     cloud.watchUser((next) => {
       user = next;
-      if (user) {
-        field('password').value = '';
-        say('');
-      }
+      if (user) say('');
       if (dialog.open) render();
     }).catch(() => say('클라우드에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'));
   }
