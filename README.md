@@ -90,18 +90,18 @@ npm run preview   # 만든 배포용 파일 미리 보기
 
 ## 클라우드 저장 (Firebase)
 
-플레이그라운드의 **파일 → 저장한 프로젝트** 창에서 이메일로 로그인하고 프로젝트를 클라우드에 올리고 받을 수 있습니다. 웹에서만 켜지고, Android·iOS·Windows 앱에서는 보이지 않습니다. Firebase 설정값이 없으면 클라우드 칸이 숨겨지고 나머지는 그대로 동작합니다.
+플레이그라운드의 **파일 → 저장한 프로젝트** 창에서 Google 계정으로 로그인하고 프로젝트를 클라우드에 올리고 받을 수 있습니다. 웹에서만 켜지고, Android·iOS·Windows 앱에서는 보이지 않습니다. Firebase 설정값이 없으면 클라우드 칸이 숨겨지고 나머지는 그대로 동작합니다.
 
 | 무엇 | 어디에 |
 |---|---|
-| 로그인 | Firebase Authentication (이메일/비밀번호) |
+| 로그인 | Firebase Authentication (Google 로그인만) |
 | 프로젝트 목록 | Firestore `users/{uid}/projects/{id}` |
 | 프로젝트 파일 (.abpm) | Cloud Storage `users/{uid}/projects/{id}.abpm` |
 
 처음 설정하는 순서:
 
 1. [Firebase 콘솔](https://console.firebase.google.com)에서 프로젝트를 만들고 **Blaze 요금제**로 바꿉니다. Cloud Storage를 쓰려면 Blaze가 필요합니다. 무료 사용량 안에서는 청구되지 않지만 지출 상한이 없으니, Google Cloud 콘솔의 **결제 → 예산 및 알림**에서 예산 알림(예: 월 1달러)을 걸어 둡니다.
-2. **Authentication → 로그인 방법**에서 **이메일/비밀번호**를 켭니다. **설정 → 승인된 도메인**에 `acapella-bpm-calculator.onrender.com`을 더합니다.
+2. **Authentication → 로그인 방법**에서 **Google**을 켜고 프로젝트 지원 이메일을 고릅니다. 다른 방식(이메일/비밀번호 등)은 꺼 둡니다. 보안 규칙이 Google로 로그인한 계정만 받기 때문에, 켜 두어도 저장소는 쓸 수 없고 빈 계정만 쌓입니다. **설정 → 승인된 도메인**에 `acapella-bpm-calculator.onrender.com`을 더합니다.
 3. **Firestore Database**와 **Storage**를 만듭니다. 위치는 한 번 정하면 못 바꿉니다(예: `asia-northeast3` 서울). 무료 사용량을 쓰려면 Storage는 `us-central1` 같은 미국 리전이어야 합니다.
 4. **프로젝트 설정 → 내 앱**에서 웹 앱을 추가하고 `firebaseConfig` 값을 `.env.example`을 복사한 `.env.local`에 넣습니다. Render에는 같은 이름의 환경 변수(`VITE_FIREBASE_...`)를 넣습니다. 빌드할 때 들어가는 값이라, 바꾸면 다시 배포해야 합니다.
 5. 보안 규칙을 올립니다. 규칙이 없으면 아무도 읽고 쓸 수 없거나(잠금 모드) 누구나 읽고 쓸 수 있습니다(테스트 모드).

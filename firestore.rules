@@ -1,11 +1,18 @@
 rules_version = '2';
 
-// 로그인한 사람은 자기 프로젝트 목록(users/{uid}/projects)만 읽고 쓸 수 있다.
+// Google로 로그인한 사람은 자기 프로젝트 목록(users/{uid}/projects)만 읽고 쓸 수 있다.
+// 이메일/비밀번호 같은 다른 방식으로 만든 계정은 받지 않는다. 아무 이메일로나 만든 계정이 저장 공간을 쓰지 못하게 한다.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
     match /users/{uid}/projects/{id} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
         && request.resource.data.keys().hasOnly(['name', 'savedAt', 'clips', 'tracks', 'size'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 200
         && request.resource.data.savedAt is int

@@ -1,4 +1,4 @@
-// 클라우드 저장(Firebase). 이메일로 로그인하고, 저장 목록의 프로젝트를 올리고 받는다.
+// 클라우드 저장(Firebase). Google 계정으로 로그인하고, 저장 목록의 프로젝트를 올리고 받는다.
 //
 // 저장 위치 (uid는 로그인한 사람):
 //   Firestore  users/{uid}/projects/{id}       { name, savedAt, clips, tracks, size }
@@ -48,14 +48,13 @@ const sdk = () => {
   return ready;
 };
 
+// 로그인 창을 사용자가 닫았거나 겹쳐 열어서 그만둔 경우. 알릴 것이 없다.
+const CANCELLED = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled']);
+
 const MESSAGES = {
-  'auth/invalid-email': '이메일 주소 모양이 올바르지 않습니다.',
-  'auth/missing-password': '비밀번호를 넣어 주세요.',
-  'auth/weak-password': '비밀번호는 6자 이상이어야 합니다.',
-  'auth/email-already-in-use': '이미 가입한 이메일입니다. 로그인해 주세요.',
-  'auth/invalid-credential': '이메일이나 비밀번호가 맞지 않습니다.',
-  'auth/user-not-found': '이메일이나 비밀번호가 맞지 않습니다.',
-  'auth/wrong-password': '이메일이나 비밀번호가 맞지 않습니다.',
+  'auth/popup-blocked': '로그인 창이 막혔습니다. 브라우저 주소창에서 팝업을 허용하고 다시 눌러 주세요.',
+  'auth/account-exists-with-different-credential': '이 이메일은 다른 방식으로 가입되어 있습니다.',
+  'auth/user-disabled': '사용이 중지된 계정입니다.',
   'auth/too-many-requests': '시도가 너무 많습니다. 잠시 뒤에 다시 해 주세요.',
   'auth/network-request-failed': '인터넷에 연결되어 있지 않습니다.',
   'storage/unauthorized': '클라우드에 저장할 권한이 없습니다. 다시 로그인해 주세요.',
@@ -65,12 +64,14 @@ const MESSAGES = {
   'permission-denied': '클라우드에 접근할 권한이 없습니다. 다시 로그인해 주세요.',
   unavailable: '인터넷에 연결되어 있지 않습니다.',
   // 아래는 Firebase 설정이 덜 된 경우. 사이트 관리자가 고쳐야 한다.
-  'auth/operation-not-allowed': '이메일 로그인이 꺼져 있습니다. (Firebase 콘솔에서 이메일/비밀번호 로그인을 켜야 합니다)',
-  'auth/configuration-not-found': '이메일 로그인이 꺼져 있습니다. (Firebase 콘솔에서 이메일/비밀번호 로그인을 켜야 합니다)',
+  'auth/operation-not-allowed': 'Google 로그인이 꺼져 있습니다. (Firebase 콘솔에서 Google 로그인을 켜야 합니다)',
+  'auth/configuration-not-found': 'Google 로그인이 꺼져 있습니다. (Firebase 콘솔에서 Google 로그인을 켜야 합니다)',
+  'auth/unauthorized-domain': '이 주소에서는 로그인할 수 없습니다. (Firebase 콘솔의 승인된 도메인에 이 주소를 더해야 합니다)',
 };
 
 /** Firebase 오류를 화면에 보여 줄 문장으로 바꾼다. */
 export const cloudMessage = (error, fallback = '클라우드 작업을 하지 못했습니다.') => {
+  if (CANCELLED.has(error?.code)) return '';
   if (String(error?.code).startsWith('auth/api-key-not-valid')) return '클라우드 설정이 올바르지 않습니다. (Firebase API 키를 확인해 주세요)';
   return MESSAGES[error?.code] || error?.userMessage || fallback;
 };
@@ -84,31 +85,26 @@ const uid = async () => {
 
 /* ---------- 로그인 ---------- */
 
+// Google 계정으로만 로그인한다. 이메일 확인과 대량 가입 막기는 Google이 맡는다.
+// 보안 규칙도 Google로 로그인한 계정만 받는다(firestore.rules, storage.rules).
+
 /** 로그인 상태가 바뀔 때마다 cb(user | null)를 부른다. user는 { email }. */
 export const watchUser = async (cb) => {
   const { auth, authApp } = await sdk();
   return auth.onAuthStateChanged(authApp, (user) => cb(user ? { email: user.email } : null));
 };
 
-export const signIn = async (email, password) => {
+/** Google 로그인 창을 띄운다. 클릭 처리 안에서 불러야 브라우저가 창을 막지 않는다. */
+export const signIn = async () => {
   const { auth, authApp } = await sdk();
-  await auth.signInWithEmailAndPassword(authApp, email, password);
-};
-
-export const signUp = async (email, password) => {
-  const { auth, authApp } = await sdk();
-  await auth.createUserWithEmailAndPassword(authApp, email, password);
+  const provider = new auth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });   // 여러 계정이 있으면 고르게 한다.
+  await auth.signInWithPopup(authApp, provider);
 };
 
 export const signOut = async () => {
   const { auth, authApp } = await sdk();
   await auth.signOut(authApp);
-};
-
-export const resetPassword = async (email) => {
-  const { auth, authApp } = await sdk();
-  authApp.languageCode = 'ko';
-  await auth.sendPasswordResetEmail(authApp, email);
 };
 
 /* ---------- 프로젝트 ---------- */
