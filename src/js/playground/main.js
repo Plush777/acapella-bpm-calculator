@@ -19,7 +19,7 @@ import {
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
 import { createSaves } from './saves.js';
-import { buildDawProject, DAWPROJECT_EXTENSION } from './dawproject.js';
+import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
 import { encodeWav } from './wav.js';
 
@@ -686,20 +686,49 @@ const exportWav = async () => {
   }
 };
 
-/** 다른 DAW에서 열 수 있게 DAWproject 파일로 내보낸다. 트랙과 클립 배치, 믹스 값이 그대로 옮겨진다. */
-const exportDawProject = async () => {
-  if (!project.clips.length) {
+/**
+ * 클립이 있는 트랙마다 WAV 하나(스템)를 만들어 ZIP 하나로 내려받는다. 브라우저는 파일 여러 개를 한 번에 받는 것을 막는다.
+ * 모든 스템은 0초에서 시작하고 길이가 같아서, 어느 DAW에서든 0초에 놓으면 제자리에 맞는다.
+ * 트랙의 볼륨, 팬, EQ, 위상과 마스터 볼륨이 들어가고, 뮤트와 솔로는 따지지 않는다.
+ */
+const exportStems = async () => {
+  const tracks = project.tracks.filter((track) => project.clips.some((clip) => clip.trackId === track.id));
+  if (!tracks.length) {
     toast('내보낼 클립이 없습니다.');
     return;
   }
+  if (view.exporting) return;
+  view.exporting = true;
   try {
-    const { blob, warnings } = buildDawProject(project, library, { name: 'Acapella BPM Playground', version: '1.0' });
-    download(await blob(), `${safeName(project.name)}${DAWPROJECT_EXTENSION}`);
-    toast(warnings.length
-      ? `DAWproject 파일로 내보냈습니다. ${warnings.join(' ')}`
-      : 'DAWproject 파일로 내보냈습니다. Bitwig Studio, Studio One, Cubase 같은 DAW에서 열 수 있습니다.', 5000);
+    const digits = String(tracks.length).length;
+    const files = [];
+    for (const [i, track] of tracks.entries()) {
+      toast(`트랙별 WAV를 만드는 중… (${i + 1}/${tracks.length}) ${track.name}`, 60000);
+      // eslint-disable-next-line no-await-in-loop
+      const wav = encodeWav(await engine.renderMix(track.id));
+      // eslint-disable-next-line no-await-in-loop
+      const data = new Uint8Array(await wav.arrayBuffer());
+      files.push({ name: `${String(i + 1).padStart(digits, '0')} ${safeName(track.name)}.wav`, data });
+    }
+    const info = [
+      `프로젝트: ${project.name}`,
+      `템포: ${bpmText(project.bpm)} BPM`,
+      `박자: ${project.beatsPerBar}/4`,
+      '',
+      '트랙마다 WAV 파일이 하나씩 들어 있습니다. 모든 파일은 0초에서 시작하고 길이가 같습니다.',
+      'DAW에서 프로젝트 템포를 위 값으로 맞추고, 파일을 모두 0초 위치에 놓으면 그대로 맞습니다.',
+      '볼륨, 팬, EQ, 마스터 볼륨이 적용된 소리이고, 뮤트나 솔로와 상관없이 모든 트랙을 담았습니다.',
+      '',
+      ...files.map((file) => file.name),
+    ].join('\r\n');
+    // 윈도우 메모장에서 한글이 깨지지 않게 맨 앞에 BOM을 붙인다.
+    files.push({ name: '읽어 주세요.txt', data: `\ufeff${info}\r\n` });
+    download(createZip(files), `${safeName(project.name)} 스템.zip`);
+    toast(`트랙 ${tracks.length}개를 WAV로 내보냈습니다. ZIP을 풀고 DAW에서 모두 0초 위치에 놓으세요.`, 5000);
   } catch (error) {
     toast(error?.message || '내보내지 못했습니다.', 4000);
+  } finally {
+    view.exporting = false;
   }
 };
 
@@ -765,7 +794,7 @@ const bindMenubar = () => {
     'save-as': downloadProject,
     import: () => byId('file-audio').click(),
     export: exportWav,
-    'export-dawproject': exportDawProject,
+    'export-stems': exportStems,
     home: () => { window.location.href = 'index.html'; },
     undo,
     redo,
@@ -798,7 +827,7 @@ const bindMenubar = () => {
         !view.clipboard && 'paste',
         !view.selected && 'deselect',
         (!project.clips.length || view.exporting) && 'export',
-        !project.clips.length && 'export-dawproject',
+        (!project.clips.length || view.exporting) && 'export-stems',
         view.pps >= MAX_PPS && 'zoom-in',
         view.pps <= MIN_PPS && 'zoom-out',
       ].filter(Boolean)),
