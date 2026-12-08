@@ -348,10 +348,12 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   sheet.addEventListener('pointermove', (event) => {
     pointer = { x: event.clientX, y: event.clientY };
-    // 창 밖에서 Alt를 눌렀다 떼면 키 입력이 오지 않으니 마우스 이벤트 값으로 맞춘다.
-    if (held.alt !== event.altKey) {
-      held.alt = event.altKey;
-      root.classList.toggle('cut-mode', held.alt);
+    // 창 밖에서 Alt를 누른 채 들어오면 키 입력이 오지 않으니 마우스 이벤트 값으로 켠다.
+    // 끄는 것은 키를 뗄 때(keyup)와 창을 벗어날 때(blur)만 한다. 환경에 따라 Alt를 누르고 있어도
+    // 마우스 이벤트의 altKey가 false로 오는 일이 있어서, 이 값으로 끄면 자르기가 풀려 버린다.
+    if (event.altKey && !held.alt) {
+      held.alt = true;
+      root.classList.add('cut-mode');
     }
     showCutLine();
   });
