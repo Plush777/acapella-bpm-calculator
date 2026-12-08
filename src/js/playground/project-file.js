@@ -2,7 +2,7 @@
 //
 // 파일 모양: 'ABPMPRJ1' (8바이트) + 설명 길이 (4바이트) + 설명(JSON) + 소리 파일들을 이어 붙인 것
 
-import { createProject, createTrack } from './project.js';
+import { createProject, createTrack, normalizeFormat } from './project.js';
 
 const MAGIC = 'ABPMPRJ1';
 const DB_NAME = 'acapella-playground';
@@ -33,6 +33,7 @@ const normalize = (project) => ({
   loop: { on: false, start: 0, end: 8, ...project.loop },
   master: { volume: 0, ...project.master },
   tempos: { ...project.tempos },
+  exportFormat: normalizeFormat(project.exportFormat),   // 이 값이 없는 예전 파일은 44.1kHz · 16비트
   tracks: project.tracks.map((track, i) => ({ ...createTrack(i), ...track, eq: { low: 0, mid: 0, high: 0, ...track.eq } })),
 });
 

@@ -25,6 +25,26 @@ export const formatPan = (pan) => {
   return value < 0 ? `L${-value}` : `R${value}`;
 };
 
+/*
+ * 내보내기 형식. 브라우저는 소리를 늘 32비트 float로 계산하고 재생은 장치의 샘플레이트로 하므로,
+ * 이 값은 WAV·스템으로 내보낼 때만 쓴다.
+ */
+export const SAMPLE_RATES = [44100, 48000, 88200, 96000];
+export const BIT_DEPTHS = [16, 24, 32];   // 32는 float
+export const DEFAULT_FORMAT = { sampleRate: 44100, bitDepth: 16 };
+
+/** 44.1kHz · 24비트 같은 글 */
+export const formatText = ({ sampleRate, bitDepth }) => {
+  const khz = sampleRate % 1000 ? (sampleRate / 1000).toFixed(1) : String(sampleRate / 1000);
+  return `${khz}kHz · ${bitDepth === 32 ? '32비트 float' : `${bitDepth}비트`}`;
+};
+
+/** 지원하지 않는 값이면 기본값으로 바꾼다(예전 파일이나 망가진 값). */
+export const normalizeFormat = (format = {}) => ({
+  sampleRate: SAMPLE_RATES.includes(format.sampleRate) ? format.sampleRate : DEFAULT_FORMAT.sampleRate,
+  bitDepth: BIT_DEPTHS.includes(format.bitDepth) ? format.bitDepth : DEFAULT_FORMAT.bitDepth,
+});
+
 export const createTrack = (index, name) => ({
   id: newId('t'),
   name: name || `트랙 ${index + 1}`,
@@ -47,6 +67,7 @@ export const createProject = (bpm = 120) => ({
   loop: { on: false, start: 0, end: (60 / bpm) * 4 * 4 },
   master: { volume: 0 },
   tempos: {},   // 원본 소리마다 사용자가 정한 템포 { [원본 id]: { bpm, from } }
+  exportFormat: { ...DEFAULT_FORMAT },   // WAV·스템 내보내기의 샘플레이트와 비트 깊이
   tracks: [createTrack(0)],
   clips: [],
 });
