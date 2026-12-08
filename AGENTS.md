@@ -46,6 +46,7 @@
 ## 클라우드 (Firebase)
 
 - Google 로그인만 쓰고, 웹에서만 켠다. Firebase SDK는 `cloud.js`에서 필요할 때 불러온다(`import()`).
+  Firestore·Storage를 쓰기 전에 App Check(reCAPTCHA Enterprise)를 켠다. 로그인하지 않은 방문자에게는 돌리지 않는다.
 - 설정값은 `VITE_FIREBASE_*` 환경 변수(`.env.local`, git에 넣지 않는다). 값이 없으면 클라우드 칸이 숨고 나머지는 동작한다.
 - 저장은 늘 이 브라우저에 먼저 하고, 로그인했으면 클라우드에도 올린다. 로그인 전에 저장한 것을 말없이 올리지 않는다(클라우드에서 일부러 지운 것이 되살아나면 안 된다).
 - 데이터 모양, 보안 규칙, 모으는 개인정보를 바꾸면 `.claude/skills/firebase-cloud`의 점검표를 따른다(규칙, CORS, 개인정보처리방침, 문서).
