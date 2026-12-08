@@ -526,8 +526,11 @@ const save = async () => {
     setCurrentSave(id);
     view.dirty = false;
     renderTitle();
-    toast(`'${entry.name}' 프로젝트를 저장했습니다. 파일 → 저장한 프로젝트에서 볼 수 있습니다.`);
+    toast(cloudUser
+      ? `'${entry.name}' 프로젝트를 저장했습니다. 클라우드에도 올리는 중…`
+      : `'${entry.name}' 프로젝트를 저장했습니다. 파일 → 저장한 프로젝트에서 볼 수 있습니다.`);
     saves.refresh();
+    uploadSaved(id);
   } catch {
     toast('저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.', 4000);
   }
@@ -576,6 +579,7 @@ const openSaved = async (id) => {
 const renameSaved = async (id, name) => {
   try {
     await renameSave(id, name);
+    uploadSaved(id, { quiet: true });   // 클라우드에 있는 것도 새 이름으로 바꾼다.
     if (id === view.saveId) {
       project = { ...project, name };
       renderBar();
@@ -587,7 +591,8 @@ const renameSaved = async (id, name) => {
 };
 
 const removeSaved = async (id, name) => {
-  if (!window.confirm(`'${name}' 프로젝트를 저장 목록에서 지울까요? 되돌릴 수 없습니다.`)) return;
+  const note = cloudUser ? ' 클라우드에 저장된 것은 남습니다.' : ' 되돌릴 수 없습니다.';
+  if (!window.confirm(`'${name}' 프로젝트를 이 기기의 저장 목록에서 지울까요?${note}`)) return;
   try {
     await deleteSave(id);
     // 지금 열려 있는 프로젝트를 지웠으면 화면에는 남기고, 저장하지 않은 상태로 둔다.
@@ -608,17 +613,55 @@ const downloadSaved = async (id) => {
   if (entry) download(entry.blob, `${safeName(entry.name)}${EXTENSION}`);
 };
 
-/* 클라우드: 기기 저장 목록의 칸을 올리고, 클라우드의 칸을 기기 저장 목록으로 받는다. */
+/* ---------- 클라우드 ---------- */
+//
+// 로그인해 있으면 저장하거나 이름을 바꿀 때마다 그 칸을 클라우드에도 올린다(자동 저장).
+// 로그인하기 전에 저장해 둔 칸은 한꺼번에 올리지 않는다. 클라우드에서 일부러 지운 프로젝트가
+// 기기에 남아 있다고 다시 올라가면 안 되기 때문이다. 그런 칸은 목록의 '클라우드에 올리기'로 올린다.
 
-const uploadSaved = async (id) => {
-  try {
-    const entry = await getSave(id);
-    if (!entry) throw Object.assign(new Error('missing'), { userMessage: '저장한 프로젝트를 찾지 못했습니다.' });
-    await uploadCloud(entry);
-    toast(`'${entry.name}' 프로젝트를 클라우드에 올렸습니다.`);
-  } catch (error) {
-    toast(cloudMessage(error, '클라우드에 올리지 못했습니다.'), 4000);
+let cloudUser = null;
+const uploads = new Map();        // 칸 id → 올리는 중인 작업
+const uploadAgain = new Set();    // 올리는 동안 다시 저장해서, 끝나면 최신 내용으로 한 번 더 올릴 칸
+const failedUploads = new Set();  // 올리지 못한 칸. 목록에 '다시 시도'를 보인다.
+
+if (cloudEnabled) {
+  watchUser((user) => {
+    cloudUser = user;
+    if (!user) failedUploads.clear();
+  }).catch(() => {});
+}
+
+/** id 칸을 클라우드에 올린다. 로그인하지 않았으면 아무것도 하지 않는다. quiet면 다 올렸다고 알리지 않는다. */
+const uploadSaved = (id, { quiet = false } = {}) => {
+  if (!cloudUser) return Promise.resolve(false);
+  if (uploads.has(id)) {
+    uploadAgain.add(id);
+    return uploads.get(id);
   }
+  const job = (async () => {
+    failedUploads.delete(id);
+    try {
+      let entry;
+      do {
+        uploadAgain.delete(id);
+        entry = await getSave(id);
+        if (!entry) return false;   // 그사이 기기에서 지웠으면 올리지 않는다.
+        await uploadCloud(entry);
+      } while (uploadAgain.has(id));
+      if (!quiet) toast(`'${entry.name}' 프로젝트를 클라우드에도 저장했습니다.`);
+      return true;
+    } catch (error) {
+      failedUploads.add(id);
+      toast(cloudMessage(error, '클라우드에 올리지 못했습니다. 저장한 프로젝트 창에서 다시 시도할 수 있습니다.'), 5000);
+      return false;
+    } finally {
+      uploads.delete(id);
+      saves.refresh();
+    }
+  })();
+  uploads.set(id, job);
+  saves.refresh();
+  return job;
 };
 
 const receiveCloud = async (item) => {
@@ -666,7 +709,9 @@ const saves = createSaves(byId('saves'), {
   signIn,
   signOut,
   list: listCloud,
-  upload: uploadSaved,
+  upload: (id) => uploadSaved(id),
+  uploading: (id) => uploads.has(id),
+  failed: (id) => failedUploads.has(id),
   receive: receiveCloud,
   remove: removeCloud,
   message: cloudMessage,
