@@ -90,6 +90,19 @@
           <button type="button" role="menuitem" data-act="help"><span>단축키와 사용법</span><kbd>F1</kbd></button>
         </div>
       </div>
+      <!-- 메뉴 줄 오른쪽: 클라우드 계정. Firebase 설정이 있는 웹에서만 보인다(main.js). -->
+      <div class="mb-item mb-account" id="mb-account" hidden>
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-user">
+          <span class="mb-avatar" id="mb-avatar" aria-hidden="true"></span><span id="mb-user-name">로그인</span>
+        </button>
+        <div class="mb-menu" role="menu" aria-labelledby="mb-user" hidden>
+          <div class="mb-label" id="mb-user-email" hidden></div>
+          <button type="button" role="menuitem" data-act="sign-in"><span>Google 계정으로 로그인…</span></button>
+          <button type="button" role="menuitem" data-act="saves" data-signed-in hidden><span>저장한 프로젝트…</span></button>
+          <hr role="separator" data-signed-in hidden>
+          <button type="button" role="menuitem" data-act="sign-out" data-signed-in hidden><span>로그아웃</span></button>
+        </div>
+      </div>
     </nav>
 
     <!-- 탭 줄: 브라우저 탭처럼 여러 프로젝트를 열어 두고 오간다 -->
