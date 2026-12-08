@@ -26,14 +26,15 @@
       <div class="mb-item">
         <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-file">파일</button>
         <div class="mb-menu" role="menu" aria-labelledby="mb-file" hidden>
-          <button type="button" role="menuitem" data-act="new"><span>새 프로젝트</span></button>
+          <button type="button" role="menuitem" data-act="new"><span>새 프로젝트 (새 탭)</span></button>
+          <button type="button" role="menuitem" data-act="close-tab"><span>탭 닫기</span></button>
           <button type="button" role="menuitem" data-act="saves"><span>저장한 프로젝트…</span></button>
           <hr role="separator">
           <button type="button" role="menuitem" data-act="save"><span>저장</span><kbd>Ctrl+S</kbd></button>
           <button type="button" role="menuitem" data-act="save-copy"><span>새 이름으로 저장…</span></button>
           <hr role="separator">
-          <button type="button" role="menuitem" data-act="open"><span>프로젝트 파일 열기…</span><kbd>Ctrl+O</kbd></button>
-          <button type="button" role="menuitem" data-act="save-as"><span>프로젝트 파일로 저장…</span><kbd>Ctrl+Shift+S</kbd></button>
+          <button type="button" role="menuitem" data-act="open"><span>파일에서 열기(.abpm)…</span><kbd>Ctrl+O</kbd></button>
+          <button type="button" role="menuitem" data-act="save-as"><span>파일로 내보내기(.abpm)…</span><kbd>Ctrl+Shift+S</kbd></button>
           <hr role="separator">
           <button type="button" role="menuitem" data-act="import"><span>오디오 파일 가져오기…</span></button>
           <button type="button" role="menuitem" data-act="export"><span>WAV로 내보내기…</span></button>
@@ -90,6 +91,9 @@
         </div>
       </div>
     </nav>
+
+    <!-- 탭 줄: 브라우저 탭처럼 여러 프로젝트를 열어 두고 오간다 -->
+    <div class="tabstrip" id="tabstrip"></div>
 
     <!-- 컨트롤 바: 왼쪽은 화면 전환, 가운데는 재생과 LCD, 오른쪽은 마스터 볼륨 -->
     <header class="bar" aria-label="컨트롤 바">
@@ -165,7 +169,7 @@
             <svg class="icon" aria-hidden="true"><use href="img/icons.svg#collapse"/></svg>
           </button>클립
         </h2>
-        <p class="ins-empty" id="ins-empty">클립을 <b>더블클릭</b>해 고르면 위치, 길이, 늘이기 비율을 보고 바꿀 수 있습니다.</p>
+        <p class="ins-empty" id="ins-empty">클립을 <b>클릭</b>해 고르면 위치, 길이, 늘이기 비율을 보고 바꿀 수 있습니다.</p>
         <div class="ins-body" id="ins-body" hidden>
           <strong class="clip-title" id="ins-name"></strong>
           <dl class="insp-rows">
@@ -194,7 +198,7 @@
         <h2 class="insp-head">사용법</h2>
         <ul class="insp-tips">
           <li><b>파일</b>을 트랙으로 끌어 놓기</li>
-          <li><b>더블클릭</b>으로 클립 고르기</li>
+          <li><b>클릭</b>으로 클립 고르기</li>
           <li><kbd>Ctrl</kbd><kbd>Shift</kbd> + 오른쪽 끝 끌기: <b>타임 스트레치</b></li>
           <li>끝 끌기: 자르기</li>
           <li><kbd>Ctrl</kbd><kbd>C</kbd> 복사, 트랙을 누르고 <kbd>Ctrl</kbd><kbd>V</kbd> 붙여넣기</li>
@@ -259,7 +263,7 @@
       <div><dt><kbd>M</kbd></dt><dd>메트로놈 켜기 / 끄기</dd></div>
       <div><dt><kbd>I</kbd> / <kbd>X</kbd></dt><dd>인스펙터 / 콘솔 보이기</dd></div>
       <div><dt><kbd>Home</kbd></dt><dd>처음으로</dd></div>
-      <div><dt>더블클릭</dt><dd>클립 고르기. 빈 곳을 더블클릭하면 고른 것을 풉니다.</dd></div>
+      <div><dt>클릭</dt><dd>클립 고르기. 끌어서 옮긴 클립도 골라집니다. 클립 바깥 아무 곳이나 누르거나 <kbd>Esc</kbd>를 누르면 고른 것을 풉니다.</dd></div>
       <div><dt><kbd>Delete</kbd></dt><dd>고른 클립 지우기</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>C</kbd> / <kbd>Ctrl</kbd> <kbd>V</kbd></dt><dd>고른 클립 복사 / 붙여넣기. 트랙 헤더나 트랙 줄을 눌러 고른 트랙의 재생선 위치에 놓입니다.</dd></div>
       <div><dt>클립 끌기</dt><dd>위치 옮기기. 다른 트랙으로도 옮길 수 있습니다.</dd></div>
@@ -271,9 +275,10 @@
       <div><dt><kbd>Ctrl</kbd> <kbd>→</kbd> / <kbd>Ctrl</kbd> <kbd>←</kbd></dt><dd>확대 / 축소 (<kbd>Ctrl</kbd> + 휠도 됩니다)</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>실행 취소 (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd> 다시 실행)</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>저장 목록에 저장. 파일 → 저장한 프로젝트에서 여러 프로젝트를 열고, 이름을 바꾸고, 지울 수 있습니다. 다음에 열면 마지막 프로젝트를 이어서 엽니다.</dd></div>
-      <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd></dt><dd>프로젝트 파일(.abpm)로 저장</dd></div>
-      <div><dt><kbd>Ctrl</kbd> <kbd>O</kbd></dt><dd>프로젝트 파일 열기</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd></dt><dd>지금 프로젝트를 .abpm 파일로 내보내기. 다운로드 폴더에 저장되고, 다른 브라우저나 컴퓨터로 옮기거나 백업할 때 씁니다. 저장 목록과는 따로입니다.</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>O</kbd></dt><dd>.abpm 파일에서 열기</dd></div>
       <div><dt><kbd>F10</kbd></dt><dd>메뉴 줄로 이동. 방향키로 메뉴를 옮기고 <kbd>Enter</kbd>로 고릅니다.</dd></div>
+      <div><dt>탭</dt><dd>프로젝트마다 탭이 하나씩 열립니다. 탭을 눌러 오가고, × 나 가운데 버튼으로 닫고, + 나 탭 줄 빈 곳 더블클릭으로 새 탭을 엽니다. 저장해 둔 탭은 다음에 열 때 다시 열립니다.</dd></div>
       <div><dt><kbd>F1</kbd></dt><dd>이 도움말</dd></div>
     </dl>
     <p class="note">노브는 위아래로 끌어 돌립니다(<kbd>Shift</kbd>를 누르면 세밀하게). 페이더나 노브를 더블클릭하면 처음 값으로 돌아갑니다.</p>
