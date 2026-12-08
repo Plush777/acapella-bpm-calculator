@@ -19,6 +19,7 @@ import {
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
 import { createSaves } from './saves.js';
+import { buildDawProject, DAWPROJECT_EXTENSION } from './dawproject.js';
 import { attachSplitter } from './splitter.js';
 import { encodeWav } from './wav.js';
 
@@ -685,6 +686,23 @@ const exportWav = async () => {
   }
 };
 
+/** 다른 DAW에서 열 수 있게 DAWproject 파일로 내보낸다. 트랙과 클립 배치, 믹스 값이 그대로 옮겨진다. */
+const exportDawProject = async () => {
+  if (!project.clips.length) {
+    toast('내보낼 클립이 없습니다.');
+    return;
+  }
+  try {
+    const { blob, warnings } = buildDawProject(project, library, { name: 'Acapella BPM Playground', version: '1.0' });
+    download(await blob(), `${safeName(project.name)}${DAWPROJECT_EXTENSION}`);
+    toast(warnings.length
+      ? `DAWproject 파일로 내보냈습니다. ${warnings.join(' ')}`
+      : 'DAWproject 파일로 내보냈습니다. Bitwig Studio, Studio One, Cubase 같은 DAW에서 열 수 있습니다.', 5000);
+  } catch (error) {
+    toast(error?.message || '내보내지 못했습니다.', 4000);
+  }
+};
+
 const downloadProject = () => download(packProject(project, library.all()), `${safeName(project.name)}${EXTENSION}`);
 const openHelp = () => { if (!byId('help').open) byId('help').showModal(); };
 
@@ -747,6 +765,7 @@ const bindMenubar = () => {
     'save-as': downloadProject,
     import: () => byId('file-audio').click(),
     export: exportWav,
+    'export-dawproject': exportDawProject,
     home: () => { window.location.href = 'index.html'; },
     undo,
     redo,
@@ -779,6 +798,7 @@ const bindMenubar = () => {
         !view.clipboard && 'paste',
         !view.selected && 'deselect',
         (!project.clips.length || view.exporting) && 'export',
+        !project.clips.length && 'export-dawproject',
         view.pps >= MAX_PPS && 'zoom-in',
         view.pps <= MIN_PPS && 'zoom-out',
       ].filter(Boolean)),
