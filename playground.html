@@ -26,7 +26,7 @@
       <div class="mb-item">
         <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-file">파일</button>
         <div class="mb-menu" role="menu" aria-labelledby="mb-file" hidden>
-          <button type="button" role="menuitem" data-act="new"><span>새 프로젝트 (새 탭)</span></button>
+          <button type="button" role="menuitem" data-act="new"><span>새 프로젝트…</span></button>
           <button type="button" role="menuitem" data-act="close-tab"><span>탭 닫기</span></button>
           <button type="button" role="menuitem" data-act="saves"><span>저장한 프로젝트…</span></button>
           <hr role="separator">
@@ -116,7 +116,7 @@
       <h2 class="pg-none-title" id="no-project-title">열린 프로젝트가 없습니다</h2>
       <p class="pg-none-text">새 프로젝트를 만들거나 저장한 프로젝트를 여세요.</p>
       <div class="pg-none-actions">
-        <button type="button" class="win-btn default" data-act="new">새 프로젝트</button>
+        <button type="button" class="win-btn default" data-act="new">새 프로젝트…</button>
         <button type="button" class="win-btn" data-act="saves">저장한 프로젝트…</button>
         <button type="button" class="win-btn" data-act="open">파일에서 열기(.abpm)…</button>
       </div>
@@ -264,6 +264,60 @@
   <input type="file" id="file-project" accept=".abpm" hidden>
 
   <p class="toast" id="toast" role="status" aria-live="polite"></p>
+
+  <!-- 새 프로젝트 창 (new-project.js). 이름, 템포, 박자, 트랙 구성을 정해 새 탭에 만든다 -->
+  <dialog class="win-dialog np" id="new-project" aria-labelledby="np-title">
+    <div class="win-titlebar">
+      <h2 id="np-title">새 프로젝트</h2>
+      <button type="button" class="win-close" data-act="close" title="취소 (Esc)" aria-label="취소">
+        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+      </button>
+    </div>
+    <form class="np-form" id="np-form" novalidate>
+      <div class="np-fields">
+        <label class="np-label" for="np-name">이름</label>
+        <input class="np-input" id="np-name" type="text" spellcheck="false" autocomplete="off">
+
+        <label class="np-label" for="np-bpm">템포</label>
+        <span class="np-unit">
+          <input class="np-input" id="np-bpm" type="number" inputmode="decimal" min="20" max="400" step="any" aria-describedby="np-msg">
+          <span>BPM</span>
+        </span>
+
+        <label class="np-label" for="np-meter">박자</label>
+        <select class="np-input" id="np-meter">
+          <option value="4">4/4</option>
+          <option value="3">3/4</option>
+        </select>
+      </div>
+
+      <p class="np-msg" id="np-msg" role="alert"></p>
+
+      <div class="np-label" id="np-template-label">트랙 구성</div>
+      <div class="np-templates" role="radiogroup" aria-labelledby="np-template-label">
+        <label class="np-template">
+          <input type="radio" name="np-template" value="1">
+          <span class="np-template-name">기본</span><span class="np-template-note">트랙 1개</span>
+        </label>
+        <label class="np-template">
+          <input type="radio" name="np-template" value="4">
+          <span class="np-template-name">4트랙</span><span class="np-template-note">트랙 4개</span>
+        </label>
+        <label class="np-template">
+          <input type="radio" name="np-template" value="8">
+          <span class="np-template-name">8트랙</span><span class="np-template-note">트랙 8개</span>
+        </label>
+        <label class="np-template">
+          <input type="radio" name="np-template" value="16">
+          <span class="np-template-name">16트랙</span><span class="np-template-note">트랙 16개</span>
+        </label>
+      </div>
+    </form>
+    <div class="ask-buttons">
+      <button type="button" class="win-btn" data-act="close">취소</button>
+      <button type="submit" class="win-btn default" form="np-form">만들기</button>
+    </div>
+  </dialog>
 
   <!-- 확인 창 (ask.js). 브라우저 기본 confirm 대신 쓴다. -->
   <dialog class="win-dialog ask" id="ask" aria-labelledby="ask-title" aria-describedby="ask-message">
