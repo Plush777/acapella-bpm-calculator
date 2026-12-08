@@ -615,21 +615,40 @@ const downloadSaved = async (id) => {
 
 /* ---------- 클라우드 ---------- */
 //
-// 로그인해 있으면 저장하거나 이름을 바꿀 때마다 그 칸을 클라우드에도 올린다(자동 저장).
-// 로그인하기 전에 저장해 둔 칸은 한꺼번에 올리지 않는다. 클라우드에서 일부러 지운 프로젝트가
-// 기기에 남아 있다고 다시 올라가면 안 되기 때문이다. 그런 칸은 목록의 '클라우드에 올리기'로 올린다.
+// 저장은 늘 이 브라우저에 먼저 하고, 로그인해 있으면 그 칸을 클라우드에도 올린다(자동 저장).
+// 로그인하기 전에 저장해 둔 칸은 말없이 올리지 않는다. 클라우드에서 일부러 지운 프로젝트가
+// 기기에 남아 있다고 다시 올라가면 안 되기 때문이다. 대신 직접 로그인할 때 올릴지 묻는다(offerSync).
+// 로그아웃할 때는 이 브라우저에 남은 프로젝트도 지울지 묻는다(공용 컴퓨터).
 
 let cloudUser = null;
 const uploads = new Map();        // 칸 id → 올리는 중인 작업
 const uploadAgain = new Set();    // 올리는 동안 다시 저장해서, 끝나면 최신 내용으로 한 번 더 올릴 칸
 const failedUploads = new Set();  // 올리지 못한 칸. 목록에 '다시 시도'를 보인다.
 
-/** 메뉴 줄 오른쪽 계정 메뉴. 로그인 전에는 '로그인', 뒤에는 사진(없으면 첫 글자)과 이름을 보인다. */
+/**
+ * 메뉴 줄 오른쪽 계정 메뉴. 지금 어디에 저장되는지 늘 보이게 한다.
+ * 로그인 전: '이 브라우저에만 저장됨 · 로그인'. 뒤: 클라우드 상태 아이콘(저장됨/올리는 중/실패), 사진(없으면 첫 글자), 이름.
+ */
 const renderAccount = () => {
   const avatar = byId('mb-avatar');
   const top = byId('mb-user');
+  const where = byId('mb-where');
+  const icon = byId('mb-cloud-icon');
+  let state = 'local';
+  if (cloudUser) state = uploads.size ? 'busy' : failedUploads.size ? 'fail' : 'ok';
+  top.dataset.state = state;
+  where.hidden = Boolean(cloudUser);
+  icon.querySelector('use').setAttribute('href', `img/icons.svg#${{ ok: 'cloud-check', busy: 'cloud-up', fail: 'alert' }[state] ?? 'cloud-up'}`);
+  icon.style.display = cloudUser ? '' : 'none';
   byId('mb-user-name').textContent = cloudUser ? cloudUser.name : '로그인';
-  top.title = cloudUser ? `${cloudUser.name} (${cloudUser.email})` : 'Google 계정으로 로그인해 프로젝트를 클라우드에 저장';
+  const status = {
+    ok: '저장하면 클라우드에도 자동으로 저장됩니다.',
+    busy: '클라우드에 올리는 중입니다…',
+    fail: '클라우드에 올리지 못한 프로젝트가 있습니다. 저장한 프로젝트 창에서 다시 저장하세요.',
+  }[state];
+  top.title = cloudUser
+    ? `${cloudUser.name} (${cloudUser.email})\n${status}`
+    : '지금은 이 브라우저에만 저장됩니다. Google 계정으로 로그인하면 클라우드에도 저장되어 다른 컴퓨터에서 받을 수 있습니다.';
   avatar.replaceChildren();
   if (cloudUser) {
     const initial = document.createTextNode([...cloudUser.name.trim()][0]?.toUpperCase() ?? '?');
@@ -642,20 +661,98 @@ const renderAccount = () => {
       avatar.append(initial);
     }
   }
-  const email = byId('mb-user-email');
-  email.textContent = cloudUser?.email ?? '';
-  email.hidden = !cloudUser;
+  byId('mb-user-email').textContent = cloudUser
+    ? `${cloudUser.email} · ${status}`
+    : '로그인하지 않으면 이 브라우저에만 저장됩니다.';
   byId('mb-account').querySelectorAll('[data-signed-in]').forEach((el) => { el.hidden = !cloudUser; });
   byId('mb-account').querySelector('[data-act="sign-in"]').hidden = Boolean(cloudUser);
 };
 
+/**
+ * 직접 로그인했을 때, 이 브라우저에만 있거나 클라우드보다 최근에 저장한 칸이 있으면 올릴지 묻는다.
+ * 새로고침으로 로그인 상태가 이어질 때는 묻지 않는다.
+ */
+const offerSync = async () => {
+  try {
+    const [local, remote] = await Promise.all([listSaves(), listCloud()]);
+    const remoteAt = new Map(remote.map((item) => [item.id, item.savedAt]));
+    const pending = local.filter((item) => !remoteAt.has(item.id) || item.savedAt > remoteAt.get(item.id));
+    if (!pending.length) return;
+    const names = pending.slice(0, 5).map((item) => `· ${item.name}`).join('\n')
+      + (pending.length > 5 ? `\n… 외 ${pending.length - 5}개` : '');
+    if (!window.confirm(`이 브라우저에만 있거나 클라우드보다 최근에 저장한 프로젝트가 ${pending.length}개 있습니다.\n\n${names}\n\n클라우드에 올릴까요?`)) return;
+    toast(`프로젝트 ${pending.length}개를 클라우드에 올리는 중…`, 60000);
+    let done = 0;
+    for (const item of pending) {
+      if (await uploadSaved(item.id, { quiet: true })) done += 1;
+    }
+    toast(done === pending.length
+      ? `프로젝트 ${done}개를 클라우드에 올렸습니다.`
+      : `${pending.length}개 중 ${done}개를 올렸습니다. 나머지는 저장한 프로젝트 창에서 다시 저장해 주세요.`, 4000);
+  } catch (error) {
+    toast(cloudMessage(error, '클라우드와 맞추지 못했습니다.'), 4000);
+  }
+};
+
+/** Google로 로그인하고, 이 브라우저에만 있는 프로젝트를 올릴지 묻는다. 실패는 알리고 다시 던진다(창 안 메시지용). */
+const signInAndSync = async () => {
+  await signIn();
+  // 로그인 상태가 바뀌었다는 알림(watchUser)이 이 뒤에 올 수 있어 잠깐 기다린다.
+  for (let i = 0; i < 20 && !cloudUser; i += 1) await new Promise((r) => { setTimeout(r, 50); });
+  if (cloudUser) await offerSync();
+};
+
 const signInFromMenu = async () => {
   try {
-    await signIn();
+    await signInAndSync();
   } catch (error) {
     const message = cloudMessage(error, '로그인하지 못했습니다.');
     if (message) toast(message, 4000);
   }
+};
+
+let leaving = false;   // 지우고 새로고침할 때는 '저장하지 않은 내용' 경고를 띄우지 않는다.
+
+/**
+ * 로그아웃한다. 이 브라우저에 저장된 프로젝트가 있으면 함께 지울지 묻는다(공용 컴퓨터).
+ * 지우면 화면에 남은 작업도 보이지 않게 새로고침한다.
+ */
+const signOutAndAsk = async () => {
+  if (uploads.size) {
+    toast('클라우드에 올리는 중인 프로젝트가 끝나면 로그아웃합니다…', 60000);
+    await Promise.allSettled([...uploads.values()]);
+  }
+  const [local, remote] = await Promise.all([listSaves().catch(() => []), listCloud().catch(() => null)]);
+  let wipe = false;
+  if (local.length) {
+    wipe = window.confirm(`로그아웃합니다. 이 브라우저에 저장된 프로젝트 ${local.length}개도 지울까요?\n\n· 내 컴퓨터라면 [취소]를 눌러 남겨 두세요.\n· 공용 컴퓨터라면 [확인]을 눌러 지우세요. 클라우드에 저장된 것은 남습니다.`);
+    if (wipe) {
+      // 클라우드 목록을 못 불러왔으면 모두 클라우드에 없는 것으로 보고 경고한다.
+      const remoteAt = new Map((remote ?? []).map((item) => [item.id, item.savedAt]));
+      const unsynced = local.filter((item) => !remoteAt.has(item.id) || item.savedAt > remoteAt.get(item.id));
+      if (unsynced.length && !window.confirm(`그중 ${unsynced.length}개는 클라우드에 없거나 클라우드보다 최근 내용입니다. 지우면 그 내용은 되돌릴 수 없습니다.\n\n`
+        + `${unsynced.slice(0, 5).map((item) => `· ${item.name}`).join('\n')}\n\n그래도 지울까요?`)) wipe = false;
+    }
+  }
+  try {
+    await signOut();
+  } catch (error) {
+    toast(cloudMessage(error, '로그아웃하지 못했습니다.'), 4000);
+    return;
+  }
+  if (!wipe) {
+    toast('로그아웃했습니다. 이제 저장하면 이 브라우저에만 저장됩니다.', 4000);
+    return;
+  }
+  await Promise.all(local.map((item) => deleteSave(item.id).catch(() => {})));
+  setCurrentSave(null);
+  try {
+    localStorage.removeItem('acapella-playground-tabs');   // 다음에 다시 열 탭 목록 (탭 기능)
+  } catch {
+    // 지우지 못해도 칸이 없으니 열 것이 없다.
+  }
+  leaving = true;
+  window.location.reload();
 };
 
 if (cloudEnabled) {
@@ -694,10 +791,12 @@ const uploadSaved = (id, { quiet = false } = {}) => {
     } finally {
       uploads.delete(id);
       saves.refresh();
+      renderAccount();
     }
   })();
   uploads.set(id, job);
   saves.refresh();
+  renderAccount();
   return job;
 };
 
@@ -743,8 +842,8 @@ const saves = createSaves(byId('saves'), {
   download: downloadSaved,
 }, cloudEnabled ? {
   watchUser,
-  signIn,
-  signOut,
+  signIn: signInAndSync,
+  signOut: signOutAndAsk,
   list: listCloud,
   upload: (id) => uploadSaved(id),
   uploading: (id) => uploads.has(id),
@@ -931,7 +1030,7 @@ const bindMenubar = () => {
     'save-copy': saveCopy,
     saves: saves.open,
     'sign-in': signInFromMenu,
-    'sign-out': () => signOut(),
+    'sign-out': signOutAndAsk,
     'save-as': downloadProject,
     import: () => byId('file-audio').click(),
     export: exportWav,
@@ -1241,6 +1340,7 @@ const bindKeys = () => {
   });
 
   window.addEventListener('beforeunload', (event) => {
+    if (leaving) return;   // 로그아웃하며 이 브라우저의 프로젝트를 지우고 새로고침할 때
     if (view.dirty && project.clips.length) event.preventDefault();
   });
 };

@@ -91,11 +91,13 @@
       </div>
       <!-- 메뉴 줄 오른쪽: 클라우드 계정. Firebase 설정이 있는 웹에서만 보인다(main.js). -->
       <div class="mb-item mb-account" id="mb-account" hidden>
-        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-user">
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-user" data-state="local">
+          <span class="mb-where" id="mb-where">이 브라우저에만 저장됨 ·</span>
+          <svg class="icon mb-cloud" id="mb-cloud-icon" aria-hidden="true" style="display: none"><use href="img/icons.svg#cloud-check"/></svg>
           <span class="mb-avatar" id="mb-avatar" aria-hidden="true"></span><span id="mb-user-name">로그인</span>
         </button>
         <div class="mb-menu" role="menu" aria-labelledby="mb-user" hidden>
-          <div class="mb-label" id="mb-user-email" hidden></div>
+          <div class="mb-label" id="mb-user-email"></div>
           <button type="button" role="menuitem" data-act="sign-in"><span>Google 계정으로 로그인…</span></button>
           <button type="button" role="menuitem" data-act="saves" data-signed-in hidden><span>저장한 프로젝트…</span></button>
           <hr role="separator" data-signed-in hidden>
