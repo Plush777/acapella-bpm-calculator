@@ -1,6 +1,7 @@
 // 왼쪽 트랙 목록과 오른쪽 클립 화면. 그리기와 마우스 조작을 함께 맡는다.
 //
 // 클립 조작
+//   누르기                       클립 고르기 (끌어서 옮기거나 끝을 자른 클립도 골라진다)
 //   끌기                         위치 옮기기 (위아래로 끌면 다른 트랙으로)
 //   양쪽 끝 끌기                 앞뒤 자르기
 //   Ctrl+Shift + 오른쪽 끝 끌기  고른 클립을 타임 스트레치
@@ -266,8 +267,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       root.classList.remove('stretching');
       el.style.transform = '';
       dragging = false;
+      // 누르는 순간 고르면 다시 그리면서 끌고 있는 클립이 사라지므로, 손을 뗀 뒤에 고른다.
       if (moved && draft !== clip) actions.updateClip(draft, mode === 'stretch');
       else if (deferred) render();
+      if (view.selected !== clip.id) actions.select(clip.id);
     };
 
     el.addEventListener('pointermove', onMove);

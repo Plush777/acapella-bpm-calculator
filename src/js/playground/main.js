@@ -389,7 +389,7 @@ const deleteSelected = () => {
 const copySelected = () => {
   const clip = selectedClip();
   if (!clip) {
-    toast('복사할 클립을 더블클릭해 먼저 골라 주세요.');
+    toast('복사할 클립을 클릭해 먼저 골라 주세요.');
     return;
   }
   view.clipboard = { ...clip };
