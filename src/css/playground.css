@@ -1390,7 +1390,7 @@ select.lcd-input option { color: #000; }
 
 .win-table tr.current .name { font-weight: 700; }
 
-.win-table .note { margin-left: 4px; color: var(--win-muted); }
+.win-table .row-note { margin-left: 4px; color: var(--win-muted); }
 
 .win-table .c-state.ok { color: #107c10; }
 

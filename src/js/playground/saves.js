@@ -80,7 +80,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
       const cell = withCloud ? cloudCell(item) : null;
       const selected = item.id === selectedLocal;
       return `<tr data-id="${escape(item.id)}" class="${selected ? 'selected' : ''}${current ? ' current' : ''}" aria-selected="${selected}">
-        <td class="c-name"><span class="name">${escape(item.name)}</span>${note ? `<span class="note">(${note})</span>` : ''}</td>
+        <td class="c-name"><span class="name">${escape(item.name)}</span>${note ? `<span class="row-note">(${note})</span>` : ''}</td>
         <td class="c-time">${timeText(item.savedAt)}</td>
         <td class="c-num">${item.tracks}</td>
         <td class="c-num">${item.clips}</td>
