@@ -10,7 +10,7 @@ import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
 import {
   barsBeats, clamp, clipOf, clock, createClip, createProject, createTrack, formatDb, MAX_RATIO, MIN_DB, MIN_RATIO,
-  newId, stretchClip,
+  newId, splitClip, stretchClip,
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
 import {
@@ -297,6 +297,17 @@ const actions = {
   updateClip: (clip, stretched) => {
     if (stretched) library.prepare(clip);
     commit(replaceClip(clip), { clips: true });
+  },
+  /** 고른 클립을 time 위치에서 둘로 자른다. 이어서 오른쪽을 자를 수 있게 뒤 조각을 고른다. */
+  splitClip: (id, time) => {
+    const clip = clipOf(project, id);
+    const pieces = clip && splitClip(clip, time);
+    if (!pieces) return;
+    view.selected = pieces[1].id;
+    commit({
+      ...project,
+      clips: project.clips.flatMap((c) => (c.id === id ? pieces : [c])),
+    }, { clips: true });
   },
   addTrack: () => commit({ ...project, tracks: [...project.tracks, createTrack(project.tracks.length)] }),
   removeTrack: (id) => {

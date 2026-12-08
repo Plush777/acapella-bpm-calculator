@@ -131,3 +131,16 @@ export const trimStart = (clip, start) => {
   const next = clamp(start, earliest, end - MIN_CLIP);
   return { ...clip, start: next, offset: clip.offset + (next - clip.start), length: end - next };
 };
+
+/**
+ * time 위치에서 클립을 둘로 나눈다. 앞 조각은 원래 id를 그대로 쓰고, 뒤 조각은 새 id를 받는다.
+ * 어느 한쪽이 너무 짧아지면 나누지 않고 null을 돌려준다.
+ */
+export const splitClip = (clip, time) => {
+  const cut = time - clip.start;
+  if (cut < MIN_CLIP || clip.length - cut < MIN_CLIP) return null;
+  return [
+    { ...clip, length: cut },
+    { ...clip, id: newId('c'), start: time, offset: clip.offset + cut, length: clip.length - cut },
+  ];
+};
