@@ -1463,6 +1463,8 @@ select.lcd-input option { color: #000; }
 
 .cloud-badge { color: #8fd6a8; background: rgb(47 191 113 / 0.16); }
 
+.cloud-badge.pending { color: var(--tx-2); background: rgb(255 255 255 / 0.08); }
+
 /* 클라우드 칸 */
 .cloud { margin-top: 18px; }
 
