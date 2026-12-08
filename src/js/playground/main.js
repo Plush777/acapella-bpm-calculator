@@ -732,7 +732,12 @@ const exportStems = async () => {
   }
 };
 
-const downloadProject = () => download(packProject(project, library.all()), `${safeName(project.name)}${EXTENSION}`);
+/** 지금 화면의 프로젝트(저장하지 않은 수정 포함)를 .abpm 파일로 내려받는다. 저장 목록과는 따로다. */
+const downloadProject = () => {
+  const filename = `${safeName(project.name)}${EXTENSION}`;
+  download(packProject(project, library.all()), filename);
+  toast(`'${filename}' 파일로 내보냈습니다. 다운로드 폴더를 확인하세요.`, 4000);
+};
 const openHelp = () => { if (!byId('help').open) byId('help').showModal(); };
 
 /* ---------- 입력 연결 ---------- */
