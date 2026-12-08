@@ -4,8 +4,8 @@
 //   끌기                         위치 옮기기 (위아래로 끌면 다른 트랙으로)
 //   양쪽 끝 끌기                 앞뒤 자르기
 //   Ctrl+Shift + 오른쪽 끝 끌기  고른 클립을 타임 스트레치
-//   Alt를 누른 채 끌기           박에 붙이지 않는다.
-//   Alt를 누른 채 고른 클립 누르기  그 자리에서 클립을 둘로 자른다 (커서가 가위로 바뀐다).
+//   Alt를 누른 채 클립 누르기    그 자리에서 클립을 둘로 자른다 (커서가 가위로 바뀐다).
+//   Alt를 누른 채 눈금자 끌기    반복 구간을 박에 붙이지 않는다.
 //
 // 트랙 헤더나 트랙 줄을 누르면 그 트랙을 고른다. 붙여넣기는 고른 트랙에 한다.
 
@@ -318,7 +318,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     });
   };
 
-  /* ---------- 가위: Alt를 누른 채 고른 클립 자르기 ---------- */
+  /* ---------- 가위: Alt를 누른 채 클립 자르기 ---------- */
 
   /** 클립 안에서 마우스가 가리키는 시간. 클립 밖으로 나가지 않게 막는다. */
   const cutTimeAt = (el, clientX) => {
@@ -329,10 +329,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   // 마지막 마우스 위치. Alt를 누르는 순간 마우스가 이미 클립 위에 있으면 바로 자를 선을 보여 준다.
   let pointer = null;
 
-  /** Alt를 누르고 고른 클립 위에 있으면 자를 자리에 세로선을 그린다. */
+  /** Alt를 누르고 클립 위에 있으면 자를 자리에 세로선을 그린다. */
   const showCutLine = () => {
     const target = pointer && held.alt && !dragging ? document.elementFromPoint(pointer.x, pointer.y) : null;
-    const el = target?.closest('.clip.sel');
+    const el = target?.closest('.clip');
     sheet.querySelectorAll('.cut-line').forEach((line) => {
       if (line.parentElement !== el) line.remove();
     });
@@ -378,7 +378,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       event.preventDefault();
       const edge = event.target.closest('.edge')?.dataset.edge;
       const selected = view.selected === el.dataset.clip;
-      if (selected && cutKey(event)) {
+      if (cutKey(event)) {
         actions.splitClip(el.dataset.clip, cutTimeAt(el, event.clientX));
         return;
       }

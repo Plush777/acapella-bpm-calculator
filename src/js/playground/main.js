@@ -298,12 +298,12 @@ const actions = {
     if (stretched) library.prepare(clip);
     commit(replaceClip(clip), { clips: true });
   },
-  /** 고른 클립을 time 위치에서 둘로 자른다. 이어서 오른쪽을 자를 수 있게 뒤 조각을 고른다. */
+  /** 클립을 time 위치에서 둘로 자른다. 고른 클립을 잘랐으면 뒤 조각을 고른 채로 둔다. */
   splitClip: (id, time) => {
     const clip = clipOf(project, id);
     const pieces = clip && splitClip(clip, time);
     if (!pieces) return;
-    view.selected = pieces[1].id;
+    if (view.selected === id) view.selected = pieces[1].id;
     commit({
       ...project,
       clips: project.clips.flatMap((c) => (c.id === id ? pieces : [c])),
