@@ -80,11 +80,13 @@ const toast = (message, ms = 2600) => {
 
 const renderTitle = () => {
   // 저장하지 않은 내용이 있으면 이름 앞에 *를 붙인다. 탭 줄의 이름과 표시도 함께 바꾼다.
-  document.title = `${view.dirty ? '*' : ''}${project.name} - 플레이그라운드`;
+  document.title = tabs.length ? `${view.dirty ? '*' : ''}${project.name} - 플레이그라운드` : '플레이그라운드';
   renderTabs();
 };
 
 const markDirty = () => {
+  // 열린 탭이 없는 빈 화면에서 무언가 바뀌면(소리 가져오기 등) 그 프로젝트를 탭으로 연다.
+  adoptTab();
   if (!view.dirty) {
     view.dirty = true;
     renderTitle();
@@ -474,8 +476,6 @@ const renderBar = () => {
   const bpm = byId('bpm');
   if (document.activeElement !== bpm) bpm.value = String(project.bpm);
   byId('meter').value = String(project.beatsPerBar);
-  const name = byId('pname');
-  if (document.activeElement !== name) name.value = project.name;
   setPressed('metro', project.metronome);
   setPressed('snap', project.snap);
   setPressed('loop', project.loop.on);
@@ -527,6 +527,7 @@ const drawMasterBar = () => {
 
 /** 지금 프로젝트를 저장 목록의 제 칸에 저장한다. 처음 저장하면 새 칸을 만든다. */
 const save = async () => {
+  if (!tabs.length) return;   // 열린 탭이 없는 빈 화면에서는 저장할 것이 없다.
   try {
     const id = view.saveId || newId('p');
     const entry = await putSave(id, project, packProject(project, library.all()));
@@ -928,22 +929,52 @@ const tabInfo = (tab) => (tab === activeTab
   ? { name: project.name, dirty: view.dirty, saveId: view.saveId, clips: project.clips.length }
   : { name: tab.project.name, dirty: tab.state.dirty, saveId: tab.state.saveId, clips: tab.project.clips.length });
 
-/** 닫으면 잃는 내용이 있는지 */
-const hasUnsaved = (tab) => {
-  const info = tabInfo(tab);
-  return info.dirty && (info.clips > 0 || Boolean(info.saveId));
+/** 닫으면 잃는 내용이 있는지. 이름만 바꿔도 저장하지 않은 내용으로 본다. */
+const hasUnsaved = (tab) => tabInfo(tab).dirty;
+
+/** 탭 이름을 바꾼다. 지금 탭은 실행 취소할 수 있게 commit하고, 다른 탭은 넣어 둔 프로젝트를 바꾼다. */
+const renameTab = (id, name) => {
+  const tab = tabs.find((t) => t.id === id);
+  if (!tab) return;
+  if (tab === activeTab) {
+    commit({ ...project, name });
+    return;
+  }
+  tab.history.past.push(tab.project);
+  tab.history.future = [];
+  tab.project = { ...tab.project, name };
+  tab.state.dirty = true;
+  renderTabs();
 };
 
 const tabStrip = createTabs(byId('tabstrip'), {
   select: (id) => selectTab(id),
   close: (id) => closeTab(id),
   add: () => addTab(),
+  rename: renameTab,
 });
 
-const renderTabs = () => tabStrip.render(tabs.map((tab) => {
-  const info = tabInfo(tab);
-  return { id: tab.id, title: info.name, dirty: info.dirty, active: tab === activeTab };
-}));
+const renderTabs = () => {
+  tabStrip.render(tabs.map((tab) => {
+    const info = tabInfo(tab);
+    return { id: tab.id, title: info.name, dirty: info.dirty, active: tab === activeTab };
+  }));
+  // 탭을 모두 닫으면 작업 화면 대신 빈 화면을 보인다.
+  const empty = !tabs.length;
+  byId('no-project').hidden = !empty;
+  document.body.classList.toggle('no-tabs', empty);
+};
+
+/**
+ * 탭을 모두 닫으면 activeTab은 탭 줄에 없는 빈 프로젝트가 된다(빈 화면).
+ * 그 상태에서 프로젝트를 열거나 무언가 바꾸면 이 함수로 그 프로젝트를 탭 줄에 올린다.
+ */
+const adoptTab = () => {
+  if (tabs.includes(activeTab)) return;
+  tabs.push(activeTab);
+  renderTitle();
+  persistTabs();
+};
 
 /** 저장해 둔 탭들을 기억한다. 다음에 열면 이 탭들을 다시 연다. 저장하지 않은 탭은 기억하지 않는다. */
 const persistTabs = () => {
@@ -1017,21 +1048,40 @@ const pruneLibrary = () => {
   library.prune(clips);
 };
 
-/** 탭을 닫는다. 마지막 탭을 닫으면 빈 프로젝트 탭 하나가 남는다. */
+/**
+ * 저장하지 않은 탭을 닫기 전에 저장할지 묻는다. 닫아도 되면 true.
+ * 저장을 고르면 그 탭으로 가서 저장하고, 저장에 실패하면 닫지 않는다.
+ */
+const askSaveBeforeClose = async (tab) => {
+  const choice = await ask({
+    title: '탭 닫기',
+    message: `'${tabInfo(tab).name}' 프로젝트를 저장할까요?\n\n저장하지 않으면 바뀐 내용이 사라집니다.`,
+    buttons: [
+      { label: '취소', value: 'cancel' },
+      { label: '저장 안 함', value: 'discard', kind: 'danger' },
+      { label: '저장', value: 'save', kind: 'default' },
+    ],
+    cancelValue: 'cancel',
+  });
+  if (choice === 'cancel') return false;
+  if (choice === 'discard') return true;
+  if (tab !== activeTab) await selectTab(tab.id);
+  if (tab !== activeTab) return false;
+  await save();
+  return !view.dirty;
+};
+
+/** 탭을 닫는다. 마지막 탭을 닫으면 열린 탭이 없는 빈 화면이 된다. */
 const closeTab = async (id, { force = false } = {}) => {
   const tab = tabs.find((t) => t.id === id);
   if (!tab) return;
-  if (!force && hasUnsaved(tab) && !(await confirmAsk(
-    '탭 닫기',
-    `'${tabInfo(tab).name}' 프로젝트에 저장하지 않은 내용이 있습니다. 탭을 닫을까요?`,
-    { ok: '닫기', danger: true },
-  ))) return;
+  if (!force && hasUnsaved(tab) && !(await askSaveBeforeClose(tab))) return;
   if (tab === activeTab && !(await leaveTab())) return;
   const index = tabs.indexOf(tab);
   tabs.splice(index, 1);
   if (tab === activeTab) {
-    if (!tabs.length) tabs.push(makeTab());
-    restore(tabs[Math.min(index, tabs.length - 1)]);
+    // 마지막 탭이었으면 탭 줄에 없는 빈 프로젝트로 바꿔 두고 빈 화면을 보인다(renderTabs).
+    restore(tabs.length ? tabs[Math.min(index, tabs.length - 1)] : makeTab());
   } else {
     renderTabs();
     persistTabs();
@@ -1044,6 +1094,7 @@ const isPristine = () => !project.clips.length && !view.dirty && !view.saveId &&
 
 const loadProject = async (blob) => {
   const { project: loaded, sources } = await unpackProject(blob);
+  adoptTab();   // 빈 화면에서 열었으면 이 프로젝트를 탭으로 올린다.
   if (engine.isPlaying()) await stopTransport();
   // 소리는 모든 탭이 함께 쓰므로 비우지 않는다. 안 쓰는 소리는 탭을 닫을 때 지운다.
   const context = engine.ensureContext();
@@ -1180,11 +1231,6 @@ const bindBar = () => {
     }
   });
   on('meter', 'change', ({ target }) => commit({ ...project, beatsPerBar: Number(target.value) }, { clips: true }));
-  on('pname', 'change', ({ target }) => {
-    const name = target.value.trim();
-    if (name) commit({ ...project, name });
-    else target.value = project.name;
-  });
 
   on('file-audio', 'change', ({ target }) => {
     const files = [...target.files];
@@ -1244,11 +1290,21 @@ const bindMenubar = () => {
     metronome: () => byId('metro').click(),
     help: openHelp,
   };
+  // 열린 탭이 없는 빈 화면에서도 쓸 수 있는 명령. 나머지는 프로젝트가 있어야 하므로 끈다.
+  const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'import', 'home', 'help']);
+
+  // 빈 화면의 단추는 메뉴와 같은 명령을 부른다.
+  byId('no-project').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-act]');
+    if (button) commands[button.dataset.act]?.();
+  });
+
   createMenubar(byId('menubar'), {
     onAction: (act) => commands[act]?.(),
     // 메뉴를 열 때마다 지금 할 수 없는 항목은 끄고, 켜져 있는 기능에는 체크 표시를 한다.
     getState: () => ({
       disabled: new Set([
+        ...(tabs.length ? [] : Object.keys(commands).filter((act) => !withoutTabs.has(act))),
         !history.past.length && 'undo',
         !history.future.length && 'redo',
         !view.selected && 'delete',
@@ -1474,6 +1530,7 @@ const bindKeys = () => {
     const key = event.key.toLowerCase();
     if (mod && key === 's') {
       event.preventDefault();
+      if (!tabs.length) return;   // 빈 화면에서는 저장할 프로젝트가 없다.
       if (event.shiftKey) downloadProject();
       else save();
       return;
@@ -1489,6 +1546,7 @@ const bindKeys = () => {
       return;
     }
     if (isTyping(event.target) || byId('help').open || saves.isOpen() || asker.isOpen()) return;
+    if (!tabs.length) return;   // 빈 화면에서는 재생, 편집 단축키를 받지 않는다.
 
     if (mod && !event.shiftKey && (key === 'c' || key === 'v')) {
       event.preventDefault();
