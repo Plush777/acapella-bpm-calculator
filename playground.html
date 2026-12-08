@@ -26,7 +26,8 @@
       <div class="mb-item">
         <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-file">파일</button>
         <div class="mb-menu" role="menu" aria-labelledby="mb-file" hidden>
-          <button type="button" role="menuitem" data-act="new"><span>새 프로젝트</span></button>
+          <button type="button" role="menuitem" data-act="new"><span>새 프로젝트 (새 탭)</span></button>
+          <button type="button" role="menuitem" data-act="close-tab"><span>탭 닫기</span></button>
           <button type="button" role="menuitem" data-act="saves"><span>저장한 프로젝트…</span></button>
           <hr role="separator">
           <button type="button" role="menuitem" data-act="save"><span>저장</span><kbd>Ctrl+S</kbd></button>
@@ -90,6 +91,9 @@
         </div>
       </div>
     </nav>
+
+    <!-- 탭 줄: 브라우저 탭처럼 여러 프로젝트를 열어 두고 오간다 -->
+    <div class="tabstrip" id="tabstrip"></div>
 
     <!-- 컨트롤 바: 왼쪽은 화면 전환, 가운데는 재생과 LCD, 오른쪽은 마스터 볼륨 -->
     <header class="bar" aria-label="컨트롤 바">
@@ -274,6 +278,7 @@
       <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd></dt><dd>지금 프로젝트를 .abpm 파일로 내보내기. 다운로드 폴더에 저장되고, 다른 브라우저나 컴퓨터로 옮기거나 백업할 때 씁니다. 저장 목록과는 따로입니다.</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>O</kbd></dt><dd>.abpm 파일에서 열기</dd></div>
       <div><dt><kbd>F10</kbd></dt><dd>메뉴 줄로 이동. 방향키로 메뉴를 옮기고 <kbd>Enter</kbd>로 고릅니다.</dd></div>
+      <div><dt>탭</dt><dd>프로젝트마다 탭이 하나씩 열립니다. 탭을 눌러 오가고, × 나 가운데 버튼으로 닫고, + 나 탭 줄 빈 곳 더블클릭으로 새 탭을 엽니다. 저장해 둔 탭은 다음에 열 때 다시 열립니다.</dd></div>
       <div><dt><kbd>F1</kbd></dt><dd>이 도움말</dd></div>
     </dl>
     <p class="note">노브는 위아래로 끌어 돌립니다(<kbd>Shift</kbd>를 누르면 세밀하게). 페이더나 노브를 더블클릭하면 처음 값으로 돌아갑니다.</p>

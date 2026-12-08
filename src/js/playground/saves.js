@@ -16,7 +16,7 @@ const timeText = (ms) => new Date(ms).toLocaleString('ko-KR', {
 
 /**
  * @param {HTMLDialogElement} dialog
- * @param {{ list, currentId, open, save, rename, remove, download }} actions
+ * @param {{ list, currentId, openIds, open, save, rename, remove, download }} actions
  */
 export const createSaves = (dialog, actions) => {
   const listEl = dialog.querySelector('#save-list');
@@ -26,12 +26,14 @@ export const createSaves = (dialog, actions) => {
 
   const rowHtml = (item) => {
     const current = item.id === actions.currentId();
+    const open = !current && actions.openIds().has(item.id);
     return `<li class="save-row${current ? ' current' : ''}" data-id="${escape(item.id)}">
       <button type="button" class="save-main" data-act="open" title="열기">
         <span class="save-name">${escape(item.name)}</span>
         <span class="save-meta">${timeText(item.savedAt)} · 트랙 ${item.tracks} · 클립 ${item.clips} · ${sizeText(item.size)}</span>
       </button>
       ${current ? '<span class="save-badge">지금 연 프로젝트</span>' : ''}
+      ${open ? '<span class="save-badge open">다른 탭에 열림</span>' : ''}
       <span class="save-actions">
         <button type="button" class="ibtn" data-act="rename">이름 바꾸기</button>
         <button type="button" class="ibtn" data-act="download" title="${escape(item.name)}.abpm 파일로 내려받기">${icon('export')}파일로 받기</button>

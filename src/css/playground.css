@@ -287,6 +287,112 @@ select.lcd-input option { color: #000; }
 
 .master-db.over { color: #fff; background: var(--rec); }
 
+/* ---------- 탭 줄 ---------- */
+
+.tabstrip {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 34px;
+  padding: 0 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  background: #161618;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabstrip::-webkit-scrollbar { display: none; }
+
+.ptab {
+  position: relative;
+  display: flex;
+  flex: 0 1 200px;
+  align-items: center;
+  min-width: 96px;
+  height: 29px;
+  color: var(--tx-2);
+  background: #242427;
+  border: 1px solid #0f0f10;
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+}
+
+.ptab:hover { color: var(--tx-1); background: #2c2c30; }
+
+.ptab.active {
+  color: var(--tx-1);
+  background: linear-gradient(#4a4a4d, #444447);
+  box-shadow: inset 0 1px 0 var(--edge-hi);
+  z-index: 1;
+}
+
+.ptab-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 10px;
+  font: 500 12px var(--pg-font);
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: default;
+}
+
+.ptab-main .icon { width: 14px; height: 14px; color: #8fbcff; }
+
+.ptab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ptab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 5px;
+  padding: 0;
+  color: var(--tx-3);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+}
+
+.ptab-close .icon { width: 12px; height: 12px; }
+
+.ptab-close:hover { color: var(--tx-1); background: rgb(255 255 255 / 0.12); }
+
+/* 저장하지 않은 탭은 × 자리에 점을 보이고, 마우스를 올리면 × 로 바꾼다. */
+.ptab-dot { display: none; width: 8px; height: 8px; background: var(--tx-2); border-radius: 50%; }
+
+.ptab.dirty .ptab-dot { display: block; }
+
+.ptab.dirty .ptab-close .icon { display: none; }
+
+.ptab.dirty:hover .ptab-dot { display: none; }
+
+.ptab.dirty:hover .ptab-close .icon { display: block; }
+
+.ptab-new {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  margin: 0 0 2px 4px;
+  color: var(--tx-2);
+  background: none;
+  border: 0;
+  border-radius: 5px;
+}
+
+.ptab-new .icon { width: 14px; height: 14px; }
+
+.ptab-new:hover { color: var(--tx-1); background: rgb(255 255 255 / 0.1); }
+
 /* ---------- 메뉴 줄 ---------- */
 
 .menubar {
@@ -1336,6 +1442,8 @@ select.lcd-input option { color: #000; }
   border: 1px solid var(--blue);
   border-radius: 5px;
 }
+
+.save-badge.open { color: var(--tx-2); background: rgb(255 255 255 / 0.08); }
 
 .save-badge {
   flex: none;

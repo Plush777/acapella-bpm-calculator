@@ -19,6 +19,7 @@ import {
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
 import { createSaves } from './saves.js';
+import { createTabs } from './tabs.js';
 import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
 import { encodeWav } from './wav.js';
@@ -69,8 +70,9 @@ const toast = (message, ms = 2600) => {
 /* ---------- 바꾸기 ---------- */
 
 const renderTitle = () => {
-  // 저장하지 않은 내용이 있으면 이름 앞에 *를 붙인다.
+  // 저장하지 않은 내용이 있으면 이름 앞에 *를 붙인다. 탭 줄의 이름과 표시도 함께 바꾼다.
   document.title = `${view.dirty ? '*' : ''}${project.name} - 플레이그라운드`;
+  renderTabs();
 };
 
 const markDirty = () => {
@@ -520,9 +522,9 @@ const save = async () => {
     const id = view.saveId || newId('p');
     const entry = await putSave(id, project, packProject(project, library.all()));
     view.saveId = id;
-    setCurrentSave(id);
     view.dirty = false;
     renderTitle();
+    persistTabs();
     toast(`'${entry.name}' 프로젝트를 저장했습니다. 파일 → 저장한 프로젝트에서 볼 수 있습니다.`);
     saves.refresh();
   } catch {
@@ -544,28 +546,34 @@ const saveCopy = async () => {
   saves.rename(view.saveId);
 };
 
-/** 저장 목록의 한 칸을 연다. */
+/** 저장 목록의 한 칸을 연다. 이미 탭에 열려 있으면 그 탭으로 가고, 아니면 새 탭에 연다. */
 const openSaved = async (id) => {
-  if (id === view.saveId && !view.dirty) {
+  const opened = tabs.find((tab) => tabInfo(tab).saveId === id);
+  if (opened) {
     saves.close();
+    await selectTab(opened.id);
     return;
   }
-  if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 프로젝트를 열까요?')) return;
+  const reused = isPristine();
+  const tab = reused ? activeTab : await addTab();
+  if (!tab) return;
   try {
     const entry = await getSave(id);
     if (!entry) {
       toast('저장한 프로젝트를 찾지 못했습니다.');
+      if (!reused) await closeTab(tab.id, { force: true });
       saves.refresh();
       return;
     }
     await loadProject(entry.blob);
     project = { ...project, name: entry.name };
     view.saveId = id;
-    setCurrentSave(id);
     renderAll();
+    persistTabs();
     saves.close();
     toast(`'${entry.name}' 프로젝트를 열었습니다.`);
   } catch (error) {
+    if (!reused) await closeTab(tab.id, { force: true });
     toast(error?.message || '프로젝트를 열지 못했습니다.', 4000);
   }
 };
@@ -576,8 +584,11 @@ const renameSaved = async (id, name) => {
     if (id === view.saveId) {
       project = { ...project, name };
       renderBar();
-      renderTitle();
     }
+    tabs.forEach((tab) => {
+      if (tab !== activeTab && tab.state.saveId === id) tab.project = { ...tab.project, name };
+    });
+    renderTitle();
   } catch {
     toast('이름을 바꾸지 못했습니다.', 4000);
   }
@@ -587,12 +598,16 @@ const removeSaved = async (id, name) => {
   if (!window.confirm(`'${name}' 프로젝트를 저장 목록에서 지울까요? 되돌릴 수 없습니다.`)) return;
   try {
     await deleteSave(id);
-    // 지금 열려 있는 프로젝트를 지웠으면 화면에는 남기고, 저장하지 않은 상태로 둔다.
+    // 탭에 열려 있는 프로젝트를 지웠으면 탭은 남기고, 저장하지 않은 상태로 둔다.
     if (id === view.saveId) {
       view.saveId = null;
-      setCurrentSave(null);
       markDirty();
     }
+    tabs.forEach((tab) => {
+      if (tab !== activeTab && tab.state.saveId === id) Object.assign(tab.state, { saveId: null, dirty: true });
+    });
+    renderTabs();
+    persistTabs();
     toast(`'${name}' 프로젝트를 지웠습니다.`);
   } catch {
     toast('지우지 못했습니다.', 4000);
@@ -608,6 +623,7 @@ const downloadSaved = async (id) => {
 const saves = createSaves(byId('saves'), {
   list: listSaves,
   currentId: () => view.saveId,
+  openIds: () => new Set(tabs.map((tab) => tabInfo(tab).saveId).filter(Boolean)),
   open: openSaved,
   save,
   rename: renameSaved,
@@ -615,10 +631,145 @@ const saves = createSaves(byId('saves'), {
   download: downloadSaved,
 });
 
+/* ---------- 탭: 여러 프로젝트를 열어 두고 오간다 ---------- */
+//
+// 지금 탭의 상태는 늘 project, history, view에 있다. 다른 탭으로 바꿀 때 지금 상태를 탭에 넣어 두고(stash),
+// 고른 탭의 상태를 꺼낸다(restore). 소리(library)와 복사한 클립은 모든 탭이 함께 쓴다.
+// 그래서 한 탭에서 복사한 클립을 다른 탭에 붙여넣을 수 있다.
+
+const TABS_KEY = 'acapella-playground-tabs';   // 다음에 다시 열 탭들 (저장 목록 칸 id)
+const TAB_FIELDS = ['selected', 'track', 'playhead', 'playFrom', 'dirty', 'saveId', 'takes', 'pps'];
+
+const makeTab = (tabProject = createProject(calculator.bpm.bi)) => ({
+  id: newId('tab'),
+  project: tabProject,
+  history: { past: [], future: [] },
+  state: { selected: null, track: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, takes: 0, pps: view.pps, scroll: [0, 0] },
+});
+
+const tabs = [makeTab(project)];
+let activeTab = tabs[0];
+
+/** 탭의 이름과 상태. 지금 탭은 화면에 쓰는 값을, 다른 탭은 넣어 둔 값을 읽는다. */
+const tabInfo = (tab) => (tab === activeTab
+  ? { name: project.name, dirty: view.dirty, saveId: view.saveId, clips: project.clips.length }
+  : { name: tab.project.name, dirty: tab.state.dirty, saveId: tab.state.saveId, clips: tab.project.clips.length });
+
+/** 닫으면 잃는 내용이 있는지 */
+const hasUnsaved = (tab) => {
+  const info = tabInfo(tab);
+  return info.dirty && (info.clips > 0 || Boolean(info.saveId));
+};
+
+const tabStrip = createTabs(byId('tabstrip'), {
+  select: (id) => selectTab(id),
+  close: (id) => closeTab(id),
+  add: () => addTab(),
+});
+
+const renderTabs = () => tabStrip.render(tabs.map((tab) => {
+  const info = tabInfo(tab);
+  return { id: tab.id, title: info.name, dirty: info.dirty, active: tab === activeTab };
+}));
+
+/** 저장해 둔 탭들을 기억한다. 다음에 열면 이 탭들을 다시 연다. 저장하지 않은 탭은 기억하지 않는다. */
+const persistTabs = () => {
+  try {
+    const ids = tabs.map((tab) => tabInfo(tab).saveId).filter(Boolean);
+    localStorage.setItem(TABS_KEY, JSON.stringify({ ids, active: view.saveId }));
+  } catch {
+    // 기억하지 못하면 다음에 빈 프로젝트로 시작할 뿐이다.
+  }
+};
+
+const stash = (tab) => {
+  tab.project = project;
+  tab.history = { past: history.past, future: history.future };
+  TAB_FIELDS.forEach((key) => { tab.state[key] = view[key]; });
+  const arrangerEl = byId('arranger');
+  tab.state.scroll = [arrangerEl.scrollLeft, arrangerEl.scrollTop];
+};
+
+const restore = (tab) => {
+  activeTab = tab;
+  project = tab.project;
+  history.past = tab.history.past;
+  history.future = tab.history.future;
+  TAB_FIELDS.forEach((key) => { view[key] = tab.state[key]; });
+  mixBase = null;
+  engine.syncMix();
+  engine.refresh();
+  renderAll();
+  const arrangerEl = byId('arranger');
+  [arrangerEl.scrollLeft, arrangerEl.scrollTop] = tab.state.scroll;
+  saves.refresh();
+  persistTabs();
+};
+
+/** 녹음 중에는 탭을 바꾸거나 닫지 않는다. 재생 중이면 멈춘다. */
+const leaveTab = async () => {
+  if (engine.isRecording()) {
+    toast('녹음 중에는 탭을 바꾸거나 닫을 수 없습니다. 녹음을 먼저 멈춰 주세요.');
+    return false;
+  }
+  if (engine.isPlaying()) await stopTransport();
+  return true;
+};
+
+const selectTab = async (id) => {
+  const tab = tabs.find((t) => t.id === id);
+  if (!tab || tab === activeTab || !(await leaveTab())) return;
+  stash(activeTab);
+  restore(tab);
+};
+
+/** 지금 탭 바로 오른쪽에 새 탭을 열고 그 탭으로 간다. */
+const addTab = async () => {
+  if (!(await leaveTab())) return null;
+  stash(activeTab);
+  const tab = makeTab();
+  tabs.splice(tabs.indexOf(activeTab) + 1, 0, tab);
+  restore(tab);
+  return tab;
+};
+
+/** 모든 탭(실행 취소 기록 포함)과 복사한 클립이 쓰지 않는 소리를 지운다. */
+const pruneLibrary = () => {
+  const clips = view.clipboard ? [view.clipboard] : [];
+  tabs.forEach((tab) => {
+    const current = tab === activeTab;
+    const tabHistory = current ? history : tab.history;
+    [current ? project : tab.project, ...tabHistory.past, ...tabHistory.future].forEach((p) => clips.push(...p.clips));
+  });
+  library.prune(clips);
+};
+
+/** 탭을 닫는다. 마지막 탭을 닫으면 빈 프로젝트 탭 하나가 남는다. */
+const closeTab = async (id, { force = false } = {}) => {
+  const tab = tabs.find((t) => t.id === id);
+  if (!tab) return;
+  if (!force && hasUnsaved(tab)
+    && !window.confirm(`'${tabInfo(tab).name}' 프로젝트에 저장하지 않은 내용이 있습니다. 탭을 닫을까요?`)) return;
+  if (tab === activeTab && !(await leaveTab())) return;
+  const index = tabs.indexOf(tab);
+  tabs.splice(index, 1);
+  if (tab === activeTab) {
+    if (!tabs.length) tabs.push(makeTab());
+    restore(tabs[Math.min(index, tabs.length - 1)]);
+  } else {
+    renderTabs();
+    persistTabs();
+  }
+  pruneLibrary();
+};
+
+/** 손대지 않은 빈 탭인지. 프로젝트를 열 때 이런 탭은 새 탭을 만들지 않고 그대로 쓴다. */
+const isPristine = () => !project.clips.length && !view.dirty && !view.saveId && !history.past.length;
+
 const loadProject = async (blob) => {
   const { project: loaded, sources } = await unpackProject(blob);
   if (engine.isPlaying()) await stopTransport();
-  library.clear();
+  // 소리는 모든 탭이 함께 쓰므로 비우지 않는다. 안 쓰는 소리는 탭을 닫을 때 지운다.
   const context = engine.ensureContext();
   const failed = [];
   for (const source of sources) {
@@ -632,7 +783,7 @@ const loadProject = async (blob) => {
   project = { ...loaded, clips: loaded.clips.filter((clip) => ids.has(clip.sourceId)) };
   history.past = [];
   history.future = [];
-  Object.assign(view, { selected: null, track: null, clipboard: null, playhead: 0, playFrom: 0, dirty: false });
+  Object.assign(view, { selected: null, track: null, playhead: 0, playFrom: 0, dirty: false });
   view.takes = sources.filter((s) => s.name.startsWith('녹음 ')).length;
   project.clips.forEach((clip) => library.prepare(clip));
   engine.syncMix();
@@ -640,32 +791,26 @@ const loadProject = async (blob) => {
   if (failed.length) toast(`열지 못한 소리가 있습니다: ${failed.join(', ')}`, 5000);
 };
 
+/** .abpm 파일을 새 탭에 연다. 지금 탭이 손대지 않은 빈 탭이면 그 탭에 연다. */
 const openProjectFile = async (file) => {
-  if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 프로젝트를 열까요?')) return;
+  const reused = isPristine();
+  const tab = reused ? activeTab : await addTab();
+  if (!tab) return;
   try {
     await loadProject(file);
     // 파일에서 연 프로젝트는 저장하면 목록에 새 칸으로 들어간다.
     view.saveId = null;
-    setCurrentSave(null);
+    renderTabs();
+    persistTabs();
     toast(`'${project.name}' 프로젝트를 열었습니다.`);
   } catch (error) {
+    if (!reused) await closeTab(tab.id, { force: true });
     toast(error?.message || '프로젝트를 열지 못했습니다.', 4000);
   }
 };
 
-const newProject = async () => {
-  if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 새 프로젝트를 만들까요?')) return;
-  if (engine.isPlaying()) await stopTransport();
-  library.clear();
-  project = createProject(calculator.bpm.bi);
-  history.past = [];
-  history.future = [];
-  Object.assign(view, { selected: null, track: null, clipboard: null, playhead: 0, playFrom: 0, dirty: false, takes: 0 });
-  view.saveId = null;
-  setCurrentSave(null);
-  engine.syncMix();
-  renderAll();
-};
+/** 새 프로젝트는 새 탭에 연다. 열려 있던 프로젝트는 그대로 남는다. */
+const newProject = () => addTab();
 
 const exportWav = async () => {
   if (!project.clips.length) {
@@ -792,6 +937,7 @@ const bindMenubar = () => {
   const zoomBy = (factor) => actions.zoom(factor, null);
   const commands = {
     new: newProject,
+    'close-tab': () => closeTab(activeTab.id),
     open: () => byId('file-project').click(),
     save,
     'save-copy': saveCopy,
@@ -851,7 +997,7 @@ const bindMenubar = () => {
 
 const LAYOUT_KEY = 'acapella-playground-layout';
 const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 350 };
-const BAR_HEIGHT = 52 + 28;   // 컨트롤 바와 메뉴 줄 높이를 더한 값
+const BAR_HEIGHT = 52 + 28 + 34;   // 컨트롤 바, 메뉴 줄, 탭 줄 높이를 더한 값
 const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
 const CONSOLE_BAR = 28;     // 콘솔을 끝까지 줄였을 때 남는 바 높이. playground.css의 --console-bar와 같다.
 const CONSOLE_SNAP = 120;   // 이보다 낮게 줄이면 바만 남긴다.
@@ -1105,7 +1251,7 @@ const bindKeys = () => {
   });
 
   window.addEventListener('beforeunload', (event) => {
-    if (view.dirty && project.clips.length) event.preventDefault();
+    if (tabs.some((tab) => hasUnsaved(tab))) event.preventDefault();
   });
 };
 
@@ -1148,27 +1294,52 @@ byId('boot').remove();
 document.documentElement.classList.remove('loading');
 requestAnimationFrame(frame);
 
-// 마지막으로 열거나 저장한 프로젝트를 이어서 연다. 예전 방식으로 하나만 저장해 둔 것이 있으면 먼저 목록으로 옮긴다.
+// 지난번에 열어 둔 탭들을 다시 연다(저장해 둔 프로젝트만). 예전 방식으로 하나만 저장해 둔 것이 있으면 먼저 목록으로 옮긴다.
 (async () => {
-  let id = getCurrentSave();
-  const migrated = await migrateLegacy(newId('p')).catch(() => null);
-  if (migrated) {
-    id = migrated;
-    setCurrentSave(id);
-  }
-  if (!id) return;
-  const entry = await getSave(id).catch(() => null);
-  if (!entry) {
-    setCurrentSave(null);
-    return;
-  }
+  let stored = null;
   try {
-    await loadProject(entry.blob);
-    project = { ...project, name: entry.name };
-    view.saveId = id;
-    renderAll();
-    if (project.clips.length) toast(`저장해 둔 '${project.name}' 프로젝트를 이어서 엽니다.`);
+    stored = JSON.parse(localStorage.getItem(TABS_KEY));
   } catch {
-    // 저장된 내용이 망가졌으면 새 프로젝트로 시작한다.
+    stored = null;
   }
+  let ids = Array.isArray(stored?.ids) ? stored.ids : [];
+  let active = stored?.active ?? null;
+  // 탭이 생기기 전에는 마지막 프로젝트 하나만 기억했다.
+  const previous = getCurrentSave();
+  if (!ids.length && previous) {
+    ids = [previous];
+    active = previous;
+  }
+  setCurrentSave(null);
+  const migrated = await migrateLegacy(newId('p')).catch(() => null);
+  if (migrated && !ids.length) {
+    ids = [migrated];
+    active = migrated;
+  }
+
+  let opened = 0;
+  for (const id of ids) {
+    // eslint-disable-next-line no-await-in-loop
+    const entry = await getSave(id).catch(() => null);
+    if (!entry) continue;
+    // eslint-disable-next-line no-await-in-loop
+    if (opened > 0 && !(await addTab())) break;
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      await loadProject(entry.blob);
+      project = { ...project, name: entry.name };
+      view.saveId = id;
+      renderAll();
+      opened += 1;
+    } catch {
+      // 망가진 저장은 건너뛴다.
+      // eslint-disable-next-line no-await-in-loop
+      if (opened > 0) await closeTab(activeTab.id, { force: true });
+    }
+  }
+  const target = tabs.find((tab) => tabInfo(tab).saveId === active);
+  if (target) await selectTab(target.id);
+  persistTabs();
+  if (opened > 1) toast(`지난번에 열어 둔 프로젝트 ${opened}개를 탭으로 다시 엽니다.`);
+  else if (opened === 1 && project.clips.length) toast(`저장해 둔 '${project.name}' 프로젝트를 이어서 엽니다.`);
 })();
