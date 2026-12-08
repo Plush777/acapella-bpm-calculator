@@ -1482,7 +1482,62 @@ select.lcd-input option { color: #000; }
 
 .win-table tr.empty td { height: 64px; color: var(--win-muted); text-align: center; white-space: normal; }
 
-.win-side { display: flex; flex: none; flex-direction: column; gap: 6px; width: 146px; }
+.win-side { display: flex; flex: none; flex-direction: column; gap: 6px; width: 168px; }
+
+/* 단추 + 옆의 ⓘ 설명 단추 */
+.win-btn-row { display: flex; align-items: center; gap: 4px; }
+
+.win-btn-row > .win-btn { flex: 1; min-width: 0; }
+
+/* ⓘ 설명 단추와 툴팁. 마우스를 올리거나 포커스(눌러도 포커스된다)하면 왼쪽에 설명 상자가 뜬다. */
+.win-tip { position: relative; display: inline-flex; flex: none; }
+
+.win-tip-btn {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--tx-3);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: help;
+}
+
+.win-tip-btn .icon { width: 15px; height: 15px; }
+
+.win-tip-btn:hover, .win-tip-btn:focus-visible { color: var(--tx-1); background: rgb(255 255 255 / 0.08); }
+
+.win-dialog .win-tip-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 0; }
+
+.win-tip-box {
+  position: absolute;
+  top: -4px;
+  right: calc(100% + 8px);
+  z-index: 5;
+  width: 260px;
+  padding: 9px 11px;
+  font: 400 11.5px/1.6 var(--pg-font);
+  color: var(--tx-1);
+  white-space: normal;
+  pointer-events: none;
+  background: #3a3a3e;
+  border: 1px solid #111;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s, visibility 0.12s;
+}
+
+.win-tip-box b { font-weight: 600; color: #fff; }
+
+.win-tip:hover .win-tip-box, .win-tip-btn:focus + .win-tip-box {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0.15s;
+}
 
 .win-side-gap { flex: 1; min-height: 4px; }
 
@@ -1510,37 +1565,6 @@ select.lcd-input option { color: #000; }
 .win-btn:active { background: linear-gradient(#444448, #3c3c40); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35); }
 
 .win-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
-
-/* 단추 설명 툴팁: data-tip을 단추 왼쪽에 띄운다(오른쪽 단추 열이 창 끝에 붙어 있어서). 마우스를 잠깐 올리거나 키보드로 포커스하면 보인다. */
-.win-btn[data-tip] { position: relative; }
-
-.win-btn[data-tip]::after {
-  position: absolute;
-  top: -2px;
-  right: calc(100% + 8px);
-  z-index: 5;
-  width: 250px;
-  padding: 8px 10px;
-  font: 400 11.5px/1.55 var(--pg-font);
-  color: var(--tx-1);
-  text-align: left;
-  white-space: pre-line;
-  pointer-events: none;
-  content: attr(data-tip);
-  background: #3a3a3e;
-  border: 1px solid #111;
-  border-radius: 6px;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.12s, visibility 0.12s;
-}
-
-.win-btn[data-tip]:hover::after, .win-btn[data-tip]:focus-visible::after {
-  opacity: 1;
-  visibility: visible;
-  transition-delay: 0.35s;
-}
 
 /* 기본 단추(Enter): Logic 파랑 */
 .win-btn.default { color: #fff; background: linear-gradient(#4b95f5, #2f78e0); border-color: #1d4f99; }
@@ -1616,8 +1640,8 @@ select.lcd-input option { color: #000; }
 
   .win-side { flex-direction: row; flex-wrap: wrap; width: auto; }
 
-  /* 단추가 가로로 놓이면 툴팁을 단추 위에 띄운다. */
-  .win-btn[data-tip]::after { top: auto; right: auto; bottom: calc(100% + 8px); left: 0; }
+  /* 단추가 가로로 놓이면 툴팁을 위에 띄운다. */
+  .win-tip-box { top: auto; right: -6px; bottom: calc(100% + 8px); }
 
   .win-side-gap { display: none; }
 }
