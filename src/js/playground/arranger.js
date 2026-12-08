@@ -372,6 +372,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   /* ---------- 입력 연결 ---------- */
 
+  const deselect = () => {
+    if (view.selected) actions.select(null);
+  };
+
   sheet.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
     // 트랙 헤더(버튼과 이름 칸 포함)나 트랙 줄, 클립을 누르면 그 트랙을 고른다.
@@ -396,6 +400,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       else dragClip(event, el, 'move');
       return;
     }
+    // 클립 바깥(트랙 줄, 트랙 헤더, 빈 곳)을 누르면 고른 클립을 놓는다.
+    deselect();
     // 트랙 줄뿐 아니라 트랙 아래 빈 곳(시트 바탕)을 눌러도 그 자리로 옮긴다. 왼쪽 헤더 칸 아래는 빼고.
     const onEmpty = event.target === sheet && timeAt(event.clientX) >= 0;
     if (event.target.closest('.lane') || onEmpty) actions.seek(seekTimeAt(event.clientX, event.altKey));
@@ -405,6 +411,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   // 스크롤바를 누른 것은 빼고, 왼쪽 헤더 칸 아래도 뺀다.
   root.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || event.target !== root) return;
+    deselect();
     const rect = root.getBoundingClientRect();
     const onScrollbar = event.clientX >= rect.left + root.clientLeft + root.clientWidth
       || event.clientY >= rect.top + root.clientTop + root.clientHeight;
