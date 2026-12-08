@@ -372,18 +372,18 @@ const deleteSelected = () => {
 const copySelected = () => {
   const clip = selectedClip();
   if (!clip) {
-    toast('복사할 리전을 더블클릭해 먼저 골라 주세요.');
+    toast('복사할 클립을 더블클릭해 먼저 골라 주세요.');
     return;
   }
   view.clipboard = { ...clip };
-  toast(`'${clip.name}' 리전을 복사했습니다. 붙여넣을 트랙을 누르고 Ctrl+V를 누르세요.`);
+  toast(`'${clip.name}' 클립을 복사했습니다. 붙여넣을 트랙을 누르고 Ctrl+V를 누르세요.`);
 };
 
 /** 복사한 클립을 고른 트랙의 재생선 위치에 놓는다. 고른 트랙이 없으면 원래 트랙에 놓는다. */
 const pasteClip = () => {
   const copied = view.clipboard;
   if (!copied || !library.get(copied.sourceId)) {
-    toast('붙여넣을 리전이 없습니다. 리전을 고르고 Ctrl+C로 먼저 복사해 주세요.');
+    toast('붙여넣을 클립이 없습니다. 클립을 고르고 Ctrl+C로 먼저 복사해 주세요.');
     return;
   }
   let next = project;
@@ -617,13 +617,12 @@ const bindBar = () => {
 
   bindMenubar();
 
-  // 인스펙터와 콘솔은 버튼으로 보이고 숨긴다. 경계 손잡이도 함께 숨긴다.
-  const panelToggle = (buttonId, panelId, splitterId) => on(buttonId, 'click', ({ currentTarget }) => {
-    const hidden = byId(panelId).toggleAttribute('hidden');
-    byId(splitterId).hidden = hidden;
-    currentTarget.setAttribute('aria-pressed', String(!hidden));
-  });
-  panelToggle('console-toggle', 'console', 'split-console');
+};
+
+/** 콘솔을 보이고 숨긴다. 경계 손잡이도 함께 숨긴다. 메뉴(보기 > 콘솔)와 X 키로 쓴다. */
+const toggleConsole = () => {
+  const hidden = byId('console').toggleAttribute('hidden');
+  byId('split-console').hidden = hidden;
 };
 
 /* ---------- 메뉴 줄 ---------- */
@@ -646,7 +645,7 @@ const bindMenubar = () => {
     deselect: () => actions.select(null),
     snap: () => byId('snap').click(),
     inspector: () => byId('show-inspector').click(),
-    console: () => byId('console-toggle').click(),
+    console: toggleConsole,
     'zoom-in': () => zoomBy(1.25),
     'zoom-out': () => zoomBy(0.8),
     'add-track': actions.addTrack,
@@ -730,6 +729,7 @@ const bindLayout = () => {
   const fold = byId('console-fold');
   const splitInspector = byId('split-inspector');
   const inspectorButton = byId('show-inspector');
+  const inspectorRail = byId('open-inspector');
   let inspectorOpen = Math.max(INSPECTOR_MIN, layout.inspector);   // 닫기 전 폭. 다시 열 때 쓴다.
 
   const setInspector = (width) => {
@@ -741,14 +741,19 @@ const bindLayout = () => {
 
   /** 인스펙터를 열고 닫는다. 닫아도 폭은 기억해 두었다가 다시 열 때 쓴다. */
   const showInspector = (open) => {
+    // 누른 버튼이 사라지면 키보드 초점이 길을 잃으니, 맞은편 버튼으로 옮겨 준다.
+    const hadFocus = [inspectorButton, inspectorRail].includes(document.activeElement);
     inspector.hidden = !open;
     splitInspector.hidden = !open;
-    inspectorButton.setAttribute('aria-pressed', String(open));
+    inspectorRail.hidden = open;
     inspector.classList.remove('closing');
     layout.inspector = inspectorOpen;
     inspector.style.width = `${inspectorOpen}px`;
+    if (hadFocus) (open ? inspectorButton : inspectorRail).focus();
   };
+  // 인스펙터 왼쪽 위의 ◀◀ 버튼은 닫고, 닫힌 뒤 남는 ▶▶ 띠는 연다. 메뉴와 I 키는 ◀◀ 버튼을 눌러 번갈아 바꾼다.
   inspectorButton.addEventListener('click', () => showInspector(inspector.hidden));
+  inspectorRail.addEventListener('click', () => showInspector(true));
 
   // 접기 전 높이. 다시 펼 때 쓴다. 접힌 채로 열었으면 처음 높이로 편다.
   let lastOpen = layout.console >= CONSOLE_SNAP ? layout.console : LAYOUT_DEFAULT.console;
@@ -908,6 +913,12 @@ const bindKeys = () => {
       else undo();
       return;
     }
+    // Ctrl+→ 확대, Ctrl+← 축소. 글자를 고치는 중이면 위에서 이미 빠져서 단어 단위 이동은 그대로 된다.
+    if (mod && !event.shiftKey && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+      event.preventDefault();
+      actions.zoom(event.key === 'ArrowRight' ? 1.25 : 0.8, null);
+      return;
+    }
     if (mod || event.altKey) return;
 
     const handlers = {
@@ -916,7 +927,7 @@ const bindKeys = () => {
       KeyL: () => byId('loop').click(),
       KeyM: () => byId('metro').click(),
       KeyI: () => byId('show-inspector').click(),
-      KeyX: () => byId('console-toggle').click(),
+      KeyX: toggleConsole,
       Home: () => seek(0),
       Delete: deleteSelected,
       Backspace: deleteSelected,

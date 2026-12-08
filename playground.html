@@ -46,7 +46,7 @@
           <hr role="separator">
           <button type="button" role="menuitem" data-act="copy"><span>복사</span><kbd>Ctrl+C</kbd></button>
           <button type="button" role="menuitem" data-act="paste"><span>붙여넣기</span><kbd>Ctrl+V</kbd></button>
-          <button type="button" role="menuitem" data-act="delete"><span>리전 지우기</span><kbd>Delete</kbd></button>
+          <button type="button" role="menuitem" data-act="delete"><span>클립 지우기</span><kbd>Delete</kbd></button>
           <button type="button" role="menuitem" data-act="deselect"><span>선택 해제</span><kbd>Esc</kbd></button>
           <hr role="separator">
           <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="snap"><span>박에 붙이기(스냅)</span></button>
@@ -58,8 +58,8 @@
           <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="inspector"><span>인스펙터</span><kbd>I</kbd></button>
           <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="console"><span>콘솔</span><kbd>X</kbd></button>
           <hr role="separator">
-          <button type="button" role="menuitem" data-act="zoom-in"><span>확대</span><kbd>Ctrl+휠</kbd></button>
-          <button type="button" role="menuitem" data-act="zoom-out"><span>축소</span></button>
+          <button type="button" role="menuitem" data-act="zoom-in"><span>확대</span><kbd>Ctrl+→</kbd></button>
+          <button type="button" role="menuitem" data-act="zoom-out"><span>축소</span><kbd>Ctrl+←</kbd></button>
         </div>
       </div>
       <div class="mb-item">
@@ -90,14 +90,6 @@
     <!-- 컨트롤 바: 왼쪽은 화면 전환, 가운데는 재생과 LCD, 오른쪽은 마스터 볼륨 -->
     <header class="bar" aria-label="컨트롤 바">
       <div class="bar-side">
-        <span class="seg-group">
-          <button type="button" class="cbtn" id="show-inspector" title="인스펙터 (I)" aria-label="인스펙터" aria-pressed="true">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#sidebar"/></svg>
-          </button>
-          <button type="button" class="cbtn" id="console-toggle" title="콘솔 (X)" aria-label="콘솔" aria-pressed="true">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#sliders"/></svg>
-          </button>
-        </span>
         <input class="project-name" id="pname" type="text" aria-label="프로젝트 이름" spellcheck="false">
       </div>
 
@@ -158,10 +150,18 @@
     </header>
 
     <div class="workspace">
-      <!-- 인스펙터: 고른 리전 -->
+      <!-- 인스펙터: 고른 클립 -->
+      <!-- 인스펙터를 닫으면 왼쪽 끝에 이 좁은 띠만 남는다. 누르면 다시 연다. -->
+      <button type="button" class="insp-rail" id="open-inspector" title="인스펙터 열기 (I)" aria-label="인스펙터 열기" hidden>
+        <svg class="icon flip" aria-hidden="true"><use href="img/icons.svg#collapse"/></svg>
+      </button>
       <aside class="inspector" id="inspector" aria-label="인스펙터">
-        <h2 class="insp-head">리전</h2>
-        <p class="ins-empty" id="ins-empty">리전을 <b>더블클릭</b>해 고르면 위치, 길이, 늘이기 비율을 보고 바꿀 수 있습니다.</p>
+        <h2 class="insp-head insp-top">
+          <button type="button" class="insp-close" id="show-inspector" title="인스펙터 닫기 (I)" aria-label="인스펙터 닫기">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#collapse"/></svg>
+          </button>클립
+        </h2>
+        <p class="ins-empty" id="ins-empty">클립을 <b>더블클릭</b>해 고르면 위치, 길이, 늘이기 비율을 보고 바꿀 수 있습니다.</p>
         <div class="ins-body" id="ins-body" hidden>
           <strong class="clip-title" id="ins-name"></strong>
           <dl class="insp-rows">
@@ -182,7 +182,7 @@
             <button type="button" class="ibtn accent" id="ins-calc" hidden></button>
             <button type="button" class="ibtn" id="ins-reset">100%로 되돌리기</button>
             <button type="button" class="ibtn danger" id="ins-delete">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg>리전 지우기
+              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg>클립 지우기
             </button>
           </div>
         </div>
@@ -190,7 +190,7 @@
         <h2 class="insp-head">사용법</h2>
         <ul class="insp-tips">
           <li><b>파일</b>을 트랙으로 끌어 놓기</li>
-          <li><b>더블클릭</b>으로 리전 고르기</li>
+          <li><b>더블클릭</b>으로 클립 고르기</li>
           <li><kbd>Ctrl</kbd><kbd>Shift</kbd> + 오른쪽 끝 끌기: <b>타임 스트레치</b></li>
           <li>끝 끌기: 자르기</li>
           <li><kbd>Ctrl</kbd><kbd>C</kbd> 복사, 트랙을 누르고 <kbd>Ctrl</kbd><kbd>V</kbd> 붙여넣기</li>
@@ -200,9 +200,9 @@
       </aside>
       <div class="splitter v" id="split-inspector"></div>
 
-      <!-- 트랙(왼쪽 헤더)과 리전. 헤더 오른쪽 경계를 끌어 헤더 폭을 바꾼다. -->
+      <!-- 트랙(왼쪽 헤더)과 클립. 헤더 오른쪽 경계를 끌어 헤더 폭을 바꾼다. -->
       <div class="arranger-wrap">
-        <main class="arranger" id="arranger" aria-label="트랙과 리전">
+        <main class="arranger" id="arranger" aria-label="트랙과 클립">
           <div class="sheet" id="sheet"></div>
         </main>
         <div class="splitter v" id="split-head"></div>
@@ -240,14 +240,14 @@
       <div><dt><kbd>M</kbd></dt><dd>메트로놈 켜기 / 끄기</dd></div>
       <div><dt><kbd>I</kbd> / <kbd>X</kbd></dt><dd>인스펙터 / 콘솔 보이기</dd></div>
       <div><dt><kbd>Home</kbd></dt><dd>처음으로</dd></div>
-      <div><dt>더블클릭</dt><dd>리전 고르기. 빈 곳을 더블클릭하면 고른 것을 풉니다.</dd></div>
-      <div><dt><kbd>Delete</kbd></dt><dd>고른 리전 지우기</dd></div>
-      <div><dt><kbd>Ctrl</kbd> <kbd>C</kbd> / <kbd>Ctrl</kbd> <kbd>V</kbd></dt><dd>고른 리전 복사 / 붙여넣기. 트랙 헤더나 트랙 줄을 눌러 고른 트랙의 재생선 위치에 놓입니다.</dd></div>
-      <div><dt>리전 끌기</dt><dd>위치 옮기기. 다른 트랙으로도 옮길 수 있습니다.</dd></div>
-      <div><dt>리전 끝 끌기</dt><dd>앞뒤 자르기</dd></div>
-      <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> + 오른쪽 끝 끌기</dt><dd>고른 리전을 타임 스트레치 (음높이는 그대로, 길이만 바뀝니다)</dd></div>
+      <div><dt>더블클릭</dt><dd>클립 고르기. 빈 곳을 더블클릭하면 고른 것을 풉니다.</dd></div>
+      <div><dt><kbd>Delete</kbd></dt><dd>고른 클립 지우기</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>C</kbd> / <kbd>Ctrl</kbd> <kbd>V</kbd></dt><dd>고른 클립 복사 / 붙여넣기. 트랙 헤더나 트랙 줄을 눌러 고른 트랙의 재생선 위치에 놓입니다.</dd></div>
+      <div><dt>클립 끌기</dt><dd>위치 옮기기. 다른 트랙으로도 옮길 수 있습니다.</dd></div>
+      <div><dt>클립 끝 끌기</dt><dd>앞뒤 자르기</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> + 오른쪽 끝 끌기</dt><dd>고른 클립을 타임 스트레치 (음높이는 그대로, 길이만 바뀝니다)</dd></div>
       <div><dt><kbd>Alt</kbd> + 끌기</dt><dd>박에 붙이지 않고 자유롭게 옮기기</dd></div>
-      <div><dt><kbd>Ctrl</kbd> + 휠</dt><dd>확대 / 축소</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>→</kbd> / <kbd>Ctrl</kbd> <kbd>←</kbd></dt><dd>확대 / 축소 (<kbd>Ctrl</kbd> + 휠도 됩니다)</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>실행 취소 (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd> 다시 실행)</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>브라우저에 저장. 다음에 열면 이어서 작업할 수 있습니다.</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd></dt><dd>프로젝트 파일(.abpm)로 저장</dd></div>
