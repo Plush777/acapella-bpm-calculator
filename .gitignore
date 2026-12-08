@@ -8,3 +8,8 @@ release/
 android/keystore.properties
 *.jks
 *.keystore
+
+# Firebase 설정값 (.env.example 참고)
+.env.local
+.env.*.local
+.firebase/

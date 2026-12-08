@@ -88,6 +88,37 @@ npm run preview   # 만든 배포용 파일 미리 보기
 
 `main` 브랜치에 올리면 Render가 자동으로 빌드해서 배포합니다.
 
+## 클라우드 저장 (Firebase)
+
+플레이그라운드의 **파일 → 저장한 프로젝트** 창에서 이메일로 로그인하고 프로젝트를 클라우드에 올리고 받을 수 있습니다. 웹에서만 켜지고, Android·iOS·Windows 앱에서는 보이지 않습니다. Firebase 설정값이 없으면 클라우드 칸이 숨겨지고 나머지는 그대로 동작합니다.
+
+| 무엇 | 어디에 |
+|---|---|
+| 로그인 | Firebase Authentication (이메일/비밀번호) |
+| 프로젝트 목록 | Firestore `users/{uid}/projects/{id}` |
+| 프로젝트 파일 (.abpm) | Cloud Storage `users/{uid}/projects/{id}.abpm` |
+
+처음 설정하는 순서:
+
+1. [Firebase 콘솔](https://console.firebase.google.com)에서 프로젝트를 만들고 **Blaze 요금제**로 바꿉니다. Cloud Storage를 쓰려면 Blaze가 필요합니다. 무료 사용량 안에서는 청구되지 않지만 지출 상한이 없으니, Google Cloud 콘솔의 **결제 → 예산 및 알림**에서 예산 알림(예: 월 1달러)을 걸어 둡니다.
+2. **Authentication → 로그인 방법**에서 **이메일/비밀번호**를 켭니다. **설정 → 승인된 도메인**에 `acapella-bpm-calculator.onrender.com`을 더합니다.
+3. **Firestore Database**와 **Storage**를 만듭니다. 위치는 한 번 정하면 못 바꿉니다(예: `asia-northeast3` 서울). 무료 사용량을 쓰려면 Storage는 `us-central1` 같은 미국 리전이어야 합니다.
+4. **프로젝트 설정 → 내 앱**에서 웹 앱을 추가하고 `firebaseConfig` 값을 `.env.example`을 복사한 `.env.local`에 넣습니다. Render에는 같은 이름의 환경 변수(`VITE_FIREBASE_...`)를 넣습니다. 빌드할 때 들어가는 값이라, 바꾸면 다시 배포해야 합니다.
+5. 보안 규칙을 올립니다. 규칙이 없으면 아무도 읽고 쓸 수 없거나(잠금 모드) 누구나 읽고 쓸 수 있습니다(테스트 모드).
+
+```bash
+npx firebase-tools login
+npx firebase-tools deploy --only firestore:rules,storage --project <프로젝트 ID>
+```
+
+규칙(`firestore.rules`, `storage.rules`)은 로그인한 본인 폴더만 읽고 쓰게 하고, 파일 하나를 200MB로 제한합니다.
+
+6. Storage 버킷에 CORS를 설정합니다. 이것이 없으면 올리기는 되지만 **기기로 받기**가 브라우저에서 막힙니다. [Google Cloud 콘솔](https://console.cloud.google.com)의 Cloud Shell에서 `storage-cors.json`을 올리고 실행합니다. 배포 주소나 개발 서버 포트가 바뀌면 파일의 `origin`을 고치고 다시 실행합니다.
+
+```bash
+gcloud storage buckets update gs://<프로젝트 ID>.firebasestorage.app --cors-file=storage-cors.json
+```
+
 ## 앱으로 만들기
 
 같은 웹 코드로 PC 앱, 안드로이드 앱, iOS 앱을 만듭니다. 앱은 화면 파일을 안에 담고 있어서 인터넷 없이도 동작합니다.

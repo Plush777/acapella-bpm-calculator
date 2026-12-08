@@ -109,12 +109,12 @@ export const listSaves = async () => {
 
 export const getSave = (id) => transact(SAVES, 'readonly', (store) => store.get(id));
 
-/** 프로젝트를 칸에 넣는다. 같은 id가 있으면 덮어쓴다. */
-export const putSave = async (id, project, blob) => {
+/** 프로젝트를 칸에 넣는다. 같은 id가 있으면 덮어쓴다. savedAt은 클라우드에서 받을 때 올린 시각을 그대로 쓰려고 넘긴다. */
+export const putSave = async (id, project, blob, savedAt = Date.now()) => {
   const entry = {
     id,
     name: project.name,
-    savedAt: Date.now(),
+    savedAt,
     clips: project.clips.length,
     tracks: project.tracks.length,
     size: blob.size,
