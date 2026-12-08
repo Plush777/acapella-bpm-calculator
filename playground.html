@@ -334,6 +334,26 @@
         </div>
       </section>
     </div>
+    <!-- 목록 열 이름 옆 ⓘ의 설명. 목록은 넘치면 스크롤되어 그 안에 두면 잘리므로 창에 두고 saves.js가 ⓘ 옆에 놓는다. -->
+    <div class="win-tip-box floating" role="tooltip" id="tip-state-local">
+      <b>클라우드</b> 열은 이 브라우저에 저장한 것이 클라우드에도 있는지 보여 줍니다.
+      <dl class="win-tip-list">
+        <dt class="ok">저장됨</dt><dd>클라우드에도 같은 판이 있습니다.</dd>
+        <dt>저장 중…</dt><dd>클라우드에 올리는 중입니다.</dd>
+        <dt class="fail">저장 실패</dt><dd>올리지 못했습니다. 오른쪽 <b>클라우드에 저장</b>으로 다시 올립니다.</dd>
+        <dt>예전 판</dt><dd>클라우드에 있는 것이 이 브라우저보다 예전에 저장한 판입니다. <b>클라우드에 저장</b>을 누르면 같아집니다.</dd>
+        <dt>없음</dt><dd>클라우드에 올린 적이 없습니다.</dd>
+      </dl>
+    </div>
+    <div class="win-tip-box floating" role="tooltip" id="tip-state-cloud">
+      <b>이 브라우저</b> 열은 클라우드의 프로젝트가 이 브라우저에도 있는지 보여 줍니다.
+      <dl class="win-tip-list">
+        <dt class="ok">있음</dt><dd>이 브라우저에도 같은 판이 있습니다.</dd>
+        <dt>더 최근 판</dt><dd>이 브라우저에 더 최근에 저장한 판이 있습니다. 위 목록에서 <b>클라우드에 저장</b>을 누르면 같아집니다. 여기서 가져오면 그 최근 판을 덮어씁니다.</dd>
+        <dt>처리 중…</dt><dd>가져오거나 지우는 중입니다.</dd>
+        <dt>(빈칸)</dt><dd>이 브라우저에 없습니다. <b>이 브라우저로 가져오기</b>로 가져옵니다.</dd>
+      </dl>
+    </div>
   </dialog>
 
   <dialog class="help" id="help" aria-labelledby="help-title">

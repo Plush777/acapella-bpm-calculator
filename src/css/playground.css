@@ -1454,7 +1454,7 @@ select.lcd-input option { color: #000; }
 
 .win-table .c-size { width: 64px; }
 
-.win-table .c-state { width: 96px; }
+.win-table .c-state { width: 104px; }
 
 .win-table tbody tr { cursor: default; }
 
@@ -1532,6 +1532,26 @@ select.lcd-input option { color: #000; }
 }
 
 .win-tip-box b { font-weight: 600; color: #fff; }
+
+/* 창에 떠 있는 설명 상자(목록 열 이름 옆 ⓘ). 자리는 saves.js가 정하고 .show로 보인다. */
+.win-tip-box.floating { top: 0; right: auto; left: 0; width: 300px; z-index: 20; }
+
+.win-tip-box.floating.show { opacity: 1; visibility: visible; }
+
+.win-tip-list { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 8px 0 0; }
+
+.win-tip-list dt { font-weight: 600; color: var(--tx-2); white-space: nowrap; }
+
+.win-tip-list dt.ok { color: #5fd38a; }
+
+.win-tip-list dt.fail { color: #ff6b5f; }
+
+.win-tip-list dd { margin: 0; }
+
+/* 열 이름 안의 ⓘ: 글자 높이에 맞춰 작게 */
+.win-tip-btn.in-head { display: inline-grid; width: 16px; height: 16px; margin: -2px 0 0 4px; vertical-align: middle; }
+
+.win-tip-btn.in-head .icon { width: 12px; height: 12px; }
 
 .win-tip:hover .win-tip-box, .win-tip-btn:focus + .win-tip-box {
   opacity: 1;
