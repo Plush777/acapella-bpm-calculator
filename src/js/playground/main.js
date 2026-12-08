@@ -19,6 +19,7 @@ import {
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
 import { createSaves } from './saves.js';
+import { createAsk } from './ask.js';
 import {
   cloudEnabled, cloudMessage, deleteCloud, downloadCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
 } from './cloud.js';
@@ -59,6 +60,11 @@ const getProject = () => project;
 const engine = createEngine({ getProject, library });
 
 /* ---------- 알림 ---------- */
+
+// 확인 창. 브라우저 기본 confirm 대신 플레이그라운드 모양으로 묻는다(ask.js).
+const asker = createAsk(byId('ask'));
+const { ask } = asker;
+const confirmAsk = asker.confirm;
 
 let toastTimer = 0;
 const toast = (message, ms = 2600) => {
@@ -556,7 +562,7 @@ const openSaved = async (id) => {
     saves.close();
     return;
   }
-  if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 프로젝트를 열까요?')) return;
+  if (view.dirty && !(await confirmAsk('프로젝트 열기', '저장하지 않은 내용이 사라집니다. 프로젝트를 열까요?', { ok: '열기', danger: true }))) return;
   try {
     const entry = await getSave(id);
     if (!entry) {
@@ -592,7 +598,7 @@ const renameSaved = async (id, name) => {
 
 const removeSaved = async (id, name) => {
   const note = cloudUser ? ' 클라우드에 저장된 것은 남습니다.' : ' 되돌릴 수 없습니다.';
-  if (!window.confirm(`'${name}' 프로젝트를 이 기기의 저장 목록에서 지울까요?${note}`)) return;
+  if (!(await confirmAsk('프로젝트 지우기', `'${name}' 프로젝트를 이 브라우저의 저장 목록에서 지울까요?${note}`, { ok: '지우기', danger: true }))) return;
   try {
     await deleteSave(id);
     // 지금 열려 있는 프로젝트를 지웠으면 화면에는 남기고, 저장하지 않은 상태로 둔다.
@@ -678,9 +684,12 @@ const offerSync = async () => {
     const remoteAt = new Map(remote.map((item) => [item.id, item.savedAt]));
     const pending = local.filter((item) => !remoteAt.has(item.id) || item.savedAt > remoteAt.get(item.id));
     if (!pending.length) return;
-    const names = pending.slice(0, 5).map((item) => `· ${item.name}`).join('\n')
-      + (pending.length > 5 ? `\n… 외 ${pending.length - 5}개` : '');
-    if (!window.confirm(`이 브라우저에만 있거나 클라우드보다 최근에 저장한 프로젝트가 ${pending.length}개 있습니다.\n\n${names}\n\n클라우드에 올릴까요?`)) return;
+    const upload = await confirmAsk(
+      '클라우드에 올리기',
+      `이 브라우저에만 있거나 클라우드보다 최근에 저장한 프로젝트가 ${pending.length}개 있습니다. 클라우드에 올릴까요?`,
+      { ok: '올리기', cancel: '나중에', items: pending.map((item) => item.name) },
+    );
+    if (!upload) return;
     toast(`프로젝트 ${pending.length}개를 클라우드에 올리는 중…`, 60000);
     let done = 0;
     for (const item of pending) {
@@ -723,16 +732,30 @@ const signOutAndAsk = async () => {
     await Promise.allSettled([...uploads.values()]);
   }
   const [local, remote] = await Promise.all([listSaves().catch(() => []), listCloud().catch(() => null)]);
-  let wipe = false;
-  if (local.length) {
-    wipe = window.confirm(`로그아웃합니다. 이 브라우저에 저장된 프로젝트 ${local.length}개도 지울까요?\n\n· 내 컴퓨터라면 [취소]를 눌러 남겨 두세요.\n· 공용 컴퓨터라면 [확인]을 눌러 지우세요. 클라우드에 저장된 것은 남습니다.`);
-    if (wipe) {
-      // 클라우드 목록을 못 불러왔으면 모두 클라우드에 없는 것으로 보고 경고한다.
-      const remoteAt = new Map((remote ?? []).map((item) => [item.id, item.savedAt]));
-      const unsynced = local.filter((item) => !remoteAt.has(item.id) || item.savedAt > remoteAt.get(item.id));
-      if (unsynced.length && !window.confirm(`그중 ${unsynced.length}개는 클라우드에 없거나 클라우드보다 최근 내용입니다. 지우면 그 내용은 되돌릴 수 없습니다.\n\n`
-        + `${unsynced.slice(0, 5).map((item) => `· ${item.name}`).join('\n')}\n\n그래도 지울까요?`)) wipe = false;
-    }
+  // 이 브라우저에 프로젝트가 있으면 남길지 지울지 묻는다. 없으면 묻지 않고 로그아웃한다.
+  const choice = local.length ? await ask({
+    title: '로그아웃',
+    message: `이 브라우저에 저장된 프로젝트가 ${local.length}개 있습니다. 로그아웃하면서 함께 지울까요?\n\n`
+      + '내 컴퓨터라면 남겨 두고, 공용 컴퓨터라면 지우세요. 클라우드에 저장된 것은 어느 쪽이든 남습니다.',
+    buttons: [
+      { label: '취소', value: 'cancel' },
+      { label: '지우고 로그아웃', value: 'wipe', kind: 'danger' },
+      { label: '남겨 두고 로그아웃', value: 'keep', kind: 'default' },
+    ],
+    cancelValue: 'cancel',
+  }) : 'keep';
+  if (choice === 'cancel') return;
+  const wipe = choice === 'wipe';
+  if (wipe) {
+    // 클라우드 목록을 못 불러왔으면 모두 클라우드에 없는 것으로 보고 경고한다.
+    const remoteAt = new Map((remote ?? []).map((item) => [item.id, item.savedAt]));
+    const unsynced = local.filter((item) => !remoteAt.has(item.id) || item.savedAt > remoteAt.get(item.id));
+    // 되돌릴 수 없으니 한 번 더 묻는다. 그만두면 로그아웃도 하지 않는다(먼저 클라우드에 저장할 수 있게).
+    if (unsynced.length && !(await confirmAsk(
+      '되돌릴 수 없습니다',
+      `그중 ${unsynced.length}개는 클라우드에 없거나 클라우드보다 최근 내용입니다. 지우면 그 내용은 되돌릴 수 없습니다. 그래도 지울까요?`,
+      { ok: '모두 지우고 로그아웃', danger: true, items: unsynced.map((item) => item.name) },
+    ))) return;
   }
   try {
     await signOut();
@@ -802,10 +825,16 @@ const uploadSaved = (id, { quiet = false } = {}) => {
 
 const receiveCloud = async (item) => {
   const local = await getSave(item.id).catch(() => null);
-  if (local && local.savedAt > item.savedAt
-    && !window.confirm(`기기에 저장한 '${local.name}'이(가) 클라우드보다 최근입니다. 클라우드 것으로 덮어쓸까요?`)) return;
-  if (item.id === view.saveId && view.dirty
-    && !window.confirm('지금 연 프로젝트에 저장하지 않은 내용이 있습니다. 클라우드 것으로 바꿀까요?')) return;
+  if (local && local.savedAt > item.savedAt && !(await confirmAsk(
+    '클라우드에서 받기',
+    `이 브라우저에 저장한 '${local.name}'이(가) 클라우드보다 최근입니다. 클라우드 것으로 덮어쓸까요?`,
+    { ok: '덮어쓰기', danger: true },
+  ))) return;
+  if (item.id === view.saveId && view.dirty && !(await confirmAsk(
+    '클라우드에서 받기',
+    '지금 연 프로젝트에 저장하지 않은 내용이 있습니다. 클라우드 것으로 바꿀까요?',
+    { ok: '바꾸기', danger: true },
+  ))) return;
   try {
     const blob = await downloadCloud(item.id);
     const { project: loaded } = await unpackProject(blob);
@@ -823,7 +852,7 @@ const receiveCloud = async (item) => {
 };
 
 const removeCloud = async (item) => {
-  if (!window.confirm(`'${item.name}' 프로젝트를 클라우드에서 지울까요? 기기 저장 목록에 있는 것은 남습니다.`)) return;
+  if (!(await confirmAsk('클라우드에서 지우기', `'${item.name}' 프로젝트를 클라우드에서 지울까요? 이 브라우저의 저장 목록에 있는 것은 남습니다.`, { ok: '지우기', danger: true }))) return;
   try {
     await deleteCloud(item.id);
     toast(`'${item.name}' 프로젝트를 클라우드에서 지웠습니다.`);
@@ -879,7 +908,7 @@ const loadProject = async (blob) => {
 };
 
 const openProjectFile = async (file) => {
-  if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 프로젝트를 열까요?')) return;
+  if (view.dirty && !(await confirmAsk('프로젝트 파일 열기', '저장하지 않은 내용이 사라집니다. 프로젝트를 열까요?', { ok: '열기', danger: true }))) return;
   try {
     await loadProject(file);
     // 파일에서 연 프로젝트는 저장하면 목록에 새 칸으로 들어간다.
@@ -892,7 +921,7 @@ const openProjectFile = async (file) => {
 };
 
 const newProject = async () => {
-  if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 새 프로젝트를 만들까요?')) return;
+  if (view.dirty && !(await confirmAsk('새 프로젝트', '저장하지 않은 내용이 사라집니다. 새 프로젝트를 만들까요?', { ok: '새로 만들기', danger: true }))) return;
   if (engine.isPlaying()) await stopTransport();
   library.clear();
   project = createProject(calculator.bpm.bi);
@@ -1299,7 +1328,7 @@ const bindKeys = () => {
       openHelp();
       return;
     }
-    if (isTyping(event.target) || byId('help').open || saves.isOpen()) return;
+    if (isTyping(event.target) || byId('help').open || saves.isOpen() || asker.isOpen()) return;
 
     if (mod && !event.shiftKey && (key === 'c' || key === 'v')) {
       event.preventDefault();
