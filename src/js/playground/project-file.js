@@ -2,7 +2,7 @@
 //
 // 파일 모양: 'ABPMPRJ1' (8바이트) + 설명 길이 (4바이트) + 설명(JSON) + 소리 파일들을 이어 붙인 것
 
-import { createTrack } from './project.js';
+import { createProject, createTrack } from './project.js';
 
 const MAGIC = 'ABPMPRJ1';
 const DB_NAME = 'acapella-playground';
@@ -27,6 +27,8 @@ export const packProject = (project, sources) => {
 
 /** 예전 파일이나 빠진 값이 있어도 열리도록 기본값을 채운다. */
 const normalize = (project) => ({
+  // 스냅, 메트로놈, 박자 같은 값이 없는 예전 파일은 새 프로젝트의 기본값을 쓴다.
+  ...createProject(project.bpm),
   ...project,
   loop: { on: false, start: 0, end: 8, ...project.loop },
   master: { volume: 0, ...project.master },
