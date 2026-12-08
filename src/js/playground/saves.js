@@ -1,5 +1,7 @@
 // 저장한 프로젝트 창. Windows 대화상자처럼 목록(표)에서 칸을 고르고 오른쪽 단추로 열기, 이름변경, 지우기 등을 한다.
 // 더블클릭이나 Enter는 열기, F2는 이름변경, Delete는 지우기, 위아래 화살표는 고르기다.
+// 창 전체에서 고른 칸은 하나다. 한쪽 목록에서 고르면 다른 쪽 목록의 선택이 풀리고, 그쪽 단추가 꺼진다.
+// (클라우드 칸을 골라 놓고 '이름변경'을 눌렀는데 기기 칸 이름이 바뀌는 일이 없게)
 // 실제 저장과 열기는 main.js가 넘겨준 actions가 한다.
 // cloud를 넘기면 아래에 클라우드 구역(로그인, 클라우드 목록)을 보인다.
 
@@ -41,8 +43,16 @@ export const createSaves = (dialog, actions, cloud = null) => {
   let cloudItems = [];
   let cloudError = '';
   let user = null;
+  let active = 'local';       // 지금 고르고 있는 목록: 'local' | 'cloud'. 다른 쪽은 고른 칸이 없다.
   let selectedLocal = null;   // 고른 기기 칸 id
   let selectedCloud = null;   // 고른 클라우드 칸 id
+
+  /** side 목록의 id 칸을 고르고, 다른 목록의 선택은 푼다. */
+  const select = (side, id) => {
+    active = side;
+    selectedLocal = side === 'local' ? id : null;
+    selectedCloud = side === 'cloud' ? id : null;
+  };
   let renaming = false;
   const busy = new Set();     // 받거나 지우는 중인 클라우드 칸 id
 
@@ -143,12 +153,15 @@ export const createSaves = (dialog, actions, cloud = null) => {
     ['receive', 'cloud-remove'].forEach((act) => { button(cloudSide, act).disabled = !remote || busy.has(remote.id); });
   };
 
-  /** 고른 칸이 사라졌으면 다른 칸을 고른다. 처음에는 지금 연 프로젝트를 고른다. */
+  /** side 목록에서 처음 고를 칸: 기기는 지금 연 프로젝트, 아니면 맨 위 칸 */
+  const firstOf = (side) => (side === 'local'
+    ? (items.find((item) => item.id === actions.currentId()) ?? items[0])?.id
+    : cloudItems[0]?.id) ?? null;
+
+  /** 고르고 있는 목록에서 고른 칸이 사라졌으면(지웠거나 처음 열 때) 다른 칸을 고른다. 다른 목록은 고르지 않는다. */
   const keepSelection = () => {
-    if (!items.some((item) => item.id === selectedLocal)) {
-      selectedLocal = (items.find((item) => item.id === actions.currentId()) ?? items[0])?.id ?? null;
-    }
-    if (!cloudItems.some((item) => item.id === selectedCloud)) selectedCloud = cloudItems[0]?.id ?? null;
+    if (active === 'local' && !items.some((item) => item.id === selectedLocal)) select('local', firstOf('local'));
+    if (active === 'cloud' && !cloudItems.some((item) => item.id === selectedCloud)) select('cloud', firstOf('cloud'));
   };
 
   const paint = () => {
@@ -180,7 +193,13 @@ export const createSaves = (dialog, actions, cloud = null) => {
   const scrollToSelected = (wrap) => wrap.querySelector('tr.selected')?.scrollIntoView({ block: 'nearest' });
 
   /** 표 하나(기기 또는 클라우드)에 클릭, 더블클릭, 키보드를 붙인다. */
-  const bindList = (wrap, { list, get, set, activate, keys }) => {
+  const bindList = (wrap, { side, list, get, set, activate, keys }) => {
+    // Tab으로 들어오거나 빈 곳을 눌러 이 목록으로 옮겨 오면 이 목록의 칸을 고른다(다른 목록의 선택은 풀린다).
+    wrap.addEventListener('focus', () => {
+      if (active === side || renaming) return;
+      select(side, firstOf(side));
+      paint();
+    });
     wrap.addEventListener('mousedown', (event) => {
       const row = event.target.closest('tr[data-id]');
       if (!row || renaming) return;
@@ -223,7 +242,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
   const startRename = (id) => {
     const item = items.find((entry) => entry.id === id);
     if (!item || renaming) return;
-    selectedLocal = id;
+    select('local', id);
     paint();
     const cell = rowOf(localTable, id)?.querySelector('.c-name');
     if (!cell) return;
@@ -259,9 +278,10 @@ export const createSaves = (dialog, actions, cloud = null) => {
   };
 
   bindList(localWrap, {
+    side: 'local',
     list: () => items,
     get: () => selectedLocal,
-    set: (id) => { selectedLocal = id; },
+    set: (id) => select('local', id),
     activate: (id) => actions.open(id),
     keys: { Enter: (id) => actions.open(id), F2: startRename, Delete: removeLocal },
   });
@@ -306,9 +326,10 @@ export const createSaves = (dialog, actions, cloud = null) => {
     };
 
     bindList(cloudWrap, {
+      side: 'cloud',
       list: () => cloudItems,
       get: () => selectedCloud,
-      set: (id) => { selectedCloud = id; },
+      set: (id) => select('cloud', id),
       activate: receive,
       keys: { Enter: receive, Delete: removeRemote },
     });
@@ -345,6 +366,8 @@ export const createSaves = (dialog, actions, cloud = null) => {
   }
 
   const open = async () => {
+    // 창을 새로 열 때는 기기 목록에서 지금 연 프로젝트를 고른 채 시작한다.
+    if (!dialog.open) select('local', null);
     await render();
     if (dialog.open) return;
     dialog.showModal();
