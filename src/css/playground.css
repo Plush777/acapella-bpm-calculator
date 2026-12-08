@@ -425,7 +425,31 @@ select.lcd-input option { color: #000; }
 /* 메뉴 줄 오른쪽 계정 메뉴 */
 .mb-account { margin-left: auto; }
 
-.mb-account .mb-top { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; }
+.mb-account .mb-top { display: inline-flex; align-items: center; gap: 6px; max-width: 320px; }
+
+/* 로그인 전: '이 브라우저에만 저장됨 ·'은 흐리게, '로그인'은 파랗게 */
+.mb-where { color: var(--tx-3); white-space: nowrap; }
+
+.mb-account .mb-top[data-state="local"] #mb-user-name { color: #7fb3ff; }
+
+.mb-account .mb-top.open #mb-user-name, .mb-account .mb-top.open .mb-where { color: #fff; }
+
+/* 로그인 뒤 클라우드 상태: 저장됨(초록), 올리는 중(파랑, 깜빡임), 실패(빨강) */
+.mb-cloud { flex: none; width: 15px; height: 15px; }
+
+.mb-top[data-state="ok"] .mb-cloud { color: #5fd38a; }
+
+.mb-top[data-state="busy"] .mb-cloud { color: #7fb3ff; animation: mb-blink 1s ease-in-out infinite alternate; }
+
+.mb-top[data-state="fail"] .mb-cloud { color: #ff6b5f; }
+
+.mb-top.open .mb-cloud { color: #fff; }
+
+@keyframes mb-blink { from { opacity: 1; } to { opacity: 0.35; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-top[data-state="busy"] .mb-cloud { animation: none; }
+}
 
 .mb-account #mb-user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -449,7 +473,7 @@ select.lcd-input option { color: #000; }
 
 .mb-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
-.mb-label { max-width: 260px; padding: 5px 10px 6px; overflow: hidden; font-size: 11px; color: var(--tx-3); text-overflow: ellipsis; }
+.mb-label { max-width: 280px; padding: 5px 10px 6px; font-size: 11px; line-height: 1.45; color: var(--tx-3); white-space: normal; }
 
 .mb-top {
   height: 22px;
