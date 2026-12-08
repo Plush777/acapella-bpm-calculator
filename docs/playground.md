@@ -2,7 +2,7 @@
 
 플레이그라운드(`playground.html`)는 DAW를 설치하지 않고 웹에서 오디오 파일을 트랙에 얹어 듣고,
 녹음하고, 길이를 맞춰 보는 화면이다. 박자 계산기 자체는 README를 본다.
-로그인과 클라우드 저장의 자세한 흐름은 [cloud-login.md](cloud-login.md)에 따로 적었다.
+로그인과 클라우드 저장의 자세한 흐름은 [cloud-login.md](cloud-login.md), 색과 부품 규칙은 [design-system.md](design-system.md)에 따로 적었다.
 
 > **브랜치 표시**: 아래에서 **[feat]** 이 붙은 것은 `Plush777/feat` 브랜치에만 있고,
 > **[feat2]** 가 붙은 것은 `Plush777/feat2` 브랜치에만 있다. 시험용 `prod` 브랜치에는 둘 다 합쳐 있다.
