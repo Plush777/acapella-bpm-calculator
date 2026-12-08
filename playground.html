@@ -110,11 +110,22 @@
     <!-- 탭 줄: 브라우저 탭처럼 여러 프로젝트를 열어 두고 오간다 -->
     <div class="tabstrip" id="tabstrip"></div>
 
+    <!-- 빈 화면: 탭을 모두 닫으면 컨트롤 바, 작업 영역, 콘솔 대신 보인다 -->
+    <section class="pg-none" id="no-project" aria-labelledby="no-project-title" hidden>
+      <svg class="pg-none-icon" aria-hidden="true"><use href="img/icons.svg#wave"/></svg>
+      <h2 class="pg-none-title" id="no-project-title">열린 프로젝트가 없습니다</h2>
+      <p class="pg-none-text">새 프로젝트를 만들거나 저장한 프로젝트를 여세요.</p>
+      <div class="pg-none-actions">
+        <button type="button" class="win-btn default" data-act="new">새 프로젝트</button>
+        <button type="button" class="win-btn" data-act="saves">저장한 프로젝트…</button>
+        <button type="button" class="win-btn" data-act="open">파일에서 열기(.abpm)…</button>
+      </div>
+    </section>
+
     <!-- 컨트롤 바: 왼쪽은 화면 전환, 가운데는 재생과 LCD, 오른쪽은 마스터 볼륨 -->
     <header class="bar" aria-label="컨트롤 바">
-      <div class="bar-side">
-        <input class="project-name" id="pname" type="text" aria-label="프로젝트 이름" spellcheck="false">
-      </div>
+      <!-- 프로젝트 이름은 탭 줄에 있다(더블클릭해 고친다). 이 칸은 가운데를 맞추려고 비워 둔다. -->
+      <div class="bar-side"></div>
 
       <div class="bar-center">
         <span class="seg-group transport" role="group" aria-label="재생">

@@ -155,20 +155,6 @@
 
 .bar-center { display: flex; align-items: center; gap: 10px; }
 
-.project-name {
-  min-width: 60px;
-  width: 170px;
-  height: 24px;
-  padding: 0 8px;
-  font: 600 12px var(--pg-font);
-  color: var(--tx-1);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 4px;
-}
-
-.project-name:hover, .project-name:focus { background: rgb(0 0 0 / 0.25); border-color: #222; }
-
 .transport .cbtn { width: 38px; height: 30px; color: #e9e9ec; }
 
 .transport .icon { width: 15px; height: 15px; }
@@ -347,7 +333,86 @@ select.lcd-input option { color: #000; }
 
 .ptab-main .icon { width: 14px; height: 14px; color: #8fbcff; }
 
-.ptab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 긴 이름은 말줄임표 대신 끝을 짧은 그라데이션으로 흐려 자연스럽게 자른다(.clipped는 tabs.js가 붙인다). */
+.ptab-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+
+.ptab-title.clipped {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+}
+
+/* 이름 고치기: 탭 이름 자리에 같은 크기의 입력칸 */
+.ptab-input {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  margin-right: 2px;
+  padding: 0 5px;
+  font: 500 12px var(--pg-font);
+  color: var(--tx-1);
+  background: rgb(0 0 0 / 0.35);
+  border: 1px solid var(--blue);
+  border-radius: 4px;
+  outline: none;
+}
+
+.ptab.editing .ptab-main { padding-left: 8px; }
+
+/* 탭에 마우스를 올리면 보이는 전체 이름. 자리는 tabs.js가 정한다. */
+.ptab-tip {
+  position: fixed;
+  z-index: 40;
+  max-width: min(420px, calc(100vw - 12px));
+  padding: 5px 9px;
+  font: 400 11.5px/1.45 var(--pg-font);
+  color: var(--tx-1);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  background: #3a3a3e;
+  border: 1px solid #111;
+  border-radius: 5px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s, visibility 0.12s;
+}
+
+.ptab-tip.show { opacity: 1; visibility: visible; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ptab-tip { transition: none; }
+}
+
+/* ---------- 빈 화면: 탭을 모두 닫았을 때 ---------- */
+
+.no-tabs .pg-app > .bar,
+.no-tabs .pg-app > .workspace,
+.no-tabs .pg-app > #split-console,
+.no-tabs .pg-app > .console { display: none; }
+
+.pg-none {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  background: var(--bg-3);
+}
+
+.pg-none[hidden] { display: none; }
+
+.pg-none-icon { width: 44px; height: 44px; color: var(--tx-3); }
+
+.pg-none-title { margin: 4px 0 0; font: 600 15px var(--pg-font); color: var(--tx-1); }
+
+.pg-none-text { margin: 0; font: 400 12.5px/1.55 var(--pg-font); color: var(--tx-2); word-break: keep-all; }
+
+.pg-none-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+
+.pg-none-actions .win-btn { height: 28px; padding: 0 14px; font-size: 12px; }
 
 .ptab-close {
   display: grid;
@@ -1781,11 +1846,10 @@ select.lcd-input option { color: #000; }
 @media (max-width: 1180px) {
   .lcd-cell.lcd-pos { display: none; }
   .master-view .hmeter { width: 70px; }
-  .project-name { width: 110px; }
 }
 
 @media (max-width: 900px) {
   .inspector, #split-inspector, .insp-rail { display: none; }
   .bar { grid-template-columns: auto 1fr auto; gap: 6px; }
-  .project-name, .master-view { display: none; }
+  .master-view { display: none; }
 }
