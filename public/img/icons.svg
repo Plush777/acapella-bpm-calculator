@@ -145,5 +145,23 @@
     <symbol id="wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
       <path d="M3 12h1.5M6.5 8v8M10 5v14M13.5 9v6M17 6.5v11M20.5 11v2"/>
     </symbol>
+
+    <!-- 클라우드에 올리기 -->
+    <symbol id="cloud-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 18.5H6.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.6 8.1a4.2 4.2 0 0 1-.1 8.4H17"/>
+      <path d="M12 20.5v-8M9 15.5l3-3 3 3"/>
+    </symbol>
+
+    <!-- 클라우드에 저장됨 -->
+    <symbol id="cloud-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6.5 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.6 8.1a4.2 4.2 0 0 1-.1 8.4"/>
+      <path d="m9 15 2 2 4-4"/>
+    </symbol>
+
+    <!-- 이름 변경 -->
+    <symbol id="pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4z"/>
+      <path d="m13.5 6.5 4 4"/>
+    </symbol>
   </defs>
 </svg>
