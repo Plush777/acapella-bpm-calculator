@@ -71,8 +71,8 @@ export const createSaves = (dialog, actions, cloud = null) => {
     const state = cloudState(item);
     if (state === 'same') return { text: '저장됨', kind: 'ok' };
     if (cloud.failed(item.id)) return { text: '저장 실패', kind: 'fail' };
-    // 'newer': 클라우드에 있는 것은 이 브라우저보다 예전에 저장한 판이다.
-    return state === 'newer' ? { text: '예전 판', kind: 'muted' } : { text: '없음', kind: 'muted' };
+    // 'newer': 클라우드에 있는 것은 이 브라우저보다 이전에 저장한 버전이다.
+    return state === 'newer' ? { text: '이전 버전', kind: 'muted' } : { text: '없음', kind: 'muted' };
   };
 
   const rowOf = (table, id) => [...table.querySelectorAll('tr[data-id]')].find((row) => row.dataset.id === id);
@@ -125,8 +125,8 @@ export const createSaves = (dialog, actions, cloud = null) => {
       const local = items.find((entry) => entry.id === item.id);
       let state = { text: '', kind: 'muted' };
       if (busy.has(item.id)) state = { text: '처리 중…', kind: 'busy' };
-      // 이 브라우저에 더 최근에 저장한 판이 있으면 '더 최근 판'
-      else if (local) state = local.savedAt > item.savedAt ? { text: '더 최근 판', kind: 'muted' } : { text: '있음', kind: 'ok' };
+      // 이 브라우저에 더 최근에 저장한 버전이 있으면 '최신 버전'
+      else if (local) state = local.savedAt > item.savedAt ? { text: '최신 버전', kind: 'muted' } : { text: '있음', kind: 'ok' };
       const selected = item.id === selectedCloud;
       return `<tr data-id="${escape(item.id)}" class="${selected ? 'selected' : ''}" aria-selected="${selected}">
         <td class="c-name"><span class="name">${escape(item.name)}</span></td>
