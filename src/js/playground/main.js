@@ -1051,13 +1051,14 @@ const pruneLibrary = () => {
 /**
  * 저장하지 않은 탭을 닫기 전에 저장할지 묻는다. 닫아도 되면 true.
  * 저장을 고르면 그 탭으로 가서 저장하고, 저장에 실패하면 닫지 않는다.
+ * 단추는 저장 안 함 / 저장 둘만 두고, 취소는 제목 줄의 X와 Esc가 맡는다.
+ * 제목을 '탭 닫기'로 하면 X를 '탭 닫기 실행'으로 읽을 수 있어서 상황을 제목으로 쓴다.
  */
 const askSaveBeforeClose = async (tab) => {
   const choice = await ask({
-    title: '탭 닫기',
+    title: '저장하지 않은 변경 사항',
     message: `'${tabInfo(tab).name}' 프로젝트를 저장할까요?\n\n저장하지 않으면 바뀐 내용이 사라집니다.`,
     buttons: [
-      { label: '취소', value: 'cancel' },
       { label: '저장 안 함', value: 'discard', kind: 'danger' },
       { label: '저장', value: 'save', kind: 'default' },
     ],
