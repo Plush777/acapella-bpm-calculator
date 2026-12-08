@@ -388,7 +388,8 @@ select.lcd-input option { color: #000; }
 .no-tabs .pg-app > .bar,
 .no-tabs .pg-app > .workspace,
 .no-tabs .pg-app > #split-console,
-.no-tabs .pg-app > .console { display: none; }
+.no-tabs .pg-app > .console,
+.no-tabs .ptab-new { display: none; }
 
 .pg-none {
   display: flex;
@@ -1800,6 +1801,77 @@ select.lcd-input option { color: #000; }
 }
 
 .ask-items li { overflow: hidden; line-height: 1.6; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- 대화상자: 새 프로젝트 창 ---------- */
+
+.win-dialog.np { width: min(420px, calc(100vw - 24px)); }
+
+.np-form { padding: 16px 18px 0; overflow-y: auto; }
+
+.np-fields { display: grid; grid-template-columns: 64px 1fr; gap: 8px 12px; align-items: center; }
+
+.np-label { font-size: 12px; color: var(--tx-2); }
+
+.np-input {
+  width: 100%;
+  height: 24px;
+  padding: 0 7px;
+  font: 12px var(--pg-font);
+  color: var(--tx-1);
+  background: #1e1e20;
+  border: 1px solid #111;
+  border-radius: 5px;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+.np-input::placeholder { color: var(--tx-3); }
+
+.np-input:focus { border-color: var(--blue); outline: none; }
+
+select.np-input { width: 96px; }
+
+.np-unit { display: flex; align-items: center; gap: 6px; color: var(--tx-3); }
+
+.np-unit .np-input { width: 96px; font-family: var(--num); font-variant-numeric: tabular-nums; }
+
+.np-msg { min-height: 16px; margin: 4px 0 6px 76px; font-size: 11.5px; color: #ff8a80; }
+
+.np-form > .np-label { display: block; margin-bottom: 6px; }
+
+/* 트랙 구성: 목록처럼 한 줄씩, 고른 줄은 파랑(목록에 포커스가 없으면 회색) */
+.np-templates {
+  display: grid;
+  overflow: hidden;
+  background: #1e1e20;
+  border: 1px solid #111;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4);
+}
+
+.np-template {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 26px;
+  padding: 0 10px;
+  cursor: default;
+}
+
+.np-template:nth-child(even) { background: rgb(255 255 255 / 0.025); }
+
+.np-template:hover { background: rgb(255 255 255 / 0.05); }
+
+.np-template input { position: absolute; opacity: 0; pointer-events: none; }
+
+.np-template-note { color: var(--tx-3); font-family: var(--num); font-size: 11px; }
+
+.np-template:has(input:checked) { color: var(--tx-1); background: #47474c; }
+
+.np-templates:focus-within .np-template:has(input:checked) { color: #fff; background: #2f6fd6; }
+
+.np-template:has(input:checked) .np-template-note { color: inherit; opacity: 0.75; }
 
 .ask-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 14px 18px 16px; }
 

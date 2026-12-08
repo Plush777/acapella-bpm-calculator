@@ -21,6 +21,7 @@ import { createMenubar } from './menubar.js';
 import { createSaves } from './saves.js';
 import { createTabs } from './tabs.js';
 import { createAsk } from './ask.js';
+import { createNewProject } from './new-project.js';
 import {
   cloudEnabled, cloudMessage, deleteCloud, downloadCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
 } from './cloud.js';
@@ -66,6 +67,9 @@ const engine = createEngine({ getProject, library });
 const asker = createAsk(byId('ask'));
 const { ask } = asker;
 const confirmAsk = asker.confirm;
+
+// 새 프로젝트 창(new-project.js)
+const newProjectDialog = createNewProject(byId('new-project'));
 
 let toastTimer = 0;
 const toast = (message, ms = 2600) => {
@@ -1027,11 +1031,15 @@ const selectTab = async (id) => {
   restore(tab);
 };
 
-/** 지금 탭 바로 오른쪽에 새 탭을 열고 그 탭으로 간다. */
-const addTab = async () => {
+/**
+ * 지금 탭 바로 오른쪽에 새 탭을 열고 그 탭으로 간다.
+ * 새 탭은 아직 저장 목록에 없으므로 저장하지 않은 상태(점 표시)로 연다. 파일이나 저장 목록에서 열면 loadProject가 지운다.
+ */
+const addTab = async (tabProject = createProject(calculator.bpm.bi)) => {
   if (!(await leaveTab())) return null;
   stash(activeTab);
-  const tab = makeTab();
+  const tab = makeTab(tabProject);
+  tab.state.dirty = true;
   tabs.splice(tabs.indexOf(activeTab) + 1, 0, tab);
   restore(tab);
   return tab;
@@ -1090,8 +1098,11 @@ const closeTab = async (id, { force = false } = {}) => {
   pruneLibrary();
 };
 
-/** 손대지 않은 빈 탭인지. 프로젝트를 열 때 이런 탭은 새 탭을 만들지 않고 그대로 쓴다. */
-const isPristine = () => !project.clips.length && !view.dirty && !view.saveId && !history.past.length;
+/**
+ * 손대지 않은 빈 탭인지. 프로젝트를 열 때 이런 탭은 새 탭을 만들지 않고 그대로 쓴다.
+ * 새 탭은 처음부터 저장하지 않은 상태라 dirty 대신 실행 취소 기록으로 손댔는지 본다.
+ */
+const isPristine = () => !project.clips.length && !view.saveId && !history.past.length;
 
 const loadProject = async (blob) => {
   const { project: loaded, sources } = await unpackProject(blob);
@@ -1137,8 +1148,23 @@ const openProjectFile = async (file) => {
   }
 };
 
-/** 새 프로젝트는 새 탭에 연다. 열려 있던 프로젝트는 그대로 남는다. */
-const newProject = () => addTab();
+/**
+ * 새 프로젝트 창에서 이름, 템포, 박자, 트랙 수를 정해 새 탭에 만든다. 열려 있던 프로젝트는 그대로 남는다.
+ * 탭 줄의 + 단추는 창 없이 기본값으로 바로 새 탭을 연다.
+ */
+const newProject = async () => {
+  const options = await newProjectDialog.open({ bpm: calculator.bpm.bi });
+  if (!options) return;
+  const { name, bpm, beatsPerBar, tracks } = options;
+  const base = createProject(bpm);
+  await addTab({
+    ...base,
+    name,
+    beatsPerBar,
+    loop: { ...base.loop, end: (60 / bpm) * beatsPerBar * 4 },   // 처음 반복 구간은 4마디
+    tracks: Array.from({ length: tracks }, (_, i) => createTrack(i)),
+  });
+};
 
 const exportWav = async () => {
   if (!project.clips.length) {
@@ -1546,7 +1572,7 @@ const bindKeys = () => {
       openHelp();
       return;
     }
-    if (isTyping(event.target) || byId('help').open || saves.isOpen() || asker.isOpen()) return;
+    if (isTyping(event.target) || byId('help').open || saves.isOpen() || asker.isOpen() || newProjectDialog.isOpen()) return;
     if (!tabs.length) return;   // 빈 화면에서는 재생, 편집 단축키를 받지 않는다.
 
     if (mod && !event.shiftKey && (key === 'c' || key === 'v')) {

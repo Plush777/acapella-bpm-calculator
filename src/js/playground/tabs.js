@@ -154,7 +154,7 @@ export const createTabs = (root, actions) => {
   // 위의 클릭 간격으로 이미 고치기를 시작했으면 startRename이 그냥 돌아간다.
   root.addEventListener('dblclick', (event) => {
     if (event.target === root) {
-      actions.add();
+      if (last.length) actions.add();   // 빈 화면에서는 + 단추도 숨기므로 열지 않는다.
       return;
     }
     const tab = event.target.closest?.('.ptab');
