@@ -16,7 +16,7 @@ export const createMenubar = (root, { onAction, getState }) => {
   let current = -1;   // 열려 있는 메뉴 번호. 닫혀 있으면 -1
 
   const menuOf = (i) => tops[i].nextElementSibling;
-  const itemsOf = (menu) => [...menu.querySelectorAll('[role^="menuitem"]:not([disabled])')];
+  const itemsOf = (menu) => [...menu.querySelectorAll('[role^="menuitem"]:not([disabled]):not([hidden])')];
 
   /** 지금 상태에 맞게 항목을 끄고 체크 표시를 한다. */
   const refresh = (menu) => {

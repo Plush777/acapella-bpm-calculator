@@ -88,10 +88,12 @@ const uid = async () => {
 // Google 계정으로만 로그인한다. 이메일 확인과 대량 가입 막기는 Google이 맡는다.
 // 보안 규칙도 Google로 로그인한 계정만 받는다(firestore.rules, storage.rules).
 
-/** 로그인 상태가 바뀔 때마다 cb(user | null)를 부른다. user는 { email }. */
+/** 로그인 상태가 바뀔 때마다 cb(user | null)를 부른다. user는 { email, name, photo }. */
 export const watchUser = async (cb) => {
   const { auth, authApp } = await sdk();
-  return auth.onAuthStateChanged(authApp, (user) => cb(user ? { email: user.email } : null));
+  return auth.onAuthStateChanged(authApp, (user) => cb(user
+    ? { email: user.email, name: user.displayName || user.email, photo: user.photoURL || '' }
+    : null));
 };
 
 /** Google 로그인 창을 띄운다. 클릭 처리 안에서 불러야 브라우저가 창을 막지 않는다. */

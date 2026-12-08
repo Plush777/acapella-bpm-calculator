@@ -624,10 +624,47 @@ const uploads = new Map();        // 칸 id → 올리는 중인 작업
 const uploadAgain = new Set();    // 올리는 동안 다시 저장해서, 끝나면 최신 내용으로 한 번 더 올릴 칸
 const failedUploads = new Set();  // 올리지 못한 칸. 목록에 '다시 시도'를 보인다.
 
+/** 메뉴 줄 오른쪽 계정 메뉴. 로그인 전에는 '로그인', 뒤에는 사진(없으면 첫 글자)과 이름을 보인다. */
+const renderAccount = () => {
+  const avatar = byId('mb-avatar');
+  const top = byId('mb-user');
+  byId('mb-user-name').textContent = cloudUser ? cloudUser.name : '로그인';
+  top.title = cloudUser ? `${cloudUser.name} (${cloudUser.email})` : 'Google 계정으로 로그인해 프로젝트를 클라우드에 저장';
+  avatar.replaceChildren();
+  if (cloudUser) {
+    const initial = document.createTextNode([...cloudUser.name.trim()][0]?.toUpperCase() ?? '?');
+    if (cloudUser.photo) {
+      // Google 사진 주소는 다른 사이트에서 부를 때 참조 주소를 보내면 막는 경우가 있다.
+      const img = Object.assign(document.createElement('img'), { src: cloudUser.photo, alt: '', referrerPolicy: 'no-referrer' });
+      img.addEventListener('error', () => avatar.replaceChildren(initial));
+      avatar.append(img);
+    } else {
+      avatar.append(initial);
+    }
+  }
+  const email = byId('mb-user-email');
+  email.textContent = cloudUser?.email ?? '';
+  email.hidden = !cloudUser;
+  byId('mb-account').querySelectorAll('[data-signed-in]').forEach((el) => { el.hidden = !cloudUser; });
+  byId('mb-account').querySelector('[data-act="sign-in"]').hidden = Boolean(cloudUser);
+};
+
+const signInFromMenu = async () => {
+  try {
+    await signIn();
+  } catch (error) {
+    const message = cloudMessage(error, '로그인하지 못했습니다.');
+    if (message) toast(message, 4000);
+  }
+};
+
 if (cloudEnabled) {
+  byId('mb-account').hidden = false;
+  renderAccount();
   watchUser((user) => {
     cloudUser = user;
     if (!user) failedUploads.clear();
+    renderAccount();
   }).catch(() => {});
 }
 
@@ -893,6 +930,8 @@ const bindMenubar = () => {
     save,
     'save-copy': saveCopy,
     saves: saves.open,
+    'sign-in': signInFromMenu,
+    'sign-out': () => signOut(),
     'save-as': downloadProject,
     import: () => byId('file-audio').click(),
     export: exportWav,
