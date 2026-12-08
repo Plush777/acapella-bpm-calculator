@@ -1265,67 +1265,87 @@ select.lcd-input option { color: #000; }
 
 .help form { margin-top: 14px; text-align: right; }
 
-/* ---------- 시스템(Windows) 대화상자: 저장한 프로젝트 창 ----------
-   어두운 작업 화면 위에 Windows 기본 대화상자처럼 보이게 한다.
-   흰 제목 줄, 연회색 본문, 짙은 회색 구역 머리 띠, 흰 목록(표), 오른쪽 세로 단추. */
+/* ---------- 대화상자: 저장한 프로젝트 창 ----------
+   구성은 시스템 대화상자(제목 줄, 구역 머리, 목록과 오른쪽 세로 단추)를 따르고,
+   색과 질감은 플레이그라운드의 나머지처럼 Logic Pro를 따른다: 어두운 회색 창, 위쪽 하이라이트,
+   은은한 그라데이션 단추, 파란 선택 줄. */
 .win-dialog {
-  --win-bg: #f0f0f0;
-  --win-text: #000;
-  --win-muted: #6d6d6d;
-  --win-line: #828790;
-  --win-accent: #0067c0;
+  --win-text: var(--tx-1);
+  --win-muted: var(--tx-3);
   width: min(760px, calc(100vw - 24px));
   max-height: calc(100dvh - 32px);
   padding: 0;
   overflow: hidden;
-  font: 12px/1.4 "Segoe UI", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+  font: 12px/1.4 var(--pg-font);
   color: var(--win-text);
-  background: var(--win-bg);
-  border: 1px solid #8a8a8a;
-  border-radius: 8px;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.5);
+  background: #2c2c2f;
+  border: 1px solid #111;
+  border-radius: 10px;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.6), inset 0 1px 0 var(--edge-hi);
 }
 
 .win-dialog[open] { display: flex; flex-direction: column; }
 
-.win-dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+.win-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 
 .win-dialog:focus { outline: none; }
 
-.win-titlebar { display: flex; flex: none; align-items: center; height: 32px; padding-left: 12px; background: #fff; }
-
-.win-titlebar h2 { flex: 1; margin: 0; font-size: 12px; font-weight: 400; }
-
-/* Windows 닫기 단추: 넓은 칸, 올리면 빨간 바탕에 흰 X */
-.win-close {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 32px;
-  padding: 0;
-  color: #000;
-  background: none;
-  border: 0;
-  cursor: default;
+/* 제목 줄: Logic 창처럼 가운데 제목, 아래 어두운 선 */
+.win-titlebar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  background: linear-gradient(#3a3a3d, #323235);
+  border-bottom: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 var(--edge-hi);
 }
 
-.win-close:hover { color: #fff; background: #c42b1c; }
+.win-titlebar h2 { margin: 0; font-size: 12px; font-weight: 600; color: var(--tx-2); }
 
-.win-close:active { color: #fff; background: #c8473a; }
+.win-close {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--tx-3);
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
 
-.win-close:focus-visible { outline: 1px dotted #000; outline-offset: -4px; }
+.win-close:hover { color: var(--tx-1); background: rgb(255 255 255 / 0.1); }
 
-.win-close .icon { width: 14px; height: 14px; stroke-width: 1.5; }
+.win-close:active { background: rgb(255 255 255 / 0.16); }
 
-.win-body { display: grid; gap: 14px; padding: 10px 12px 14px; overflow-y: auto; }
+.win-close .icon { width: 13px; height: 13px; }
 
-.win-group-head { margin: 0 0 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; color: #fff; background: #6d6d6d; }
+.win-body { display: grid; gap: 16px; padding: 12px 14px 16px; overflow-y: auto; }
 
-.win-count { font-weight: 400; }
+/* 구역 머리: 인스펙터 머리처럼 작은 굵은 글씨와 아래 선 */
+.win-group-head {
+  margin: 0 0 6px;
+  padding: 0 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--tx-2);
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+}
 
-.win-note { margin: 0 0 6px; color: var(--win-text); }
+.win-count { font-weight: 500; color: var(--tx-3); }
 
-.win-note b { font-weight: 600; }
+.win-note { margin: 0 0 8px; color: var(--tx-3); }
+
+.win-note b { font-weight: 600; color: var(--tx-2); }
 
 /* 목록과 오른쪽 단추 */
 .win-pane { display: flex; gap: 10px; align-items: stretch; }
@@ -1335,8 +1355,10 @@ select.lcd-input option { color: #000; }
   min-width: 0;
   height: 156px;
   overflow: auto;
-  background: #fff;
-  border: 1px solid var(--win-line);
+  background: #1e1e20;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4);
   outline: none;
 }
 
@@ -1352,22 +1374,28 @@ select.lcd-input option { color: #000; }
   top: 0;
   z-index: 1;
   height: 22px;
-  padding: 0 6px;
-  font-weight: 400;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tx-3);
   text-align: left;
   white-space: nowrap;
-  background: #fff;
-  border-right: 1px solid #e5e5e5;
-  border-bottom: 1px solid #e5e5e5;
+  background: linear-gradient(#36363a, #2f2f32);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
-.win-table td { height: 20px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win-table th:last-child { border-right: 0; }
+
+.win-table td { height: 22px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.win-table tbody tr[data-id]:nth-child(even) td { background: rgb(255 255 255 / 0.025); }
 
 .win-table .c-name { width: auto; }
 
-.win-table .c-time { width: 128px; }
+.win-table .c-time { width: 148px; color: var(--tx-2); font-family: var(--num); font-variant-numeric: tabular-nums; }
 
-.win-table .c-num { width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
+.win-table .c-num { width: 46px; color: var(--tx-2); text-align: right; font-family: var(--num); font-variant-numeric: tabular-nums; }
 
 .win-table th.c-num { text-align: right; }
 
@@ -1377,34 +1405,35 @@ select.lcd-input option { color: #000; }
 
 .win-table tbody tr { cursor: default; }
 
-.win-table tbody tr[data-id]:hover td { background: #e5f3ff; }
+.win-table tbody tr[data-id]:hover td { background: rgb(255 255 255 / 0.05); }
 
-/* 고른 줄: 목록에 포커스가 있으면 파랑, 없으면 회색 (Windows 탐색기와 같다) */
-.win-table tbody tr.selected td { background: #d9d9d9; }
+/* 고른 줄: 목록에 포커스가 있으면 Logic 파랑, 없으면 회색 */
+.win-table tbody tr.selected td,
+.win-table tbody tr.selected:nth-child(even) td { color: var(--tx-1); background: #47474c; }
 
-.win-list:focus-within .win-table tbody tr.selected td { background: #cce8ff; box-shadow: inset 0 1px #99d1ff, inset 0 -1px #99d1ff; }
-
-.win-list:focus-within .win-table tbody tr.selected td:first-child { box-shadow: inset 1px 1px #99d1ff, inset 0 -1px #99d1ff; }
-
-.win-list:focus-within .win-table tbody tr.selected td:last-child { box-shadow: inset -1px 1px #99d1ff, inset 0 -1px #99d1ff; }
+.win-list:focus-within .win-table tbody tr.selected td { color: #fff; background: #2f6fd6; }
 
 .win-table tr.current .name { font-weight: 700; }
 
 .win-table .row-note { margin-left: 4px; color: var(--win-muted); }
 
-.win-table .c-state.ok { color: #107c10; }
+.win-table tr.selected .row-note { color: inherit; opacity: 0.75; }
 
-.win-table .c-state.fail { color: #c42b1c; }
+.win-table .c-state.ok { color: #5fd38a; }
+
+.win-table .c-state.fail { color: #ff6b5f; }
 
 .win-table .c-state.muted, .win-table .c-state.busy { color: var(--win-muted); }
 
-.win-table tr.empty td { height: 60px; color: var(--win-muted); text-align: center; white-space: normal; }
+.win-list:focus-within .win-table tr.selected .c-state { color: #fff; }
 
-.win-side { display: flex; flex: none; flex-direction: column; gap: 6px; width: 104px; }
+.win-table tr.empty td { height: 64px; color: var(--win-muted); text-align: center; white-space: normal; }
+
+.win-side { display: flex; flex: none; flex-direction: column; gap: 6px; width: 108px; }
 
 .win-side-gap { flex: 1; min-height: 4px; }
 
-/* Windows 단추 */
+/* 단추: 인스펙터 단추(.ibtn)와 같은 질감 */
 .win-btn {
   display: inline-flex;
   align-items: center;
@@ -1413,26 +1442,29 @@ select.lcd-input option { color: #000; }
   min-width: 75px;
   height: 24px;
   padding: 0 10px;
-  font: inherit;
-  color: var(--win-text);
+  font: 500 11.5px/1 var(--pg-font);
+  color: var(--tx-1);
   white-space: nowrap;
-  background: #fdfdfd;
-  border: 1px solid #d0d0d0;
-  border-bottom-color: #b5b5b5;
-  border-radius: 4px;
-  cursor: default;
+  background: linear-gradient(#56565a, #47474b);
+  border: 1px solid #1d1d1f;
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
+  cursor: pointer;
 }
 
-.win-btn:hover { background: #f5f5f5; }
+.win-btn:hover { background: linear-gradient(#606065, #505055); }
 
-.win-btn:active { color: #5d5d5d; background: #f0f0f0; border-bottom-color: #d0d0d0; }
+.win-btn:active { background: linear-gradient(#444448, #3c3c40); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35); }
 
-.win-btn:focus-visible { outline: 2px solid #000; outline-offset: 1px; }
+.win-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 
-/* 기본 단추(Enter): 파란 테두리 */
-.win-btn.default { border-color: var(--win-accent); box-shadow: inset 0 0 0 1px var(--win-accent); }
+/* 기본 단추(Enter): Logic 파랑 */
+.win-btn.default { color: #fff; background: linear-gradient(#4b95f5, #2f78e0); border-color: #1d4f99; }
 
-.win-btn:disabled { color: #a0a0a0; background: #f5f5f5; border-color: #e0e0e0; box-shadow: none; }
+.win-btn.default:hover { background: linear-gradient(#5aa0f7, #3a82e8); }
+
+.win-btn:disabled,
+.win-btn:disabled:hover { color: var(--tx-3); background: linear-gradient(#3e3e42, #37373a); border-color: #1d1d1f; box-shadow: none; opacity: 0.6; cursor: default; }
 
 .win-btn.wide { padding: 0 14px; }
 
@@ -1441,11 +1473,12 @@ select.lcd-input option { color: #000; }
 .win-input {
   width: 100%;
   height: 18px;
-  padding: 0 3px;
+  padding: 0 4px;
   font: inherit;
-  color: var(--win-text);
-  background: #fff;
-  border: 1px solid var(--win-accent);
+  color: var(--tx-1);
+  background: #141416;
+  border: 1px solid var(--blue);
+  border-radius: 3px;
   outline: none;
   user-select: text;
   -webkit-user-select: text;
@@ -1453,11 +1486,11 @@ select.lcd-input option { color: #000; }
 
 .win-login .win-btn { margin-top: 2px; }
 
-.win-msg { min-height: 16px; margin: 6px 0 0; color: #c42b1c; }
+.win-msg { min-height: 16px; margin: 6px 0 0; color: #ff8a80; }
 
-.win-account { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.win-account { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: var(--tx-2); }
 
-.win-account b { font-weight: 600; }
+.win-account b { font-weight: 600; color: var(--tx-1); }
 
 /* 좁은 화면: 단추를 목록 아래 가로로 */
 @media (max-width: 560px) {
