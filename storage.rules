@@ -1,0 +1,14 @@
+rules_version = '2';
+
+// 로그인한 사람은 자기 폴더(users/{uid}/projects)의 .abpm 파일만 읽고 쓸 수 있다.
+// 파일 하나는 200MB까지. 큰 파일로 비용이 튀는 것을 막는다.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{uid}/projects/{file} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow write: if request.auth != null && request.auth.uid == uid
+        && file.matches('[A-Za-z0-9_-]+[.]abpm')
+        && request.resource.size < 200 * 1024 * 1024;
+    }
+  }
+}

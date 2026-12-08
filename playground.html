@@ -242,6 +242,30 @@
     </div>
     <p class="note">이 브라우저의 <b id="saves-origin"></b> 주소에 저장됩니다. 주소나 브라우저가 바뀌면 보이지 않으니, 다른 곳에서 쓰려면 <b>파일로 받기</b>로 .abpm 파일을 내려받으세요.</p>
     <ul class="save-list" id="save-list"></ul>
+
+    <section class="cloud" id="cloud" aria-labelledby="cloud-title" hidden>
+      <div class="saves-head">
+        <h3 id="cloud-title">클라우드</h3>
+        <span class="saves-count" id="cloud-count"></span>
+        <span class="cloud-account" id="cloud-account" hidden>
+          <span id="cloud-email"></span>
+          <button type="button" class="ibtn" data-act="sign-out">로그아웃</button>
+        </span>
+      </div>
+      <form class="cloud-login" id="cloud-login">
+        <p class="note">로그인하면 프로젝트를 클라우드에 올려 두고 다른 기기나 브라우저에서 받을 수 있습니다.</p>
+        <div class="cloud-fields">
+          <input type="email" name="email" placeholder="이메일" autocomplete="email" required aria-label="이메일">
+          <input type="password" name="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password" minlength="6" required aria-label="비밀번호">
+          <button type="submit" class="ibtn accent">로그인</button>
+          <button type="button" class="ibtn" data-act="sign-up">가입하기</button>
+          <button type="button" class="ibtn link" data-act="reset">비밀번호를 잊었어요</button>
+        </div>
+        <p class="cloud-msg" id="cloud-msg" role="status"></p>
+      </form>
+      <ul class="save-list" id="cloud-list" hidden></ul>
+    </section>
+
     <div class="saves-foot">
       <button type="button" class="ibtn accent" data-act="save-now">
         <svg class="icon" aria-hidden="true"><use href="img/icons.svg#save"/></svg>지금 프로젝트 저장

@@ -19,6 +19,10 @@ import {
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
 import { createSaves } from './saves.js';
+import {
+  cloudEnabled, cloudMessage, deleteCloud, downloadCloud, listCloud, resetPassword, signIn, signOut, signUp, uploadCloud,
+  watchUser,
+} from './cloud.js';
 import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
 import { encodeWav } from './wav.js';
@@ -605,6 +609,51 @@ const downloadSaved = async (id) => {
   if (entry) download(entry.blob, `${safeName(entry.name)}${EXTENSION}`);
 };
 
+/* 클라우드: 기기 저장 목록의 칸을 올리고, 클라우드의 칸을 기기 저장 목록으로 받는다. */
+
+const uploadSaved = async (id) => {
+  try {
+    const entry = await getSave(id);
+    if (!entry) throw Object.assign(new Error('missing'), { userMessage: '저장한 프로젝트를 찾지 못했습니다.' });
+    await uploadCloud(entry);
+    toast(`'${entry.name}' 프로젝트를 클라우드에 올렸습니다.`);
+  } catch (error) {
+    toast(cloudMessage(error, '클라우드에 올리지 못했습니다.'), 4000);
+  }
+};
+
+const receiveCloud = async (item) => {
+  const local = await getSave(item.id).catch(() => null);
+  if (local && local.savedAt > item.savedAt
+    && !window.confirm(`기기에 저장한 '${local.name}'이(가) 클라우드보다 최근입니다. 클라우드 것으로 덮어쓸까요?`)) return;
+  if (item.id === view.saveId && view.dirty
+    && !window.confirm('지금 연 프로젝트에 저장하지 않은 내용이 있습니다. 클라우드 것으로 바꿀까요?')) return;
+  try {
+    const blob = await downloadCloud(item.id);
+    const { project: loaded } = await unpackProject(blob);
+    await putSave(item.id, { ...loaded, name: item.name }, blob, item.savedAt);
+    // 지금 연 프로젝트를 받았으면 화면도 받은 것으로 바꾼다.
+    if (item.id === view.saveId) {
+      await loadProject(blob);
+      project = { ...project, name: item.name };
+      renderAll();
+    }
+    toast(`'${item.name}' 프로젝트를 기기 저장 목록으로 받았습니다.`);
+  } catch (error) {
+    toast(cloudMessage(error, '클라우드에서 받지 못했습니다.'), 4000);
+  }
+};
+
+const removeCloud = async (item) => {
+  if (!window.confirm(`'${item.name}' 프로젝트를 클라우드에서 지울까요? 기기 저장 목록에 있는 것은 남습니다.`)) return;
+  try {
+    await deleteCloud(item.id);
+    toast(`'${item.name}' 프로젝트를 클라우드에서 지웠습니다.`);
+  } catch (error) {
+    toast(cloudMessage(error, '클라우드에서 지우지 못했습니다.'), 4000);
+  }
+};
+
 const saves = createSaves(byId('saves'), {
   list: listSaves,
   currentId: () => view.saveId,
@@ -613,7 +662,18 @@ const saves = createSaves(byId('saves'), {
   rename: renameSaved,
   remove: removeSaved,
   download: downloadSaved,
-});
+}, cloudEnabled ? {
+  watchUser,
+  signIn,
+  signUp,
+  signOut,
+  resetPassword,
+  list: listCloud,
+  upload: uploadSaved,
+  receive: receiveCloud,
+  remove: removeCloud,
+  message: cloudMessage,
+} : null);
 
 const loadProject = async (blob) => {
   const { project: loaded, sources } = await unpackProject(blob);

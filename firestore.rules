@@ -1,0 +1,17 @@
+rules_version = '2';
+
+// 로그인한 사람은 자기 프로젝트 목록(users/{uid}/projects)만 읽고 쓸 수 있다.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/projects/{id} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'savedAt', 'clips', 'tracks', 'size'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 200
+        && request.resource.data.savedAt is int
+        && request.resource.data.clips is int
+        && request.resource.data.tracks is int
+        && request.resource.data.size is int;
+    }
+  }
+}
