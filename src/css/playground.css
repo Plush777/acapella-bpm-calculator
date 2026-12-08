@@ -38,7 +38,9 @@
   font: 400 12px/1.35 var(--pg-font);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
-  word-break: normal;
+  /* 줄바꿈은 단어 단위로 한다(한글도 낱자에서 끊지 않는다). 이메일처럼 한 단어가 칸보다 길 때만 아무 데서나 끊는다. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
