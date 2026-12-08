@@ -255,7 +255,10 @@ export const createSaves = (dialog, actions, cloud = null) => {
 
   const open = async () => {
     await render();
-    if (!dialog.open) dialog.showModal();
+    if (dialog.open) return;
+    dialog.showModal();
+    // 열자마자 닫기(X) 단추에 포커스 테두리가 생기지 않게 창 자체에 포커스를 둔다. Tab을 누르면 단추로 옮겨 간다.
+    dialog.focus();
   };
 
   const close = () => dialog.close();

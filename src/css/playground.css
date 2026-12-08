@@ -1268,6 +1268,8 @@ select.lcd-input option { color: #000; }
 /* 저장한 프로젝트 창 */
 .saves { width: min(680px, calc(100vw - 32px)); }
 
+.saves:focus { outline: none; }
+
 .saves-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 
 /* 대화상자 제목 오른쪽의 닫기(X) 단추 */
