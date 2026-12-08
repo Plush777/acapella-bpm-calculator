@@ -1,10 +1,9 @@
-// 저장한 프로젝트 창. 목록을 그리고 열기, 이름 바꾸기, 파일로 받기, 지우기를 연결한다.
+// 저장한 프로젝트 창. Windows 대화상자처럼 목록(표)에서 칸을 고르고 오른쪽 단추로 열기, 이름변경, 지우기 등을 한다.
+// 더블클릭이나 Enter는 열기, F2는 이름변경, Delete는 지우기, 위아래 화살표는 고르기다.
 // 실제 저장과 열기는 main.js가 넘겨준 actions가 한다.
-// cloud를 넘기면 아래에 클라우드 칸(로그인, 올린 프로젝트 목록)을 보인다.
+// cloud를 넘기면 아래에 클라우드 구역(로그인, 클라우드 목록)을 보인다.
 
 const escape = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-
-const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/icons.svg#${name}"/></svg>`;
 
 const sizeText = (bytes) => {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))}KB`;
@@ -12,33 +11,42 @@ const sizeText = (bytes) => {
 };
 
 const timeText = (ms) => new Date(ms).toLocaleString('ko-KR', {
-  year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
 });
-
-const metaText = (item) => `${timeText(item.savedAt)} · 트랙 ${item.tracks} · 클립 ${item.clips} · ${sizeText(item.size)}`;
 
 /**
  * @param {HTMLDialogElement} dialog
- * @param {{ list, currentId, open, save, rename, remove, download }} actions
+ * @param {{ list, currentId, openIds?, open, rename, remove, download }} actions
  * @param {{ watchUser, signIn, signOut, list, upload, uploading, failed, receive, remove, message } | null} cloud
  */
 export const createSaves = (dialog, actions, cloud = null) => {
-  const listEl = dialog.querySelector('#save-list');
-  const countEl = dialog.querySelector('#saves-count');
-  dialog.querySelector('#saves-origin').textContent = window.location.host || '이 앱';
-  let items = [];
+  const $ = (selector) => dialog.querySelector(selector);
+  const localTable = $('#save-list');
+  const localWrap = $('#save-list-wrap');
+  const localSide = $('#save-side');
+  const countEl = $('#saves-count');
+  $('#saves-origin').textContent = window.location.host || '이 앱';
 
-  // 클라우드 칸
-  const cloudEl = dialog.querySelector('#cloud');
-  const loginEl = dialog.querySelector('#cloud-login');
-  const accountEl = dialog.querySelector('#cloud-account');
-  const cloudListEl = dialog.querySelector('#cloud-list');
-  const cloudCountEl = dialog.querySelector('#cloud-count');
-  const cloudMsgEl = dialog.querySelector('#cloud-msg');
-  let user = null;
+  const cloudEl = $('#cloud');
+  const loginEl = $('#cloud-login');
+  const accountEl = $('#cloud-account');
+  const cloudPane = $('#cloud-pane');
+  const cloudTable = $('#cloud-list');
+  const cloudWrap = $('#cloud-list-wrap');
+  const cloudSide = $('#cloud-side');
+  const cloudCountEl = $('#cloud-count');
+  const cloudMsgEl = $('#cloud-msg');
+
+  let items = [];
   let cloudItems = [];
   let cloudError = '';
-  const busy = new Set();   // 받거나 지우는 중인 클라우드 칸 id
+  let user = null;
+  let selectedLocal = null;   // 고른 기기 칸 id
+  let selectedCloud = null;   // 고른 클라우드 칸 id
+  let renaming = false;
+  const busy = new Set();     // 받거나 지우는 중인 클라우드 칸 id
+
+  const signedIn = () => Boolean(cloud && user && !cloudError);
 
   /** 기기 칸이 클라우드와 어떤 관계인지: 'none' 올린 적 없음, 'same' 같음, 'newer' 기기가 더 최근 */
   const cloudState = (item) => {
@@ -47,98 +55,108 @@ export const createSaves = (dialog, actions, cloud = null) => {
     return item.savedAt > remote.savedAt ? 'newer' : 'same';
   };
 
-  const tag = (text, kind = '', iconName = '') => `<span class="save-badge ${kind}">${iconName ? icon(iconName) : ''}${text}</span>`;
-
-  /**
-   * 기기 칸의 클라우드 상태: 이름 옆 표시와, 필요할 때만 보이는 '저장' 단추.
-   * 로그인해 있으면 저장할 때 자동으로 올라가므로 보통은 '클라우드 저장됨' 표시만 보인다.
-   * 올리지 못했거나 로그인 전에 저장한 칸에만 단추를 보인다.
-   */
-  const cloudStatus = (item) => {
-    if (!user || cloudError) return { tag: '', button: '' };
-    if (cloud.uploading(item.id)) return { tag: tag('클라우드에 저장하는 중…', 'cloud-badge pending', 'cloud-up'), button: '' };
-    if (cloudState(item) === 'same') return { tag: tag('클라우드 저장됨', 'cloud-badge', 'cloud-check'), button: '' };
-    const failed = cloud.failed(item.id);
-    const title = failed ? '클라우드에 다시 저장' : cloudState(item) === 'newer' ? '바뀐 내용을 클라우드에 저장' : '클라우드에 저장';
-    return {
-      tag: failed ? tag('클라우드 저장 실패', 'fail') : tag('클라우드에 없음', 'muted'),
-      button: `<button type="button" class="ibtn accent" data-act="upload" title="${title}">${icon('cloud-up')}${failed ? '다시 저장' : '저장'}</button>`,
-    };
+  /** 목록의 '클라우드' 칸에 쓸 글자와 색 */
+  const cloudCell = (item) => {
+    if (cloud.uploading(item.id)) return { text: '저장 중…', kind: 'busy' };
+    const state = cloudState(item);
+    if (state === 'same') return { text: '저장됨', kind: 'ok' };
+    if (cloud.failed(item.id)) return { text: '저장 실패', kind: 'fail' };
+    return state === 'newer' ? { text: '기기가 더 최근', kind: 'muted' } : { text: '없음', kind: 'muted' };
   };
 
-  const rowHtml = (item) => {
-    const current = item.id === actions.currentId();
-    const status = cloudStatus(item);
-    return `<li class="save-row${current ? ' current' : ''}" data-id="${escape(item.id)}">
-      <button type="button" class="save-main" data-act="open" title="열기">
-        <span class="save-title">
-          <span class="save-name">${escape(item.name)}</span>
-          ${current ? tag('지금 연 프로젝트') : ''}
-          ${status.tag}
-        </span>
-        <span class="save-meta">${metaText(item)}</span>
-      </button>
-      <span class="save-actions">
-        ${status.button}
-        <button type="button" class="ibtn" data-act="rename" title="이름 변경">${icon('pencil')}이름변경</button>
-        <button type="button" class="ibtn" data-act="download" title="${escape(item.name)}.abpm 파일로 내려받기">${icon('export')}파일로 받기</button>
-        <span class="save-sep" aria-hidden="true"></span>
-        <button type="button" class="ibtn icon-only danger" data-act="remove" title="이 기기에서 지우기" aria-label="${escape(item.name)} 지우기">${icon('trash')}</button>
-      </span>
-    </li>`;
+  const rowOf = (table, id) => [...table.querySelectorAll('tr[data-id]')].find((row) => row.dataset.id === id);
+
+  /* ---------- 그리기 ---------- */
+
+  const emptyRow = (cols, text) => `<tr class="empty"><td colspan="${cols}">${text}</td></tr>`;
+
+  const paintLocal = () => {
+    const withCloud = signedIn();
+    const openIds = actions.openIds?.() ?? new Set();
+    countEl.textContent = items.length ? `(${items.length})` : '';
+    const rows = items.map((item) => {
+      const current = item.id === actions.currentId();
+      const note = current ? '열려 있음' : openIds.has(item.id) ? '다른 탭' : '';
+      const cell = withCloud ? cloudCell(item) : null;
+      const selected = item.id === selectedLocal;
+      return `<tr data-id="${escape(item.id)}" class="${selected ? 'selected' : ''}${current ? ' current' : ''}" aria-selected="${selected}">
+        <td class="c-name"><span class="name">${escape(item.name)}</span>${note ? `<span class="note">(${note})</span>` : ''}</td>
+        <td class="c-time">${timeText(item.savedAt)}</td>
+        <td class="c-num">${item.tracks}</td>
+        <td class="c-num">${item.clips}</td>
+        <td class="c-num c-size">${sizeText(item.size)}</td>
+        ${cell ? `<td class="c-state ${cell.kind}">${cell.text}</td>` : ''}
+      </tr>`;
+    }).join('');
+    localTable.innerHTML = `<thead><tr>
+        <th class="c-name">이름</th><th class="c-time">저장한 시각</th><th class="c-num">트랙</th><th class="c-num">클립</th><th class="c-num c-size">크기</th>
+        ${withCloud ? '<th class="c-state">클라우드</th>' : ''}
+      </tr></thead>
+      <tbody>${rows || emptyRow(withCloud ? 6 : 5, '아직 저장한 프로젝트가 없습니다. Ctrl+S를 누르면 지금 프로젝트가 여기에 저장됩니다.')}</tbody>`;
   };
 
-  const cloudRowHtml = (item) => {
-    const local = items.find((entry) => entry.id === item.id);
-    let label = '';
-    if (local) label = local.savedAt > item.savedAt ? tag('기기에 더 최근 저장이 있음', 'muted') : tag('기기에 있음', 'cloud-badge', 'check');
-    const receive = busy.has(item.id)
-      ? '<button type="button" class="ibtn" disabled>받는 중…</button>'
-      : `<button type="button" class="ibtn" data-act="receive" title="기기 저장 목록으로 받기">${icon('export')}기기로 받기</button>`;
-    return `<li class="save-row" data-id="${escape(item.id)}">
-      <div class="save-main static">
-        <span class="save-title">
-          <span class="save-name">${escape(item.name)}</span>
-          ${label}
-        </span>
-        <span class="save-meta">${metaText(item)}</span>
-      </div>
-      <span class="save-actions">
-        ${receive}
-        <span class="save-sep" aria-hidden="true"></span>
-        <button type="button" class="ibtn icon-only danger" data-act="cloud-remove" title="클라우드에서 지우기" aria-label="${escape(item.name)} 클라우드에서 지우기">${icon('trash')}</button>
-      </span>
-    </li>`;
-  };
-
-  const renderLocal = () => {
-    countEl.textContent = items.length ? `${items.length}개` : '';
-    listEl.innerHTML = items.length
-      ? items.map(rowHtml).join('')
-      : '<li class="save-empty">아직 저장한 프로젝트가 없습니다. <kbd>Ctrl</kbd><kbd>S</kbd>를 누르면 지금 프로젝트가 여기에 저장됩니다.</li>';
-  };
-
-  const renderCloud = () => {
+  const paintCloud = () => {
     if (!cloud) return;
     loginEl.hidden = Boolean(user);
     accountEl.hidden = !user;
-    cloudListEl.hidden = !user;
+    cloudPane.hidden = !user;
     if (!user) {
       cloudCountEl.textContent = '';
       return;
     }
-    accountEl.querySelector('#cloud-email').textContent = user.email;
-    cloudCountEl.textContent = cloudItems.length ? `${cloudItems.length}개` : '';
-    if (cloudError) cloudListEl.innerHTML = `<li class="save-empty">${escape(cloudError)}</li>`;
-    else cloudListEl.innerHTML = cloudItems.length
-      ? cloudItems.map(cloudRowHtml).join('')
-      : '<li class="save-empty">아직 클라우드에 저장한 프로젝트가 없습니다. 프로젝트를 저장하면 여기에도 자동으로 저장됩니다.</li>';
+    $('#cloud-email').textContent = user.email;
+    cloudCountEl.textContent = cloudItems.length ? `(${cloudItems.length})` : '';
+    const rows = cloudItems.map((item) => {
+      const local = items.find((entry) => entry.id === item.id);
+      let state = { text: '', kind: 'muted' };
+      if (busy.has(item.id)) state = { text: '처리 중…', kind: 'busy' };
+      else if (local) state = local.savedAt > item.savedAt ? { text: '기기가 더 최근', kind: 'muted' } : { text: '있음', kind: 'ok' };
+      const selected = item.id === selectedCloud;
+      return `<tr data-id="${escape(item.id)}" class="${selected ? 'selected' : ''}" aria-selected="${selected}">
+        <td class="c-name"><span class="name">${escape(item.name)}</span></td>
+        <td class="c-time">${timeText(item.savedAt)}</td>
+        <td class="c-num">${item.tracks}</td>
+        <td class="c-num">${item.clips}</td>
+        <td class="c-num c-size">${sizeText(item.size)}</td>
+        <td class="c-state ${state.kind}">${state.text}</td>
+      </tr>`;
+    }).join('');
+    let body = rows;
+    if (cloudError) body = emptyRow(6, escape(cloudError));
+    else if (!rows) body = emptyRow(6, '아직 클라우드에 저장한 프로젝트가 없습니다. 프로젝트를 저장하면 여기에도 자동으로 저장됩니다.');
+    cloudTable.innerHTML = `<thead><tr>
+        <th class="c-name">이름</th><th class="c-time">저장한 시각</th><th class="c-num">트랙</th><th class="c-num">클립</th><th class="c-num c-size">크기</th><th class="c-state">이 기기</th>
+      </tr></thead>
+      <tbody>${body}</tbody>`;
   };
 
-  /** 목록을 새로 불러오지 않고 지금 가진 것으로 다시 그린다. */
+  /** 고른 칸에 따라 오른쪽 단추를 켜고 끈다. */
+  const paintButtons = () => {
+    const item = items.find((entry) => entry.id === selectedLocal);
+    const button = (side, act) => side.querySelector(`[data-act="${act}"]`);
+    ['open', 'rename', 'download', 'remove'].forEach((act) => { button(localSide, act).disabled = !item || renaming; });
+    const upload = button(localSide, 'upload');
+    upload.hidden = !signedIn();
+    upload.disabled = !item || renaming || !signedIn() || cloud.uploading(item.id) || cloudState(item) === 'same';
+    if (!cloud) return;
+    const remote = cloudItems.find((entry) => entry.id === selectedCloud);
+    ['receive', 'cloud-remove'].forEach((act) => { button(cloudSide, act).disabled = !remote || busy.has(remote.id); });
+  };
+
+  /** 고른 칸이 사라졌으면 다른 칸을 고른다. 처음에는 지금 연 프로젝트를 고른다. */
+  const keepSelection = () => {
+    if (!items.some((item) => item.id === selectedLocal)) {
+      selectedLocal = (items.find((item) => item.id === actions.currentId()) ?? items[0])?.id ?? null;
+    }
+    if (!cloudItems.some((item) => item.id === selectedCloud)) selectedCloud = cloudItems[0]?.id ?? null;
+  };
+
   const paint = () => {
-    renderLocal();
-    renderCloud();
+    if (renaming) return;   // 이름을 고치는 동안에는 입력 칸이 지워지지 않게 다시 그리지 않는다.
+    keepSelection();
+    paintLocal();
+    paintCloud();
+    paintButtons();
   };
 
   const loadCloud = async () => {
@@ -157,27 +175,65 @@ export const createSaves = (dialog, actions, cloud = null) => {
     paint();
   };
 
-  /** 칸 하나를 올리거나 받는 동안 버튼을 '…중'으로 바꿔 둔다. */
-  const runBusy = async (id, work) => {
-    if (busy.has(id)) return;
-    busy.add(id);
-    paint();
-    try {
-      await work();
-    } finally {
-      busy.delete(id);
-      await render();
-    }
+  /* ---------- 고르기와 키보드 ---------- */
+
+  const scrollToSelected = (wrap) => wrap.querySelector('tr.selected')?.scrollIntoView({ block: 'nearest' });
+
+  /** 표 하나(기기 또는 클라우드)에 클릭, 더블클릭, 키보드를 붙인다. */
+  const bindList = (wrap, { list, get, set, activate, keys }) => {
+    wrap.addEventListener('mousedown', (event) => {
+      const row = event.target.closest('tr[data-id]');
+      if (!row || renaming) return;
+      set(row.dataset.id);
+      paint();
+    });
+    wrap.addEventListener('dblclick', (event) => {
+      const row = event.target.closest('tr[data-id]');
+      if (row && !renaming) activate(row.dataset.id);
+    });
+    wrap.addEventListener('keydown', (event) => {
+      if (event.target !== wrap || renaming) return;
+      const all = list();
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (step !== undefined || event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        if (!all.length) return;
+        let next = all.findIndex((item) => item.id === get()) + (step ?? 0);
+        if (event.key === 'Home') next = 0;
+        if (event.key === 'End') next = all.length - 1;
+        set(all[Math.max(0, Math.min(all.length - 1, next))].id);
+        paint();
+        scrollToSelected(wrap);
+        return;
+      }
+      const run = keys[event.key];
+      if (run && get()) {
+        event.preventDefault();
+        run(get());
+      }
+    });
   };
 
-  /** 이름 칸을 입력 칸으로 바꾼다. Enter나 포커스를 옮기면 바꾸고, Esc를 누르면 그만둔다. */
-  const startRename = (row, item) => {
-    const main = row.querySelector('.save-main');
+  const removeLocal = (id) => {
+    const item = items.find((entry) => entry.id === id);
+    if (item) actions.remove(item.id, item.name);
+  };
+
+  /** 고른 칸의 이름을 표 안에서 바로 고친다. Enter나 포커스를 옮기면 바꾸고, Esc를 누르면 그만둔다. */
+  const startRename = (id) => {
+    const item = items.find((entry) => entry.id === id);
+    if (!item || renaming) return;
+    selectedLocal = id;
+    paint();
+    const cell = rowOf(localTable, id)?.querySelector('.c-name');
+    if (!cell) return;
+    renaming = true;
+    paintButtons();
     const input = Object.assign(document.createElement('input'), {
-      type: 'text', className: 'save-input', value: item.name, spellcheck: false,
+      type: 'text', className: 'win-input', value: item.name, spellcheck: false,
     });
     input.setAttribute('aria-label', '새 프로젝트 이름');
-    main.replaceWith(input);
+    cell.replaceChildren(input);
     input.focus();
     input.select();
     let done = false;
@@ -186,7 +242,9 @@ export const createSaves = (dialog, actions, cloud = null) => {
       done = true;
       const name = input.value.trim();
       if (apply && name && name !== item.name) await actions.rename(item.id, name);
-      render();
+      renaming = false;
+      await render();
+      if (dialog.open) localWrap.focus();
     };
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') finish(true);
@@ -200,33 +258,66 @@ export const createSaves = (dialog, actions, cloud = null) => {
     input.addEventListener('blur', () => finish(true));
   };
 
-  listEl.addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-act]');
-    const row = event.target.closest('.save-row');
-    if (!button || !row) return;
-    const item = items.find((entry) => entry.id === row.dataset.id);
-    if (!item) return;
-    const act = button.dataset.act;
-    if (act === 'open') actions.open(item.id);
-    else if (act === 'rename') startRename(row, item);
-    else if (act === 'download') actions.download(item.id);
-    else if (act === 'remove') actions.remove(item.id, item.name);
-    else if (act === 'upload') cloud.upload(item.id);
+  bindList(localWrap, {
+    list: () => items,
+    get: () => selectedLocal,
+    set: (id) => { selectedLocal = id; },
+    activate: (id) => actions.open(id),
+    keys: { Enter: (id) => actions.open(id), F2: startRename, Delete: removeLocal },
   });
 
-  dialog.querySelector('[data-act="close"]').addEventListener('click', () => dialog.close());
+  localSide.addEventListener('click', (event) => {
+    const act = event.target.closest('button[data-act]')?.dataset.act;
+    const item = items.find((entry) => entry.id === selectedLocal);
+    if (!act || !item) return;
+    if (act === 'open') actions.open(item.id);
+    else if (act === 'rename') startRename(item.id);
+    else if (act === 'download') actions.download(item.id);
+    else if (act === 'upload') cloud.upload(item.id);
+    else if (act === 'remove') removeLocal(item.id);
+  });
+
+  $('[data-act="close"]').addEventListener('click', () => dialog.close());
+
+  /* ---------- 클라우드 ---------- */
+
+  /** 클라우드 칸 하나를 받거나 지우는 동안 단추를 끄고 '처리 중…'으로 보인다. */
+  const runBusy = async (id, work) => {
+    if (busy.has(id)) return;
+    busy.add(id);
+    paint();
+    try {
+      await work();
+    } finally {
+      busy.delete(id);
+      await render();
+    }
+  };
 
   if (cloud) {
     cloudEl.hidden = false;
+    const receive = (id) => {
+      const item = cloudItems.find((entry) => entry.id === id);
+      if (item) runBusy(item.id, () => cloud.receive(item));
+    };
+    const removeRemote = (id) => {
+      const item = cloudItems.find((entry) => entry.id === id);
+      if (item) runBusy(item.id, () => cloud.remove(item));
+    };
 
-    cloudListEl.addEventListener('click', (event) => {
-      const button = event.target.closest('button[data-act]');
-      const row = event.target.closest('.save-row');
-      if (!button || !row) return;
-      const item = cloudItems.find((entry) => entry.id === row.dataset.id);
-      if (!item) return;
-      if (button.dataset.act === 'receive') runBusy(item.id, () => cloud.receive(item));
-      else if (button.dataset.act === 'cloud-remove') runBusy(item.id, () => cloud.remove(item));
+    bindList(cloudWrap, {
+      list: () => cloudItems,
+      get: () => selectedCloud,
+      set: (id) => { selectedCloud = id; },
+      activate: receive,
+      keys: { Enter: receive, Delete: removeRemote },
+    });
+
+    cloudSide.addEventListener('click', (event) => {
+      const act = event.target.closest('button[data-act]')?.dataset.act;
+      if (!act || !selectedCloud) return;
+      if (act === 'receive') receive(selectedCloud);
+      else if (act === 'cloud-remove') removeRemote(selectedCloud);
     });
 
     const say = (text) => { cloudMsgEl.textContent = text; };
@@ -257,8 +348,9 @@ export const createSaves = (dialog, actions, cloud = null) => {
     await render();
     if (dialog.open) return;
     dialog.showModal();
-    // 열자마자 닫기(X) 단추에 포커스 테두리가 생기지 않게 창 자체에 포커스를 둔다. Tab을 누르면 단추로 옮겨 간다.
-    dialog.focus();
+    // 열자마자 닫기(X) 단추에 포커스 테두리가 생기지 않게 기기 목록에 포커스를 둔다. 바로 화살표로 고를 수 있다.
+    localWrap.focus();
+    scrollToSelected(localWrap);
   };
 
   const close = () => dialog.close();
@@ -266,12 +358,8 @@ export const createSaves = (dialog, actions, cloud = null) => {
   /** 창이 열려 있을 때만 목록을 다시 그린다. */
   const refresh = () => (dialog.open ? render() : Promise.resolve());
 
-  /** id 칸의 이름을 바로 고칠 수 있게 입력 칸을 연다. */
-  const rename = (id) => {
-    const row = [...listEl.querySelectorAll('.save-row')].find((el) => el.dataset.id === id);
-    const item = items.find((entry) => entry.id === id);
-    if (row && item) startRename(row, item);
-  };
+  /** id 칸의 이름을 바로 고칠 수 있게 입력 칸을 연다. 새 이름으로 저장한 뒤에 쓴다. */
+  const rename = (id) => startRename(id);
 
   return { open, close, refresh, rename, isOpen: () => dialog.open };
 };

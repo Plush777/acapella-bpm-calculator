@@ -1265,164 +1265,207 @@ select.lcd-input option { color: #000; }
 
 .help form { margin-top: 14px; text-align: right; }
 
-/* 저장한 프로젝트 창 */
-.saves { width: min(680px, calc(100vw - 32px)); }
+/* ---------- 시스템(Windows) 대화상자: 저장한 프로젝트 창 ----------
+   어두운 작업 화면 위에 Windows 기본 대화상자처럼 보이게 한다.
+   흰 제목 줄, 연회색 본문, 짙은 회색 구역 머리 띠, 흰 목록(표), 오른쪽 세로 단추. */
+.win-dialog {
+  --win-bg: #f0f0f0;
+  --win-text: #000;
+  --win-muted: #6d6d6d;
+  --win-line: #828790;
+  --win-accent: #0067c0;
+  width: min(760px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: hidden;
+  font: 12px/1.4 "Segoe UI", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+  color: var(--win-text);
+  background: var(--win-bg);
+  border: 1px solid #8a8a8a;
+  border-radius: 8px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.5);
+}
 
-.saves:focus { outline: none; }
+.win-dialog[open] { display: flex; flex-direction: column; }
 
-.saves-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.win-dialog::backdrop { background: rgb(0 0 0 / 0.35); }
 
-/* 대화상자 제목 오른쪽의 닫기(X) 단추 */
-.dialog-close {
+.win-dialog:focus { outline: none; }
+
+.win-titlebar { display: flex; flex: none; align-items: center; height: 32px; padding-left: 12px; background: #fff; }
+
+.win-titlebar h2 { flex: 1; margin: 0; font-size: 12px; font-weight: 400; }
+
+/* Windows 닫기 단추: 넓은 칸, 올리면 빨간 바탕에 흰 X */
+.win-close {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  margin: -4px -6px -4px auto;
+  width: 46px;
+  height: 32px;
   padding: 0;
-  color: var(--tx-2);
+  color: #000;
   background: none;
   border: 0;
-  border-radius: 6px;
-  cursor: pointer;
+  cursor: default;
 }
 
-.dialog-close:hover { color: var(--tx-1); background: rgb(255 255 255 / 0.08); }
+.win-close:hover { color: #fff; background: #c42b1c; }
 
-.dialog-close:focus-visible { outline: 2px solid var(--blue); }
+.win-close:active { color: #fff; background: #c8473a; }
 
-.dialog-close .icon { width: 16px; height: 16px; }
+.win-close:focus-visible { outline: 1px dotted #000; outline-offset: -4px; }
 
-.saves-head h2 { margin-bottom: 0; }
+.win-close .icon { width: 14px; height: 14px; stroke-width: 1.5; }
 
-.saves-count { color: var(--tx-3); font-size: 12px; }
+.win-body { display: grid; gap: 14px; padding: 10px 12px 14px; overflow-y: auto; }
 
-.saves .note { margin-bottom: 12px; line-height: 1.5; }
+.win-group-head { margin: 0 0 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; color: #fff; background: #6d6d6d; }
 
-.saves .note b { color: var(--tx-2); font-weight: 600; }
+.win-count { font-weight: 400; }
 
-.save-list {
-  display: grid;
-  gap: 2px;
-  max-height: min(420px, calc(100dvh - 240px));
-  margin: 0;
-  padding: 4px;
-  overflow-y: auto;
-  list-style: none;
-  background: #1f1f21;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
+.win-note { margin: 0 0 6px; color: var(--win-text); }
 
-.save-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 4px 6px 4px 4px;
-  border-radius: 6px;
-}
+.win-note b { font-weight: 600; }
 
-.save-row:hover { background: rgb(255 255 255 / 0.05); }
+/* 목록과 오른쪽 단추 */
+.win-pane { display: flex; gap: 10px; align-items: stretch; }
 
-.save-row.current { background: rgb(63 140 240 / 0.14); box-shadow: inset 3px 0 0 var(--blue); }
-
-.save-main {
-  display: grid;
+.win-list {
   flex: 1;
-  gap: 3px;
   min-width: 0;
-  padding: 4px 8px;
+  height: 156px;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid var(--win-line);
+  outline: none;
+}
+
+#cloud-list-wrap { height: 130px; }
+
+.win-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+
+.win-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 22px;
+  padding: 0 6px;
+  font-weight: 400;
   text-align: left;
-  color: inherit;
-  background: none;
-  border: 0;
-  border-radius: 5px;
-  cursor: pointer;
+  white-space: nowrap;
+  background: #fff;
+  border-right: 1px solid #e5e5e5;
+  border-bottom: 1px solid #e5e5e5;
 }
 
-.save-main:focus-visible { outline: 2px solid var(--blue); }
+.win-table td { height: 20px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 이름과 그 옆의 상태 표시(지금 연 프로젝트, 클라우드 저장됨 등) */
-.save-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.win-table .c-name { width: auto; }
 
-.save-name { min-width: 0; overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.win-table .c-time { width: 128px; }
 
-.save-meta { color: var(--tx-3); font-family: var(--num); font-size: 11px; font-variant-numeric: tabular-nums; }
+.win-table .c-num { width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
 
-.save-input {
-  flex: 1;
-  min-width: 0;
-  height: 30px;
-  margin: 0 4px;
-  padding: 0 8px;
-  font: 600 13px var(--pg-font);
-  color: var(--tx-1);
-  background: #141416;
-  border: 1px solid var(--blue);
-  border-radius: 5px;
-}
+.win-table th.c-num { text-align: right; }
 
-.save-badge {
+.win-table .c-size { width: 64px; }
+
+.win-table .c-state { width: 96px; }
+
+.win-table tbody tr { cursor: default; }
+
+.win-table tbody tr[data-id]:hover td { background: #e5f3ff; }
+
+/* 고른 줄: 목록에 포커스가 있으면 파랑, 없으면 회색 (Windows 탐색기와 같다) */
+.win-table tbody tr.selected td { background: #d9d9d9; }
+
+.win-list:focus-within .win-table tbody tr.selected td { background: #cce8ff; box-shadow: inset 0 1px #99d1ff, inset 0 -1px #99d1ff; }
+
+.win-list:focus-within .win-table tbody tr.selected td:first-child { box-shadow: inset 1px 1px #99d1ff, inset 0 -1px #99d1ff; }
+
+.win-list:focus-within .win-table tbody tr.selected td:last-child { box-shadow: inset -1px 1px #99d1ff, inset 0 -1px #99d1ff; }
+
+.win-table tr.current .name { font-weight: 700; }
+
+.win-table .note { margin-left: 4px; color: var(--win-muted); }
+
+.win-table .c-state.ok { color: #107c10; }
+
+.win-table .c-state.fail { color: #c42b1c; }
+
+.win-table .c-state.muted, .win-table .c-state.busy { color: var(--win-muted); }
+
+.win-table tr.empty td { height: 60px; color: var(--win-muted); text-align: center; white-space: normal; }
+
+.win-side { display: flex; flex: none; flex-direction: column; gap: 6px; width: 104px; }
+
+.win-side-gap { flex: 1; min-height: 4px; }
+
+/* Windows 단추 */
+.win-btn {
   display: inline-flex;
-  flex: none;
   align-items: center;
-  gap: 3px;
-  padding: 2px 6px;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #9cc6ff;
-  background: rgb(63 140 240 / 0.18);
+  justify-content: center;
+  gap: 6px;
+  min-width: 75px;
+  height: 24px;
+  padding: 0 10px;
+  font: inherit;
+  color: var(--win-text);
+  white-space: nowrap;
+  background: #fdfdfd;
+  border: 1px solid #d0d0d0;
+  border-bottom-color: #b5b5b5;
   border-radius: 4px;
+  cursor: default;
 }
 
-.save-badge .icon { width: 12px; height: 12px; }
+.win-btn:hover { background: #f5f5f5; }
 
-.save-badge.muted { color: var(--tx-3); background: rgb(255 255 255 / 0.06); }
+.win-btn:active { color: #5d5d5d; background: #f0f0f0; border-bottom-color: #d0d0d0; }
 
-.save-badge.fail { color: #ff8a80; background: rgb(224 96 79 / 0.16); }
+.win-btn:focus-visible { outline: 2px solid #000; outline-offset: 1px; }
 
-.save-actions { display: flex; flex: none; align-items: center; gap: 4px; }
+/* 기본 단추(Enter): 파란 테두리 */
+.win-btn.default { border-color: var(--win-accent); box-shadow: inset 0 0 0 1px var(--win-accent); }
 
-/* 지우기 단추 앞의 칸막이. 자주 쓰는 단추와 떨어뜨려 잘못 누르지 않게 한다. */
-.save-sep { width: 1px; height: 16px; margin: 0 2px; background: var(--line); }
+.win-btn:disabled { color: #a0a0a0; background: #f5f5f5; border-color: #e0e0e0; box-shadow: none; }
 
-.ibtn.icon-only { width: 24px; padding: 0; }
+.win-btn.wide { padding: 0 14px; }
 
-.save-empty { padding: 28px 12px; color: var(--tx-3); text-align: center; line-height: 1.7; }
+.win-btn .icon { width: 14px; height: 14px; }
 
-.save-main.static { cursor: default; }
+.win-input {
+  width: 100%;
+  height: 18px;
+  padding: 0 3px;
+  font: inherit;
+  color: var(--win-text);
+  background: #fff;
+  border: 1px solid var(--win-accent);
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
 
-.cloud-badge { color: #8fd6a8; background: rgb(47 191 113 / 0.16); }
+.win-login .win-btn { margin-top: 2px; }
 
-.cloud-badge.pending { color: var(--tx-2); background: rgb(255 255 255 / 0.08); }
+.win-msg { min-height: 16px; margin: 6px 0 0; color: #c42b1c; }
 
-/* 클라우드 칸 */
-.cloud { margin-top: 18px; }
+.win-account { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 
-.cloud h3 { margin: 0; font-size: 13px; }
+.win-account b { font-weight: 600; }
 
-.cloud .save-list { max-height: min(260px, calc(100dvh - 420px)); }
+/* 좁은 화면: 단추를 목록 아래 가로로 */
+@media (max-width: 560px) {
+  .win-pane { flex-direction: column; }
 
-.cloud-account { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; color: var(--tx-2); font-size: 12px; }
+  .win-side { flex-direction: row; flex-wrap: wrap; width: auto; }
 
-.cloud-login { margin-top: 6px; }
-
-.cloud-login .note { margin-bottom: 8px; }
-
-/* Google 로그인 단추. Google 안내에 맞춰 흰 바탕에 색 로고를 쓴다. */
-.ibtn.google-btn { height: 30px; padding: 0 14px; font-size: 12px; color: #1f1f1f; background: #fff; border-color: #dadce0; }
-
-.ibtn.google-btn:hover { background: #f2f2f2; }
-
-.ibtn.google-btn .icon { width: 16px; height: 16px; }
+  .win-side-gap { display: none; }
+}
 
 .ibtn:disabled { opacity: 0.55; cursor: default; }
-
-.cloud-msg { min-height: 16px; margin: 6px 0 0; color: #ff8a80; font-size: 12px; }
-
-
-
 
 /* ---------- 좁은 화면 ---------- */
 
