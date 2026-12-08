@@ -122,7 +122,8 @@ const stripHtml = (track, i) => {
   return `<div class="strip" data-id="${track.id}" style="--c:${track.color}">
     <div class="slot-label">EQ</div>
     <div class="eq" title="3밴드 EQ (±12dB)">${eq}</div>
-    <div class="pan-cell">
+    <div class="slot-label">PAN</div>
+    <div class="pan-cell" title="소리의 좌우 위치 (L100–C–R100)">
       ${knobHtml({ key: 'pan', min: -100, max: 100, step: 1, value: pan, label: `${name} 팬`, size: 'md' })}
       <output class="pan-out" data-out="pan">${formatPan(track.pan)}</output>
     </div>
