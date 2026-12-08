@@ -14,9 +14,11 @@ import {
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
 import {
-  download, EXTENSION, loadFromBrowser, packProject, safeName, saveToBrowser, unpackProject,
+  deleteSave, download, EXTENSION, getCurrentSave, getSave, listSaves, migrateLegacy, packProject, putSave, renameSave,
+  safeName, setCurrentSave, unpackProject,
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
+import { createSaves } from './saves.js';
 import { attachSplitter } from './splitter.js';
 import { encodeWav } from './wav.js';
 
@@ -42,6 +44,7 @@ const view = {
   playFrom: 0,          // 정지하면 돌아갈 위치
   recordTracks: null,   // 녹음 중인 트랙들
   dirty: false,
+  saveId: null,         // 저장 목록에서 지금 프로젝트가 들어 있는 칸. 아직 저장하지 않았으면 null
   takes: 0,
 };
 const history = { past: [], future: [] };
@@ -510,16 +513,106 @@ const drawMasterBar = () => {
 
 /* ---------- 저장, 열기, 내보내기 ---------- */
 
+/** 지금 프로젝트를 저장 목록의 제 칸에 저장한다. 처음 저장하면 새 칸을 만든다. */
 const save = async () => {
   try {
-    await saveToBrowser(packProject(project, library.all()));
+    const id = view.saveId || newId('p');
+    const entry = await putSave(id, project, packProject(project, library.all()));
+    view.saveId = id;
+    setCurrentSave(id);
     view.dirty = false;
     renderTitle();
-    toast('브라우저에 저장했습니다. 다음에 열면 이어서 작업할 수 있습니다.');
+    toast(`'${entry.name}' 프로젝트를 저장했습니다. 파일 → 저장한 프로젝트에서 볼 수 있습니다.`);
+    saves.refresh();
   } catch {
     toast('저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.', 4000);
   }
 };
+
+/**
+ * 저장 목록에 '이름 사본'으로 새 칸을 만들고, 목록 창을 열어 바로 이름을 고칠 수 있게 한다. 원래 칸은 그대로 남는다.
+ * 데스크톱 앱(Electron)은 window.prompt를 지원하지 않아서 이름은 목록 창에서 받는다.
+ */
+const saveCopy = async () => {
+  project = { ...project, name: `${project.name} 사본` };
+  view.saveId = null;
+  renderBar();
+  await save();
+  if (!view.saveId) return;
+  await saves.open();
+  saves.rename(view.saveId);
+};
+
+/** 저장 목록의 한 칸을 연다. */
+const openSaved = async (id) => {
+  if (id === view.saveId && !view.dirty) {
+    saves.close();
+    return;
+  }
+  if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 프로젝트를 열까요?')) return;
+  try {
+    const entry = await getSave(id);
+    if (!entry) {
+      toast('저장한 프로젝트를 찾지 못했습니다.');
+      saves.refresh();
+      return;
+    }
+    await loadProject(entry.blob);
+    project = { ...project, name: entry.name };
+    view.saveId = id;
+    setCurrentSave(id);
+    renderAll();
+    saves.close();
+    toast(`'${entry.name}' 프로젝트를 열었습니다.`);
+  } catch (error) {
+    toast(error?.message || '프로젝트를 열지 못했습니다.', 4000);
+  }
+};
+
+const renameSaved = async (id, name) => {
+  try {
+    await renameSave(id, name);
+    if (id === view.saveId) {
+      project = { ...project, name };
+      renderBar();
+      renderTitle();
+    }
+  } catch {
+    toast('이름을 바꾸지 못했습니다.', 4000);
+  }
+};
+
+const removeSaved = async (id, name) => {
+  if (!window.confirm(`'${name}' 프로젝트를 저장 목록에서 지울까요? 되돌릴 수 없습니다.`)) return;
+  try {
+    await deleteSave(id);
+    // 지금 열려 있는 프로젝트를 지웠으면 화면에는 남기고, 저장하지 않은 상태로 둔다.
+    if (id === view.saveId) {
+      view.saveId = null;
+      setCurrentSave(null);
+      markDirty();
+    }
+    toast(`'${name}' 프로젝트를 지웠습니다.`);
+  } catch {
+    toast('지우지 못했습니다.', 4000);
+  }
+  saves.refresh();
+};
+
+const downloadSaved = async (id) => {
+  const entry = await getSave(id).catch(() => null);
+  if (entry) download(entry.blob, `${safeName(entry.name)}${EXTENSION}`);
+};
+
+const saves = createSaves(byId('saves'), {
+  list: listSaves,
+  currentId: () => view.saveId,
+  open: openSaved,
+  save,
+  rename: renameSaved,
+  remove: removeSaved,
+  download: downloadSaved,
+});
 
 const loadProject = async (blob) => {
   const { project: loaded, sources } = await unpackProject(blob);
@@ -550,6 +643,9 @@ const openProjectFile = async (file) => {
   if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 프로젝트를 열까요?')) return;
   try {
     await loadProject(file);
+    // 파일에서 연 프로젝트는 저장하면 목록에 새 칸으로 들어간다.
+    view.saveId = null;
+    setCurrentSave(null);
     toast(`'${project.name}' 프로젝트를 열었습니다.`);
   } catch (error) {
     toast(error?.message || '프로젝트를 열지 못했습니다.', 4000);
@@ -564,6 +660,8 @@ const newProject = async () => {
   history.past = [];
   history.future = [];
   Object.assign(view, { selected: null, track: null, clipboard: null, playhead: 0, playFrom: 0, dirty: false, takes: 0 });
+  view.saveId = null;
+  setCurrentSave(null);
   engine.syncMix();
   renderAll();
 };
@@ -644,6 +742,8 @@ const bindMenubar = () => {
     new: newProject,
     open: () => byId('file-project').click(),
     save,
+    'save-copy': saveCopy,
+    saves: saves.open,
     'save-as': downloadProject,
     import: () => byId('file-audio').click(),
     export: exportWav,
@@ -910,7 +1010,7 @@ const bindKeys = () => {
       openHelp();
       return;
     }
-    if (isTyping(event.target) || byId('help').open) return;
+    if (isTyping(event.target) || byId('help').open || saves.isOpen()) return;
 
     if (mod && !event.shiftKey && (key === 'c' || key === 'v')) {
       event.preventDefault();
@@ -994,12 +1094,27 @@ byId('boot').remove();
 document.documentElement.classList.remove('loading');
 requestAnimationFrame(frame);
 
-loadFromBrowser().then(async (blob) => {
-  if (!blob) return;
+// 마지막으로 열거나 저장한 프로젝트를 이어서 연다. 예전 방식으로 하나만 저장해 둔 것이 있으면 먼저 목록으로 옮긴다.
+(async () => {
+  let id = getCurrentSave();
+  const migrated = await migrateLegacy(newId('p')).catch(() => null);
+  if (migrated) {
+    id = migrated;
+    setCurrentSave(id);
+  }
+  if (!id) return;
+  const entry = await getSave(id).catch(() => null);
+  if (!entry) {
+    setCurrentSave(null);
+    return;
+  }
   try {
-    await loadProject(blob);
+    await loadProject(entry.blob);
+    project = { ...project, name: entry.name };
+    view.saveId = id;
+    renderAll();
     if (project.clips.length) toast(`저장해 둔 '${project.name}' 프로젝트를 이어서 엽니다.`);
   } catch {
     // 저장된 내용이 망가졌으면 새 프로젝트로 시작한다.
   }
-});
+})();
