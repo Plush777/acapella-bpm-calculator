@@ -389,7 +389,7 @@ select.lcd-input option { color: #000; }
 .no-tabs .pg-app > .workspace,
 .no-tabs .pg-app > #split-console,
 .no-tabs .pg-app > .console,
-.no-tabs .ptab-new { display: none; }
+.no-tabs .pg-app > .tabstrip { display: none; }
 
 .pg-none {
   display: flex;
