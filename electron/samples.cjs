@@ -6,7 +6,10 @@ const fs = require('node:fs/promises');
 const { mkdirSync } = require('node:fs');
 const path = require('node:path');
 const { app, BrowserWindow, ipcMain, session, shell } = require('electron');
-const { findBrowser, openInBrowser } = require('./external-browser.cjs');
+const { createDock, findBrowser, openInBrowser } = require('./external-browser.cjs');
+
+// 플레이그라운드 창마다 브라우저 창 도킹 관리자 하나(webContents id -> dock)
+const docks = new Map();
 
 // 패널에 띄울 수 있는 사이트. 키는 화면(samples.js)의 SITES와 같아야 한다.
 const SITES = {
@@ -118,6 +121,10 @@ const attachSamples = (win) => {
   const notify = (channel, payload) => {
     if (!win.isDestroyed()) win.webContents.send(channel, payload);
   };
+  const contentsId = win.webContents.id;
+  docks.set(contentsId, createDock(win, { onClosed: () => notify('samples:dock-closed', {}) }));
+  win.on('closed', () => docks.delete(contentsId));
+
   for (const site of Object.keys(SITES)) {
     watchDownloads(site, notify);
     // Electron은 User-Agent에 앱 이름(한글)과 "Electron/버전"을 붙인다. 한글이 섞인 값은 올바른 머리글이 아니고,
@@ -185,11 +192,19 @@ ipcMain.handle('samples:list', () => listSamples());
 ipcMain.handle('samples:browser', () => findBrowser()?.name || null);
 
 /** 사이트를 브라우저 앱 모드 창으로 열어 bounds 자리에 붙인다. bounds는 플레이그라운드 창 안의 CSS 픽셀. */
+const safeRect = (bounds) => Object.fromEntries(['x', 'y', 'width', 'height']
+  .map((key) => [key, Number.isFinite(bounds?.[key]) ? bounds[key] : 0]));
+
 ipcMain.handle('samples:open-browser', async (event, site, bounds) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  if (!win || !SITES[site]) return { browser: null, placed: false };
-  const safe = Object.fromEntries(['x', 'y', 'width', 'height'].map((key) => [key, Number.isFinite(bounds?.[key]) ? bounds[key] : 0]));
-  return openInBrowser(win, SITES[site].home, safe);
+  const dock = docks.get(event.sender.id);
+  if (!win || !dock || !SITES[site]) return { browser: null, placed: false };
+  return openInBrowser(dock, SITES[site].home, safeRect(bounds));
+});
+
+/** 화면이 알려 주는 패널 자리와 보임 여부. 붙여 둔 브라우저 창을 그 자리로 옮기거나 숨긴다. */
+ipcMain.on('samples:dock', (event, { visible, bounds }) => {
+  docks.get(event.sender.id)?.update({ visible, rect: bounds ? safeRect(bounds) : null });
 });
 
 ipcMain.handle('samples:read', async (_event, id) => {

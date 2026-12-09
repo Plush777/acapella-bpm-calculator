@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld('pgSamples', {
   browser: () => ipcRenderer.invoke('samples:browser'),
   openBrowser: (site, bounds) => ipcRenderer.invoke('samples:open-browser', site, bounds),
   onStatus: listen('samples:status'),
+  dock: (visible, bounds) => ipcRenderer.send('samples:dock', { visible, bounds }),
+  onDockClosed: listen('samples:dock-closed'),
   onAdded: listen('samples:added'),
   onProgress: listen('samples:progress'),
 });

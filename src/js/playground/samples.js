@@ -100,6 +100,8 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
   let preview = null;           // 미리 듣는 중인 { id, audio, url }
   const blockedSites = {};      // PC 앱: 패널 안 접속을 거절한(403) 사이트
   let browserName = null;       // PC 앱: 브라우저 창으로 열 때 쓰는 브라우저(Chrome, Edge). 없으면 기본 브라우저
+  let dockedSite = null;        // PC 앱: 브라우저 창을 패널 자리에 붙여 둔 사이트
+  let dockFrame = 0;
 
   /* ---------- 목록 ---------- */
 
@@ -265,6 +267,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
       blockedSites[key] = blocked;
       if (key === site) showSite();
     });
+    desktop.onDockClosed(() => { dockedSite = null; });
     desktop.onProgress(({ name, state }) => {
       if (state === 'started') toast(`'${name}' 받는 중…`, 20000);
       else if (state === 'failed') toast(`'${name}'을(를) 받지 못했습니다.`, 4000);
@@ -472,6 +475,20 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     byId('sb-web-nofolder').hidden = canPickFolder && !nativeApp;
   };
 
+  /**
+   * PC 앱: 붙여 둔 브라우저 창이 따라올 수 있게 패널의 사이트 자리를 알린다. 패널을 닫았거나 다른 사이트를 보면 숨기게 한다.
+   * 앱 창이 움직이는 것은 앱(main)이 직접 보고, 여기서는 패널 안 배치가 바뀌는 것(폭, 인스펙터, 콘솔, 창 크기)을 알린다.
+   */
+  const reportDock = () => {
+    if (!desktop || !dockedSite) return;
+    cancelAnimationFrame(dockFrame);
+    dockFrame = requestAnimationFrame(() => {
+      const visible = !panel.hidden && site === dockedSite && outside();
+      const rect = viewBox.getBoundingClientRect();
+      desktop.dock(visible, visible ? { x: rect.left, y: rect.top, width: rect.width, height: rect.height } : null);
+    });
+  };
+
   /** PC 앱: 설치된 Chrome(없으면 Edge)을 앱 모드 창으로 열어 패널의 사이트 자리에 붙인다. */
   const openBrowserWindow = async () => {
     const rect = viewBox.getBoundingClientRect();
@@ -479,6 +496,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     button.disabled = true;
     try {
       const { browser, placed } = await desktop.openBrowser(site, { x: rect.left, y: rect.top, width: rect.width, height: rect.height });
+      if (placed) dockedSite = site;
       const name = SITES[site].name;
       const tail = folder && folderReady ? '받은 샘플은 연결한 폴더에서 목록에 올라옵니다.' : '받는 폴더를 연결해 두면 받은 샘플이 목록에 올라옵니다.';
       if (!browser) toast(`${name} 사이트를 기본 브라우저로 열었습니다. ${tail}`, 5000);
@@ -548,7 +566,15 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     // 패널 밖에서 열어야 하면 안내 카드를 띄운다. PC 앱에서는 막힌 사이트 화면 위를 덮는다.
     webNotice.hidden = !outside();
     if (outside()) showWebNotice();
+    reportDock();
   };
+
+  // 패널 안 배치가 바뀌면(패널 폭, 인스펙터, 콘솔 접기, 창 크기) 붙여 둔 브라우저 창도 따라오게 한다.
+  // 인스펙터를 접으면 패널 크기는 그대로 자리만 옮겨지므로 인스펙터와 작업 영역도 함께 지켜본다.
+  if (desktop) {
+    const observer = new ResizeObserver(reportDock);
+    [viewBox, byId('inspector'), panel.parentElement].forEach((el) => el && observer.observe(el));
+  }
 
   const selectSite = (key) => {
     if (!SITES[key]) return;
