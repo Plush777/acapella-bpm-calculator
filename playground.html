@@ -319,6 +319,10 @@
           <button type="button" class="sb-link" id="sb-folder-change" hidden>다른 폴더로 변경…</button>
           <button type="button" class="sb-link" id="sb-folder">폴더 연결…</button>
           <button type="button" class="sb-link" id="sb-reveal" title="앱이 받은 샘플을 모아 두는 폴더를 엽니다.">샘플 폴더 보기</button>
+          <!-- 웹은 패널 머리 줄이 없으므로 여기서 패널을 닫는다. -->
+          <button type="button" class="cbtn small sb-list-close" id="sb-list-close" title="샘플 브라우저 닫기" aria-label="샘플 브라우저 닫기" hidden>
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+          </button>
         </div>
         <ul class="sb-list" id="sb-list" role="listbox" aria-label="받은 샘플"></ul>
         <p class="sb-empty" id="sb-empty">아직 받은 샘플이 없습니다. 사이트에서 샘플을 <b>다운로드</b>하면 여기에 올라오고, 트랙으로 끌어 놓을 수 있습니다.
