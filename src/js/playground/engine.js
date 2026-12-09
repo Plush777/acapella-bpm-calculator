@@ -1,7 +1,7 @@
 // 소리 엔진. 트랙마다 EQ, 팬, 볼륨을 거쳐 마스터로 모으고, 재생, 반복 구간, 메트로놈, 녹음, 내보내기를 맡는다.
 // 메트로놈은 마스터를 거치지 않고 자기 채널(콘솔의 메트로놈 칸)로 바로 나간다. 그래서 내보내기에는 들어가지 않는다.
 
-import { beatSeconds, dbToGain, isAudible, projectEnd } from './project.js';
+import { beatSeconds, dbToGain, busAudible, isAudible, projectEnd } from './project.js';
 
 const START_DELAY = 0.06;   // 재생 버튼을 누르고 실제로 소리가 나기까지 둘 여유
 const LOOKAHEAD = 0.3;      // 메트로놈은 이만큼 앞까지 미리 예약한다.
@@ -157,8 +157,8 @@ export const createEngine = ({ getProject, library }) => {
       if (!channels.has(track.id)) channels.set(track.id, createChannel(context, master.input, true));
       channels.get(track.id).apply(track, isAudible(project, track));
     });
-    master.apply(project.master);
-    metronome.apply(project.metronomeBus ?? { volume: 0, pan: 0 }, project.metronome);
+    master.apply(project.master, busAudible(project, 'master'));
+    metronome.apply(project.metronomeBus ?? { volume: 0, pan: 0 }, busAudible(project, 'metronome'));
   };
 
   /* ----- 재생 ----- */
@@ -320,7 +320,7 @@ export const createEngine = ({ getProject, library }) => {
     const { sampleRate } = project.exportFormat;
     const offline = new OfflineAudioContext(2, Math.ceil((end + 0.05) * sampleRate), sampleRate);
     const out = createChannel(offline, offline.destination, false);
-    out.apply(project.master);
+    out.apply(project.master);   // 마스터 M·S는 재생할 때만 쓴다. 내보내기는 늘 소리를 낸다.
 
     const pass = { at: 0, from: 0, to: Infinity };
     project.tracks.filter((track) => !onlyTrack || track.id === onlyTrack).forEach((track) => {

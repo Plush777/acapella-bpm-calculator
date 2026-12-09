@@ -151,17 +151,21 @@ const masterHtml = (master) => `<div class="strip master" data-id="master">
     <div class="master-out master-space" aria-hidden="true"></div>
     ${panHtml('마스터', master.pan)}
     ${faderHtml('마스터', master.volume)}
-    <div class="strip-btns master-gap"></div>
+    <div class="strip-btns">
+      ${button('mute', 'M', !!master.mute, '마스터 뮤트')}${button('solo', 'S', !!master.solo, '마스터 솔로 (메트로놈을 끕니다)')}
+    </div>
     <div class="strip-name">마스터</div>
   </div>`;
 
-/** 메트로놈 칸. M은 메트로놈 끄기(컨트롤 바의 메트로놈 단추와 같은 값)이다. */
+/** 메트로놈 칸. M은 메트로놈 끄기(컨트롤 바의 메트로놈 단추와 같은 값), S는 마스터를 끄고 메트로놈만 듣기다. */
 const metronomeHtml = (bus, on) => `<div class="strip master strip-metro" data-id="metronome">
     <div class="slot-label master-space" aria-hidden="true">&nbsp;</div>
     <div class="master-out master-space" aria-hidden="true"></div>
     ${panHtml('메트로놈', bus.pan)}
     ${faderHtml('메트로놈', bus.volume)}
-    <div class="strip-btns">${button('mute', 'M', !on, '메트로놈 끄기')}</div>
+    <div class="strip-btns">
+      ${button('mute', 'M', !on, '메트로놈 끄기')}${button('solo', 'S', !!bus.solo, '메트로놈 솔로 (마스터를 끕니다)')}
+    </div>
     <div class="strip-name">메트로놈</div>
   </div>`;
 

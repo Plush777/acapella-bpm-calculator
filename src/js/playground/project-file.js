@@ -31,8 +31,9 @@ const normalize = (project) => ({
   ...createProject(project.bpm),
   ...project,
   loop: { on: false, start: 0, end: 8, ...project.loop },
-  master: { volume: 0, pan: 0, ...project.master },   // pan이 없는 예전 파일은 가운데
-  metronomeBus: { volume: 0, pan: 0, ...project.metronomeBus },
+  // pan, mute, solo가 없는 예전 파일은 가운데, 켜짐, 솔로 아님
+  master: { volume: 0, pan: 0, mute: false, solo: false, ...project.master },
+  metronomeBus: { volume: 0, pan: 0, solo: false, ...project.metronomeBus },
   tempos: { ...project.tempos },
   exportFormat: normalizeFormat(project.exportFormat),   // 이 값이 없는 예전 파일은 44.1kHz · 16비트
   tracks: project.tracks.map((track, i) => ({ ...createTrack(i), ...track, eq: { low: 0, mid: 0, high: 0, ...track.eq } })),

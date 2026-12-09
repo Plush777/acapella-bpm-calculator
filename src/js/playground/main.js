@@ -355,7 +355,14 @@ const actions = {
       commit({ ...project, metronome: !project.metronome });
       return;
     }
-    if (!TOGGLES.has(key) || id === 'master' || id === 'metronome') return;
+    // 마스터 M·S와 메트로놈 S. 솔로하면 다른 버스가 꺼진다(project.js의 busAudible).
+    if (id === 'master' || id === 'metronome') {
+      if (key !== 'mute' && key !== 'solo') return;
+      const bus = id === 'master' ? 'master' : 'metronomeBus';
+      commit({ ...project, [bus]: { ...project[bus], [key]: !project[bus]?.[key] } });
+      return;
+    }
+    if (!TOGGLES.has(key)) return;
     commit(replaceTrack(id, (track) => ({ [key]: !track[key] })));
   },
   renameTrack: (id, name) => {
