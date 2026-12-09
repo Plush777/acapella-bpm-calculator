@@ -269,7 +269,12 @@
           <svg class="icon fold-icon" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
         </button>
       </div>
-      <div class="strips" id="strips"></div>
+      <!-- 왼쪽은 트랙 스트립, 오른쪽은 마스터 칸. 가운데 경계를 끌어 마스터 칸 폭을 바꾸고, 넘치면 각자 가로로 스크롤한다. -->
+      <div class="strips" id="strips">
+        <div class="strip-list" id="strip-list"></div>
+        <div class="splitter v" id="split-bus"></div>
+        <div class="bus-pane" id="bus-pane"></div>
+      </div>
     </section>
   </div>
 

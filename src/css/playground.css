@@ -1263,11 +1263,35 @@ select.lcd-input option { color: #000; }
 /* 높이를 줄여도 안쪽 배치는 처음 높이 그대로 두고, 넘치는 아래쪽은 가린다. */
 .strips { display: flex; flex: none; height: calc(var(--console-full) - var(--console-bar)); }
 
-.strip-list {
+.strip-list, .bus-pane {
   display: flex;
-  flex: 1;
   overflow-x: auto;
   overflow-y: hidden;
+}
+
+.strip-list { flex: 1; min-width: 60px; }
+
+/*
+ * 마스터 칸. 폭은 main.js가 --bus로 정한다(가운데 경계를 끌어 바꾼다).
+ * 넓히면 마스터는 왼쪽에 붙고 오른쪽은 비며, 마스터보다 좁히면 가로로 스크롤한다. 창이 좁으면 함께 줄어든다.
+ */
+.bus-pane {
+  flex: 0 1 auto;
+  box-sizing: content-box;   /* --bus는 테두리를 뺀 안쪽 폭이다. 기본값이면 마스터 스트립이 꼭 맞는다. */
+  width: var(--bus, 100px);
+  min-width: 40px;
+  background: var(--bg-1);
+  border-left: 1px solid #0d0d0e;
+}
+
+.strip-list::-webkit-scrollbar, .bus-pane::-webkit-scrollbar { height: 11px; }
+
+.strip-list::-webkit-scrollbar-track, .bus-pane::-webkit-scrollbar-track { background: var(--bg-1); }
+
+.strip-list::-webkit-scrollbar-thumb, .bus-pane::-webkit-scrollbar-thumb {
+  background: #5d5d62;
+  border: 3px solid var(--bg-1);
+  border-radius: 6px;
 }
 
 .strip {
@@ -1283,7 +1307,7 @@ select.lcd-input option { color: #000; }
   box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.04);
 }
 
-.strip.master { width: 100px; background: linear-gradient(90deg, #303033, #2b2b2e); border-left: 1px solid #0d0d0e; }
+.strip.master { width: 100px; background: linear-gradient(90deg, #303033, #2b2b2e); }
 
 .slot-label {
   width: 100%;
