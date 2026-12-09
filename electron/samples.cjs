@@ -6,7 +6,7 @@ const fs = require('node:fs/promises');
 const { mkdirSync } = require('node:fs');
 const path = require('node:path');
 const { app, BrowserWindow, ipcMain, session, shell } = require('electron');
-const { createDock, findBrowser, openInBrowser } = require('./external-browser.cjs');
+const { createDock, downloadDirOf, findBrowser, openInBrowser } = require('./external-browser.cjs');
 
 // 플레이그라운드 창마다 브라우저 창 도킹 관리자 하나(webContents id -> dock)
 const docks = new Map();
@@ -114,6 +114,59 @@ const watchDownloads = (site, notify) => {
 };
 
 /**
+ * 브라우저 창(패널 안에 끼워 넣은 Chrome)에서 받은 오디오 파일을 샘플 폴더로 복사해 목록에 올린다.
+ * 브라우저가 파일을 받는 폴더를 지켜보다가, 지켜보기 시작한 뒤에 새로 다 받은 오디오 파일만 가져온다.
+ * 받는 중인 파일(.crdownload, .tmp)은 이름이 오디오가 아니어서 건너뛰고, 다 받아 이름이 바뀔 때 잡힌다.
+ * 원본은 그대로 둔다.
+ */
+const browserWatchers = new Map();   // 지켜보는 폴더 -> { watcher, sites:Set, since, seen:Set }
+
+const watchBrowserDownloads = (site, browser, notify) => {
+  const dir = downloadDirOf(browser);
+  const known = browserWatchers.get(dir);
+  if (known) {
+    known.site = site;
+    return;
+  }
+  const state = { site, since: Date.now() - 2000, seen: new Set(), watcher: null };
+  const take = async (name) => {
+    if (!name || !AUDIO_FILE.test(name) || name.startsWith('.') || state.seen.has(name)) return;
+    const file = path.join(dir, name);
+    try {
+      // 크기가 멈출 때까지 기다린다. 다 받은 뒤 이름만 바뀌는 것이 보통이라 금방 끝난다.
+      let before = -1;
+      for (let i = 0; i < 20; i += 1) {
+        const { size, mtimeMs, birthtimeMs } = await fs.stat(file);
+        if (Math.max(mtimeMs, birthtimeMs) < state.since) return;   // 전부터 있던 파일
+        if (size > 0 && size === before) break;
+        before = size;
+        await new Promise((resolve) => { setTimeout(resolve, 300); });
+      }
+      if (state.seen.has(name)) return;
+      state.seen.add(name);
+      const target = path.join(rootDir(), state.site);
+      await fs.mkdir(target, { recursive: true });
+      const copy = await freePath(target, name);
+      await fs.copyFile(file, copy);
+      notify('samples:added', await entryOf(state.site, copy));
+    } catch {
+      // 지워졌거나 아직 쓰는 중인 파일은 다음 알림 때 다시 본다.
+    }
+  };
+  try {
+    state.watcher = require('node:fs').watch(dir, (_type, name) => { take(name); });
+    browserWatchers.set(dir, state);
+  } catch {
+    // 폴더를 지켜볼 수 없으면 '받는 폴더 연결…'로 대신한다.
+  }
+};
+
+const stopBrowserDownloads = () => {
+  for (const { watcher } of browserWatchers.values()) watcher?.close();
+  browserWatchers.clear();
+};
+
+/**
  * 메인 창(win)에 샘플 브라우저를 붙인다. 창의 webPreferences에 webviewTag와 preload가 켜져 있어야 한다.
  * @param {import('electron').BrowserWindow} win
  */
@@ -123,7 +176,10 @@ const attachSamples = (win) => {
   };
   const contentsId = win.webContents.id;
   docks.set(contentsId, createDock(win, { onClosed: () => notify('samples:dock-closed', {}) }));
-  win.on('closed', () => docks.delete(contentsId));
+  win.on('closed', () => {
+    docks.delete(contentsId);
+    stopBrowserDownloads();
+  });
 
   for (const site of Object.keys(SITES)) {
     watchDownloads(site, notify);
@@ -199,8 +255,17 @@ ipcMain.handle('samples:open-browser', async (event, site, bounds) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const dock = docks.get(event.sender.id);
   if (!win || !dock || !SITES[site]) return { browser: null, placed: false };
-  return openInBrowser(dock, SITES[site].home, safeRect(bounds));
+  const result = await openInBrowser(dock, SITES[site].home, safeRect(bounds));
+  // 패널 안에 끼워 넣었으면 그 브라우저가 받는 폴더를 지켜보며 받은 샘플을 목록에 올린다.
+  if (result.placed) {
+    const notify = (channel, payload) => { if (!event.sender.isDestroyed()) event.sender.send(channel, payload); };
+    watchBrowserDownloads(site, findBrowser(), notify);
+  }
+  return { ...result, watching: result.placed };
 });
+
+/** 앱 화면을 누르면 키보드 초점을 끼워 둔 브라우저 창에서 앱으로 되돌린다. */
+ipcMain.on('samples:focus-app', (event) => docks.get(event.sender.id)?.focusApp());
 
 /** 화면이 알려 주는 패널 자리와 보임 여부. 붙여 둔 브라우저 창을 그 자리로 옮기거나 숨긴다. */
 ipcMain.on('samples:dock', (event, { visible, bounds }) => {
