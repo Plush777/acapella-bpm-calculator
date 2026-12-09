@@ -121,15 +121,14 @@ const watchDownloads = (site, notify) => {
  */
 const browserWatchers = new Map();   // 지켜보는 폴더 -> { watcher, sites:Set, since, seen:Set }
 
-const watchBrowserDownloads = (site, browser, notify, onActivity) => {
+const watchBrowserDownloads = (site, browser, notify) => {
   const dir = downloadDirOf(browser);
   const known = browserWatchers.get(dir);
   if (known) {
     known.site = site;
-    known.onActivity = onActivity;
     return;
   }
-  const state = { site, onActivity, since: Date.now() - 2000, seen: new Set(), watcher: null };
+  const state = { site, since: Date.now() - 2000, seen: new Set(), watcher: null };
   const take = async (name) => {
     if (!name || !AUDIO_FILE.test(name) || name.startsWith('.') || state.seen.has(name)) return;
     const file = path.join(dir, name);
@@ -155,11 +154,7 @@ const watchBrowserDownloads = (site, browser, notify, onActivity) => {
     }
   };
   try {
-    // 폴더에 무엇이든 생기면(받기 시작한 .crdownload 포함) 브라우저가 다운로드 말풍선을 띄울 때라 닫게 한다.
-    state.watcher = require('node:fs').watch(dir, (_type, name) => {
-      state.onActivity?.();
-      take(name);
-    });
+    state.watcher = require('node:fs').watch(dir, (_type, name) => { take(name); });
     browserWatchers.set(dir, state);
   } catch {
     // 폴더를 지켜볼 수 없으면 '받는 폴더 연결…'로 대신한다.
@@ -264,7 +259,7 @@ ipcMain.handle('samples:open-browser', async (event, site, bounds) => {
   // 패널 안에 끼워 넣었으면 그 브라우저가 받는 폴더를 지켜보며 받은 샘플을 목록에 올린다.
   if (result.placed) {
     const notify = (channel, payload) => { if (!event.sender.isDestroyed()) event.sender.send(channel, payload); };
-    watchBrowserDownloads(site, findBrowser(), notify, () => dock.dismissSoon());
+    watchBrowserDownloads(site, findBrowser(), notify);
   }
   return { ...result, watching: result.placed };
 });
