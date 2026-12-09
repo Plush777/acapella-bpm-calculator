@@ -1,11 +1,17 @@
 // PC 앱(Electron)의 시작점. 빌드된 웹 화면(dist)을 창에 띄운다.
 
 const path = require('node:path');
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, session, shell } = require('electron');
 const { SCHEME, ENTRY, registerScheme, handleScheme } = require('./serve.cjs');
 const { attachSamples } = require('./samples.cjs');
 
 registerScheme();
+
+// Mac에서 Cmd+Q로 끝낼 때도 창 닫기가 먼저 막히고 저장 묻기가 뜬다. 그때 Electron은 끝내기를 취소하므로,
+// 다 물은 뒤에는 창만 닫지 말고 앱도 끝내야 한다(창이 모두 닫혀도 Mac은 앱을 남겨 둔다).
+let quitting = false;
+app.on('before-quit', () => { quitting = true; });
+const quitAfterClose = new Map();   // webContents id -> 닫은 뒤 앱도 끝낼지
 
 const createWindow = () => {
   const win = new BrowserWindow({
@@ -50,21 +56,53 @@ const watchClose = (win) => {
   let closing = false;
   // 'close'는 화면의 beforeunload보다 먼저 온다.
   win.on('close', () => { closing = true; });
-  win.webContents.on('will-prevent-unload', () => {
-    if (!closing) return;
-    closing = false;
-    win.webContents.send('app:close-request');
+  win.webContents.on('will-prevent-unload', (event) => {
+    if (closing) {
+      closing = false;
+      // 앱 끝내기(Mac의 Cmd+Q) 때문에 닫으려던 것이면, 다 물은 뒤 닫을 때 앱도 끝낸다. 취소하면 끝내기도 취소된 것이다.
+      quitAfterClose.set(win.webContents.id, quitting);
+      quitting = false;
+      win.webContents.send('app:close-request');
+      return;
+    }
+    // 창 닫기가 아닌 이동(계산기로 돌아가기)이나 새로고침이 막힌 것. 웹 브라우저처럼 나갈지 묻는다.
+    // 묻지 않으면 Electron은 조용히 취소해서 단추가 먹통처럼 보인다. preventDefault는 '막은 것을 무시하고 나간다'는 뜻이다.
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'question',
+      buttons: ['나가기', '취소'],
+      defaultId: 1,
+      cancelId: 1,
+      title: '저장하지 않은 변경 사항',
+      message: '이 화면에서 나갈까요?',
+      detail: '저장하지 않은 변경 사항은 사라집니다.',
+      noLink: true,
+    });
+    if (choice === 0) event.preventDefault();
   });
   // 막히지 않고 닫히면 상관없고, 막혔으면 위에서 이미 풀었다. 닫기 없이 다음 탐색이 올 때를 대비해 한 번 더 푼다.
   win.webContents.on('did-start-navigation', () => { closing = false; });
 };
 
 ipcMain.on('app:close', (event) => {
+  const quit = quitAfterClose.get(event.sender.id);
   BrowserWindow.fromWebContents(event.sender)?.close();
+  if (quit) app.quit();
 });
+
+/**
+ * 플레이그라운드의 파일 내보내기(.abpm, WAV, 스템 zip)는 웹처럼 <a download>로 받는다.
+ * Electron은 저장할 곳을 묻는 창을 띄우는데, 제목에 blob:app://… 주소가 그대로 보여서 알아보기 쉬운 제목을 준다.
+ * 샘플 사이트의 다운로드는 사이트별 세션(samples.cjs)에서 따로 다룬다.
+ */
+const nameDownloads = () => {
+  session.defaultSession.on('will-download', (_event, item) => {
+    item.setSaveDialogOptions({ title: '파일로 저장' });
+  });
+};
 
 app.whenReady().then(() => {
   handleScheme();
+  nameDownloads();
   createWindow();
 
   // Mac에서는 창을 모두 닫아도 앱이 남아 있으므로, 독 아이콘을 누르면 창을 다시 연다.
