@@ -65,8 +65,8 @@ export const createProject = (bpm = 120) => ({
   metronome: true,
   snap: true,
   loop: { on: false, start: 0, end: (60 / bpm) * 4 * 4 },
-  master: { volume: 0, pan: 0 },
-  metronomeBus: { volume: 0, pan: 0 },   // 콘솔의 메트로놈 칸. 켜고 끄기는 metronome이 맡는다.
+  master: { volume: 0, pan: 0, mute: false, solo: false },
+  metronomeBus: { volume: 0, pan: 0, solo: false },   // 콘솔의 메트로놈 칸. 켜고 끄기(M)는 metronome이 맡는다.
   tempos: {},   // 원본 소리마다 사용자가 정한 템포 { [원본 id]: { bpm, from } }
   exportFormat: { ...DEFAULT_FORMAT },   // WAV·스템 내보내기의 샘플레이트와 비트 깊이
   tracks: [createTrack(0)],
@@ -112,6 +112,19 @@ export const anySolo = (project) => project.tracks.some((track) => track.solo);
 
 /** 뮤트와 솔로를 따져 실제로 소리가 나는지 */
 export const isAudible = (project, track) => !track.mute && (!anySolo(project) || track.solo);
+
+/**
+ * 마스터와 메트로놈 칸(버스)의 소리를 낼지. 한쪽을 솔로하면 다른 쪽이 꺼진다.
+ * 마스터 M은 마스터를 끄고, 메트로놈 M은 메트로놈 끄기(project.metronome)다.
+ * 재생할 때만 쓰고 내보내기에는 쓰지 않는다(마스터를 꺼 둔 채 내보내면 빈 파일이 되므로).
+ */
+export const busAudible = (project, id) => {
+  const master = project.master ?? {};
+  const metro = project.metronomeBus ?? {};
+  const solo = master.solo || metro.solo;
+  if (id === 'master') return !master.mute && (!solo || master.solo);
+  return project.metronome && (!solo || metro.solo);
+};
 
 /* ---------- 클립 ---------- */
 

@@ -1415,8 +1415,9 @@ select.lcd-input option { color: #000; }
 .fader::-moz-range-track { width: 2px; background: #8e8e93; border-radius: 1px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5); }
 
 /*
- * 페이더 손잡이: 납작하고 각진 푸른 강철색 캡. 위쪽 반은 밝고 아래쪽 반은 어두우며 위아래 끝 3px은 더 어둡게 해 깎인 면처럼 보인다.
- * 가운데에 어두운 선과 그 아래 밝은 선을 그어 홈이 파인 것처럼 보이게 한다.
+ * 페이더 손잡이: Logic Pro 콘솔처럼 납작하고 각진 회색 금속 캡. 4px마다 가는 가로 홈을 내고,
+ * 위쪽 반은 밝고 아래쪽 반은 어두우며 위아래 끝 3px은 더 어둡게 해 깎인 면처럼 보인다.
+ * 가운데에 어두운 선과 그 아래 밝은 선을 그어 손잡이의 기준선을 보인다.
  */
 .fader::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -1424,10 +1425,11 @@ select.lcd-input option { color: #000; }
   height: var(--cap-h);
   margin-left: calc((2px - var(--cap-w)) / 2);
   background:
-    linear-gradient(#2a3a47 0 0) 50% calc(50% - 1px) / 100% 1px no-repeat,
-    linear-gradient(rgb(220 235 248 / 0.45) 0 0) 50% 50% / 100% 1px no-repeat,
-    linear-gradient(#5f7f99, #8eaec7 3px, #7e9fb9 calc(50% - 1px), #6787a2 calc(50% + 1px), #5b7a94 calc(100% - 3px), #4a6680);
-  border: 1px solid #2b3a46;
+    linear-gradient(#2e2e30 0 0) 50% calc(50% - 1px) / 100% 1px no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.7) 0 0) 50% 50% / 100% 1px no-repeat,
+    repeating-linear-gradient(transparent 0 3px, rgb(0 0 0 / 0.16) 3px 4px),
+    linear-gradient(#8c8c90, #dcdcdf 3px, #c3c3c7 calc(50% - 1px), #a7a7ab calc(50% + 1px), #9a9a9e calc(100% - 3px), #747478);
+  border: 1px solid #2a2a2c;
   border-radius: 1px;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
 }
@@ -1436,10 +1438,11 @@ select.lcd-input option { color: #000; }
   width: var(--cap-w);
   height: var(--cap-h);
   background:
-    linear-gradient(#2a3a47 0 0) 50% calc(50% - 1px) / 100% 1px no-repeat,
-    linear-gradient(rgb(220 235 248 / 0.45) 0 0) 50% 50% / 100% 1px no-repeat,
-    linear-gradient(#5f7f99, #8eaec7 3px, #7e9fb9 calc(50% - 1px), #6787a2 calc(50% + 1px), #5b7a94 calc(100% - 3px), #4a6680);
-  border: 1px solid #2b3a46;
+    linear-gradient(#2e2e30 0 0) 50% calc(50% - 1px) / 100% 1px no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.7) 0 0) 50% 50% / 100% 1px no-repeat,
+    repeating-linear-gradient(transparent 0 3px, rgb(0 0 0 / 0.16) 3px 4px),
+    linear-gradient(#8c8c90, #dcdcdf 3px, #c3c3c7 calc(50% - 1px), #a7a7ab calc(50% + 1px), #9a9a9e calc(100% - 3px), #747478);
+  border: 1px solid #2a2a2c;
   border-radius: 1px;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
 }
@@ -1489,9 +1492,7 @@ select.lcd-input option { color: #000; }
 
 .strip-btns .msr { min-width: 0; padding: 0; }
 
-.master-gap { height: 17px; }
-
-/* 메트로놈 칸의 단추는 M 하나라 왼쪽 한 칸만 쓴다. 마스터와 나란히 두고 사이에 선을 긋는다. */
+/* 마스터·메트로놈 칸의 단추는 M, S 둘이라 왼쪽 두 칸만 쓴다. 메트로놈 칸은 마스터와 나란히 두고 사이에 선을 긋는다. */
 .strip-metro { border-left: 1px solid #141415; }
 
 /* 맨 아래 이름표 */
