@@ -397,17 +397,7 @@ const createDock = (win, { onClosed }) => {
     }
   };
 
-  // 다운로드가 시작되거나 끝나면 Chrome이 다운로드 말풍선을 띄운다. 뜨는 때가 조금씩 달라 몇 번 나눠 닫는다.
-  let dismissTimers = [];
-  const dismissSoon = () => {
-    if (!helper || !hwnd) return;
-    dismissTimers.forEach(clearTimeout);
-    dismissTimers = [150, 500, 1000, 2000, 3500].map((ms) => setTimeout(() => {
-      if (hwnd && !win.isDestroyed()) helper.send({ cmd: 'popups', hwnd, owner });
-    }, ms));
-  };
-
-  return { open, update, focusApp, dismissSoon, isDocked: () => Boolean(hwnd) };
+  return { open, update, focusApp, isDocked: () => Boolean(hwnd) };
 };
 
 /**
