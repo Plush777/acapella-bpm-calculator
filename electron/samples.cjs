@@ -5,7 +5,8 @@
 const fs = require('node:fs/promises');
 const { mkdirSync } = require('node:fs');
 const path = require('node:path');
-const { app, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell } = require('electron');
+const { findBrowser, openInBrowser } = require('./external-browser.cjs');
 
 // 패널에 띄울 수 있는 사이트. 키는 화면(samples.js)의 SITES와 같아야 한다.
 const SITES = {
@@ -159,6 +160,13 @@ const attachSamples = (win) => {
         },
       };
     });
+    // 사이트가 첫 화면을 거절(403)하면 화면에 알린다. SampleFocus는 Cloudflare 보안 확인이 앱 안 접속을 이렇게 거절한다.
+    // 화면은 이때 패널 위에 안내를 띄우고, 브라우저 창으로 열 길을 보여 준다. 정상으로 열리면 안내를 거둔다.
+    const site = Object.keys(SITES)
+      .find((key) => session.fromPartition(SITES[key].partition).getStoragePath() === guest.session.getStoragePath());
+    guest.on('did-navigate', (_e, _url, code) => {
+      if (site) notify('samples:status', { site, blocked: code === 403, code });
+    });
     guest.on('will-navigate', (event, url) => {
       const { protocol } = new URL(url);
       if (EXTERNAL_SCHEMES.has(protocol)) {
@@ -172,6 +180,17 @@ const attachSamples = (win) => {
 };
 
 ipcMain.handle('samples:list', () => listSamples());
+
+/** 브라우저 창으로 열 때 쓸 브라우저 이름(Chrome, Edge). 찾지 못하면 null(기본 브라우저 새 탭). */
+ipcMain.handle('samples:browser', () => findBrowser()?.name || null);
+
+/** 사이트를 브라우저 앱 모드 창으로 열어 bounds 자리에 붙인다. bounds는 플레이그라운드 창 안의 CSS 픽셀. */
+ipcMain.handle('samples:open-browser', async (event, site, bounds) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || !SITES[site]) return { browser: null, placed: false };
+  const safe = Object.fromEntries(['x', 'y', 'width', 'height'].map((key) => [key, Number.isFinite(bounds?.[key]) ? bounds[key] : 0]));
+  return openInBrowser(win, SITES[site].home, safe);
+});
 
 ipcMain.handle('samples:read', async (_event, id) => {
   const file = fileOf(id);

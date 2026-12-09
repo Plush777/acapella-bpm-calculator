@@ -98,6 +98,8 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
   let listKey = '';             // 지난번에 그린 목록. 같으면 다시 그리지 않는다(끄는 중인 줄이 사라지지 않게).
   let fresh = new Set();        // 방금 받은 샘플. 목록에서 눈에 띄게 한다.
   let preview = null;           // 미리 듣는 중인 { id, audio, url }
+  const blockedSites = {};      // PC 앱: 패널 안 접속을 거절한(403) 사이트
+  let browserName = null;       // PC 앱: 브라우저 창으로 열 때 쓰는 브라우저(Chrome, Edge). 없으면 기본 브라우저
 
   /* ---------- 목록 ---------- */
 
@@ -254,6 +256,15 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
   };
 
   if (desktop) {
+    desktop.browser().then((name) => {
+      browserName = name;
+      if (outside()) showWebNotice();
+    }).catch(() => {});
+    desktop.onStatus(({ site: key, blocked }) => {
+      if (Boolean(blockedSites[key]) === blocked) return;
+      blockedSites[key] = blocked;
+      if (key === site) showSite();
+    });
     desktop.onProgress(({ name, state }) => {
       if (state === 'started') toast(`'${name}' 받는 중…`, 20000);
       else if (state === 'failed') toast(`'${name}'을(를) 받지 못했습니다.`, 4000);
@@ -438,12 +449,46 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
 
   const webNotice = byId('sb-web');
 
+  /** 사이트를 패널 밖에서 열어야 하는가. 웹은 늘 그렇고, PC 앱은 사이트가 패널 안 접속을 거절했을 때다. */
+  const outside = () => !desktop || Boolean(blockedSites[site]);
+
+  /** 패널 밖에서 여는 안내 카드의 글을 고른 사이트와 실행 환경에 맞춘다. 단추 이름은 웹과 PC 앱이 같은 틀을 쓴다. */
   const showWebNotice = () => {
     const info = SITES[site];
-    byId('sb-web-site').textContent = info.name;
-    byId('sb-web-open').textContent = `${info.name} 옆 창으로 열기`;
+    const intro = byId('sb-web-intro');
+    const strong = document.createElement('b');
+    strong.textContent = info.name;
+    if (desktop) {
+      const where = browserName ? `${browserName} 창` : '브라우저';
+      intro.replaceChildren(strong, ` 사이트가 앱 안 접속을 막았습니다. ${where}으로 열어 본인 계정으로 로그인하고 샘플을 받으세요.`);
+      byId('sb-web-open').textContent = browserName ? `${browserName} 창으로 열기` : '브라우저로 열기';
+    } else {
+      intro.replaceChildren(strong, ' 사이트는 보안 설정 때문에 이 화면 안에 띄울 수 없어서 옆 창으로 엽니다. 본인 계정으로 로그인해 샘플을 받으세요.');
+      byId('sb-web-open').textContent = `${info.name} 옆 창으로 열기`;
+    }
+    byId('sb-web-retry').hidden = !desktop;
+    byId('sb-web-busy').hidden = site !== 'samplefocus';
     byId('sb-web-folder').hidden = !canPickFolder || nativeApp;
     byId('sb-web-nofolder').hidden = canPickFolder && !nativeApp;
+  };
+
+  /** PC 앱: 설치된 Chrome(없으면 Edge)을 앱 모드 창으로 열어 패널의 사이트 자리에 붙인다. */
+  const openBrowserWindow = async () => {
+    const rect = viewBox.getBoundingClientRect();
+    const button = byId('sb-web-open');
+    button.disabled = true;
+    try {
+      const { browser, placed } = await desktop.openBrowser(site, { x: rect.left, y: rect.top, width: rect.width, height: rect.height });
+      const name = SITES[site].name;
+      const tail = folder && folderReady ? '받은 샘플은 연결한 폴더에서 목록에 올라옵니다.' : '받는 폴더를 연결해 두면 받은 샘플이 목록에 올라옵니다.';
+      if (!browser) toast(`${name} 사이트를 기본 브라우저로 열었습니다. ${tail}`, 5000);
+      else if (placed) toast(`${name} 사이트를 ${browser} 창으로 열었습니다. ${tail}`, 5000);
+      else toast(`${name} 사이트를 ${browser} 창으로 열었습니다. 창을 옆에 놓고 쓰세요. ${tail}`, 5000);
+    } catch {
+      toast('브라우저를 열지 못했습니다.', 4000);
+    } finally {
+      button.disabled = false;
+    }
   };
 
   /** 웹에서는 사이트를 작은 창으로 띄운다. 화면 오른쪽에 자리가 있으면 그쪽에, 없으면 플레이그라운드 창 오른쪽 끝에 겹쳐 연다. */
@@ -464,7 +509,13 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     try { opened.opener = null; } catch { /* 이미 다른 출처 */ }
   };
 
-  byId('sb-web-open').addEventListener('click', openPopup);
+  byId('sb-web-open').addEventListener('click', () => (desktop ? openBrowserWindow() : openPopup()));
+  // 다른 곳에 열린 SampleFocus를 닫은 뒤처럼, 패널 안에서 다시 열어 본다. 정상으로 열리면 안내가 걷힌다.
+  byId('sb-web-retry').addEventListener('click', () => {
+    blockedSites[site] = false;
+    showSite();
+    webviews[site]?.loadURL(SITES[site].home);
+  });
 
   const webviewOf = (key) => {
     if (webviews[key]) return webviews[key];
@@ -493,9 +544,10 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     if (desktop) {
       webviewOf(site);
       Object.entries(webviews).forEach(([key, view]) => { view.hidden = key !== site; });
-    } else {
-      showWebNotice();
     }
+    // 패널 밖에서 열어야 하면 안내 카드를 띄운다. PC 앱에서는 막힌 사이트 화면 위를 덮는다.
+    webNotice.hidden = !outside();
+    if (outside()) showWebNotice();
   };
 
   const selectSite = (key) => {
@@ -513,8 +565,9 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
   });
   byId('sb-reload').addEventListener('click', () => webviews[site]?.reload());
   byId('sb-home').addEventListener('click', () => {
-    if (desktop) webviews[site]?.loadURL(SITES[site].home);
-    else openPopup();
+    if (!desktop) openPopup();
+    else if (blockedSites[site]) openBrowserWindow();
+    else webviews[site]?.loadURL(SITES[site].home);
   });
   byId('sb-reveal').addEventListener('click', () => desktop?.reveal(null));
 
@@ -627,7 +680,6 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
   byId('sb-reveal').hidden = !desktop;
   byId('sb-home').title = desktop ? '사이트 처음 화면' : '옆 창으로 다시 열기';
   byId('sb-home').setAttribute('aria-label', byId('sb-home').title);
-  webNotice.hidden = Boolean(desktop);
   panel.classList.toggle('desktop', Boolean(desktop));
   renderFolder();
   restoreFolder().then(renderList);

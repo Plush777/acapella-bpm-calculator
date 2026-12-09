@@ -282,10 +282,15 @@
         </div>
 
         <div class="sb-view" id="sb-view">
-          <!-- 웹: 사이트가 다른 페이지 안에 뜨는 것을 막아 두어서 옆 창으로 연다 -->
+          <!-- 사이트를 패널 밖에서 열 때의 안내. 웹은 늘(사이트가 다른 페이지 안에 뜨는 것을 막아 두어서 옆 창으로 연다),
+               PC 앱은 사이트가 패널 안 접속을 거절했을 때(SampleFocus의 Cloudflare 보안 확인) 브라우저 창으로 연다. -->
           <div class="sb-web" id="sb-web">
-            <p class="sb-web-text"><b id="sb-web-site">Splice</b>은(는) 보안 설정 때문에 이 화면 안에 띄울 수 없어서 옆 창으로 엽니다. 본인 계정으로 로그인해 샘플을 받으세요.</p>
-            <button type="button" class="ibtn accent" id="sb-web-open">옆 창으로 열기</button>
+            <p class="sb-web-text" id="sb-web-intro"></p>
+            <div class="sb-web-row">
+              <button type="button" class="ibtn accent" id="sb-web-open">옆 창으로 열기</button>
+              <button type="button" class="ibtn" id="sb-web-retry" hidden>패널에서 다시 시도</button>
+            </div>
+            <p class="sb-web-text sb-web-hint" id="sb-web-busy" hidden>SampleFocus는 같은 컴퓨터에서 한 곳에만 열어 둘 수 있습니다. 다른 브라우저 탭에 열려 있으면 닫고 다시 시도하세요.</p>
             <p class="sb-web-text">브라우저가 파일을 받는 폴더(보통 <b>다운로드</b>)를 연결하면, 새로 받은 샘플이 아래 목록에 올라옵니다.</p>
             <button type="button" class="ibtn" id="sb-web-folder">
               <svg class="icon" aria-hidden="true"><use href="img/icons.svg#folder"/></svg><span id="sb-web-folder-label">받는 폴더 연결…</span>

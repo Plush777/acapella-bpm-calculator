@@ -30,6 +30,7 @@
       "serve.cjs",
       "preload.cjs",
       "samples.cjs",
+      "external-browser.cjs",
       "package.json",
       { "from": "../dist", "to": "web" }
     ],
