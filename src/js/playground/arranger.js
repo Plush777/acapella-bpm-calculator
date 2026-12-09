@@ -17,6 +17,7 @@ import {
 } from './project.js';
 import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
 import { drawWaveform } from './waveform.js';
+import { SAMPLE_TYPE } from './samples.js';
 
 const WAVE_COLOR = 'rgba(12, 14, 18, 0.62)';
 const DRAG_START = 3;      // 이만큼 움직여야 끌기로 본다.
@@ -490,10 +491,28 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   const clearDrop = () => sheet.querySelectorAll('.drop-target').forEach((el) => el.classList.remove('drop-target'));
 
+  /**
+   * 끌어 온 것이 무엇인지 본다. files: 컴퓨터의 파일, sample: 샘플 브라우저의 받은 샘플,
+   * link: 사이트에서 바로 끌어 온 샘플(링크나 그림뿐이고 아직 받지 않은 것). 그 밖에는 받지 않는다.
+   */
+  const dragKind = (types) => {
+    const list = [...types];
+    if (list.includes('Files')) return 'files';
+    if (list.includes(SAMPLE_TYPE)) return 'sample';
+    if (list.includes('text/uri-list') || list.includes('text/html')) return 'link';
+    return null;
+  };
+
   root.addEventListener('dragover', (event) => {
-    if (![...event.dataTransfer.types].includes('Files')) return;
+    const kind = dragKind(event.dataTransfer.types);
+    if (!kind) return;
+    // 받지 않은 샘플도 놓을 수는 있게 두고, 놓으면 경고만 띄운다(놓아도 아무 일이 없으면 왜 안 되는지 모른다).
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
+    if (kind === 'link') {
+      clearDrop();
+      return;
+    }
     const lane = event.target.closest('.lane');
     if (lane && !lane.classList.contains('drop-target')) {
       clearDrop();
@@ -506,13 +525,23 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   });
 
   root.addEventListener('drop', (event) => {
+    const kind = dragKind(event.dataTransfer.types);
+    if (!kind) return;
     event.preventDefault();
     clearDrop();
-    const files = [...event.dataTransfer.files];
-    if (!files.length) return;
     const lane = event.target.closest('.lane[data-track]');
+    const trackId = lane?.dataset.track || null;
     const time = Math.max(0, snapTime(getProject(), timeAt(event.clientX)));
-    actions.dropFiles(files, lane?.dataset.track || null, time);
+    if (kind === 'sample') {
+      actions.dropSample(event.dataTransfer.getData(SAMPLE_TYPE), trackId, time);
+      return;
+    }
+    const files = [...event.dataTransfer.files];
+    if (kind === 'link' || !files.length) {
+      actions.notDownloaded();
+      return;
+    }
+    actions.dropFiles(files, trackId, time);
   });
 
   /** 확대한 뒤에도 기준점(clientX)의 시간이 그대로 보이도록 스크롤을 맞춘다. */

@@ -28,6 +28,8 @@
     "files": [
       "main.cjs",
       "serve.cjs",
+      "preload.cjs",
+      "samples.cjs",
       "package.json",
       { "from": "../dist", "to": "web" }
     ],

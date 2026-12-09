@@ -75,6 +75,7 @@
         <div class="mb-menu" role="menu" aria-labelledby="mb-view" hidden>
           <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="inspector"><span>인스펙터</span><kbd>I</kbd></button>
           <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="console"><span>콘솔</span><kbd>X</kbd></button>
+          <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="samples"><span>샘플 브라우저</span><kbd>B</kbd></button>
           <hr role="separator">
           <button type="button" role="menuitem" data-act="zoom-in"><span>확대</span><kbd>Ctrl+→</kbd></button>
           <button type="button" role="menuitem" data-act="zoom-out"><span>축소</span><kbd>Ctrl+←</kbd></button>
@@ -234,6 +235,16 @@
           </div>
         </div>
 
+        <!-- 확장: 샘플 사이트를 옆 패널에 연다(samples.js). 계정은 사용자 본인 것으로 로그인한다. -->
+        <h2 class="insp-head">확장</h2>
+        <div class="insp-ext">
+          <p class="insp-ext-note">본인 계정으로 샘플을 찾아 받고, 받은 샘플을 트랙으로 끌어 놓습니다.</p>
+          <div class="insp-actions">
+            <button type="button" class="ibtn" data-sample-site="splice" aria-pressed="false">Splice</button>
+            <button type="button" class="ibtn" data-sample-site="samplefocus" aria-pressed="false">SampleFocus</button>
+          </div>
+        </div>
+
         <h2 class="insp-head">사용법</h2>
         <ul class="insp-tips">
           <li><b>파일</b>을 트랙으로 끌어 놓기</li>
@@ -246,6 +257,53 @@
         </ul>
       </aside>
       <div class="splitter v" id="split-inspector"></div>
+
+      <!-- 샘플 브라우저(samples.js): 위는 사이트(PC 앱은 패널 안, 웹은 옆 창 안내), 아래는 받은 샘플 목록 -->
+      <aside class="sb-panel" id="sample-panel" aria-label="샘플 브라우저" hidden>
+        <div class="sb-head">
+          <span class="seg-group sb-sites" role="group" aria-label="샘플 사이트">
+            <button type="button" class="cbtn sb-site" data-site="splice" aria-pressed="false">Splice</button>
+            <button type="button" class="cbtn sb-site" data-site="samplefocus" aria-pressed="false">SampleFocus</button>
+          </span>
+          <span class="sb-tools">
+            <button type="button" class="cbtn small sb-back" id="sb-back" title="뒤로" aria-label="뒤로">
+              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
+            </button>
+            <button type="button" class="cbtn small" id="sb-reload" title="새로 고침" aria-label="새로 고침">
+              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#loop"/></svg>
+            </button>
+            <button type="button" class="cbtn small" id="sb-home" title="사이트 처음 화면" aria-label="사이트 처음 화면">
+              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#export"/></svg>
+            </button>
+            <button type="button" class="cbtn small" id="sb-close" title="샘플 브라우저 닫기" aria-label="샘플 브라우저 닫기">
+              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+            </button>
+          </span>
+        </div>
+
+        <div class="sb-view" id="sb-view">
+          <!-- 웹: 사이트가 다른 페이지 안에 뜨는 것을 막아 두어서 옆 창으로 연다 -->
+          <div class="sb-web" id="sb-web">
+            <p class="sb-web-text"><b id="sb-web-site">Splice</b>은(는) 보안 설정 때문에 이 화면 안에 띄울 수 없어서 옆 창으로 엽니다. 본인 계정으로 로그인해 샘플을 받으세요.</p>
+            <button type="button" class="ibtn accent" id="sb-web-open">옆 창으로 열기</button>
+            <p class="sb-web-text">브라우저가 파일을 받는 폴더(보통 <b>다운로드</b>)를 연결하면, 새로 받은 샘플이 아래 목록에 올라옵니다.</p>
+            <button type="button" class="ibtn" id="sb-web-folder">
+              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#folder"/></svg>받는 폴더 연결…
+            </button>
+            <p class="sb-web-text sb-web-warn" id="sb-web-nofolder" hidden>이 브라우저는 폴더 연결을 지원하지 않습니다. 받은 파일을 트랙으로 직접 끌어 놓으세요. PC의 Chrome, Edge나 데스크톱 앱에서는 받은 샘플이 목록에 저절로 올라옵니다.</p>
+          </div>
+        </div>
+
+        <div class="sb-list-head">
+          <span class="sb-list-title">받은 샘플 <span class="sb-count" id="sb-count"></span></span>
+          <span class="sb-folder-name" id="sb-folder-name" hidden></span>
+          <button type="button" class="sb-link" id="sb-folder">폴더 연결…</button>
+          <button type="button" class="sb-link" id="sb-reveal" title="앱이 받은 샘플을 모아 두는 폴더를 엽니다.">샘플 폴더 보기</button>
+        </div>
+        <ul class="sb-list" id="sb-list" role="listbox" aria-label="받은 샘플"></ul>
+        <p class="sb-empty" id="sb-empty">아직 받은 샘플이 없습니다. 사이트에서 샘플을 <b>다운로드</b>하면 여기에 올라오고, 트랙으로 끌어 놓을 수 있습니다.</p>
+      </aside>
+      <div class="splitter v" id="split-sample" hidden></div>
 
       <!-- 트랙(왼쪽 헤더)과 클립. 헤더 오른쪽 경계를 끌어 헤더 폭을 바꾼다. -->
       <div class="arranger-wrap">

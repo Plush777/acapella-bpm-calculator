@@ -1,7 +1,9 @@
 // PC 앱(Electron)의 시작점. 빌드된 웹 화면(dist)을 창에 띄운다.
 
+const path = require('node:path');
 const { app, BrowserWindow, shell } = require('electron');
 const { SCHEME, ENTRY, registerScheme, handleScheme } = require('./serve.cjs');
+const { attachSamples } = require('./samples.cjs');
 
 registerScheme();
 
@@ -17,8 +19,12 @@ const createWindow = () => {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      preload: path.join(__dirname, 'preload.cjs'),
+      // 플레이그라운드의 샘플 브라우저가 패널 안에 사이트를 띄울 때 쓴다. 열 수 있는 사이트는 samples.cjs가 정한다.
+      webviewTag: true,
     },
   });
+  attachSamples(win);
 
   // 외부 링크는 앱 안이 아니라 기본 브라우저로 연다.
   win.webContents.setWindowOpenHandler(({ url }) => {

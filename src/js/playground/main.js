@@ -28,6 +28,7 @@ import {
 import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
 import { encodeWav } from './wav.js';
+import { createSamples } from './samples.js';
 
 const AUDIO_FILE = /\.(mp3|wav|wave|ogg|oga|opus|m4a|aac|flac|webm|aif|aiff)$/i;
 const HISTORY_LIMIT = 100;
@@ -173,7 +174,9 @@ const importFiles = async (files, trackId, time) => {
   }
   const audio = files.filter((file) => file.type.startsWith('audio/') || AUDIO_FILE.test(file.name));
   if (!audio.length) {
-    toast('mp3, wav 같은 오디오 파일만 놓을 수 있습니다.');
+    // 샘플 사이트에서 그림 같은 것을 바로 끌어 온 경우가 많으므로, 샘플 브라우저가 열려 있으면 먼저 받으라고 알린다.
+    if (samples.isOpen()) warnNotDownloaded();
+    else toast('mp3, wav 같은 오디오 파일만 놓을 수 있습니다.');
     return;
   }
 
@@ -212,6 +215,10 @@ const importFiles = async (files, trackId, time) => {
   toast(failed.length
     ? `${placed}개를 놓았습니다. 열 수 없는 파일: ${failed.join(', ')}`
     : `${placed}개 파일을 놓았습니다.`, failed.length ? 5000 : 2600);
+};
+
+const warnNotDownloaded = () => {
+  toast('받지 않은 샘플은 트랙에 놓을 수 없습니다. 사이트에서 먼저 다운로드하면 \'받은 샘플\' 목록에 올라옵니다.', 5000);
 };
 
 /* ---------- 재생과 녹음 ---------- */
@@ -376,6 +383,13 @@ const actions = {
     if (view.pps !== old) arranger.zoomAround(old, clientX);
   },
   dropFiles: importFiles,
+  /** 샘플 브라우저의 '받은 샘플' 목록에서 끌어 온 샘플. 목록에 없으면(받은 기록이 없으면) 놓지 않는다. */
+  dropSample: async (id, trackId, time) => {
+    const file = await samples.fileOf(id).catch(() => null);
+    if (file) importFiles([file], trackId, time);
+    else warnNotDownloaded();
+  },
+  notDownloaded: () => warnNotDownloaded(),
   /** 콘솔의 페이더, 팬, EQ. 끄는 동안에는 소리만 바꾸고, 손을 떼면 실행 취소 기록에 남긴다. */
   mix: (id, key, value, final) => {
     if (!mixBase) mixBase = project;
@@ -1332,6 +1346,19 @@ const toggleConsole = () => {
   byId('split-console').hidden = hidden;
 };
 
+/* ---------- 샘플 브라우저 ---------- */
+
+// 패널을 열고 닫을 때 폭과 경계 손잡이를 맞춘다. 실제 내용은 bindLayout에서 채운다.
+let layoutSamples = () => {};
+
+const samples = createSamples({
+  toast,
+  confirmAsk,
+  // 목록에서 Enter나 더블클릭: 고른 클립이 있으면 그 트랙에, 없으면 새 트랙에 재생 위치부터 놓는다.
+  place: (file) => importFiles([file], (view.selected && clipOf(project, view.selected)?.trackId) || null, view.playhead),
+  onToggle: (open) => layoutSamples(open),
+});
+
 /* ---------- 메뉴 줄 ---------- */
 
 const bindMenubar = () => {
@@ -1360,6 +1387,7 @@ const bindMenubar = () => {
     snap: () => byId('snap').click(),
     inspector: () => byId('show-inspector').click(),
     console: toggleConsole,
+    samples: samples.toggle,
     'zoom-in': () => zoomBy(1.25),
     'zoom-out': () => zoomBy(0.8),
     'add-track': actions.addTrack,
@@ -1400,6 +1428,7 @@ const bindMenubar = () => {
         snap: project.snap,
         inspector: !byId('inspector').hidden,
         console: !byId('console').hidden,
+        samples: samples.isOpen(),
         loop: project.loop.on,
         metronome: project.metronome,
       },
@@ -1411,7 +1440,7 @@ const bindMenubar = () => {
 
 const LAYOUT_KEY = 'acapella-playground-layout';
 // busShare: 콘솔에서 마스터 칸(마스터, 메트로놈)이 차지하는 폭의 비율. 창 크기가 달라도 같은 자리에 오도록 비율로 둔다.
-const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 450, busShare: 0.52 };
+const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 450, busShare: 0.52, samples: 380 };
 const OLD_CONSOLE_FULL = 350;   // 예전 콘솔의 가장 큰 높이. 이 값으로 기억한 사람은 새 가장 큰 높이로 연다.
 const BAR_HEIGHT = 52 + 28 + 34;   // 컨트롤 바, 메뉴 줄, 탭 줄 높이를 더한 값
 const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
@@ -1421,6 +1450,9 @@ const INSPECTOR_MIN = 170;   // 인스펙터를 펼쳐 둘 때 가장 좁은 폭
 const INSPECTOR_SNAP = 120;  // 이보다 좁게 줄이고 손을 떼면 인스펙터를 닫는다.
 const BUS_MIN = 40;          // 마스터 칸을 가장 좁게 줄인 폭(px). 남은 부분은 가로로 스크롤해 본다.
 const STRIPS_MIN = 120;      // 마스터 칸을 넓혀도 트랙 스트립 칸은 이만큼 남긴다.
+const SAMPLES_MIN = 280;     // 샘플 브라우저의 가장 좁은 폭. 사이트 화면이 이보다 좁으면 쓰기 어렵다.
+const SAMPLES_MAX = 900;
+const ARRANGER_MIN = 320;    // 샘플 브라우저를 넓혀도 트랙 영역은 이만큼 남긴다.
 
 const loadLayout = () => {
   try {
@@ -1574,6 +1606,30 @@ const bindLayout = () => {
     }),
   ];
 
+  // 샘플 브라우저 폭. 인스펙터와 달리 끝까지 줄여도 닫히지 않고, 닫기는 패널의 X 단추로 한다.
+  const samplePanel = byId('sample-panel');
+  const splitSample = byId('split-sample');
+  const sampleSplitter = attachSplitter(splitSample, {
+    axis: 'x',
+    label: '샘플 브라우저 폭',
+    initial: LAYOUT_DEFAULT.samples,
+    get: () => layout.samples,
+    set: (width) => {
+      layout.samples = width;
+      samplePanel.style.width = `${width}px`;
+    },
+    min: () => SAMPLES_MIN,
+    max: () => {
+      const used = (inspector.hidden ? 20 : layout.inspector) + ARRANGER_MIN;
+      return Math.max(SAMPLES_MIN, Math.min(SAMPLES_MAX, window.innerWidth - used));
+    },
+    onEnd: saveLayout,
+  });
+  layoutSamples = (open) => {
+    splitSample.hidden = !open;
+    if (open) sampleSplitter.apply(layout.samples);
+  };
+
   const toggleFold = () => {
     splitters[2].apply(isFolded() ? lastOpen : CONSOLE_BAR);
     saveLayout();
@@ -1584,6 +1640,7 @@ const bindLayout = () => {
   });
   const fit = () => {
     if (!inspector.hidden) splitters[0].apply(layout.inspector);
+    if (!samplePanel.hidden) sampleSplitter.apply(layout.samples);
     splitters[1].apply(layout.head);
     splitters[2].apply(layout.console);
   };
@@ -1686,6 +1743,7 @@ const bindKeys = () => {
       KeyM: () => byId('metro').click(),
       KeyI: () => byId('show-inspector').click(),
       KeyX: toggleConsole,
+      KeyB: samples.toggle,
       Home: () => seek(0),
       Delete: deleteSelected,
       Backspace: deleteSelected,
