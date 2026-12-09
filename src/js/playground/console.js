@@ -137,8 +137,8 @@ const stripHtml = (track, i) => {
 };
 
 const masterHtml = (master) => `<div class="strip master" data-id="master">
-    <div class="slot-label">출력</div>
-    <div class="master-out">Stereo<br>1–2</div>
+    <div class="slot-label master-space" aria-hidden="true">&nbsp;</div>
+    <div class="master-out master-space" aria-hidden="true"></div>
     ${faderHtml('마스터', master.volume)}
     <div class="strip-btns master-gap"></div>
     <div class="strip-name">마스터</div>
@@ -146,8 +146,8 @@ const masterHtml = (master) => `<div class="strip master" data-id="master">
 
 /** 메트로놈 칸. M은 메트로놈 끄기(컨트롤 바의 메트로놈 단추와 같은 값)이다. */
 const metronomeHtml = (bus, on) => `<div class="strip master strip-metro" data-id="metronome">
-    <div class="slot-label">출력</div>
-    <div class="master-out">Stereo<br>1–2</div>
+    <div class="slot-label master-space" aria-hidden="true">&nbsp;</div>
+    <div class="master-out master-space" aria-hidden="true"></div>
     ${faderHtml('메트로놈', bus.volume)}
     <div class="strip-btns">${button('mute', 'M', !on, '메트로놈 끄기')}</div>
     <div class="strip-name">메트로놈</div>
