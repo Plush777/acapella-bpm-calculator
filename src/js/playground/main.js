@@ -390,6 +390,18 @@ const actions = {
     else warnNotDownloaded();
   },
   notDownloaded: () => warnNotDownloaded(),
+  /**
+   * 샘플 사이트 화면에서 바로 끌어 온 것. 끌어 온 글자(링크, 이름 등)에 받은 샘플의 파일 이름이 들어 있으면
+   * 그 샘플을 놓고, 없으면 아직 받지 않은 것으로 보고 경고한다.
+   */
+  dropFromSite: async (texts, trackId, time) => {
+    // 사이트마다 넘기는 형식이 달라서, 맞지 않을 때 무엇이 왔는지 개발자 도구에서 볼 수 있게 남긴다.
+    console.info('[샘플 브라우저] 사이트에서 끌어 온 자료', texts);
+    const id = samples.matchDropped(Object.values(texts));
+    const file = id ? await samples.fileOf(id).catch(() => null) : null;
+    if (file) importFiles([file], trackId, time);
+    else warnNotDownloaded();
+  },
   /** 콘솔의 페이더, 팬, EQ. 끄는 동안에는 소리만 바꾸고, 손을 떼면 실행 취소 기록에 남긴다. */
   mix: (id, key, value, final) => {
     if (!mixBase) mixBase = project;

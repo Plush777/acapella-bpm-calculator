@@ -20,6 +20,12 @@ const EXTERNAL_SCHEMES = new Set(['splice:']);
 
 const rootDir = () => path.join(app.getPath('userData'), 'samples');
 
+/** User-Agent에서 앱 이름과 Electron 표시를 빼서 같은 버전의 Chrome과 같은 모양으로 만든다. */
+const browserUserAgent = (ua) => ua
+  .split(' ')
+  .filter((token) => !token.startsWith('Electron/') && !token.startsWith(`${app.getName()}/`) && /^[\x20-\x7e]+$/.test(token))
+  .join(' ');
+
 /** 화면에서 받은 id(사이트/파일 이름)를 샘플 폴더 안의 경로로 바꾼다. 폴더 밖을 가리키면 null. */
 const fileOf = (id) => {
   if (typeof id !== 'string') return null;
@@ -111,7 +117,14 @@ const attachSamples = (win) => {
   const notify = (channel, payload) => {
     if (!win.isDestroyed()) win.webContents.send(channel, payload);
   };
-  for (const site of Object.keys(SITES)) watchDownloads(site, notify);
+  for (const site of Object.keys(SITES)) {
+    watchDownloads(site, notify);
+    // Electron은 User-Agent에 앱 이름(한글)과 "Electron/버전"을 붙인다. 한글이 섞인 값은 올바른 머리글이 아니고,
+    // Cloudflare 보안 확인(SampleFocus)이 끝나지 않거나 Google 로그인이 거부되는 원인이 된다.
+    // 샘플 사이트 세션에서만 일반 Chrome과 같은 값으로 보낸다. 사람 확인은 사용자가 직접 한다.
+    const ses = session.fromPartition(SITES[site].partition);
+    ses.setUserAgent(browserUserAgent(ses.getUserAgent()));
+  }
 
   // 화면이 만드는 <webview>는 정해 둔 사이트와 세션으로만 열고, Node나 미리 읽는 스크립트를 넣지 못하게 막는다.
   win.webContents.on('will-attach-webview', (event, webPreferences, params) => {

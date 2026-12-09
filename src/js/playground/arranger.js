@@ -493,15 +493,20 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   /**
    * 끌어 온 것이 무엇인지 본다. files: 컴퓨터의 파일, sample: 샘플 브라우저의 받은 샘플,
-   * link: 사이트에서 바로 끌어 온 샘플(링크나 그림뿐이고 아직 받지 않은 것). 그 밖에는 받지 않는다.
+   * site: 그 밖의 것. 샘플 사이트 화면에서 바로 끌어 온 샘플이 여기에 든다. 사이트마다 넘기는 형식이
+   * 달라서(링크, 글자, 사이트만의 형식) 형식을 가리지 않고 받은 뒤, 받은 샘플과 이름이 맞는지 본다.
    */
   const dragKind = (types) => {
     const list = [...types];
     if (list.includes('Files')) return 'files';
     if (list.includes(SAMPLE_TYPE)) return 'sample';
-    if (list.includes('text/uri-list') || list.includes('text/html')) return 'link';
-    return null;
+    return list.length ? 'site' : null;
   };
+
+  /** 끌어 온 자료를 형식별 글자로 모은다. 파일은 빼고, 읽을 수 없는 형식은 빈 글자가 된다. */
+  const dragTexts = (dataTransfer) => Object.fromEntries([...dataTransfer.types]
+    .filter((type) => type !== 'Files')
+    .map((type) => [type, dataTransfer.getData(type)]));
 
   root.addEventListener('dragover', (event) => {
     const kind = dragKind(event.dataTransfer.types);
@@ -509,7 +514,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     // 받지 않은 샘플도 놓을 수는 있게 두고, 놓으면 경고만 띄운다(놓아도 아무 일이 없으면 왜 안 되는지 모른다).
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
-    if (kind === 'link') {
+    if (kind === 'site') {
       clearDrop();
       return;
     }
@@ -536,8 +541,12 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       actions.dropSample(event.dataTransfer.getData(SAMPLE_TYPE), trackId, time);
       return;
     }
+    if (kind === 'site') {
+      actions.dropFromSite(dragTexts(event.dataTransfer), trackId, time);
+      return;
+    }
     const files = [...event.dataTransfer.files];
-    if (kind === 'link' || !files.length) {
+    if (!files.length) {
       actions.notDownloaded();
       return;
     }

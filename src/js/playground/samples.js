@@ -114,6 +114,29 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     return new File([bytes], entry.name, { type: typeOf(entry.name), lastModified: entry.time });
   };
 
+  /** "이름 (2).wav"처럼 겹쳐서 붙은 번호와 확장자를 뗀 이름. 사이트가 넘기는 이름과 견줄 때 쓴다. */
+  const plainName = (name) => name.replace(/\.[^.]+$/, '').replace(/ \(\d+\)$/, '').toLowerCase();
+
+  /**
+   * 사이트에서 끌어 온 글자들 가운데 받은 샘플의 이름이 들어 있으면 그 샘플의 id를 돌려준다.
+   * 같은 이름이 여럿이면 가장 최근에 받은 것을 고르고, 짧은 이름이 긴 이름 안에 우연히 들어가지 않도록 긴 이름부터 본다.
+   */
+  const matchDropped = (texts) => {
+    const haystack = texts.map((text) => {
+      try {
+        return decodeURIComponent(text);
+      } catch {
+        return text;
+      }
+    }).join('\n').toLowerCase();
+    if (!haystack.trim()) return null;
+    const candidates = entries()
+      .map((entry) => ({ entry, key: plainName(entry.name) }))
+      .filter(({ key }) => key.length >= 6)
+      .sort((a, b) => b.key.length - a.key.length || b.entry.time - a.entry.time);
+    return candidates.find(({ key }) => haystack.includes(key))?.entry.id || null;
+  };
+
   const stopPreview = () => {
     if (!preview) return;
     preview.audio.pause();
@@ -614,5 +637,6 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     isOpen: () => !panel.hidden,
     toggle: () => setOpen(panel.hidden),
     fileOf,
+    matchDropped,
   };
 };
