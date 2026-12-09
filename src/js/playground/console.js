@@ -7,6 +7,7 @@ const BANDS = [['low', 'LO'], ['mid', 'MID'], ['high', 'HI']];
 const SCALE = [6, 0, -6, -12, -18, -24, -36, -60];      // 페이더 왼쪽 dB 눈금
 const METER_SCALE = [-3, -9, -15, -21, -27, -33, -39];   // 미터 옆 파란 눈금: 0dB보다 몇 dB 아래인지
 const scaleMark = (db, text) => `<span style="bottom:${meterLevel(db) * 100}%">${text}</span>`;
+const METER_LINE = '#2c2c30';   // 미터 칸 사이 선
 const HOLD_MS = 1200;           // 가장 큰 값을 잠시 붙잡아 보여 준다.
 const FALL_DB_PER_FRAME = 1.2;  // 미터가 내려오는 속도
 const KNOB_TRAVEL = 150;        // 노브를 끝에서 끝까지 돌리는 데 드는 픽셀
@@ -303,10 +304,10 @@ export const createConsole = ({ root, getProject, actions }) => {
     const ctx = canvas.getContext('2d');
     const { width, height } = canvas;
     const bar = (width - 1) / 2;
-    // 바탕은 검은 테두리, 두 줄(왼쪽·오른쪽)은 꺼진 LED 칸처럼 어두운 회색으로 깐다.
-    ctx.fillStyle = '#0b0b0c';
+    // 칸 사이 선은 은은한 회색, 두 줄(왼쪽·오른쪽)의 꺼진 칸은 거의 검은색으로 깐다.
+    ctx.fillStyle = METER_LINE;
     ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = '#26262a';
+    ctx.fillStyle = '#121214';
     [0, 1].forEach((c) => ctx.fillRect(c * (bar + 1), 0, bar, height));
 
     const gradient = ctx.createLinearGradient(0, height, 0, 0);
@@ -322,7 +323,7 @@ export const createConsole = ({ root, getProject, actions }) => {
     });
 
     // LED처럼 칸을 나눈다.
-    ctx.fillStyle = '#0b0b0c';
+    ctx.fillStyle = METER_LINE;
     for (let y = height - 2; y > 0; y -= 3) ctx.fillRect(0, y, width, 1);
 
     if (state.peak > MIN_DB) {
