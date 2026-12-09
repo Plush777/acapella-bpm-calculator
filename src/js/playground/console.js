@@ -4,9 +4,8 @@
 import { formatDb, formatPan, gainToDb, MAX_DB, MIN_DB } from './project.js';
 
 const BANDS = [['low', 'LO'], ['mid', 'MID'], ['high', 'HI']];
-// 눈금. 페이더가 60px쯤으로 짧아서 숫자가 겹치지 않을 만큼만 둔다.
-const SCALE = [6, 0, -12, -24, -60];   // 페이더 왼쪽 dB 눈금
-const METER_SCALE = [-3, -15, -39];    // 미터 옆 노란 눈금: 0dB보다 몇 dB 아래인지
+const SCALE = [6, 0, -6, -12, -18, -24, -36, -60];      // 페이더 왼쪽 dB 눈금
+const METER_SCALE = [-3, -9, -15, -21, -27, -33, -39];   // 미터 옆 파란 눈금: 0dB보다 몇 dB 아래인지
 const scaleMark = (db, text) => `<span style="bottom:${meterLevel(db) * 100}%">${text}</span>`;
 const HOLD_MS = 1200;           // 가장 큰 값을 잠시 붙잡아 보여 준다.
 const FALL_DB_PER_FRAME = 1.2;  // 미터가 내려오는 속도
@@ -96,11 +95,8 @@ const setKnob = (knob, value) => {
 
 /* ---------- 채널 스트립 ---------- */
 
+/** 볼륨 페이더, 눈금, 미터. 볼륨 값과 최대 레벨은 페이더 아래에 둔다. */
 const faderHtml = (name, volume) => `
-  <div class="readouts">
-    <output class="db" data-out="volume" title="볼륨">${formatDb(volume)}</output>
-    <output class="peak" title="최대 레벨. 누르면 지웁니다.">-∞</output>
-  </div>
   <div class="fader-area">
     <div class="db-scale" aria-hidden="true">
       ${SCALE.map((db) => scaleMark(db, db === MIN_DB ? '∞' : Math.abs(db))).join('')}
@@ -113,6 +109,18 @@ const faderHtml = (name, volume) => `
       ${METER_SCALE.map((db) => scaleMark(db, -db)).join('')}
     </div>
     <canvas class="vmeter" width="13" height="160" aria-hidden="true"></canvas>
+  </div>
+  <div class="readouts">
+    <output class="db" data-out="volume" title="볼륨">${formatDb(volume)}</output>
+    <output class="peak" title="최대 레벨. 누르면 지웁니다.">-∞</output>
+  </div>`;
+
+/** 팬 노브. 트랙, 마스터, 메트로놈 칸이 함께 쓴다. pan은 -1~1이다. */
+const panHtml = (name, pan = 0) => `
+  <div class="slot-label">PAN</div>
+  <div class="pan-cell" title="소리의 좌우 위치 (L100–C–R100)">
+    ${knobHtml({ key: 'pan', min: -100, max: 100, step: 1, value: toUi('pan', pan), label: `${name} 팬`, size: 'md' })}
+    <output class="pan-out" data-out="pan">${formatPan(pan)}</output>
   </div>`;
 
 const button = (act, text, on, title) =>
@@ -123,16 +131,11 @@ const stripHtml = (track, i) => {
   const eq = BANDS.map(([band, label]) => `<div class="knob-cell">
       ${knobHtml({ key: `eq.${band}`, min: -12, max: 12, step: 0.5, value: track.eq[band], label: `${name} EQ ${label}`, size: 'sm' })}
       <span class="knob-lab">${label}</span></div>`).join('');
-  const pan = toUi('pan', track.pan);
 
   return `<div class="strip" data-id="${track.id}" style="--c:${track.color}">
     <div class="slot-label">EQ</div>
     <div class="eq" title="3밴드 EQ (±12dB)">${eq}</div>
-    <div class="slot-label">PAN</div>
-    <div class="pan-cell" title="소리의 좌우 위치 (L100–C–R100)">
-      ${knobHtml({ key: 'pan', min: -100, max: 100, step: 1, value: pan, label: `${name} 팬`, size: 'md' })}
-      <output class="pan-out" data-out="pan">${formatPan(track.pan)}</output>
-    </div>
+    ${panHtml(name, track.pan)}
     ${faderHtml(name, track.volume)}
     <div class="strip-btns">
       ${button('mute', 'M', track.mute, '뮤트')}${button('solo', 'S', track.solo, '솔로')}
@@ -145,6 +148,7 @@ const stripHtml = (track, i) => {
 const masterHtml = (master) => `<div class="strip master" data-id="master">
     <div class="slot-label master-space" aria-hidden="true">&nbsp;</div>
     <div class="master-out master-space" aria-hidden="true"></div>
+    ${panHtml('마스터', master.pan)}
     ${faderHtml('마스터', master.volume)}
     <div class="strip-btns master-gap"></div>
     <div class="strip-name">마스터</div>
@@ -154,6 +158,7 @@ const masterHtml = (master) => `<div class="strip master" data-id="master">
 const metronomeHtml = (bus, on) => `<div class="strip master strip-metro" data-id="metronome">
     <div class="slot-label master-space" aria-hidden="true">&nbsp;</div>
     <div class="master-out master-space" aria-hidden="true"></div>
+    ${panHtml('메트로놈', bus.pan)}
     ${faderHtml('메트로놈', bus.volume)}
     <div class="strip-btns">${button('mute', 'M', !on, '메트로놈 끄기')}</div>
     <div class="strip-name">메트로놈</div>
@@ -169,7 +174,7 @@ export const createConsole = ({ root, getProject, actions }) => {
     // 두 칸과 그 사이 경계는 playground.html에 있다. 경계에 붙은 끌기 처리가 사라지지 않게 칸 안만 바꾼다.
     root.querySelector('.strip-list').innerHTML = project.tracks.map(stripHtml).join('');
     root.querySelector('.bus-pane').innerHTML = masterHtml(project.master)
-      + metronomeHtml(project.metronomeBus ?? { volume: 0 }, project.metronome);
+      + metronomeHtml(project.metronomeBus ?? { volume: 0, pan: 0 }, project.metronome);
   };
 
   const stripOf = (el) => el.closest('.strip');

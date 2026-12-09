@@ -1224,7 +1224,7 @@ select.lcd-input option { color: #000; }
 /* ---------- 콘솔 ---------- */
 
 .console {
-  --console-full: 350px;   /* 처음 높이이자 가장 큰 높이. main.js의 LAYOUT_DEFAULT.console과 같다. */
+  --console-full: 450px;   /* 처음 높이이자 가장 큰 높이. main.js의 LAYOUT_DEFAULT.console과 같다. */
   --console-bar: 28px;     /* 끝까지 줄였을 때 남는 바. main.js의 CONSOLE_BAR와 같다. */
   display: flex;
   flex-direction: column;
@@ -1351,12 +1351,12 @@ select.lcd-input option { color: #000; }
 
 .pan-out { font: 500 10px var(--num); color: var(--tx-2); }
 
-/* 마스터·메트로놈 칸의 빈자리. 트랙 칸의 EQ 이름표부터 팬 노브까지와 같은 높이를 비워 두어 페이더 윗선을 맞춘다 */
+/* 마스터·메트로놈 칸에는 EQ가 없으므로 트랙 칸의 EQ 이름표와 EQ 노브만큼 비워 팬과 페이더의 높이를 트랙과 맞춘다 */
 .master-space { visibility: hidden; }
 
 .master-out {
   width: 100%;
-  height: 117px; /* EQ + PAN 이름표 + 팬과 같은 높이 */
+  height: 38.5px; /* .eq(작은 노브 + 이름)와 같은 높이 */
 }
 
 .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 100%; }
@@ -1474,8 +1474,8 @@ select.lcd-input option { color: #000; }
 
 .db-scale span::after { content: ''; width: 4px; height: 1px; background: currentColor; }
 
-/* 미터 옆 눈금: 0dB보다 몇 dB 아래인지를 노란 숫자로 */
-.meter-scale span { left: 0; color: #d3b54a; }
+/* 미터 옆 눈금: 0dB보다 몇 dB 아래인지를 파란 숫자로 */
+.meter-scale span { left: 0; color: #5f9fd6; }
 
 .vmeter {
   width: 13px;

@@ -1404,7 +1404,8 @@ const bindMenubar = () => {
 
 const LAYOUT_KEY = 'acapella-playground-layout';
 // busShare: 콘솔에서 마스터 칸(마스터, 메트로놈)이 차지하는 폭의 비율. 창 크기가 달라도 같은 자리에 오도록 비율로 둔다.
-const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 350, busShare: 0.52 };
+const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 450, busShare: 0.52 };
+const OLD_CONSOLE_FULL = 350;   // 예전 콘솔의 가장 큰 높이. 이 값으로 기억한 사람은 새 가장 큰 높이로 연다.
 const BAR_HEIGHT = 52 + 28 + 34;   // 컨트롤 바, 메뉴 줄, 탭 줄 높이를 더한 값
 const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
 const CONSOLE_BAR = 28;     // 콘솔을 끝까지 줄였을 때 남는 바 높이. playground.css의 --console-bar와 같다.
@@ -1425,6 +1426,7 @@ const loadLayout = () => {
 };
 
 const layout = loadLayout();
+if (layout.console === OLD_CONSOLE_FULL) layout.console = LAYOUT_DEFAULT.console;
 
 const saveLayout = () => {
   try {
