@@ -759,6 +759,164 @@ select.lcd-input option { color: #000; }
 
 .insp-tips b { color: var(--tx-2); font-weight: 600; }
 
+/* 인스펙터의 확장 칸: 샘플 사이트 단추. 열린 사이트는 글자가 파랗다. */
+.insp-ext { padding: 8px 10px 10px; }
+
+.insp-ext-note { margin: 0 0 8px; color: var(--tx-3); }
+
+.ibtn[aria-pressed="true"] { color: #7fb6ff; }
+
+/* ---------- 샘플 브라우저 (samples.js) ---------- */
+
+/* 인스펙터 오른쪽에 붙는 패널. 위는 사이트, 아래는 받은 샘플 목록이다. */
+.sb-panel {
+  flex: none;
+  width: 380px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-1);
+  border-right: 1px solid var(--line);
+}
+
+.sb-panel[hidden] { display: none; }
+
+.sb-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 6px;
+  background: linear-gradient(#3a3a3d, #313134);
+  border-bottom: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 var(--edge-hi);
+}
+
+.sb-site.cbtn { width: auto; height: 22px; padding: 0 9px; font: 600 11px/1 var(--pg-font); }
+
+.sb-tools { display: flex; gap: 3px; }
+
+.sb-back .icon { transform: rotate(90deg); }
+
+/* 사이트를 불러오는 동안 머리 줄 아래에 파란 줄이 지나간다. */
+.sb-panel.loading .sb-head { box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 -2px 0 rgb(63 140 240 / 0.7); }
+
+.sb-view { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
+
+/* PC 앱: 사이트 화면. 다른 사이트로 바꿔도 지우지 않고 숨겨 두어 로그인과 보던 화면이 남는다. */
+.sb-webview { flex: 1 1 0; width: 100%; height: 100%; background: #fff; }
+
+/* display: none으로 숨기면 webview가 크기를 잃어 다시 보일 때 비어 보이므로 자리만 비켜 둔다. */
+.sb-webview[hidden] { display: flex; position: absolute; inset: 0; visibility: hidden; }
+
+/* 웹: 옆 창으로 연다는 안내 */
+.sb-web { display: grid; align-content: start; justify-items: start; gap: 8px; padding: 12px; overflow-y: auto; }
+
+.sb-web[hidden] { display: none; }
+
+.sb-web-text { margin: 0; color: var(--tx-2); line-height: 1.5; }
+
+.sb-web-text b { color: var(--tx-1); }
+
+.sb-web-text + .sb-web-text, .ibtn + .sb-web-text { margin-top: 6px; }
+
+.sb-web-warn { color: #ffad66; }
+
+/* PC 앱에서는 사이트가 대부분을 쓰고, 웹에서는 목록이 더 넓다. */
+.sb-panel.desktop .sb-list { flex: 0 1 34%; }
+
+.sb-panel.desktop .sb-empty { flex: none; }
+
+.sb-list-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  font-size: 11px;
+  background: linear-gradient(#3a3a3d, #313134);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 var(--edge-hi);
+}
+
+.sb-list-title { font-weight: 700; color: var(--tx-1); white-space: nowrap; }
+
+.sb-count { margin-left: 2px; font-weight: 500; color: var(--tx-3); font-variant-numeric: tabular-nums; }
+
+.sb-folder-name { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--tx-3); text-overflow: ellipsis; white-space: nowrap; }
+
+.sb-folder-name.off { color: #ffad66; }
+
+.sb-link {
+  flex: none;
+  margin-left: auto;
+  padding: 2px 4px;
+  font: 500 11px/1 var(--pg-font);
+  color: #7fb6ff;
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.sb-folder-name:not([hidden]) + .sb-link { margin-left: 0; }
+
+.sb-link + .sb-link { margin-left: 0; }
+
+.sb-link:hover { color: #a9cdff; background: rgb(255 255 255 / 0.08); }
+
+.sb-link[hidden] { display: none; }
+
+.sb-list { flex: 1 1 0; min-height: 60px; margin: 0; padding: 4px; overflow-y: auto; list-style: none; }
+
+.sb-panel:not(.desktop) .sb-view { flex: 0 0 auto; max-height: 55%; }
+
+.sb-list:empty { display: none; }
+
+.sb-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 8px;
+  border-radius: 5px;
+  cursor: grab;
+}
+
+.sb-item:hover { background: rgb(255 255 255 / 0.05); }
+
+.sb-item[aria-selected="true"] { background: rgb(63 140 240 / 0.25); }
+
+.sb-item.dragging { opacity: 0.5; }
+
+.sb-item:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+
+.sb-item-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+
+.sb-item-name { overflow: hidden; color: var(--tx-1); text-overflow: ellipsis; white-space: nowrap; }
+
+.sb-item-meta { overflow: hidden; font-size: 10.5px; color: var(--tx-3); text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* 방금 받은 샘플: 왼쪽에 초록 점 */
+.sb-item.fresh .sb-item-name::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 6px 1px 0;
+  border-radius: 50%;
+  background: #5fd38a;
+}
+
+.sb-item .cbtn.small { flex: none; }
+
+.sb-empty { flex: 1 1 0; margin: 0; padding: 12px; color: var(--tx-3); line-height: 1.5; }
+
+.sb-empty b { color: var(--tx-2); }
+
+.sb-empty[hidden] { display: none; }
+
 /* ---------- 트랙과 클립 ---------- */
 
 .arranger {
@@ -1999,7 +2157,7 @@ select.np-input { width: 132px; }
 }
 
 @media (max-width: 900px) {
-  .inspector, #split-inspector, .insp-rail { display: none; }
+  .inspector, #split-inspector, .insp-rail, .sb-panel, #split-sample { display: none; }
   .bar { grid-template-columns: auto 1fr auto; gap: 6px; }
   .master-view { display: none; }
 }

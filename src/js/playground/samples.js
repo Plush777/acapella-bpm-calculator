@@ -1,0 +1,578 @@
+// 샘플 브라우저: 인스펙터 옆에 여는 패널. Splice, SampleFocus에서 사용자가 본인 계정으로 샘플을 찾아 받으면
+// '받은 샘플' 목록에 올라오고, 거기서 트랙으로 끌어 놓는다. 받지 않은 샘플은 트랙에 놓을 수 없다.
+//
+// - PC 앱(Electron): 패널 안에 사이트를 <webview>로 띄운다. 사이트에서 받은 오디오 파일은 앱이 샘플 폴더에 모은다
+//   (electron/samples.cjs, preload.cjs의 window.pgSamples).
+// - 웹: 사이트가 다른 페이지 안에 뜨는 것을 막아 두어서(X-Frame-Options) 옆 창으로 연다. 대신 사용자가 고른 폴더
+//   (보통 다운로드 폴더)를 몇 초마다 살펴 새로 받은 오디오 파일을 목록에 올린다(File System Access API, Chrome과 Edge).
+// - 두 경우 모두 폴더를 이어 둘 수 있어서, Splice 데스크톱 앱이 받는 폴더도 연결할 수 있다.
+
+export const SAMPLE_TYPE = 'application/x-pg-sample';   // 목록에서 트랙으로 끌 때 넘기는 자료 형식
+
+export const SITES = {
+  splice: { name: 'Splice', home: 'https://splice.com/sounds', partition: 'persist:sample-splice' },
+  samplefocus: { name: 'SampleFocus', home: 'https://samplefocus.com/', partition: 'persist:sample-samplefocus' },
+};
+
+const AUDIO_FILE = /\.(mp3|wav|wave|ogg|oga|opus|m4a|aac|flac|webm|aif|aiff)$/i;
+const MIME = { mp3: 'audio/mpeg', wav: 'audio/wav', wave: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', webm: 'audio/webm', aif: 'audio/aiff', aiff: 'audio/aiff' };
+
+const SITE_KEY = 'acapella-playground-sample-site';
+const SCAN_MS = 4000;      // 폴더를 살피는 간격
+const SCAN_DEPTH = 5;      // 하위 폴더를 이만큼 깊이까지 본다(Splice 폴더는 sounds/packs/팩/종류/파일)
+const SCAN_BUDGET = 8000;  // 한 번에 살피는 파일과 폴더 수. 아주 큰 폴더에서 멈추지 않게 한다.
+const LIST_MAX = 300;      // 목록에는 새것부터 이만큼만 보인다.
+
+// 폴더 연결은 이 브라우저(IndexedDB)에 남겨 두어 다음에 열 때 다시 묻지 않게 한다.
+const DB_NAME = 'acapella-playground-samples';
+const openDb = () => new Promise((resolve, reject) => {
+  const request = indexedDB.open(DB_NAME, 1);
+  request.onupgradeneeded = () => request.result.createObjectStore('kv');
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+});
+const dbDo = async (mode, run) => {
+  const db = await openDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction('kv', mode);
+      const request = run(tx.objectStore('kv'));
+      tx.oncomplete = () => resolve(request?.result);
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+};
+const loadFolder = () => dbDo('readonly', (store) => store.get('folder')).catch(() => null);
+const saveFolder = (handle) => dbDo('readwrite', (store) => (handle ? store.put(handle, 'folder') : store.delete('folder'))).catch(() => {});
+
+const typeOf = (name) => MIME[name.split('.').pop().toLowerCase()] || '';
+
+const sizeText = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`);
+
+const timeText = (ms) => {
+  const minutes = Math.floor((Date.now() - ms) / 60000);
+  if (minutes < 1) return '방금';
+  if (minutes < 60) return `${minutes}분 전`;
+  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}시간 전`;
+  const date = new Date(ms);
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+};
+
+/**
+ * @param {object} deps
+ * @param {(text: string, ms?: number) => void} deps.toast
+ * @param {(title: string, message: string, options?: object) => Promise<boolean>} deps.confirmAsk
+ * @param {(file: File) => void} deps.place   목록에서 Enter나 더블클릭으로 고른 샘플을 재생 위치에 놓는다.
+ * @param {(open: boolean) => void} deps.onToggle   패널이 열리고 닫힐 때 (폭을 맞추고 경계 손잡이를 보인다)
+ */
+export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
+  const byId = (id) => document.getElementById(id);
+  const panel = byId('sample-panel');
+  const viewBox = byId('sb-view');
+  const listEl = byId('sb-list');
+  const emptyEl = byId('sb-empty');
+  const countEl = byId('sb-count');
+  const folderButton = byId('sb-folder');
+  const folderName = byId('sb-folder-name');
+
+  const desktop = window.pgSamples || null;
+  const canPickFolder = typeof window.showDirectoryPicker === 'function';
+  // 앱(Capacitor) 안에서는 옆 창과 폴더 연결 모두 쓸 수 없다.
+  const nativeApp = Boolean(window.Capacitor?.isNativePlatform?.());
+
+  let site = SITES[localStorage.getItem(SITE_KEY)] ? localStorage.getItem(SITE_KEY) : 'splice';
+  const webviews = {};          // PC 앱에서 사이트마다 하나씩 만들어 두고 오갈 때 숨긴다(로그인과 보던 화면이 남는다).
+  let appEntries = [];          // PC 앱 샘플 폴더의 파일
+  let folderEntries = [];       // 연결한 폴더의 파일
+  let folder = null;            // 연결한 폴더(FileSystemDirectoryHandle)
+  let folderReady = false;      // 읽기 허락을 받았는가
+  const fileCache = new Map();  // 폴더 안 경로 -> { file, time }. 바뀐 것만 다시 읽는다.
+  let scanTimer = 0;
+  let scanning = false;
+  let scannedOnce = false;      // 연결한 뒤 처음 살피는 중이면 이미 있던 파일을 '방금 받음'으로 보지 않는다.
+  let listKey = '';             // 지난번에 그린 목록. 같으면 다시 그리지 않는다(끄는 중인 줄이 사라지지 않게).
+  let fresh = new Set();        // 방금 받은 샘플. 목록에서 눈에 띄게 한다.
+  let preview = null;           // 미리 듣는 중인 { id, audio, url }
+
+  /* ---------- 목록 ---------- */
+
+  const entries = () => [...appEntries, ...folderEntries].sort((a, b) => b.time - a.time).slice(0, LIST_MAX);
+
+  const entryOf = (id) => appEntries.find((e) => e.id === id) || folderEntries.find((e) => e.id === id) || null;
+
+  /** 목록의 샘플을 File로 꺼낸다. 받은 기록이 없으면 null. */
+  const fileOf = async (id) => {
+    const entry = entryOf(id);
+    if (!entry) return null;
+    if (entry.file) return entry.file;
+    const bytes = await desktop.read(entry.appId);
+    return new File([bytes], entry.name, { type: typeOf(entry.name), lastModified: entry.time });
+  };
+
+  const stopPreview = () => {
+    if (!preview) return;
+    preview.audio.pause();
+    URL.revokeObjectURL(preview.url);
+    preview = null;
+    listEl.querySelectorAll('.sb-play[aria-pressed="true"]').forEach((b) => {
+      b.setAttribute('aria-pressed', 'false');
+      b.querySelector('use').setAttribute('href', 'img/icons.svg#play');
+    });
+  };
+
+  const togglePreview = async (id, button) => {
+    const same = preview?.id === id;
+    stopPreview();
+    if (same) return;
+    try {
+      const file = await fileOf(id);
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const audio = new Audio(url);
+      preview = { id, audio, url };
+      audio.addEventListener('ended', stopPreview);
+      await audio.play();
+      button.setAttribute('aria-pressed', 'true');
+      button.querySelector('use').setAttribute('href', 'img/icons.svg#stop');
+    } catch {
+      stopPreview();
+      toast('이 샘플을 미리 들을 수 없습니다.');
+    }
+  };
+
+  const icon = (name) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'icon');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', `img/icons.svg#${name}`);
+    svg.append(use);
+    return svg;
+  };
+
+  const smallButton = (className, label, iconName) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `cbtn small ${className}`;
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.tabIndex = -1;   // 줄에 초점이 있을 때 Space(미리 듣기), Delete(지우기)로 쓴다.
+    button.append(icon(iconName));
+    return button;
+  };
+
+  const renderList = () => {
+    const list = entries();
+    const key = [preview?.id, ...fresh, ...list.map((e) => `${e.id}:${e.time}:${e.size}`)].join('|');
+    if (key === listKey) return;
+    listKey = key;
+    const focusedId = document.activeElement?.closest?.('.sb-item')?.dataset.id;
+    listEl.replaceChildren(...list.map((entry) => {
+      const li = document.createElement('li');
+      li.className = 'sb-item';
+      li.dataset.id = entry.id;
+      li.draggable = true;
+      li.tabIndex = -1;
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', 'false');
+      li.title = `${entry.name}\n트랙으로 끌어 놓거나 Enter를 누르면 재생 위치에 놓습니다.`;
+      if (fresh.has(entry.id)) li.classList.add('fresh');
+
+      const text = document.createElement('span');
+      text.className = 'sb-item-text';
+      const name = document.createElement('span');
+      name.className = 'sb-item-name';
+      name.textContent = entry.name;
+      const meta = document.createElement('span');
+      meta.className = 'sb-item-meta';
+      meta.textContent = `${entry.label} / ${sizeText(entry.size)} / ${timeText(entry.time)}`;
+      text.append(name, meta);
+
+      const play = smallButton('sb-play', '미리 듣기 (Space)', preview?.id === entry.id ? 'stop' : 'play');
+      play.setAttribute('aria-pressed', String(preview?.id === entry.id));
+      li.append(text, play);
+      if (entry.appId) li.append(smallButton('sb-remove', '샘플 폴더에서 지우기 (Delete)', 'trash'));
+      return li;
+    }));
+    // 초점은 첫 줄(또는 보던 줄)에만 Tab으로 들어오게 한다.
+    const items = [...listEl.children];
+    const keep = items.find((li) => li.dataset.id === focusedId) || items[0];
+    if (keep) keep.tabIndex = 0;
+    if (focusedId && keep?.dataset.id === focusedId) keep.focus();
+
+    emptyEl.hidden = list.length > 0;
+    countEl.textContent = list.length ? String(list.length) : '';
+  };
+
+  /* ---------- PC 앱 샘플 폴더 ---------- */
+
+  const fromApp = (item) => ({
+    id: `app:${item.id}`,
+    appId: item.id,
+    name: item.name,
+    size: item.size,
+    time: item.time,
+    label: SITES[item.site]?.name || item.site,
+  });
+
+  const loadApp = async () => {
+    if (!desktop) return;
+    try {
+      appEntries = (await desktop.list()).map(fromApp);
+    } catch {
+      appEntries = [];
+    }
+    renderList();
+  };
+
+  if (desktop) {
+    desktop.onProgress(({ name, state }) => {
+      if (state === 'started') toast(`'${name}' 받는 중…`, 20000);
+      else if (state === 'failed') toast(`'${name}'을(를) 받지 못했습니다.`, 4000);
+    });
+    desktop.onAdded((item) => {
+      const entry = fromApp(item);
+      appEntries = [entry, ...appEntries.filter((e) => e.id !== entry.id)];
+      fresh.add(entry.id);
+      renderList();
+      toast(`'${item.name}'을(를) 받았습니다. 아래 목록에서 트랙으로 끌어 놓으세요.`, 4000);
+    });
+  }
+
+  /* ---------- 연결한 폴더 ---------- */
+
+  const renderFolder = () => {
+    folderButton.hidden = !canPickFolder;
+    folderName.hidden = !folder;
+    if (!folder) {
+      folderButton.textContent = '폴더 연결…';
+      folderButton.title = desktop
+        ? 'Splice 데스크톱 앱처럼 다른 프로그램이 샘플을 받는 폴더를 연결합니다.'
+        : '브라우저가 파일을 받는 폴더(보통 다운로드)를 연결하면, 새로 받은 샘플이 목록에 올라옵니다.';
+      return;
+    }
+    folderName.textContent = folderReady ? `폴더: ${folder.name}` : `폴더: ${folder.name} (다시 허락 필요)`;
+    folderName.classList.toggle('off', !folderReady);
+    folderButton.textContent = folderReady ? '연결 끊기' : '다시 연결';
+    folderButton.title = folderReady ? '폴더 연결을 끊습니다. 폴더 안의 파일은 그대로입니다.' : '이 폴더를 다시 읽도록 허락합니다.';
+  };
+
+  /** 폴더 안의 오디오 파일을 찾는다. 바뀌지 않은 파일은 지난번에 읽은 것을 쓴다. */
+  const scanFolder = async () => {
+    if (!folder || !folderReady || scanning) return;
+    scanning = true;
+    let budget = SCAN_BUDGET;
+    const seen = new Set();
+    const found = [];
+    const walk = async (dir, prefix, depth) => {
+      for await (const [name, handle] of dir.entries()) {
+        if (--budget <= 0) return;
+        if (name.startsWith('.')) continue;
+        const path = `${prefix}${name}`;
+        if (handle.kind === 'directory') {
+          if (depth < SCAN_DEPTH) await walk(handle, `${path}/`, depth + 1);
+          continue;
+        }
+        if (!AUDIO_FILE.test(name)) continue;   // 받는 중인 .crdownload 같은 파일도 여기서 빠진다.
+        const file = await handle.getFile();
+        seen.add(path);
+        const cached = fileCache.get(path);
+        if (!cached || cached.time !== file.lastModified || cached.file.size !== file.size) {
+          // 연결한 뒤에 새로 생긴 파일만 '방금 받음'으로 표시한다.
+          if (scannedOnce && !cached) fresh.add(`folder:${path}`);
+          fileCache.set(path, { file, time: file.lastModified });
+        }
+        found.push(path);
+      }
+    };
+    try {
+      await walk(folder, '', 1);
+      scannedOnce = true;
+      for (const path of fileCache.keys()) if (!seen.has(path)) fileCache.delete(path);
+      folderEntries = found.map((path) => {
+        const { file } = fileCache.get(path);
+        return { id: `folder:${path}`, file, name: file.name, size: file.size, time: file.lastModified, label: folder.name };
+      });
+    } catch {
+      // 폴더가 지워졌거나 허락이 풀렸다.
+      folderReady = false;
+      folderEntries = [];
+      renderFolder();
+    } finally {
+      scanning = false;
+    }
+    renderList();
+  };
+
+  const startScan = () => {
+    clearInterval(scanTimer);
+    if (!folder || !folderReady || panel.hidden) return;
+    scanFolder();
+    scanTimer = setInterval(() => {
+      if (!document.hidden) scanFolder();
+    }, SCAN_MS);
+  };
+
+  const connectFolder = async () => {
+    if (folder && !folderReady) {
+      // 지난번에 연결한 폴더를 다시 읽게 허락받는다. 단추를 누른 순간에만 물을 수 있다.
+      try {
+        folderReady = (await folder.requestPermission({ mode: 'read' })) === 'granted';
+      } catch {
+        folderReady = false;
+      }
+      renderFolder();
+      startScan();
+      return;
+    }
+    if (folder) {
+      clearInterval(scanTimer);
+      folder = null;
+      folderReady = false;
+      folderEntries = [];
+      fileCache.clear();
+      await saveFolder(null);
+      renderFolder();
+      renderList();
+      return;
+    }
+    let handle;
+    try {
+      handle = await window.showDirectoryPicker({ id: 'pg-samples', mode: 'read', startIn: 'downloads' });
+    } catch (error) {
+      if (error?.name !== 'AbortError') toast('이 폴더는 연결할 수 없습니다. 다운로드 폴더 안에 새 폴더를 만들어 연결해 보세요.', 5000);
+      return;
+    }
+    folder = handle;
+    folderReady = true;
+    fileCache.clear();
+    scannedOnce = false;
+    await saveFolder(handle);
+    renderFolder();
+    toast(`'${handle.name}' 폴더를 연결했습니다. 여기에 새로 받은 샘플이 목록에 올라옵니다.`, 4000);
+    startScan();
+  };
+
+  const restoreFolder = async () => {
+    if (!canPickFolder) return;
+    const handle = await loadFolder();
+    if (!handle) return;
+    folder = handle;
+    try {
+      folderReady = (await handle.queryPermission({ mode: 'read' })) === 'granted';
+    } catch {
+      folderReady = false;
+    }
+    renderFolder();
+  };
+
+  folderButton.addEventListener('click', connectFolder);
+
+  /* ---------- 사이트 ---------- */
+
+  const webNotice = byId('sb-web');
+
+  const showWebNotice = () => {
+    const info = SITES[site];
+    byId('sb-web-site').textContent = info.name;
+    byId('sb-web-open').textContent = `${info.name} 옆 창으로 열기`;
+    byId('sb-web-folder').hidden = !canPickFolder || nativeApp;
+    byId('sb-web-nofolder').hidden = canPickFolder && !nativeApp;
+  };
+
+  /** 웹에서는 사이트를 작은 창으로 띄운다. 화면 오른쪽에 자리가 있으면 그쪽에, 없으면 플레이그라운드 창 오른쪽 끝에 겹쳐 연다. */
+  const openPopup = () => {
+    const info = SITES[site];
+    const width = 480;
+    const height = Math.min(window.outerHeight, window.screen.availHeight);
+    const rightRoom = window.screen.availWidth - (window.screenX + window.outerWidth);
+    let left = window.screenX + window.outerWidth - width;
+    if (rightRoom >= width) left = window.screenX + window.outerWidth;
+    else if (window.screenX >= width) left = window.screenX - width;
+    const opened = window.open(info.home, `pg-sample-${site}`, `popup,width=${width},height=${height},left=${Math.round(left)},top=${window.screenY}`);
+    if (!opened) {
+      toast('팝업이 막혔습니다. 주소창 오른쪽에서 이 사이트의 팝업을 허용해 주세요.', 5000);
+      return;
+    }
+    // 사이트가 이 창을 다룰 수 없게 끊어 둔다.
+    try { opened.opener = null; } catch { /* 이미 다른 출처 */ }
+  };
+
+  byId('sb-web-open').addEventListener('click', openPopup);
+  byId('sb-web-folder').addEventListener('click', connectFolder);
+
+  const webviewOf = (key) => {
+    if (webviews[key]) return webviews[key];
+    const info = SITES[key];
+    const view = document.createElement('webview');
+    view.className = 'sb-webview';
+    view.setAttribute('partition', info.partition);
+    view.setAttribute('allowpopups', '');
+    view.setAttribute('src', info.home);
+    view.addEventListener('did-start-loading', () => panel.classList.add('loading'));
+    view.addEventListener('did-stop-loading', () => panel.classList.remove('loading'));
+    view.addEventListener('did-fail-load', (event) => {
+      // -3은 다른 주소로 옮겨 가며 앞 요청을 그만둔 것이라 실패가 아니다.
+      if (event.isMainFrame && event.errorCode !== -3) toast(`${info.name}을(를) 열지 못했습니다. 인터넷 연결을 확인해 주세요.`, 4000);
+    });
+    viewBox.append(view);
+    webviews[key] = view;
+    return view;
+  };
+
+  const showSite = () => {
+    panel.querySelectorAll('.sb-site').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.site === site)));
+    document.querySelectorAll('[data-sample-site]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(!panel.hidden && button.dataset.sampleSite === site));
+    });
+    if (desktop) {
+      webviewOf(site);
+      Object.entries(webviews).forEach(([key, view]) => { view.hidden = key !== site; });
+    } else {
+      showWebNotice();
+    }
+  };
+
+  const selectSite = (key) => {
+    if (!SITES[key]) return;
+    site = key;
+    try { localStorage.setItem(SITE_KEY, key); } catch { /* 기억하지 못해도 괜찮다 */ }
+    showSite();
+  };
+
+  panel.querySelectorAll('.sb-site').forEach((button) => button.addEventListener('click', () => selectSite(button.dataset.site)));
+
+  byId('sb-back').addEventListener('click', () => {
+    const view = webviews[site];
+    if (view?.canGoBack()) view.goBack();
+  });
+  byId('sb-reload').addEventListener('click', () => webviews[site]?.reload());
+  byId('sb-home').addEventListener('click', () => {
+    if (desktop) webviews[site]?.loadURL(SITES[site].home);
+    else openPopup();
+  });
+  byId('sb-reveal').addEventListener('click', () => desktop?.reveal(null));
+
+  /* ---------- 열고 닫기 ---------- */
+
+  const setOpen = (open) => {
+    panel.hidden = !open;
+    if (!open) {
+      stopPreview();
+      clearInterval(scanTimer);
+      fresh = new Set();
+    }
+    onToggle(open);
+    showSite();
+    if (open) {
+      loadApp();
+      startScan();
+    }
+  };
+
+  /** 인스펙터의 사이트 단추: 닫혀 있으면 그 사이트로 열고, 이미 그 사이트가 열려 있으면 닫는다. */
+  const openSite = (key) => {
+    if (!panel.hidden && site === key) {
+      setOpen(false);
+      return;
+    }
+    selectSite(key);
+    if (panel.hidden) setOpen(true);
+  };
+
+  byId('sb-close').addEventListener('click', () => setOpen(false));
+  document.querySelectorAll('[data-sample-site]').forEach((button) => {
+    button.addEventListener('click', () => openSite(button.dataset.sampleSite));
+  });
+
+  /* ---------- 목록 다루기 ---------- */
+
+  const placeEntry = async (id) => {
+    const file = await fileOf(id).catch(() => null);
+    if (file) place(file);
+    else toast('이 샘플을 읽지 못했습니다. 목록을 다시 확인해 주세요.');
+  };
+
+  const removeEntry = async (id) => {
+    const entry = entryOf(id);
+    if (!entry?.appId) return;
+    const ok = await confirmAsk('샘플 지우기', '샘플 폴더에서 이 파일을 지웁니다. 이미 트랙에 놓은 클립은 그대로 남습니다.', { ok: '지우기', danger: true, items: [entry.name] });
+    if (!ok) return;
+    if (preview?.id === id) stopPreview();
+    try {
+      await desktop.remove(entry.appId);
+    } catch {
+      toast('지우지 못했습니다.');
+      return;
+    }
+    appEntries = appEntries.filter((e) => e.id !== id);
+    renderList();
+  };
+
+  listEl.addEventListener('dragstart', (event) => {
+    const li = event.target.closest?.('.sb-item');
+    if (!li) return;
+    event.dataTransfer.setData(SAMPLE_TYPE, li.dataset.id);
+    event.dataTransfer.effectAllowed = 'copy';
+    li.classList.add('dragging');
+  });
+  listEl.addEventListener('dragend', (event) => event.target.closest?.('.sb-item')?.classList.remove('dragging'));
+
+  const focusItem = (li) => {
+    if (!li) return;
+    listEl.querySelectorAll('.sb-item').forEach((el) => {
+      el.tabIndex = el === li ? 0 : -1;
+      el.setAttribute('aria-selected', String(el === li));
+    });
+    li.focus();
+  };
+
+  listEl.addEventListener('click', (event) => {
+    const li = event.target.closest('.sb-item');
+    if (!li) return;
+    if (event.target.closest('.sb-play')) togglePreview(li.dataset.id, event.target.closest('.sb-play'));
+    else if (event.target.closest('.sb-remove')) removeEntry(li.dataset.id);
+    focusItem(li);
+  });
+  listEl.addEventListener('dblclick', (event) => {
+    const li = event.target.closest('.sb-item');
+    if (li && !event.target.closest('button')) placeEntry(li.dataset.id);
+  });
+  listEl.addEventListener('keydown', (event) => {
+    const li = event.target.closest('.sb-item');
+    if (!li) return;
+    const moves = { ArrowDown: li.nextElementSibling, ArrowUp: li.previousElementSibling, Home: listEl.firstElementChild, End: listEl.lastElementChild };
+    let handled = true;
+    if (event.key in moves) focusItem(moves[event.key]);
+    else if (event.key === 'Enter') placeEntry(li.dataset.id);
+    else if (event.key === ' ') togglePreview(li.dataset.id, li.querySelector('.sb-play'));
+    else if (event.key === 'Delete' || event.key === 'Backspace') removeEntry(li.dataset.id);
+    else handled = false;
+    // 재생(Space), 클립 지우기(Delete) 같은 전역 단축키로 넘어가지 않게 한다.
+    if (handled) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
+
+  /* ---------- 시작 ---------- */
+
+  byId('sb-back').hidden = !desktop;
+  byId('sb-reload').hidden = !desktop;
+  byId('sb-reveal').hidden = !desktop;
+  byId('sb-home').title = desktop ? '사이트 처음 화면' : '옆 창으로 다시 열기';
+  byId('sb-home').setAttribute('aria-label', byId('sb-home').title);
+  webNotice.hidden = Boolean(desktop);
+  panel.classList.toggle('desktop', Boolean(desktop));
+  renderFolder();
+  restoreFolder().then(renderList);
+  renderList();
+
+  return {
+    isOpen: () => !panel.hidden,
+    toggle: () => setOpen(panel.hidden),
+    fileOf,
+  };
+};
