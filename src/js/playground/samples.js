@@ -76,6 +76,9 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
   const countEl = byId('sb-count');
   const folderButton = byId('sb-folder');
   const folderName = byId('sb-folder-name');
+  const changeButton = byId('sb-folder-change');
+  const webFolderButton = byId('sb-web-folder');
+  const webFolderLabel = byId('sb-web-folder-label');
 
   const desktop = window.pgSamples || null;
   const canPickFolder = typeof window.showDirectoryPicker === 'function';
@@ -243,20 +246,37 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
 
   /* ---------- 연결한 폴더 ---------- */
 
+  /**
+   * 폴더 연결 상태에 맞춰 단추를 바꾼다.
+   * - 연결 전: 목록 머리 '폴더 연결…', 웹 안내 '받는 폴더 연결…'
+   * - 연결됨: 목록 머리 '다른 폴더로 변경…' + '연결 끊기', 웹 안내 단추는 '받는 폴더 연결됨'으로 꺼 둔다(다시 누를 일이 없다).
+   * - 다시 허락 필요(브라우저를 다시 연 뒤): '다시 연결' + '다른 폴더로 변경…', 웹 안내 단추도 '다시 연결'로 켠다.
+   */
   const renderFolder = () => {
+    const setLink = (button, text, title) => {
+      button.textContent = text;
+      button.title = title;
+    };
     folderButton.hidden = !canPickFolder;
+    changeButton.hidden = !canPickFolder || !folder;
     folderName.hidden = !folder;
     if (!folder) {
-      folderButton.textContent = '폴더 연결…';
-      folderButton.title = desktop
+      setLink(folderButton, '폴더 연결…', desktop
         ? 'Splice 데스크톱 앱처럼 다른 프로그램이 샘플을 받는 폴더를 연결합니다.'
-        : '브라우저가 파일을 받는 폴더(보통 다운로드)를 연결하면, 새로 받은 샘플이 목록에 올라옵니다.';
-      return;
+        : '브라우저가 파일을 받는 폴더(보통 다운로드)를 연결하면, 새로 받은 샘플이 목록에 올라옵니다.');
+    } else {
+      folderName.textContent = folderReady ? `폴더: ${folder.name}` : `폴더: ${folder.name} (다시 허락 필요)`;
+      folderName.title = folderName.textContent;
+      folderName.classList.toggle('off', !folderReady);
+      if (folderReady) setLink(folderButton, '연결 끊기', '폴더 연결을 끊습니다. 폴더 안의 파일은 그대로입니다.');
+      else setLink(folderButton, '다시 연결', '이 폴더를 다시 읽도록 허락합니다.');
+      setLink(changeButton, '다른 폴더로 변경…', '연결한 폴더 대신 다른 폴더를 고릅니다.');
     }
-    folderName.textContent = folderReady ? `폴더: ${folder.name}` : `폴더: ${folder.name} (다시 허락 필요)`;
-    folderName.classList.toggle('off', !folderReady);
-    folderButton.textContent = folderReady ? '연결 끊기' : '다시 연결';
-    folderButton.title = folderReady ? '폴더 연결을 끊습니다. 폴더 안의 파일은 그대로입니다.' : '이 폴더를 다시 읽도록 허락합니다.';
+
+    const connected = Boolean(folder && folderReady);
+    webFolderButton.disabled = connected;
+    webFolderLabel.textContent = connected ? '받는 폴더 연결됨' : folder ? '받는 폴더 다시 연결' : '받는 폴더 연결…';
+    webFolderButton.title = connected ? `'${folder.name}' 폴더를 연결했습니다. 바꾸거나 끊으려면 아래 목록 머리의 단추를 쓰세요.` : '';
   };
 
   /** 폴더 안의 오디오 파일을 찾는다. 바뀌지 않은 파일은 지난번에 읽은 것을 쓴다. */
@@ -315,44 +335,62 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     }, SCAN_MS);
   };
 
-  const connectFolder = async () => {
-    if (folder && !folderReady) {
-      // 지난번에 연결한 폴더를 다시 읽게 허락받는다. 단추를 누른 순간에만 물을 수 있다.
-      try {
-        folderReady = (await folder.requestPermission({ mode: 'read' })) === 'granted';
-      } catch {
-        folderReady = false;
-      }
-      renderFolder();
-      startScan();
-      return;
-    }
-    if (folder) {
-      clearInterval(scanTimer);
-      folder = null;
-      folderReady = false;
-      folderEntries = [];
-      fileCache.clear();
-      await saveFolder(null);
-      renderFolder();
-      renderList();
-      return;
-    }
+  /** 연결한 폴더를 잊는다. 폴더 안의 파일은 건드리지 않는다. */
+  const forgetFolder = () => {
+    clearInterval(scanTimer);
+    folder = null;
+    folderReady = false;
+    folderEntries = [];
+    fileCache.clear();
+    scannedOnce = false;
+  };
+
+  /** 폴더를 고른다. 이미 연결한 폴더가 있으면 고른 폴더로 바꾸고, 고르다 그만두면 원래 연결을 그대로 둔다. */
+  const pickFolder = async () => {
     let handle;
     try {
-      handle = await window.showDirectoryPicker({ id: 'pg-samples', mode: 'read', startIn: 'downloads' });
+      handle = await window.showDirectoryPicker({ id: 'pg-samples', mode: 'read', startIn: folder || 'downloads' });
     } catch (error) {
       if (error?.name !== 'AbortError') toast('이 폴더는 연결할 수 없습니다. 다운로드 폴더 안에 새 폴더를 만들어 연결해 보세요.', 5000);
       return;
     }
+    const changed = Boolean(folder);
+    forgetFolder();
     folder = handle;
     folderReady = true;
-    fileCache.clear();
-    scannedOnce = false;
     await saveFolder(handle);
     renderFolder();
-    toast(`'${handle.name}' 폴더를 연결했습니다. 여기에 새로 받은 샘플이 목록에 올라옵니다.`, 4000);
+    renderList();
+    toast(changed
+      ? `'${handle.name}' 폴더로 바꿨습니다. 여기에 새로 받은 샘플이 목록에 올라옵니다.`
+      : `'${handle.name}' 폴더를 연결했습니다. 여기에 새로 받은 샘플이 목록에 올라옵니다.`, 4000);
     startScan();
+  };
+
+  /** 지난번에 연결한 폴더를 다시 읽게 허락받는다. 단추를 누른 순간에만 물을 수 있다. */
+  const allowFolder = async () => {
+    try {
+      folderReady = (await folder.requestPermission({ mode: 'read' })) === 'granted';
+    } catch {
+      folderReady = false;
+    }
+    renderFolder();
+    startScan();
+  };
+
+  const disconnectFolder = async () => {
+    forgetFolder();
+    await saveFolder(null);
+    renderFolder();
+    renderList();
+    toast('폴더 연결을 끊었습니다. 폴더 안의 파일은 그대로입니다.');
+  };
+
+  /** 연결 상태에 따라 하는 일이 바뀌는 단추(목록 머리 첫 단추, 웹 안내 단추). */
+  const connectFolder = () => {
+    if (!folder) return pickFolder();
+    if (!folderReady) return allowFolder();
+    return disconnectFolder();
   };
 
   const restoreFolder = async () => {
@@ -369,6 +407,9 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
   };
 
   folderButton.addEventListener('click', connectFolder);
+  changeButton.addEventListener('click', pickFolder);
+  // 웹 안내의 단추는 연결하거나 다시 허락받기만 한다. 연결된 동안에는 꺼져 있어 끊기로 쓰이지 않는다.
+  webFolderButton.addEventListener('click', () => (folder ? allowFolder() : pickFolder()));
 
   /* ---------- 사이트 ---------- */
 
@@ -401,7 +442,6 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
   };
 
   byId('sb-web-open').addEventListener('click', openPopup);
-  byId('sb-web-folder').addEventListener('click', connectFolder);
 
   const webviewOf = (key) => {
     if (webviews[key]) return webviews[key];
