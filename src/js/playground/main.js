@@ -925,8 +925,10 @@ const makeTab = (tabProject = createProject(calculator.bpm.bi)) => ({
   state: { selected: null, track: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, takes: 0, pps: view.pps, scroll: [0, 0] },
 });
 
-const tabs = [makeTab(project)];
-let activeTab = tabs[0];
+// 처음에는 열린 탭이 없는 빈 화면으로 시작한다. 지난번에 열어 둔 탭이 있으면 아래 시작 부분에서 다시 연다.
+// activeTab은 탭 줄에 없는 빈 프로젝트다(adoptTab 참고).
+const tabs = [];
+let activeTab = makeTab(project);
 
 /** 탭의 이름과 상태. 지금 탭은 화면에 쓰는 값을, 다른 탭은 넣어 둔 값을 읽는다. */
 const tabInfo = (tab) => (tab === activeTab
