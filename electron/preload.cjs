@@ -9,6 +9,12 @@ const listen = (channel) => (callback) => {
   return () => ipcRenderer.removeListener(channel, handler);
 };
 
+// 창 닫기: 저장하지 않은 프로젝트가 있어 닫기가 막히면 알려 주고(onCloseRequest), 물은 뒤 닫는다(close).
+contextBridge.exposeInMainWorld('pgApp', {
+  onCloseRequest: listen('app:close-request'),
+  close: () => ipcRenderer.send('app:close'),
+});
+
 contextBridge.exposeInMainWorld('pgSamples', {
   list: () => ipcRenderer.invoke('samples:list'),
   read: (id) => ipcRenderer.invoke('samples:read', id),

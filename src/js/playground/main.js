@@ -1824,6 +1824,23 @@ const bindKeys = () => {
     if (leaving) return;   // 로그아웃하며 이 브라우저의 프로젝트를 지우고 새로고침할 때
     if (tabs.some((tab) => hasUnsaved(tab))) event.preventDefault();
   });
+
+  // PC 앱: 저장하지 않은 프로젝트 때문에 창 닫기가 막히면, 탭을 닫을 때와 같은 창으로 프로젝트마다 저장할지 묻는다.
+  // 모두 답하면(저장 또는 저장 안 함) 창을 닫고, 하나라도 취소하면 그대로 둔다.
+  let askingClose = false;
+  window.pgApp?.onCloseRequest(async () => {
+    if (askingClose) return;   // 묻는 동안 닫기 단추를 또 누른 때
+    askingClose = true;
+    try {
+      for (const tab of tabs.filter((t) => hasUnsaved(t))) {
+        if (!(await askSaveBeforeClose(tab))) return;
+      }
+      leaving = true;
+      window.pgApp.close();
+    } finally {
+      askingClose = false;
+    }
+  });
 };
 
 /* ---------- 매 화면마다 ---------- */
