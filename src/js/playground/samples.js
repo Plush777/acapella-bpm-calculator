@@ -589,18 +589,34 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
 
   panel.querySelectorAll('.sb-site').forEach((button) => button.addEventListener('click', () => selectSite(button.dataset.site)));
 
+  // 패널에 브라우저 창을 끼워 두었으면(막힌 SampleFocus) 머리 단추는 그 브라우저에 전한다.
+  const inBrowser = () => Boolean(desktop && blockedSites[site] && dockedSite === site);
+
   byId('sb-back').addEventListener('click', () => {
+    if (inBrowser()) {
+      desktop.browserNav(site, 'back');
+      return;
+    }
     const view = webviews[site];
     if (view?.canGoBack()) view.goBack();
   });
-  // 막힌 사이트에서는 새로고침이 '패널에서 다시 시도'다. 끼워 둔 브라우저 창이 안내 카드를 덮고 있어도 누를 수 있게.
   byId('sb-reload').addEventListener('click', () => {
-    if (desktop && blockedSites[site]) retryInPanel();
+    if (inBrowser()) desktop.browserNav(site, 'reload');
+    else if (desktop && blockedSites[site]) retryInPanel();   // 브라우저 창을 열기 전에는 '패널에서 다시 시도'
     else webviews[site]?.reload();
   });
-  byId('sb-home').addEventListener('click', () => {
+  byId('sb-home').addEventListener('click', async () => {
     if (!desktop) openPopup();
-    else if (blockedSites[site]) openBrowserWindow();
+    else if (inBrowser()) {
+      // 주소창이 없는 창이라 닫고 처음 화면으로 다시 연다. 그동안 단추를 막는다.
+      const button = byId('sb-home');
+      button.disabled = true;
+      try {
+        if (!(await desktop.browserNav(site, 'home'))) dockedSite = null;
+      } finally {
+        button.disabled = false;
+      }
+    } else if (blockedSites[site]) openBrowserWindow();
     else webviews[site]?.loadURL(SITES[site].home);
   });
   byId('sb-reveal').addEventListener('click', () => desktop?.reveal(null));
