@@ -830,6 +830,27 @@ select.lcd-input option { color: #000; }
 
 .sb-web-warn { color: #ffad66; }
 
+/* PC 앱: 패널 안에 Chrome을 열거나 다시 여는 동안 빈 패널을 덮는 로딩 표시. 안내 카드보다 위에 둔다. */
+.sb-busy {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: var(--bg-1); color: var(--tx-2); font-size: 12px;
+}
+
+.sb-busy[hidden] { display: none; }
+
+.sb-busy-ring {
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.12); border-top-color: var(--blue);
+  animation: sb-spin 0.8s linear infinite;
+}
+
+@keyframes sb-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-busy-ring { animation: none; }
+}
+
 /* PC 앱에서는 사이트가 대부분을 쓰고, 웹에서는 목록이 더 넓다. */
 .sb-panel.desktop .sb-list { flex: 0 1 34%; }
 

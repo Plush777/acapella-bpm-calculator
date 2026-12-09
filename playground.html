@@ -297,6 +297,11 @@
             </button>
             <p class="sb-web-text sb-web-warn" id="sb-web-nofolder" hidden>이 브라우저는 폴더 연결을 지원하지 않습니다. 받은 파일을 트랙으로 직접 끌어 놓으세요. PC의 Chrome, Edge나 데스크톱 앱에서는 받은 샘플이 목록에 저절로 올라옵니다.</p>
           </div>
+          <!-- PC 앱: 패널 안에 Chrome을 열거나 처음 화면으로 다시 여는 동안. 그 사이 비는 패널을 덮는다. -->
+          <div class="sb-busy" id="sb-busy" role="status" hidden>
+            <span class="sb-busy-ring" aria-hidden="true"></span>
+            <span class="sb-busy-text" id="sb-busy-text"></span>
+          </div>
         </div>
 
         <div class="sb-list-head">
