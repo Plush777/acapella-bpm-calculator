@@ -1,5 +1,5 @@
 // 맨 아래 콘솔. 트랙마다 EQ 노브 3개, 팬 노브, 볼륨 페이더와 dB 눈금, 레벨 미터, M/S/R/Ø 버튼,
-// 맨 아래 이름표를 두고 오른쪽 끝에 마스터를 둔다.
+// 맨 아래 이름표를 두고 오른쪽 마스터 칸에 마스터를 둔다. 두 칸 사이 경계(main.js)를 끌어 마스터 칸 폭을 바꾼다.
 
 import { formatDb, formatPan, gainToDb, MAX_DB, MIN_DB } from './project.js';
 
@@ -151,7 +151,9 @@ export const createConsole = ({ root, getProject, actions }) => {
 
   const render = () => {
     const project = getProject();
-    root.innerHTML = `<div class="strip-list">${project.tracks.map(stripHtml).join('')}</div>${masterHtml(project.master)}`;
+    // 두 칸과 그 사이 경계는 playground.html에 있다. 경계에 붙은 끌기 처리가 사라지지 않게 칸 안만 바꾼다.
+    root.querySelector('.strip-list').innerHTML = project.tracks.map(stripHtml).join('');
+    root.querySelector('.bus-pane').innerHTML = masterHtml(project.master);
   };
 
   const stripOf = (el) => el.closest('.strip');

@@ -1396,13 +1396,15 @@ const bindMenubar = () => {
 /* ---------- 패널 크기 ---------- */
 
 const LAYOUT_KEY = 'acapella-playground-layout';
-const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 350 };
+const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 350, bus: 100 };   // bus: 콘솔 마스터 칸 폭(= 마스터 스트립 폭)
 const BAR_HEIGHT = 52 + 28 + 34;   // 컨트롤 바, 메뉴 줄, 탭 줄 높이를 더한 값
 const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
 const CONSOLE_BAR = 28;     // 콘솔을 끝까지 줄였을 때 남는 바 높이. playground.css의 --console-bar와 같다.
 const CONSOLE_SNAP = 120;   // 이보다 낮게 줄이면 바만 남긴다.
 const INSPECTOR_MIN = 170;   // 인스펙터를 펼쳐 둘 때 가장 좁은 폭
 const INSPECTOR_SNAP = 120;  // 이보다 좁게 줄이고 손을 떼면 인스펙터를 닫는다.
+const BUS_MIN = 40;          // 마스터 칸을 가장 좁게 줄인 폭. 남은 부분은 가로로 스크롤해 본다.
+const STRIPS_MIN = 120;      // 마스터 칸을 넓혀도 트랙 스트립 칸은 이만큼 남긴다.
 
 const loadLayout = () => {
   try {
@@ -1483,6 +1485,12 @@ const bindLayout = () => {
     fold.setAttribute('aria-label', label);
   };
 
+  const strips = byId('strips');
+  const setBus = (width) => {
+    layout.bus = width;
+    strips.style.setProperty('--bus', `${width}px`);
+  };
+
   const splitters = [
     attachSplitter(splitInspector, {
       axis: 'x',
@@ -1529,6 +1537,19 @@ const bindLayout = () => {
         saveLayout();
       },
     }),
+    // 실제 DAW 콘솔처럼 트랙 스트립과 마스터 칸 사이 경계를 좌우로 끈다. 왼쪽으로 끌면 마스터 칸이 넓어진다.
+    attachSplitter(byId('split-bus'), {
+      axis: 'x',
+      label: '마스터 칸 폭',
+      initial: LAYOUT_DEFAULT.bus,
+      invert: true,
+      get: () => layout.bus,
+      set: setBus,
+      min: () => BUS_MIN,
+      // 콘솔이 숨어 폭을 잴 수 없을 때(빈 화면, 콘솔 끔)는 기억한 폭을 줄이지 않는다.
+      max: () => (strips.clientWidth ? Math.max(BUS_MIN, strips.clientWidth - STRIPS_MIN) : Math.max(BUS_MIN, layout.bus)),
+      onEnd: saveLayout,
+    }),
   ];
 
   const toggleFold = () => {
@@ -1543,6 +1564,7 @@ const bindLayout = () => {
     if (!inspector.hidden) splitters[0].apply(layout.inspector);
     splitters[1].apply(layout.head);
     splitters[2].apply(layout.console);
+    splitters[3].apply(layout.bus);
   };
   fit();
   // 창이 작아지면 콘솔과 헤더가 화면을 넘지 않도록 다시 맞춘다.
