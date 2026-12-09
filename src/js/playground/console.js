@@ -1,5 +1,5 @@
 // 맨 아래 콘솔. 트랙마다 EQ 노브 3개, 팬 노브, 볼륨 페이더와 dB 눈금, 레벨 미터, M/S/R/Ø 버튼,
-// 맨 아래 이름표를 두고 오른쪽 마스터 칸에 마스터를 둔다. 두 칸 사이 경계(main.js)를 끌어 마스터 칸 폭을 바꾼다.
+// 맨 아래 이름표를 두고 오른쪽 마스터 칸에 마스터와 메트로놈을 둔다. 두 칸 사이 경계(main.js)를 끌어 마스터 칸 폭을 바꾼다.
 
 import { formatDb, formatPan, gainToDb, MAX_DB, MIN_DB } from './project.js';
 
@@ -144,6 +144,15 @@ const masterHtml = (master) => `<div class="strip master" data-id="master">
     <div class="strip-name">마스터</div>
   </div>`;
 
+/** 메트로놈 칸. M은 메트로놈 끄기(컨트롤 바의 메트로놈 단추와 같은 값)이다. */
+const metronomeHtml = (bus, on) => `<div class="strip master strip-metro" data-id="metronome">
+    <div class="slot-label">출력</div>
+    <div class="master-out">Stereo<br>1–2</div>
+    ${faderHtml('메트로놈', bus.volume)}
+    <div class="strip-btns">${button('mute', 'M', !on, '메트로놈 끄기')}</div>
+    <div class="strip-name">메트로놈</div>
+  </div>`;
+
 /* ---------- 콘솔 ---------- */
 
 export const createConsole = ({ root, getProject, actions }) => {
@@ -153,7 +162,8 @@ export const createConsole = ({ root, getProject, actions }) => {
     const project = getProject();
     // 두 칸과 그 사이 경계는 playground.html에 있다. 경계에 붙은 끌기 처리가 사라지지 않게 칸 안만 바꾼다.
     root.querySelector('.strip-list').innerHTML = project.tracks.map(stripHtml).join('');
-    root.querySelector('.bus-pane').innerHTML = masterHtml(project.master);
+    root.querySelector('.bus-pane').innerHTML = masterHtml(project.master)
+      + metronomeHtml(project.metronomeBus ?? { volume: 0 }, project.metronome);
   };
 
   const stripOf = (el) => el.closest('.strip');
@@ -311,7 +321,7 @@ export const createConsole = ({ root, getProject, actions }) => {
   const drawMeters = (levels) => {
     root.querySelectorAll('.strip').forEach((strip) => {
       const { id } = strip.dataset;
-      const peaks = (id === 'master' ? levels?.master : levels?.tracks.get(id)) || [0, 0];
+      const peaks = (id === 'master' || id === 'metronome' ? levels?.[id] : levels?.tracks.get(id)) || [0, 0];
       const state = hold(id, peaks);
       drawVertical(strip.querySelector('.vmeter'), state);
       const out = strip.querySelector('.peak');

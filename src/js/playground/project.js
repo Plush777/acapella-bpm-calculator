@@ -66,6 +66,7 @@ export const createProject = (bpm = 120) => ({
   snap: true,
   loop: { on: false, start: 0, end: (60 / bpm) * 4 * 4 },
   master: { volume: 0 },
+  metronomeBus: { volume: 0 },   // 콘솔의 메트로놈 칸. 켜고 끄기는 metronome이 맡는다.
   tempos: {},   // 원본 소리마다 사용자가 정한 템포 { [원본 id]: { bpm, from } }
   exportFormat: { ...DEFAULT_FORMAT },   // WAV·스템 내보내기의 샘플레이트와 비트 깊이
   tracks: [createTrack(0)],
