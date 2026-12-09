@@ -6,7 +6,7 @@ const fs = require('node:fs/promises');
 const { mkdirSync } = require('node:fs');
 const path = require('node:path');
 const { app, BrowserWindow, ipcMain, session, shell } = require('electron');
-const { createDock, downloadDirOf, findBrowser, openInBrowser } = require('./external-browser.cjs');
+const { createDock, downloadDirOf, findBrowser, openInBrowser, restartBrowser } = require('./external-browser.cjs');
 
 // 플레이그라운드 창마다 브라우저 창 도킹 관리자 하나(webContents id -> dock)
 const docks = new Map();
@@ -262,6 +262,14 @@ ipcMain.handle('samples:open-browser', async (event, site, bounds) => {
     watchBrowserDownloads(site, findBrowser(), notify);
   }
   return { ...result, watching: result.placed };
+});
+
+/** 패널 머리의 뒤로, 새로고침, 처음 화면 단추를 끼워 둔 브라우저 창에 전한다. */
+ipcMain.handle('samples:browser-nav', async (event, site, action) => {
+  const dock = docks.get(event.sender.id);
+  if (!dock?.isDocked() || !SITES[site]) return false;
+  if (action === 'home') return (await restartBrowser(dock, SITES[site].home)).placed;
+  return dock.navigate(action);
 });
 
 /** 앱 화면을 누르면 키보드 초점을 끼워 둔 브라우저 창에서 앱으로 되돌린다. */

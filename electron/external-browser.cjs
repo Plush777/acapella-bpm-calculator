@@ -53,6 +53,7 @@ const downloadDirOf = (browser) => {
 //   focus   키보드 입력이 브라우저 창으로 가게 한다. 자식 창은 Windows가 활성 창(플레이그라운드)으로 키를 보내므로 직접 넘긴다.
 //           브라우저에 딸린 작은 창(다운로드 말풍선 등)도 닫는다. 페이지 안을 누른 것이므로 바깥을 누른 것과 같다.
 //   unfocus 키보드 초점을 플레이그라운드 창으로 되돌린다(앱 화면을 누를 때). 딸린 작은 창도 닫는다.
+//   command 브라우저에 뒤로, 새로고침 같은 명령을 보낸다(WM_APPCOMMAND. 마우스의 뒤로 단추와 같은 길).
 //   alive   창이 아직 있는지 본다.
 //   close   창을 닫는다(앱을 닫은 뒤).
 const HELPER_SCRIPT = String.raw`
@@ -212,6 +213,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'focus' { if ([PgWin]::IsWindow($h)) { [PgWin]::Dismiss($h, $o) | Out-Null; [PgWin]::Focus($h) }; Reply @{ ok = $true } }
       'unfocus' { if ([PgWin]::IsWindow($h)) { [PgWin]::Dismiss($h, $o) | Out-Null; [PgWin]::Unfocus($h, $o) }; Reply @{ ok = $true } }
       'popups' { $n = if ([PgWin]::IsWindow($h)) { [PgWin]::Dismiss($h, $o) } else { 0 }; Reply @{ closed = $n } }
+      'command' { if ([PgWin]::IsWindow($h)) { [PgWin]::PostMessage($h, 0x0319, $h, [IntPtr]::new([long]$c.app -shl 16)) | Out-Null }; Reply @{ ok = $true } }
       'alive' { Reply @{ alive = [PgWin]::IsWindow($h) } }
       'close' { if ([PgWin]::IsWindow($h)) { [PgWin]::PostMessage($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }; Reply @{ ok = $true } }
       default { Reply @{ error = 'unknown' } }
@@ -365,6 +367,9 @@ const createDock = (win, { onClosed }) => {
     }
     if (!reply.hwnd) return { placed: false };
     hwnd = reply.hwnd;
+    // 막 열린 브라우저는 창 틀을 바꾼 뒤 화면 배치를 조금 늦게 마친다. 사이트 화면의 두께를 다시 재서 맞춘다.
+    setTimeout(sync, 300);
+    setTimeout(sync, 1000);
     // 브라우저 창이 스스로 닫히면(사이트가 창을 닫는 등) 더는 붙들지 않는다.
     clearInterval(aliveTimer);
     aliveTimer = setInterval(async () => {
@@ -397,7 +402,31 @@ const createDock = (win, { onClosed }) => {
     }
   };
 
-  return { open, update, focusApp, isDocked: () => Boolean(hwnd) };
+  /** 끼워 둔 브라우저에 뒤로(back), 새로고침(reload)을 보낸다. */
+  const navigate = async (action) => {
+    const app = { back: 1, forward: 2, reload: 3 }[action];
+    if (!helper || !hwnd || !app) return false;
+    await helper.send({ cmd: 'command', hwnd, app });
+    return true;
+  };
+
+  /**
+   * 사이트 처음 화면으로: 앱 모드 창에는 주소창이 없어 다른 주소로 보낼 길이 없으므로, 창을 닫고 처음 주소로 다시 연다.
+   * SampleFocus는 같은 컴퓨터에서 한 곳에만 열 수 있어서 옛 창이 닫힌 뒤에 연다.
+   */
+  const restart = async (browser, url) => {
+    if (!helper || !hwnd) return { placed: false };
+    const old = hwnd;
+    forget();
+    await helper.send({ cmd: 'close', hwnd: old });
+    for (let i = 0; i < 30; i += 1) {
+      if (!(await helper.send({ cmd: 'alive', hwnd: old })).alive) break;
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+    }
+    return open(browser, url, rect);
+  };
+
+  return { open, update, focusApp, navigate, restart, isDocked: () => Boolean(hwnd) };
 };
 
 /**
@@ -415,4 +444,11 @@ const openInBrowser = async (dock, url, rect) => {
   return { browser: browser.name, placed };
 };
 
-module.exports = { findBrowser, downloadDirOf, openInBrowser, createDock };
+/** 끼워 둔 브라우저 창을 사이트 처음 화면으로 다시 연다. */
+const restartBrowser = async (dock, url) => {
+  const browser = findBrowser();
+  if (!browser) return { placed: false };
+  return dock.restart(browser, url);
+};
+
+module.exports = { findBrowser, downloadDirOf, openInBrowser, restartBrowser, createDock };
