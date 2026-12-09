@@ -50,7 +50,20 @@
 
 .pg :focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 
-.boot { padding: 24px; }
+/*
+ * 스크립트가 못 돌았을 때만 보이는 안내. 정상으로 열리면 main.js가 지우기 전에 잠깐 깜빡이지 않게
+ * 2초 동안 숨겨 두고(계산기의 .boot와 같은 방식), 화면 위에 띄워 사라져도 다른 내용이 움직이지 않게 한다.
+ */
+.boot {
+  position: fixed;
+  z-index: 10;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 24px;
+  visibility: hidden;
+  animation: reveal 1ms 2s forwards;   /* @keyframes reveal은 base.css */
+}
 
 .loading .pg-app { visibility: hidden; }
 
