@@ -859,7 +859,12 @@ select.lcd-input option { color: #000; }
 }
 
 /* 웹은 사이트를 옆 창으로만 열어 사이트 칸이 없다. 받은 샘플 칸이 패널을 다 쓰고, 높이 손잡이도 없다. */
-.sb-panel:not(.desktop) .sb-view, .sb-panel:not(.desktop) #split-sample-list { display: none; }
+.sb-panel:not(.desktop) .sb-head, .sb-panel:not(.desktop) .sb-view, .sb-panel:not(.desktop) #split-sample-list { display: none; }
+
+/* 웹에서 목록 머리 오른쪽 끝에 두는 닫기 단추 */
+.sb-list-close.cbtn { flex: none; margin-left: auto; }
+
+.sb-list-close[hidden] { display: none; }
 
 .sb-panel:not(.desktop) .sb-shelf { flex: 1 1 auto; height: auto !important; }
 
