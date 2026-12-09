@@ -158,7 +158,7 @@ export const createEngine = ({ getProject, library }) => {
       channels.get(track.id).apply(track, isAudible(project, track));
     });
     master.apply(project.master);
-    metronome.apply(project.metronomeBus ?? { volume: 0 }, project.metronome);
+    metronome.apply(project.metronomeBus ?? { volume: 0, pan: 0 }, project.metronome);
   };
 
   /* ----- 재생 ----- */
