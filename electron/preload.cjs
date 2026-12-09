@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('pgSamples', {
   onStatus: listen('samples:status'),
   dock: (visible, bounds) => ipcRenderer.send('samples:dock', { visible, bounds }),
   onDockClosed: listen('samples:dock-closed'),
+  focusApp: () => ipcRenderer.send('samples:focus-app'),
   onAdded: listen('samples:added'),
   onProgress: listen('samples:progress'),
 });

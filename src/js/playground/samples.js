@@ -258,6 +258,8 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
   };
 
   if (desktop) {
+    // 끼워 둔 브라우저 창에 키보드 초점이 가 있으면, 앱 화면을 눌렀을 때 앱이 초점을 되찾게 한다.
+    document.addEventListener('pointerdown', () => { if (dockedSite) desktop.focusApp(); }, true);
     desktop.browser().then((name) => {
       browserName = name;
       if (outside()) showWebNotice();
@@ -495,10 +497,10 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     const button = byId('sb-web-open');
     button.disabled = true;
     try {
-      const { browser, placed } = await desktop.openBrowser(site, { x: rect.left, y: rect.top, width: rect.width, height: rect.height });
+      const { browser, placed, watching } = await desktop.openBrowser(site, { x: rect.left, y: rect.top, width: rect.width, height: rect.height });
       if (placed) dockedSite = site;
       const name = SITES[site].name;
-      const tail = folder && folderReady ? '받은 샘플은 연결한 폴더에서 목록에 올라옵니다.' : '받는 폴더를 연결해 두면 받은 샘플이 목록에 올라옵니다.';
+      const tail = watching || (folder && folderReady) ? '받은 샘플은 목록에 저절로 올라옵니다.' : '받는 폴더를 연결해 두면 받은 샘플이 목록에 올라옵니다.';
       if (!browser) toast(`${name} 사이트를 기본 브라우저로 열었습니다. ${tail}`, 5000);
       else if (placed) toast(`${name} 사이트를 ${browser}로 패널 안에 열었습니다. ${tail}`, 5000);
       else toast(`${name} 사이트를 ${browser} 창으로 열었습니다. 창을 옆에 놓고 쓰세요. ${tail}`, 5000);

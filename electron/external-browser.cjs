@@ -9,23 +9,40 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { screen, shell } = require('electron');
+const { app, screen, shell } = require('electron');
 
 /** Windows에서 브라우저 실행 파일을 찾는다. 사용자별 설치, 전체 설치 순서로 본다. */
 const findBrowser = () => {
   if (process.platform !== 'win32') return null;
   const roots = [process.env.LOCALAPPDATA, process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)']].filter(Boolean);
   const candidates = [
-    { name: 'Chrome', exe: 'chrome', rel: ['Google', 'Chrome', 'Application', 'chrome.exe'] },
-    { name: 'Edge', exe: 'msedge', rel: ['Microsoft', 'Edge', 'Application', 'msedge.exe'] },
+    { name: 'Chrome', exe: 'chrome', rel: ['Google', 'Chrome', 'Application', 'chrome.exe'], data: ['Google', 'Chrome', 'User Data'] },
+    { name: 'Edge', exe: 'msedge', rel: ['Microsoft', 'Edge', 'Application', 'msedge.exe'], data: ['Microsoft', 'Edge', 'User Data'] },
   ];
   for (const browser of candidates) {
     for (const root of roots) {
       const file = path.join(root, ...browser.rel);
-      if (fs.existsSync(file)) return { ...browser, file };
+      if (fs.existsSync(file)) return { ...browser, file, dataDir: path.join(process.env.LOCALAPPDATA || '', ...browser.data) };
     }
   }
   return null;
+};
+
+/**
+ * 브라우저가 파일을 받는 폴더. 마지막으로 쓴 프로필의 설정(Preferences)에서 읽고, 정해 두지 않았으면 Windows의 다운로드 폴더다.
+ * 받을 때마다 위치를 묻게 해 두었으면 사용자가 고른 곳에 저장되므로 여기서는 알 수 없다.
+ */
+const downloadDirOf = (browser) => {
+  try {
+    const state = JSON.parse(fs.readFileSync(path.join(browser.dataDir, 'Local State'), 'utf8'));
+    const profile = state?.profile?.last_used || 'Default';
+    const prefs = JSON.parse(fs.readFileSync(path.join(browser.dataDir, profile, 'Preferences'), 'utf8'));
+    const dir = prefs?.download?.default_directory;
+    if (dir && fs.existsSync(dir)) return dir;
+  } catch {
+    // 설정을 읽지 못하면 기본 다운로드 폴더로 본다.
+  }
+  return app.getPath('downloads');
 };
 
 // 도우미: 한 줄에 JSON 명령 하나를 받고, 한 줄에 JSON 답 하나를 낸다. 좌표는 모두 플레이그라운드 창 안쪽의 물리 픽셀이다.
@@ -33,6 +50,8 @@ const findBrowser = () => {
 //   place   자식 창으로 넣고(빠져 있으면 다시) 사이트 화면이 사각형 자리에 오게 옮긴 뒤, 제목 줄과 가장자리를 잘라 내 보인다.
 //   hide    창을 숨긴다(패널을 닫거나 다른 사이트를 볼 때).
 //   detach  자식 창에서 빼내 숨긴다(앱 창이 닫히기 직전. 앱 창과 함께 부서지지 않게).
+//   focus   키보드 입력이 브라우저 창으로 가게 한다. 자식 창은 Windows가 활성 창(플레이그라운드)으로 키를 보내므로 직접 넘긴다.
+//   unfocus 키보드 초점을 플레이그라운드 창으로 되돌린다(앱 화면을 누를 때).
 //   alive   창이 아직 있는지 본다.
 //   close   창을 닫는다(앱을 닫은 뒤).
 const HELPER_SCRIPT = String.raw`
@@ -64,6 +83,31 @@ public static class PgWin {
   [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int a, int b, int c, int d);
   [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern IntPtr SetFocus(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  // 브라우저 창에 키보드 초점을 준다. 다른 프로세스의 창이라 그 입력 줄에 잠깐 붙어서 SetFocus하고,
+  // 브라우저가 자기 창이 활성이라고 여기게 WM_ACTIVATE를 보낸다(그래야 웹 화면이 키를 받는다).
+  public static void Focus(IntPtr h) {
+    uint pid; uint target = GetWindowThreadProcessId(h, out pid);
+    uint me = GetCurrentThreadId();
+    AttachThreadInput(me, target, true);
+    SendMessage(h, 0x0086, new IntPtr(1), IntPtr.Zero);   // WM_NCACTIVATE
+    SendMessage(h, 0x0006, new IntPtr(1), IntPtr.Zero);   // WM_ACTIVATE(WA_ACTIVE)
+    SetFocus(h);
+    AttachThreadInput(me, target, false);
+  }
+  // 키보드 초점을 브라우저 창에서 플레이그라운드 창으로 되돌린다. 브라우저에는 비활성이 됐다고 알린다.
+  public static void Unfocus(IntPtr h, IntPtr owner) {
+    uint pid; uint target = GetWindowThreadProcessId(owner, out pid);
+    uint me = GetCurrentThreadId();
+    SendMessage(h, 0x0006, IntPtr.Zero, IntPtr.Zero);       // WM_ACTIVATE(WA_INACTIVE)
+    SendMessage(h, 0x0086, IntPtr.Zero, IntPtr.Zero);       // WM_NCACTIVATE(FALSE)
+    AttachThreadInput(me, target, true);
+    SetFocus(owner);
+    AttachThreadInput(me, target, false);
+  }
   public static void DpiAware() {
     // 모니터마다 배율을 따로 아는 방식(Per Monitor v2). 지원하지 않는 Windows에서는 예전 방식으로.
     try { if (SetThreadDpiAwarenessContext(new IntPtr(-4)) != IntPtr.Zero) return; } catch { }
@@ -148,6 +192,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'place' { if ([PgWin]::IsWindow($h)) { [PgWin]::Place($h, $o, $c.x, $c.y, $c.w, $c.h) }; Reply @{ ok = $true } }
       'hide' { if ([PgWin]::IsWindow($h)) { [PgWin]::ShowWindow($h, 0) | Out-Null }; Reply @{ ok = $true } }
       'detach' { if ([PgWin]::IsWindow($h)) { [PgWin]::Detach($h) }; Reply @{ ok = $true } }
+      'focus' { if ([PgWin]::IsWindow($h)) { [PgWin]::Focus($h) }; Reply @{ ok = $true } }
+      'unfocus' { if ([PgWin]::IsWindow($h)) { [PgWin]::Unfocus($h, $o) }; Reply @{ ok = $true } }
       'alive' { Reply @{ alive = [PgWin]::IsWindow($h) } }
       'close' { if ([PgWin]::IsWindow($h)) { [PgWin]::PostMessage($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }; Reply @{ ok = $true } }
       default { Reply @{ error = 'unknown' } }
@@ -255,6 +301,18 @@ const createDock = (win, { onClosed }) => {
 
   // 다른 배율의 모니터로 옮기면 물리 픽셀 자리가 달라지므로 다시 맞춘다.
   win.on('moved', sync);
+
+  // 자식 창(브라우저)을 누르면 Windows가 부모에게 WM_PARENTNOTIFY로 알려 준다. 그때 키보드 초점을 브라우저로 넘긴다.
+  // 앱 화면을 누르면 화면(samples.js)이 알려 주고, 앱이 초점을 되찾는다(focusApp).
+  if (helper && typeof win.hookWindowMessage === 'function') {
+    win.hookWindowMessage(0x0210, (wParam) => {
+      const message = wParam.readUInt16LE(0);
+      if (hwnd && visible && (message === 0x0201 || message === 0x0204 || message === 0x0207)) {
+        browserFocused = true;
+        helper.send({ cmd: 'focus', hwnd });
+      }
+    });
+  }
   // 앱 창이 닫히기 직전에 브라우저 창을 빼내 둔다. 자식 창인 채로 두면 앱 창과 함께 부서진다.
   // 저장하지 않은 프로젝트를 물을 때 사용자가 취소해 앱 창이 남으면 다시 끼워 넣는다.
   win.on('close', () => {
@@ -308,7 +366,15 @@ const createDock = (win, { onClosed }) => {
     sync();
   };
 
-  return { open, update, isDocked: () => Boolean(hwnd) };
+  // 브라우저에 초점을 넘겼을 때만 되돌린다. 앱 화면을 누를 때마다 도우미를 부르지 않게.
+  let browserFocused = false;
+  const focusApp = () => {
+    if (!hwnd || !browserFocused || win.isDestroyed()) return;
+    browserFocused = false;
+    helper.send({ cmd: 'unfocus', hwnd, owner });
+  };
+
+  return { open, update, focusApp, isDocked: () => Boolean(hwnd) };
 };
 
 /**
@@ -326,4 +392,4 @@ const openInBrowser = async (dock, url, rect) => {
   return { browser: browser.name, placed };
 };
 
-module.exports = { findBrowser, openInBrowser, createDock };
+module.exports = { findBrowser, downloadDirOf, openInBrowser, createDock };
