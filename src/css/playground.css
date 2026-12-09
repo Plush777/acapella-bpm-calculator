@@ -795,9 +795,16 @@ select.lcd-input option { color: #000; }
 
 .sb-site.cbtn { width: auto; height: 22px; padding: 0 9px; font: 600 11px/1 var(--pg-font); }
 
-.sb-tools { display: flex; gap: 3px; }
+.sb-tools { flex: none; display: flex; gap: 3px; }
+
+/* 사이트 고르기는 이동 단추 바로 옆에, 새로 고침과 닫기는 오른쪽 끝에 둔다. */
+.sb-head .sb-sites { margin-right: auto; }
 
 .sb-back .icon { transform: rotate(90deg); }
+
+.sb-forward .icon { transform: rotate(-90deg); }
+
+.sb-tools .cbtn[hidden] { display: none; }
 
 /* 사이트를 불러오는 동안 머리 줄 아래에 파란 줄이 지나간다. */
 .sb-panel.loading .sb-head { box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 -2px 0 rgb(63 140 240 / 0.7); }
@@ -851,10 +858,15 @@ select.lcd-input option { color: #000; }
   .sb-busy-ring { animation: none; }
 }
 
-/* PC 앱에서는 사이트가 대부분을 쓰고, 웹에서는 목록이 더 넓다. */
-.sb-panel.desktop .sb-list { flex: 0 1 34%; }
+/* 받은 샘플 칸: 머리 줄과 목록. 높이는 위 경계 손잡이로 정하고(main.js), 사이트 칸이 남은 자리를 쓴다. */
+.sb-shelf { flex: none; display: flex; flex-direction: column; min-height: 0; height: 220px; overflow: hidden; }
 
-.sb-panel.desktop .sb-empty { flex: none; }
+/* 끝까지 줄이면 머리 줄만 남긴다(콘솔과 같다). */
+.sb-shelf.folded { height: auto; }
+
+.sb-shelf.folded .sb-list, .sb-shelf.folded .sb-empty { display: none; }
+
+.sb-shelf .sb-list-head { cursor: default; }
 
 /* 폴더 이름과 단추가 한 줄에 다 들어가지 않으면 단추를 다음 줄로 내린다. */
 .sb-list-head {
@@ -899,9 +911,8 @@ select.lcd-input option { color: #000; }
 
 .sb-link[hidden] { display: none; }
 
-.sb-list { flex: 1 1 0; min-height: 60px; margin: 0; padding: 4px; overflow-y: auto; list-style: none; }
-
-.sb-panel:not(.desktop) .sb-view { flex: 0 0 auto; max-height: 55%; }
+/* 항목이 많으면 목록 안에서 세로로 스크롤한다. */
+.sb-list { flex: 1 1 0; min-height: 0; margin: 0; padding: 4px; overflow-y: auto; list-style: none; }
 
 .sb-list:empty { display: none; }
 
@@ -941,7 +952,7 @@ select.lcd-input option { color: #000; }
 
 .sb-item .cbtn.small { flex: none; }
 
-.sb-empty { flex: 1 1 0; margin: 0; padding: 12px; color: var(--tx-3); line-height: 1.5; }
+.sb-empty { flex: 1 1 0; min-height: 0; overflow-y: auto; margin: 0; padding: 12px; color: var(--tx-3); line-height: 1.5; }
 
 .sb-empty b { color: var(--tx-2); }
 
