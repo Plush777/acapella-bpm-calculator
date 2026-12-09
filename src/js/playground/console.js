@@ -4,7 +4,10 @@
 import { formatDb, formatPan, gainToDb, MAX_DB, MIN_DB } from './project.js';
 
 const BANDS = [['low', 'LO'], ['mid', 'MID'], ['high', 'HI']];
-const SCALE = [6, 0, -6, -12, -24, -36, -60];
+// 눈금. 페이더가 60px쯤으로 짧아서 숫자가 겹치지 않을 만큼만 둔다.
+const SCALE = [6, 0, -12, -24, -60];   // 페이더 왼쪽 dB 눈금
+const METER_SCALE = [-3, -15, -39];    // 미터 옆 노란 눈금: 0dB보다 몇 dB 아래인지
+const scaleMark = (db, text) => `<span style="bottom:${meterLevel(db) * 100}%">${text}</span>`;
 const HOLD_MS = 1200;           // 가장 큰 값을 잠시 붙잡아 보여 준다.
 const FALL_DB_PER_FRAME = 1.2;  // 미터가 내려오는 속도
 const KNOB_TRAVEL = 150;        // 노브를 끝에서 끝까지 돌리는 데 드는 픽셀
@@ -99,14 +102,17 @@ const faderHtml = (name, volume) => `
     <output class="peak" title="최대 레벨. 누르면 지웁니다.">-∞</output>
   </div>
   <div class="fader-area">
+    <div class="db-scale" aria-hidden="true">
+      ${SCALE.map((db) => scaleMark(db, db === MIN_DB ? '∞' : Math.abs(db))).join('')}
+    </div>
     <div class="fader-slot">
       <input class="fader" type="range" min="0" max="${FADER_STEPS}" step="1" value="${faderValue(volume)}"
         data-k="volume" data-default="0" aria-label="${name} 볼륨">
     </div>
-    <div class="db-scale" aria-hidden="true">
-      ${SCALE.map((db) => `<span style="bottom:${meterLevel(db) * 100}%">${db === MIN_DB ? '∞' : Math.abs(db)}</span>`).join('')}
+    <div class="meter-scale" aria-hidden="true">
+      ${METER_SCALE.map((db) => scaleMark(db, -db)).join('')}
     </div>
-    <canvas class="vmeter" width="12" height="160" aria-hidden="true"></canvas>
+    <canvas class="vmeter" width="13" height="160" aria-hidden="true"></canvas>
   </div>`;
 
 const button = (act, text, on, title) =>
@@ -292,8 +298,11 @@ export const createConsole = ({ root, getProject, actions }) => {
     const ctx = canvas.getContext('2d');
     const { width, height } = canvas;
     const bar = (width - 1) / 2;
-    ctx.fillStyle = '#0d0d0e';
+    // 바탕은 검은 테두리, 두 줄(왼쪽·오른쪽)은 꺼진 LED 칸처럼 어두운 회색으로 깐다.
+    ctx.fillStyle = '#0b0b0c';
     ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#26262a';
+    [0, 1].forEach((c) => ctx.fillRect(c * (bar + 1), 0, bar, height));
 
     const gradient = ctx.createLinearGradient(0, height, 0, 0);
     gradient.addColorStop(0, '#2fae3f');
@@ -308,7 +317,7 @@ export const createConsole = ({ root, getProject, actions }) => {
     });
 
     // LED처럼 칸을 나눈다.
-    ctx.fillStyle = 'rgba(13,13,14,0.55)';
+    ctx.fillStyle = '#0b0b0c';
     for (let y = height - 2; y > 0; y -= 3) ctx.fillRect(0, y, width, 1);
 
     if (state.peak > MIN_DB) {

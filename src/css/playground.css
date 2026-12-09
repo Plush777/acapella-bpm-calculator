@@ -1387,12 +1387,14 @@ select.lcd-input option { color: #000; }
   min-height: 0;
   width: 100%;
   padding: 4px 0;
+  --cap-w: 22px;  /* 페이더 손잡이 폭 */
+  --cap-h: 30px;  /* 페이더 손잡이 높이. 눈금과 미터는 이 반만큼 위아래를 비운다 */
 }
 
-.fader-slot { position: relative; width: 30px; height: 100%; }
+.fader-slot { position: relative; width: 24px; height: 100%; }
 
 .fader {
-  width: 30px;
+  width: 24px;
   height: 100%;
   margin: 0;
   writing-mode: vertical-lr;
@@ -1403,53 +1405,85 @@ select.lcd-input option { color: #000; }
   cursor: ns-resize;
 }
 
+/* 페이더 길: 가는 밝은 회색 선 */
 .fader::-webkit-slider-runnable-track {
-  width: 4px;
-  background: #0d0d0e;
-  border-radius: 2px;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
+  width: 2px;
+  background: #8e8e93;
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
 }
 
-.fader::-moz-range-track { width: 4px; background: #0d0d0e; border-radius: 2px; }
+.fader::-moz-range-track { width: 2px; background: #8e8e93; border-radius: 1px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5); }
 
-/* 페이더 손잡이: 가운데 선이 있는 금속 캡 */
+/*
+ * 페이더 손잡이: 푸른 강철색 캡. 위쪽 반은 밝고 아래쪽 반은 어두우며,
+ * 가운데에 어두운 선과 그 아래 밝은 선을 그어 홈이 파인 것처럼 보이게 한다.
+ */
 .fader::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 26px;
-  height: 14px;
-  margin-left: -11px;
+  width: var(--cap-w);
+  height: var(--cap-h);
+  margin-left: calc((2px - var(--cap-w)) / 2);
   background:
-    linear-gradient(#111 0 0) 50% 50% / 100% 1px no-repeat,
-    linear-gradient(#d9d9dc, #a3a3a8 45%, #8d8d92 55%, #c4c4c8);
-  border: 1px solid #1a1a1b;
-  border-radius: 3px;
-  box-shadow: 0 2px 3px rgb(0 0 0 / 0.6);
+    linear-gradient(#24333f 0 0) 50% calc(50% - 1px) / 100% 1px no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.3) 0 0) 50% 50% / 100% 1px no-repeat,
+    linear-gradient(#a3c0d6, #7fa2bd 47%, #5b7f9c 53%, #6f92ae);
+  border: 1px solid #1f2b35;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 2px 4px rgb(0 0 0 / 0.6);
 }
 
 .fader::-moz-range-thumb {
-  width: 26px;
-  height: 14px;
+  width: var(--cap-w);
+  height: var(--cap-h);
   background:
-    linear-gradient(#111 0 0) 50% 50% / 100% 1px no-repeat,
-    linear-gradient(#d9d9dc, #a3a3a8 45%, #8d8d92 55%, #c4c4c8);
-  border: 1px solid #1a1a1b;
-  border-radius: 3px;
-  box-shadow: 0 2px 3px rgb(0 0 0 / 0.6);
+    linear-gradient(#24333f 0 0) 50% calc(50% - 1px) / 100% 1px no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.3) 0 0) 50% 50% / 100% 1px no-repeat,
+    linear-gradient(#a3c0d6, #7fa2bd 47%, #5b7f9c 53%, #6f92ae);
+  border: 1px solid #1f2b35;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 2px 4px rgb(0 0 0 / 0.6);
 }
+
+.fader:hover::-webkit-slider-thumb { filter: brightness(1.08); }
+
+.fader:hover::-moz-range-thumb { filter: brightness(1.08); }
 
 /* 눈금과 미터는 페이더 손잡이 반 높이만큼 위아래를 비워 페이더 위치와 맞춘다. */
-.db-scale { position: relative; width: 16px; margin-block: 7px; }
+.db-scale, .meter-scale { position: relative; margin-block: calc(var(--cap-h) / 2); }
 
-.db-scale span {
+.db-scale { width: 20px; }
+
+.meter-scale { width: 12px; }
+
+.db-scale span, .meter-scale span {
   position: absolute;
-  right: 0;
   transform: translateY(50%);
-  font: 500 10px/1 var(--num);
+  font: 500 9px/1 var(--num);
   font-variant-numeric: tabular-nums;
-  color: var(--tx-3);
 }
 
-.vmeter { width: 12px; height: calc(100% - 14px); margin-block: 7px; cursor: pointer; border-radius: 1px; }
+/* 왼쪽 눈금: 숫자 뒤에 짧은 눈금선을 붙여 페이더 길을 가리킨다 */
+.db-scale span {
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--tx-2);
+}
+
+.db-scale span::after { content: ''; width: 4px; height: 1px; background: currentColor; }
+
+/* 미터 옆 눈금: 0dB보다 몇 dB 아래인지를 노란 숫자로 */
+.meter-scale span { left: 0; color: #d3b54a; }
+
+.vmeter {
+  width: 13px;
+  height: calc(100% - var(--cap-h));
+  margin-block: calc(var(--cap-h) / 2);
+  cursor: pointer;
+  border-radius: 1px;
+}
 
 .strip-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; width: 100%; }
 
