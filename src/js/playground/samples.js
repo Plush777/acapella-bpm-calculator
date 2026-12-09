@@ -491,11 +491,19 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     });
   };
 
+  /** PC 앱: Chrome을 열거나 다시 여는 동안 패널에 로딩 표시를 띄운다. text가 없으면 거둔다. */
+  const setBusy = (text) => {
+    byId('sb-busy').hidden = !text;
+    byId('sb-busy-text').textContent = text || '';
+    panel.classList.toggle('loading', Boolean(text));
+  };
+
   /** PC 앱: 설치된 Chrome(없으면 Edge)을 앱 모드 창으로 열어 패널의 사이트 자리에 붙인다. */
   const openBrowserWindow = async () => {
     const rect = viewBox.getBoundingClientRect();
     const button = byId('sb-web-open');
     button.disabled = true;
+    if (browserName) setBusy(`${browserName}에서 ${SITES[site].name} 여는 중…`);
     try {
       const { browser, placed, watching } = await desktop.openBrowser(site, { x: rect.left, y: rect.top, width: rect.width, height: rect.height });
       if (placed) dockedSite = site;
@@ -507,6 +515,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     } catch {
       toast('브라우저를 열지 못했습니다.', 4000);
     } finally {
+      setBusy(null);
       button.disabled = false;
     }
   };
@@ -611,9 +620,11 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
       // 주소창이 없는 창이라 닫고 처음 화면으로 다시 연다. 그동안 단추를 막는다.
       const button = byId('sb-home');
       button.disabled = true;
+      setBusy(`${SITES[site].name} 처음 화면을 여는 중…`);
       try {
         if (!(await desktop.browserNav(site, 'home'))) dockedSite = null;
       } finally {
+        setBusy(null);
         button.disabled = false;
       }
     } else if (blockedSites[site]) openBrowserWindow();
