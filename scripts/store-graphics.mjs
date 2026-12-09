@@ -3,19 +3,12 @@
 
 import { mkdir } from 'node:fs/promises';
 import sharp from 'sharp';
+import { fullTile, roundTile } from './logo.mjs';
 
-const BLUE = '#256ef4';
-const NAVY = '#0b50d0';
+// 바탕은 로고의 어두운 금속 느낌에 맞춘 그라데이션이다.
+const TOP = '#3a3f45';
+const BOTTOM = '#131416';
 const PINK = '#ffc2cb';
-
-/** 24x24 기준의 음표. img/icons.svg 의 music 아이콘과 같은 선이다. */
-const note = (x, y, size, color) => `
-  <g transform="translate(${x} ${y}) scale(${size / 24})"
-     fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M9 17.5V5.5l10-2v12"/>
-    <circle cx="6.5" cy="17.5" r="2.5"/>
-    <circle cx="16.5" cy="15.5" r="2.5"/>
-  </g>`;
 
 /** 앱의 박자 비교 그래프를 닮은 세 줄. 위는 어긋나는 원본, 가운데는 반주, 아래는 맞춘 아카펠라. */
 const beatLanes = ({ left, right, top }) => {
@@ -49,24 +42,21 @@ const featureGraphic = `
   <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500">
     <defs>
       <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="${BLUE}"/>
-        <stop offset="1" stop-color="${NAVY}"/>
+        <stop offset="0" stop-color="${TOP}"/>
+        <stop offset="1" stop-color="${BOTTOM}"/>
       </linearGradient>
     </defs>
     <rect width="1024" height="500" fill="url(#bg)"/>
-    <rect x="96" y="150" width="200" height="200" rx="44" fill="#ffffff"/>
-    ${note(126, 180, 140, BLUE)}
     ${beatLanes({ left: 380, right: 928, top: 139 })}
   </svg>`;
 
-const icon = `
-  <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-    <rect width="512" height="512" fill="${BLUE}"/>
-    ${note(116, 116, 280, '#ffffff')}
-  </svg>`;
-
 await mkdir('store', { recursive: true });
-await sharp(Buffer.from(featureGraphic)).png().toFile('store/feature-graphic.png');
-await sharp(Buffer.from(icon)).png().toFile('store/icon-512.png');
+// 왼쪽에 로고를 얹는다.
+await sharp(Buffer.from(featureGraphic))
+  .composite([{ input: await roundTile(200), left: 96, top: 150 }])
+  .png()
+  .toFile('store/feature-graphic.png');
+// 스토어 아이콘은 꽉 찬 정사각형으로 올린다. 모서리는 Google Play가 둥글게 자른다.
+await fullTile(512).png().toFile('store/icon-512.png');
 console.log('만듦: store/feature-graphic.png (1024 x 500)');
 console.log('만듦: store/icon-512.png (512 x 512)');

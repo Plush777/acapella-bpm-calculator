@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="DAW를 설치하지 않고 웹에서 아카펠라와 반주를 얹어 보고, 타임 스트레치로 길이를 맞춰 볼 수 있는 플레이그라운드">
   <title>플레이그라운드</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
   <script>
     // 지난번에 열어 둔 탭이 있으면 그 제목을 먼저 넣어 둔다. 스크립트가 탭을 다시 여는 동안 제목이 바뀌었다가 돌아오지 않게 한다.
     try {
@@ -28,7 +33,7 @@
     <!-- 메뉴 줄: 데스크톱 프로그램처럼 맨 위 왼쪽에 둔다 -->
     <nav class="menubar" id="menubar" role="menubar" aria-label="메뉴">
       <a class="mb-app" href="index.html" title="계산기로 돌아가기" aria-label="계산기로 돌아가기">
-        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#music"/></svg>
+        <img class="mb-logo" src="/img/logo.png" alt="" width="16" height="16">
       </a>
       <div class="mb-item">
         <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-file">파일</button>

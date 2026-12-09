@@ -17,7 +17,7 @@
     "desktop": "vite build && npm --prefix electron start",
     "desktop:win": "vite build && npm --prefix electron run dist:win",
     "desktop:mac": "vite build && npm --prefix electron run dist:mac",
-    "icons": "node scripts/icons.mjs && capacitor-assets generate --android --ios --iconBackgroundColor \"#256ef4\" --iconBackgroundColorDark \"#256ef4\" --splashBackgroundColor \"#ffffff\" --splashBackgroundColorDark \"#131416\"",
+    "icons": "node scripts/icons.mjs && capacitor-assets generate --android --ios --iconBackgroundColor \"#2a2e33\" --iconBackgroundColorDark \"#2a2e33\" --splashBackgroundColor \"#ffffff\" --splashBackgroundColorDark \"#131416\"",
     "store:graphics": "node scripts/store-graphics.mjs",
     "store:screenshots": "vite build && npm --prefix electron run shots"
   },

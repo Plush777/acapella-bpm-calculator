@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="반주와 아카펠라의 BPM을 입력하면 아카펠라 길이를 얼마나 조절해야 하는지 계산합니다.">
   <title>아카펠라 박자 계산기</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
 
   <link rel="stylesheet" href="/src/css/fonts.css">
   <link rel="stylesheet" href="/src/css/tokens.css">
@@ -20,12 +25,16 @@
 
   <div class="wrap">
 
-    <!-- 계산기와 별개로, DAW 없이 웹에서 클립을 얹어 보는 화면 -->
-    <nav class="nav" aria-label="메뉴">
-      <a class="nav-link" href="playground.html">
-        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#sliders"/></svg><span>플레이그라운드</span>
-      </a>
-    </nav>
+    <!-- 머리: 왼쪽에 로고와 앱 이름, 오른쪽에 메뉴 -->
+    <header class="masthead">
+      <h1 class="brand"><img class="brand-logo" src="/img/logo.png" alt="" width="40" height="40">아카펠라 박자 계산기</h1>
+      <!-- 계산기와 별개로, DAW 없이 웹에서 클립을 얹어 보는 화면 -->
+      <nav class="nav" aria-label="메뉴">
+        <a class="nav-link" href="playground.html">
+          <svg class="icon" aria-hidden="true"><use href="img/icons.svg#sliders"/></svg><span>플레이그라운드</span>
+        </a>
+      </nav>
+    </header>
 
     <div class="duo top">
 
