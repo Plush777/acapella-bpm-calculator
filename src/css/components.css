@@ -127,8 +127,31 @@ button {
 
 .icon-btn { width: 48px; padding: 0; border-color: transparent; }
 
+/* ---------- 머리 ---------- */
+/* 왼쪽에 로고와 앱 이름, 오른쪽 끝에 메뉴 링크를 둔다. */
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  font-size: var(--size-h2);
+}
+
+.brand-logo { flex: none; width: 40px; height: 40px; }
+
+@media (max-width: 600px) {
+  .brand { gap: 10px; font-size: var(--size-h3); }
+  .brand-logo { width: 32px; height: 32px; }
+}
+
 /* ---------- 메뉴 ---------- */
-/* 제목 영역이 없어 줄 하나를 차지한다. 링크는 오른쪽 끝에 둔다. */
 .nav { display: flex; justify-content: flex-end; }
 
 .nav-link {
