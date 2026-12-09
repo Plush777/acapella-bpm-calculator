@@ -15,6 +15,9 @@ contextBridge.exposeInMainWorld('pgSamples', {
   remove: (id) => ipcRenderer.invoke('samples:remove', id),
   reveal: (id) => ipcRenderer.invoke('samples:reveal', id),
   signOut: (site) => ipcRenderer.invoke('samples:sign-out', site),
+  browser: () => ipcRenderer.invoke('samples:browser'),
+  openBrowser: (site, bounds) => ipcRenderer.invoke('samples:open-browser', site, bounds),
+  onStatus: listen('samples:status'),
   onAdded: listen('samples:added'),
   onProgress: listen('samples:progress'),
 });

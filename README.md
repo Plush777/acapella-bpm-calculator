@@ -203,7 +203,7 @@ npm run android          # Android Studio로 열기
 | `vite.config.js` | Vite 설정 |
 | `capacitor.config.json` | 앱 이름과 ID 등 모바일 앱 설정 |
 | `android`, `ios` | 모바일 앱 프로젝트 (Capacitor가 만든 것) |
-| `electron` | PC 앱 (Electron). 샘플 브라우저의 사이트 창과 다운로드는 `samples.cjs`, `preload.cjs` |
+| `electron` | PC 앱 (Electron). 샘플 브라우저의 사이트 창과 다운로드는 `samples.cjs`, `preload.cjs`, 브라우저 창으로 열기는 `external-browser.cjs` |
 | `assets`, `scripts/icons.mjs` | 앱 아이콘과 시작 화면 원본, 만드는 스크립트 |
 | `store` | 플레이스토어 등록 자료 (설명 문구, 아이콘, 그래픽 이미지, 스크린샷) |
 | `scripts` | 아이콘, 스토어 이미지, 안드로이드 빌드용 스크립트 |

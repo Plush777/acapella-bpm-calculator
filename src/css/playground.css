@@ -815,6 +815,13 @@ select.lcd-input option { color: #000; }
 
 .sb-web[hidden] { display: none; }
 
+/* PC 앱: 사이트가 패널 안 접속을 거절하면 막힌 화면 위를 안내로 덮는다. */
+.sb-panel.desktop .sb-web { position: absolute; inset: 0; z-index: 1; background: var(--bg-1); }
+
+.sb-web-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.sb-web-hint { font-size: 11px; color: var(--tx-3); }
+
 .sb-web-text { margin: 0; color: var(--tx-2); line-height: 1.5; }
 
 .sb-web-text b { color: var(--tx-1); }
