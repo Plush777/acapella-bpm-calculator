@@ -18,13 +18,14 @@ description: main이 아닌 작업 브랜치들을 모두 합친 시험용 prod 
    ```
    새 브랜치가 생겼으면 그것도 합친다. 확인: `git branch -r --no-merged origin/prod`.
 3. 충돌은 **두 기능을 모두 살리는 쪽**으로 푼다. 자주 나는 곳:
-   - `main.js`: 탭 기능(`Plush777/feat`)이 있어 `prod`에서는 열기·새 프로젝트가 새 탭에 열린다.
+   - `main.js`: 탭 기능(`Plush777/feat`)이 있어 `prod`에서는 열기와 새 프로젝트가 새 탭에 열린다.
      다른 브랜치의 "저장하지 않은 내용이 사라집니다" 확인은 `prod`에서는 필요 없다(HEAD 쪽을 둔다).
      `beforeunload`는 `if (leaving) return;` + `tabs.some(hasUnsaved)`를 함께 둔다.
    - `import` 줄: 두 쪽을 다 둔다.
    - 큰 HTML/CSS 구역이 겹치면 한쪽 구역을 통째로 가져온 뒤 다른 쪽의 작은 변경을 다시 넣는다.
 4. `npx vite build`가 통과하는지 보고 `git push`.
-5. 병합 뒤 한쪽 브랜치에만 있는 코드가 새 규칙을 어기면(예: `window.confirm`이 남음) `prod`에서 바로 고치고, 원래 브랜치에도 알린다.
+5. 병합한 작업 브랜치는 지우지 않는다(`git branch -d`, `git push --delete` 금지). 로컬과 원격에 그대로 둔다.
+6. 병합 뒤 한쪽 브랜치에만 있는 코드가 새 규칙을 어기면(예: `window.confirm`이 남음) `prod`에서 바로 고치고, 원래 브랜치에도 알린다.
 
 ## 로컬 서버
 
