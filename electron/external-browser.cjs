@@ -1,10 +1,10 @@
-// 샘플 사이트를 컴퓨터에 설치된 진짜 브라우저(Chrome, 없으면 Edge)의 앱 모드 창으로 열고, 플레이그라운드 패널 자리에 붙여 둔다.
+// 샘플 사이트를 컴퓨터에 설치된 진짜 브라우저(Chrome, 없으면 Edge)의 앱 모드 창으로 열고, 플레이그라운드 패널 안에 끼워 넣는다.
 // 패널 안(webview)에서는 SampleFocus의 Cloudflare 보안 확인이 앱 안 접속을 거절하므로, 그때 쓰는 길이다.
 // 평소 브라우저 프로필로 열기 때문에 그 브라우저의 로그인과 다운로드 폴더를 그대로 쓴다.
 //
-// 붙여 둔 창은 앱 창이 움직이거나 크기가 바뀌거나 패널이 바뀔 때마다 다시 옮긴다(Windows).
-// 창을 옮기는 일은 계속 떠 있는 PowerShell 도우미 하나가 맡는다. 명령마다 새로 띄우면 느려서 끄는 동안 따라오지 못한다.
-
+// 브라우저 창은 플레이그라운드 창의 자식 창으로 넣고(Windows), 브라우저가 그리는 제목 줄과 가장자리를 잘라 내
+// 사이트 화면만 패널 자리에 보이게 한다. 자식 창이라 앱 창과 함께 움직이고 최소화되며, 따로 떠 보이는 그림자나 테두리가 없다.
+// 창을 다루는 일은 계속 떠 있는 PowerShell 도우미 하나가 맡는다. 명령마다 새로 띄우면 느려서 패널을 따라오지 못한다.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -28,18 +28,15 @@ const findBrowser = () => {
   return null;
 };
 
-// 도우미: 한 줄에 JSON 명령 하나를 받고, 한 줄에 JSON 답 하나를 낸다.
-//   launch  새 브라우저 창을 열고 찾아서 플레이그라운드 창을 주인(owner)으로 삼는다. 주인이 있으면 앱을 눌러도 뒤로 숨지 않고,
-//           앱을 최소화하면 함께 숨는다.
-//   place   창을 사각형 자리로 옮기고 보인다. Windows 창의 보이지 않는 테두리만큼 넓혀서 눈에 보이는 가장자리를 맞춘다.
+// 도우미: 한 줄에 JSON 명령 하나를 받고, 한 줄에 JSON 답 하나를 낸다. 좌표는 모두 플레이그라운드 창 안쪽의 물리 픽셀이다.
+//   launch  새 브라우저 창을 열고 찾아서 플레이그라운드 창(owner)의 자식 창으로 넣은 뒤 자리를 잡는다.
+//   place   자식 창으로 넣고(빠져 있으면 다시) 사이트 화면이 사각형 자리에 오게 옮긴 뒤, 제목 줄과 가장자리를 잘라 내 보인다.
 //   hide    창을 숨긴다(패널을 닫거나 다른 사이트를 볼 때).
-//   alive   창이 아직 있는지(사용자가 닫았는지) 본다.
-//   close   창을 닫는다(앱을 닫을 때).
-// 좌표는 물리 픽셀이므로 도우미도 DPI를 아는 프로세스로 돌린다.
+//   detach  자식 창에서 빼내 숨긴다(앱 창이 닫히기 직전. 앱 창과 함께 부서지지 않게).
+//   alive   창이 아직 있는지 본다.
+//   close   창을 닫는다(앱을 닫은 뒤).
 const HELPER_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
-[Console]::InputEncoding = [Text.Encoding]::UTF8
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
@@ -50,17 +47,28 @@ public static class PgWin {
   public delegate bool EnumProc(IntPtr h, IntPtr l);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr w, EnumProc p, IntPtr l);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
-  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int size);
-  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
+  [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr SetParent(IntPtr c, IntPtr p);
+  [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
+  [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr h, int i, IntPtr v);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
-  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-  [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] public static extern IntPtr SetWindowLongPtr(IntPtr h, int i, IntPtr v);
+  [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr r, bool redraw);
+  [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int a, int b, int c, int d);
+  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  public static void DpiAware() {
+    // 모니터마다 배율을 따로 아는 방식(Per Monitor v2). 지원하지 않는 Windows에서는 예전 방식으로.
+    try { if (SetThreadDpiAwarenessContext(new IntPtr(-4)) != IntPtr.Zero) return; } catch { }
+    SetProcessDPIAware();
+  }
   public static List<long> Windows(string exe) {
     var pids = new HashSet<uint>();
     foreach (var p in Process.GetProcessesByName(exe)) pids.Add((uint)p.Id);
@@ -75,25 +83,53 @@ public static class PgWin {
     }, IntPtr.Zero);
     return list;
   }
-  // 눈에 보이는 가장자리가 x, y, w, h에 오도록 옮긴다. 창 사각형(GetWindowRect)에는 보이지 않는 테두리가 들어 있다.
-  public static void Place(IntPtr h, int x, int y, int w, int hh) {
-    RECT outer, visible;
-    int l = 0, t = 0, r = 0, b = 0;
-    if (GetWindowRect(h, out outer) && DwmGetWindowAttribute(h, 9, out visible, Marshal.SizeOf(typeof(RECT))) == 0) {
-      l = visible.L - outer.L; t = visible.T - outer.T; r = outer.R - visible.R; b = outer.B - visible.B;
+  static IntPtr Content(IntPtr w) {
+    IntPtr found = IntPtr.Zero;
+    EnumChildWindows(w, (h, l) => {
+      var sb = new StringBuilder(64); GetClassName(h, sb, 64);
+      if (sb.ToString() == "Chrome_RenderWidgetHostHWND") { found = h; return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  // 브라우저 창을 owner의 자식 창으로 만든다. 떠 있는 창의 틀(WS_POPUP, WS_CAPTION, WS_THICKFRAME)을 빼고 WS_CHILD를 넣는다.
+  static void Adopt(IntPtr h, IntPtr owner) {
+    if (GetParent(h) == owner) return;
+    long style = GetWindowLongPtr(h, -16).ToInt64();
+    style = (style & ~0x80C40000L) | 0x40000000L;
+    SetWindowLongPtr(h, -16, new IntPtr(style));
+    SetParent(h, owner);
+  }
+  // 사이트 화면(Chrome_RenderWidgetHostHWND)이 x, y, w, h에 오도록 옮기고, 그 바깥(제목 줄, 가장자리)을 잘라 낸다.
+  public static void Place(IntPtr h, IntPtr owner, int x, int y, int w, int hh) {
+    Adopt(h, owner);
+    int l = 7, t = 30, r = 7, b = 7;   // 사이트 화면을 찾지 못했을 때 쓰는 Chrome 앱 창의 보통 두께(100% 배율)
+    RECT outer, inner;
+    IntPtr content = Content(h);
+    if (content != IntPtr.Zero && GetWindowRect(h, out outer) && GetWindowRect(content, out inner)) {
+      l = inner.L - outer.L; t = inner.T - outer.T; r = outer.R - inner.R; b = outer.B - inner.B;
     }
-    ShowWindow(h, 9);
-    SetWindowPos(h, IntPtr.Zero, x - l, y - t, w + l + r, hh + t + b, 0x0040 | 0x0010);
+    // 맨 위(HWND_TOP)에 두어 앱의 웹 화면 위에 보이게 한다. SWP_NOACTIVATE | SWP_SHOWWINDOW
+    SetWindowPos(h, IntPtr.Zero, x - l, y - t, w + l + r, hh + t + b, 0x0010 | 0x0040);
+    SetWindowRgn(h, CreateRectRgn(l, t, l + w, t + hh), true);
+  }
+  public static void Detach(IntPtr h) {
+    ShowWindow(h, 0);
+    SetWindowRgn(h, IntPtr.Zero, false);
+    long style = GetWindowLongPtr(h, -16).ToInt64();
+    SetWindowLongPtr(h, -16, new IntPtr((style & ~0x40000000L) | 0x80000000L));
+    SetParent(h, IntPtr.Zero);
   }
 }
 '@
-[PgWin]::SetProcessDPIAware() | Out-Null
+[PgWin]::DpiAware()
 function Reply($obj) { [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress)); [Console]::Out.Flush() }
 Reply @{ ready = $true }
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   try {
     $c = $line | ConvertFrom-Json
     $h = if ($c.hwnd) { [IntPtr]::new([long]$c.hwnd) } else { [IntPtr]::Zero }
+    $o = if ($c.owner) { [IntPtr]::new([long]$c.owner) } else { [IntPtr]::Zero }
     switch ($c.cmd) {
       'launch' {
         $before = [PgWin]::Windows($c.exe)
@@ -105,13 +141,13 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         }
         if ($found) {
           $w = [IntPtr]::new([long]$found)
-          [PgWin]::SetWindowLongPtr($w, -8, [IntPtr]::new([long]$c.owner)) | Out-Null
-          [PgWin]::Place($w, $c.x, $c.y, $c.w, $c.h)
+          [PgWin]::Place($w, $o, $c.x, $c.y, $c.w, $c.h)
           Reply @{ hwnd = [string]$found }
         } else { Reply @{ hwnd = $null } }
       }
-      'place' { if ([PgWin]::IsWindow($h)) { [PgWin]::Place($h, $c.x, $c.y, $c.w, $c.h) }; Reply @{ ok = $true } }
+      'place' { if ([PgWin]::IsWindow($h)) { [PgWin]::Place($h, $o, $c.x, $c.y, $c.w, $c.h) }; Reply @{ ok = $true } }
       'hide' { if ([PgWin]::IsWindow($h)) { [PgWin]::ShowWindow($h, 0) | Out-Null }; Reply @{ ok = $true } }
+      'detach' { if ([PgWin]::IsWindow($h)) { [PgWin]::Detach($h) }; Reply @{ ok = $true } }
       'alive' { Reply @{ alive = [PgWin]::IsWindow($h) } }
       'close' { if ([PgWin]::IsWindow($h)) { [PgWin]::PostMessage($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }; Reply @{ ok = $true } }
       default { Reply @{ error = 'unknown' } }
@@ -170,30 +206,30 @@ const createHelper = () => {
 
 /**
  * 플레이그라운드 창(win) 하나에 붙는 도킹 관리자.
- * - open(url, rect): 브라우저 앱 모드 창을 열어 rect 자리에 붙인다.
+ * - open(browser, url, rect): 브라우저 앱 모드 창을 열어 패널의 rect 자리에 끼워 넣는다.
  * - update({ visible, rect }): 화면이 알려 주는 패널 자리. 보이지 않으면 창을 숨긴다.
- * 앱 창이 움직이거나 크기가 바뀌면 마지막 rect로 다시 옮긴다.
+ * 자식 창이라 앱 창을 옮기거나 최소화하면 Windows가 함께 옮기고 숨긴다. 패널 자리가 바뀔 때만 다시 맞추면 된다.
  */
 const createDock = (win, { onClosed }) => {
   const helper = process.platform === 'win32' ? createHelper() : null;
+  const handle = win.getNativeWindowHandle();
+  const owner = String(handle.length >= 8 ? handle.readBigUInt64LE(0) : handle.readUInt32LE(0));
   let hwnd = null;
   let rect = null;        // 플레이그라운드 창 안의 CSS 픽셀 사각형
   let visible = true;
-  let busy = false;       // 옮기는 명령이 도우미에 가 있는 동안 다음 것은 미뤄 두고, 끝나면 가장 최근 것만 보낸다.
+  let busy = false;       // 명령이 도우미에 가 있는 동안 다음 것은 미뤄 두고, 끝나면 가장 최근 것만 보낸다.
   let again = false;
   let aliveTimer = 0;
 
-  /** CSS 픽셀 사각형을 화면의 물리 픽셀 사각형으로 바꾼다. */
-  const toScreen = (r) => {
-    const content = win.getContentBounds();
-    const zoom = win.webContents.getZoomFactor();
-    const dip = {
-      x: Math.round(content.x + r.x * zoom),
-      y: Math.round(content.y + r.y * zoom),
-      width: Math.max(200, Math.round(r.width * zoom)),
-      height: Math.max(200, Math.round(r.height * zoom)),
+  /** CSS 픽셀 사각형을 플레이그라운드 창 안쪽의 물리 픽셀 사각형으로 바꾼다. */
+  const toClient = (r) => {
+    const scale = win.webContents.getZoomFactor() * screen.getDisplayMatching(win.getBounds()).scaleFactor;
+    return {
+      x: Math.round(r.x * scale),
+      y: Math.round(r.y * scale),
+      w: Math.max(1, Math.round(r.width * scale)),
+      h: Math.max(1, Math.round(r.height * scale)),
     };
-    return screen.dipToScreenRect(win, dip);
   };
 
   const sync = async () => {
@@ -203,12 +239,8 @@ const createDock = (win, { onClosed }) => {
       return;
     }
     busy = true;
-    if (visible && !win.isMinimized()) {
-      const px = toScreen(rect);
-      await helper.send({ cmd: 'place', hwnd, x: px.x, y: px.y, w: px.width, h: px.height });
-    } else if (!visible) {
-      await helper.send({ cmd: 'hide', hwnd });
-    }
+    if (visible) await helper.send({ cmd: 'place', hwnd, owner, ...toClient(rect) });
+    else await helper.send({ cmd: 'hide', hwnd });
     busy = false;
     if (again) {
       again = false;
@@ -221,11 +253,15 @@ const createDock = (win, { onClosed }) => {
     clearInterval(aliveTimer);
   };
 
-  // 앱 창이 바뀔 때마다 다시 맞춘다. 최소화하면 주인을 따라 저절로 숨고, 복원하면 여기서 다시 보인다.
-  for (const name of ['move', 'resize', 'maximize', 'unmaximize', 'restore', 'enter-full-screen', 'leave-full-screen']) {
-    win.on(name, sync);
-  }
-  // 'close'가 아니라 'closed'에서 닫는다. 저장하지 않은 프로젝트를 물을 때 사용자가 취소하면 창이 남기 때문이다.
+  // 다른 배율의 모니터로 옮기면 물리 픽셀 자리가 달라지므로 다시 맞춘다.
+  win.on('moved', sync);
+  // 앱 창이 닫히기 직전에 브라우저 창을 빼내 둔다. 자식 창인 채로 두면 앱 창과 함께 부서진다.
+  // 저장하지 않은 프로젝트를 물을 때 사용자가 취소해 앱 창이 남으면 다시 끼워 넣는다.
+  win.on('close', () => {
+    if (!hwnd) return;
+    helper.send({ cmd: 'detach', hwnd });
+    setTimeout(() => { if (!win.isDestroyed()) sync(); }, 1500);
+  });
   win.on('closed', () => {
     if (hwnd) helper?.send({ cmd: 'close', hwnd });
     forget();
@@ -237,27 +273,23 @@ const createDock = (win, { onClosed }) => {
     rect = r;
     visible = true;
     if (!helper) return { placed: false };
-    // 이미 붙여 둔 창이 있으면 새로 열지 않고 그 창을 보인다.
+    // 이미 끼워 둔 창이 있으면 새로 열지 않고 그 창을 보인다.
     if (hwnd && (await helper.send({ cmd: 'alive', hwnd })).alive) {
       await sync();
       return { placed: true };
     }
-    const px = toScreen(r);
-    const owner = win.getNativeWindowHandle();
-    const ownerId = owner.length >= 8 ? owner.readBigUInt64LE(0) : BigInt(owner.readUInt32LE(0));
-    const args = [`--app=${url}`, '--new-window', `--window-position=${px.x},${px.y}`, `--window-size=${px.width},${px.height}`]
+    // 처음에는 화면 밖에 열어, 자식 창으로 넣기 전의 떠 있는 모습이 잠깐 보이지 않게 한다.
+    const args = [`--app=${url}`, '--new-window', '--window-position=-32000,-32000', '--window-size=800,600']
       .map((arg) => `"${arg}"`).join(' ');
-    const reply = await helper.send({
-      cmd: 'launch', file: browser.file, exe: browser.exe, args, owner: String(ownerId), x: px.x, y: px.y, w: px.width, h: px.height,
-    });
+    const reply = await helper.send({ cmd: 'launch', file: browser.file, exe: browser.exe, args, owner, ...toClient(r) });
     if (reply.error === 'exit') {
-      // 도우미를 띄우지 못했다(PowerShell을 쓸 수 없는 경우 등). 자리는 못 맞추고 브라우저만 연다.
+      // 도우미를 띄우지 못했다(PowerShell을 쓸 수 없는 경우 등). 패널에 넣지 못하고 브라우저 창만 연다.
       spawn(browser.file, [`--app=${url}`, '--new-window'], { detached: true, stdio: 'ignore' }).unref();
       return { placed: false };
     }
     if (!reply.hwnd) return { placed: false };
     hwnd = reply.hwnd;
-    // 사용자가 브라우저 창을 닫으면 더는 따라다니지 않는다.
+    // 브라우저 창이 스스로 닫히면(사이트가 창을 닫는 등) 더는 붙들지 않는다.
     clearInterval(aliveTimer);
     aliveTimer = setInterval(async () => {
       if (!hwnd || busy) return;
