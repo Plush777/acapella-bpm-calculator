@@ -73,6 +73,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
   const viewBox = byId('sb-view');
   const listEl = byId('sb-list');
   const emptyEl = byId('sb-empty');
+  const webEmpty = byId('sb-empty-web');
   const countEl = byId('sb-count');
   const folderButton = byId('sb-folder');
   const folderName = byId('sb-folder-name');
@@ -84,6 +85,12 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
   const canPickFolder = typeof window.showDirectoryPicker === 'function';
   // 앱(Capacitor) 안에서는 옆 창과 폴더 연결 모두 쓸 수 없다.
   const nativeApp = Boolean(window.Capacitor?.isNativePlatform?.());
+  if (!desktop) {
+    webEmpty.hidden = false;
+    webEmpty.textContent = canPickFolder && !nativeApp
+      ? " 사이트는 위의 Splice, SampleFocus 단추를 누르면 옆 창으로 열립니다. 목록 머리의 '폴더 연결…'로 브라우저가 파일을 받는 폴더(보통 다운로드)를 연결해 두세요."
+      : ' 사이트는 위의 Splice, SampleFocus 단추를 누르면 옆 창으로 열립니다. 이 브라우저는 폴더 연결을 지원하지 않으니, 받은 파일을 트랙으로 직접 끌어 놓으세요.';
+  }
 
   let site = SITES[localStorage.getItem(SITE_KEY)] ? localStorage.getItem(SITE_KEY) : 'splice';
   const webviews = {};          // PC 앱에서 사이트마다 하나씩 만들어 두고 오갈 때 숨긴다(로그인과 보던 화면이 남는다).
@@ -613,9 +620,10 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
       if (!usesBrowser()) webviewOf(site);
       Object.entries(webviews).forEach(([key, view]) => { view.hidden = key !== site || usesBrowser(); });
     }
-    // 패널 안 화면 밖에서 열어야 하면 안내 카드를 깐다. 브라우저로 여는 사이트는 그 위를 로딩 표시와 브라우저가 덮는다.
-    webNotice.hidden = !outside();
-    if (outside()) showWebNotice();
+    // PC 앱에서 패널 안 화면 밖에서 열어야 하면 안내 카드를 깐다. 브라우저로 여는 사이트는 그 위를 로딩 표시와 브라우저가 덮는다.
+    // 웹은 사이트 단추를 누르면 바로 옆 창을 열므로 안내 카드 없이 받은 샘플 목록만 보인다.
+    webNotice.hidden = !desktop || !outside();
+    if (!webNotice.hidden) showWebNotice();
     reportDock();
     if (!desktop || panel.hidden || !usesBrowser() || dockedSite === site || browserFailed[site]) return;
     // 브라우저로 여는 사이트: 아직 끼워 두지 않았으면 바로 연다. 브라우저를 찾는 중이면 로딩 표시만 띄우고 기다린다.
@@ -637,7 +645,11 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     showSite();
   };
 
-  panel.querySelectorAll('.sb-site').forEach((button) => button.addEventListener('click', () => selectSite(button.dataset.site)));
+  // 웹은 사이트 단추를 누르면 그 사이트를 옆 창(팝업)으로 바로 연다. 누른 그 순간에 열어야 팝업 차단에 걸리지 않는다.
+  panel.querySelectorAll('.sb-site').forEach((button) => button.addEventListener('click', () => {
+    selectSite(button.dataset.site);
+    if (!desktop) openPopup();
+  }));
 
   // 패널에 브라우저 창을 끼워 두었으면(막힌 SampleFocus) 머리 단추는 그 브라우저에 전한다.
   const inBrowser = () => Boolean(desktop && dockedSite === site);
@@ -706,6 +718,13 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
 
   /** 인스펙터의 사이트 단추: 닫혀 있으면 그 사이트로 열고, 이미 그 사이트가 열려 있으면 닫는다. */
   const openSite = (key) => {
+    // 웹: 누를 때마다 패널(받은 샘플 목록)을 열어 두고 그 사이트 옆 창을 연다. 패널은 X 단추로 닫는다.
+    if (!desktop) {
+      selectSite(key);
+      if (panel.hidden) setOpen(true);
+      openPopup();
+      return;
+    }
     if (!panel.hidden && site === key) {
       setOpen(false);
       return;
