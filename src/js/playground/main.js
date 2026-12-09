@@ -1673,7 +1673,8 @@ const bindLayout = () => {
   });
   // 창 크기가 바뀌거나 패널을 열 때 기억한 높이로 맞춘다. 패널이 화면에 없으면(좁은 창) 잴 수 없으니 건너뛴다.
   const fitShelf = () => {
-    if (samplePanel.offsetHeight) shelfSplitter.apply(layout.sampleList);
+    // 웹은 높이 손잡이가 없고 목록이 패널을 다 쓴다.
+    if (samplePanel.offsetHeight && samplePanel.classList.contains('desktop')) shelfSplitter.apply(layout.sampleList);
   };
   // 콘솔 바처럼 머리 줄을 더블클릭하면 접고 편다.
   listHead.addEventListener('dblclick', (event) => {

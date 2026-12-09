@@ -321,7 +321,9 @@
           <button type="button" class="sb-link" id="sb-reveal" title="앱이 받은 샘플을 모아 두는 폴더를 엽니다.">샘플 폴더 보기</button>
         </div>
         <ul class="sb-list" id="sb-list" role="listbox" aria-label="받은 샘플"></ul>
-        <p class="sb-empty" id="sb-empty">아직 받은 샘플이 없습니다. 사이트에서 샘플을 <b>다운로드</b>하면 여기에 올라오고, 트랙으로 끌어 놓을 수 있습니다.</p>
+        <p class="sb-empty" id="sb-empty">아직 받은 샘플이 없습니다. 사이트에서 샘플을 <b>다운로드</b>하면 여기에 올라오고, 트랙으로 끌어 놓을 수 있습니다.
+          <!-- 웹: 사이트가 옆 창으로 열리므로 받은 파일이 목록에 오르는 길을 알린다. 폴더 연결을 못 하는 브라우저는 끌어 놓기를 알린다. -->
+          <span class="sb-empty-web" id="sb-empty-web" hidden></span></p>
         </div>
       </aside>
       <div class="splitter v" id="split-sample" hidden></div>
