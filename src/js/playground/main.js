@@ -1452,7 +1452,7 @@ const bindMenubar = () => {
 
 const LAYOUT_KEY = 'acapella-playground-layout';
 // busShare: 콘솔에서 마스터 칸(마스터, 메트로놈)이 차지하는 폭의 비율. 창 크기가 달라도 같은 자리에 오도록 비율로 둔다.
-const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 450, busShare: 0.52, samples: 380 };
+const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 450, busShare: 0.52, samples: 380, sampleList: 220 };
 const OLD_CONSOLE_FULL = 350;   // 예전 콘솔의 가장 큰 높이. 이 값으로 기억한 사람은 새 가장 큰 높이로 연다.
 const BAR_HEIGHT = 52 + 28 + 34;   // 컨트롤 바, 메뉴 줄, 탭 줄 높이를 더한 값
 const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
@@ -1465,6 +1465,7 @@ const STRIPS_MIN = 120;      // 마스터 칸을 넓혀도 트랙 스트립 칸�
 const SAMPLES_MIN = 280;     // 샘플 브라우저의 가장 좁은 폭. 사이트 화면이 이보다 좁으면 쓰기 어렵다.
 const SAMPLES_MAX = 900;
 const ARRANGER_MIN = 320;    // 샘플 브라우저를 넓혀도 트랙 영역은 이만큼 남긴다.
+const SAMPLE_LIST_SNAP = 80; // 받은 샘플 목록을 이보다 낮게 줄이면 머리 줄만 남긴다. 0으로 기억한다.
 
 const loadLayout = () => {
   try {
@@ -1637,9 +1638,57 @@ const bindLayout = () => {
     },
     onEnd: saveLayout,
   });
+  // 받은 샘플 목록 높이. 콘솔처럼 위 경계를 끌고, 끝까지 줄이면 머리 줄만 남는다(0으로 기억).
+  // 가장 높게는 패널 머리 아래 자리의 절반까지라, 사이트 화면이 목록보다 작아지지 않는다.
+  const shelf = byId('sb-shelf');
+  const listHead = byId('sb-list-head');
+  const isShelfFolded = () => shelf.classList.contains('folded');
+  let shelfOpen = layout.sampleList >= SAMPLE_LIST_SNAP ? layout.sampleList : LAYOUT_DEFAULT.sampleList;
+  let shelfHeight = layout.sampleList;   // 지금 보이는 높이. 창이 낮아 줄어든 것은 기억하지 않는다.
+  const shelfBar = () => listHead.offsetHeight;
+  const shelfMax = () => {
+    const body = samplePanel.clientHeight - samplePanel.querySelector('.sb-head').offsetHeight;
+    return Math.max(shelfBar(), Math.floor(body / 2));
+  };
+  const shelfSplitter = attachSplitter(byId('split-sample-list'), {
+    axis: 'y',
+    label: '받은 샘플 목록 높이',
+    initial: LAYOUT_DEFAULT.sampleList,
+    invert: true,   // 위로 끌면 목록이 커진다.
+    get: () => (isShelfFolded() ? shelfBar() : shelfHeight),
+    set: (height) => {
+      const folded = height < SAMPLE_LIST_SNAP;
+      shelfHeight = folded ? 0 : height;
+      shelf.classList.toggle('folded', folded);
+      shelf.style.height = folded ? '' : `${height}px`;
+    },
+    min: shelfBar,
+    max: shelfMax,
+    // 끄는 도중이 아니라 다 끈 뒤의 높이를 펼 때 쓸 높이로 기억한다.
+    onEnd: () => {
+      layout.sampleList = shelfHeight;
+      if (!isShelfFolded()) shelfOpen = shelfHeight;
+      saveLayout();
+    },
+  });
+  // 창 크기가 바뀌거나 패널을 열 때 기억한 높이로 맞춘다. 패널이 화면에 없으면(좁은 창) 잴 수 없으니 건너뛴다.
+  const fitShelf = () => {
+    if (samplePanel.offsetHeight) shelfSplitter.apply(layout.sampleList);
+  };
+  // 콘솔 바처럼 머리 줄을 더블클릭하면 접고 편다.
+  listHead.addEventListener('dblclick', (event) => {
+    if (event.target.closest('button')) return;
+    shelfSplitter.apply(isShelfFolded() ? shelfOpen : 0);
+    layout.sampleList = shelfHeight;
+    saveLayout();
+  });
+
   layoutSamples = (open) => {
     splitSample.hidden = !open;
-    if (open) sampleSplitter.apply(layout.samples);
+    if (open) {
+      sampleSplitter.apply(layout.samples);
+      fitShelf();
+    }
   };
 
   const toggleFold = () => {
@@ -1652,7 +1701,10 @@ const bindLayout = () => {
   });
   const fit = () => {
     if (!inspector.hidden) splitters[0].apply(layout.inspector);
-    if (!samplePanel.hidden) sampleSplitter.apply(layout.samples);
+    if (!samplePanel.hidden) {
+      sampleSplitter.apply(layout.samples);
+      fitShelf();
+    }
     splitters[1].apply(layout.head);
     splitters[2].apply(layout.console);
   };

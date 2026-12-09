@@ -261,19 +261,25 @@
       <!-- 샘플 브라우저(samples.js): 위는 사이트(PC 앱은 패널 안, 웹은 옆 창 안내), 아래는 받은 샘플 목록 -->
       <aside class="sb-panel" id="sample-panel" aria-label="샘플 브라우저" hidden>
         <div class="sb-head">
+          <!-- 왼쪽: 사이트 안에서 오가는 단추(뒤로, 앞으로, 홈)와 사이트 고르기. 오른쪽: 새로 고침과 닫기 -->
+          <span class="sb-tools sb-nav" role="group" aria-label="사이트 이동">
+            <button type="button" class="cbtn small sb-back" id="sb-back" title="뒤로" aria-label="뒤로">
+              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
+            </button>
+            <button type="button" class="cbtn small sb-forward" id="sb-forward" title="앞으로" aria-label="앞으로">
+              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
+            </button>
+            <button type="button" class="cbtn small" id="sb-home" title="홈으로 가기" aria-label="홈으로 가기">
+              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#home"/></svg>
+            </button>
+          </span>
           <span class="seg-group sb-sites" role="group" aria-label="샘플 사이트">
             <button type="button" class="cbtn sb-site" data-site="splice" aria-pressed="false">Splice</button>
             <button type="button" class="cbtn sb-site" data-site="samplefocus" aria-pressed="false">SampleFocus</button>
           </span>
-          <span class="sb-tools">
-            <button type="button" class="cbtn small sb-back" id="sb-back" title="뒤로" aria-label="뒤로">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
-            </button>
+          <span class="sb-tools sb-end">
             <button type="button" class="cbtn small" id="sb-reload" title="새로 고침" aria-label="새로 고침">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#loop"/></svg>
-            </button>
-            <button type="button" class="cbtn small" id="sb-home" title="사이트 처음 화면" aria-label="사이트 처음 화면">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#export"/></svg>
+              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#refresh"/></svg>
             </button>
             <button type="button" class="cbtn small" id="sb-close" title="샘플 브라우저 닫기" aria-label="샘플 브라우저 닫기">
               <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
@@ -304,7 +310,10 @@
           </div>
         </div>
 
-        <div class="sb-list-head">
+        <!-- 받은 샘플 목록. 위 경계를 끌어 높이를 바꾸고, 끝까지 줄이면 머리 줄만 남는다(콘솔과 같다). -->
+        <div class="splitter h" id="split-sample-list"></div>
+        <div class="sb-shelf" id="sb-shelf">
+        <div class="sb-list-head" id="sb-list-head">
           <span class="sb-list-title">받은 샘플 <span class="sb-count" id="sb-count"></span></span>
           <span class="sb-folder-name" id="sb-folder-name" hidden></span>
           <button type="button" class="sb-link" id="sb-folder-change" hidden>다른 폴더로 변경…</button>
@@ -313,6 +322,7 @@
         </div>
         <ul class="sb-list" id="sb-list" role="listbox" aria-label="받은 샘플"></ul>
         <p class="sb-empty" id="sb-empty">아직 받은 샘플이 없습니다. 사이트에서 샘플을 <b>다운로드</b>하면 여기에 올라오고, 트랙으로 끌어 놓을 수 있습니다.</p>
+        </div>
       </aside>
       <div class="splitter v" id="split-sample" hidden></div>
 

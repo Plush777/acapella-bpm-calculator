@@ -650,6 +650,14 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     const view = webviews[site];
     if (view?.canGoBack()) view.goBack();
   });
+  byId('sb-forward').addEventListener('click', () => {
+    if (inBrowser()) {
+      desktop.browserNav(site, 'forward');
+      return;
+    }
+    const view = webviews[site];
+    if (view?.canGoForward()) view.goForward();
+  });
   byId('sb-reload').addEventListener('click', () => {
     if (inBrowser()) desktop.browserNav(site, 'reload');
     else if (usesBrowser()) {   // 브라우저로 열지 못했으면 다시 연다
@@ -783,11 +791,11 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
 
   /* ---------- 시작 ---------- */
 
+  // 웹에서는 사이트가 옆 창(다른 출처)이라 뒤로, 앞으로, 새로 고침을 전할 수 없다. 홈으로 가기는 옆 창을 처음 주소로 다시 연다.
   byId('sb-back').hidden = !desktop;
+  byId('sb-forward').hidden = !desktop;
   byId('sb-reload').hidden = !desktop;
   byId('sb-reveal').hidden = !desktop;
-  byId('sb-home').title = desktop ? '사이트 처음 화면' : '옆 창으로 다시 열기';
-  byId('sb-home').setAttribute('aria-label', byId('sb-home').title);
   panel.classList.toggle('desktop', Boolean(desktop));
   renderFolder();
   restoreFolder().then(renderList);
