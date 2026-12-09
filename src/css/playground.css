@@ -828,11 +828,13 @@ select.lcd-input option { color: #000; }
 
 .sb-panel.desktop .sb-empty { flex: none; }
 
+/* 폴더 이름과 단추가 한 줄에 다 들어가지 않으면 단추를 다음 줄로 내린다. */
 .sb-list-head {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   padding: 5px 10px;
   font-size: 11px;
   background: linear-gradient(#3a3a3d, #313134);
