@@ -350,7 +350,12 @@ const actions = {
     toast(`'${track.name}' 트랙을 지웠습니다. Ctrl+Z로 되돌릴 수 있습니다.`);
   },
   toggleTrack: (id, key) => {
-    if (!TOGGLES.has(key) || id === 'master') return;
+    // 메트로놈 칸의 M은 메트로놈을 켜고 끈다(컨트롤 바의 메트로놈 단추와 같다).
+    if (id === 'metronome' && key === 'mute') {
+      commit({ ...project, metronome: !project.metronome });
+      return;
+    }
+    if (!TOGGLES.has(key) || id === 'master' || id === 'metronome') return;
     commit(replaceTrack(id, (track) => ({ [key]: !track[key] })));
   },
   renameTrack: (id, name) => {
@@ -369,6 +374,8 @@ const actions = {
     if (!mixBase) mixBase = project;
     if (id === 'master') {
       project = { ...project, master: { ...project.master, [key]: value } };
+    } else if (id === 'metronome') {
+      project = { ...project, metronomeBus: { ...project.metronomeBus, [key]: value } };
     } else if (key.startsWith('eq.')) {
       const band = key.slice(3);
       project = replaceTrack(id, (track) => ({ eq: { ...track.eq, [band]: value } }));
@@ -1396,14 +1403,15 @@ const bindMenubar = () => {
 /* ---------- 패널 크기 ---------- */
 
 const LAYOUT_KEY = 'acapella-playground-layout';
-const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 350, bus: 100 };   // bus: 콘솔 마스터 칸 폭(= 마스터 스트립 폭)
+// busShare: 콘솔에서 마스터 칸(마스터, 메트로놈)이 차지하는 폭의 비율. 창 크기가 달라도 같은 자리에 오도록 비율로 둔다.
+const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 350, busShare: 0.52 };
 const BAR_HEIGHT = 52 + 28 + 34;   // 컨트롤 바, 메뉴 줄, 탭 줄 높이를 더한 값
 const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
 const CONSOLE_BAR = 28;     // 콘솔을 끝까지 줄였을 때 남는 바 높이. playground.css의 --console-bar와 같다.
 const CONSOLE_SNAP = 120;   // 이보다 낮게 줄이면 바만 남긴다.
 const INSPECTOR_MIN = 170;   // 인스펙터를 펼쳐 둘 때 가장 좁은 폭
 const INSPECTOR_SNAP = 120;  // 이보다 좁게 줄이고 손을 떼면 인스펙터를 닫는다.
-const BUS_MIN = 40;          // 마스터 칸을 가장 좁게 줄인 폭. 남은 부분은 가로로 스크롤해 본다.
+const BUS_MIN = 40;          // 마스터 칸을 가장 좁게 줄인 폭(px). 남은 부분은 가로로 스크롤해 본다.
 const STRIPS_MIN = 120;      // 마스터 칸을 넓혀도 트랙 스트립 칸은 이만큼 남긴다.
 
 const loadLayout = () => {
@@ -1486,9 +1494,15 @@ const bindLayout = () => {
   };
 
   const strips = byId('strips');
+  const showBus = () => {
+    const share = Math.min(0.95, Math.max(0, layout.busShare));
+    strips.style.setProperty('--bus', `${(share * 100).toFixed(3)}%`);
+  };
+  /** 끄는 동안 받은 폭(px)을 콘솔 폭에 대한 비율로 바꿔 둔다. 콘솔이 숨어 폭을 잴 수 없으면 그대로 둔다. */
   const setBus = (width) => {
-    layout.bus = width;
-    strips.style.setProperty('--bus', `${width}px`);
+    if (!strips.clientWidth) return;
+    layout.busShare = width / strips.clientWidth;
+    showBus();
   };
 
   const splitters = [
@@ -1541,13 +1555,12 @@ const bindLayout = () => {
     attachSplitter(byId('split-bus'), {
       axis: 'x',
       label: '마스터 칸 폭',
-      initial: LAYOUT_DEFAULT.bus,
+      initial: () => LAYOUT_DEFAULT.busShare * strips.clientWidth,
       invert: true,
-      get: () => layout.bus,
+      get: () => layout.busShare * strips.clientWidth,
       set: setBus,
       min: () => BUS_MIN,
-      // 콘솔이 숨어 폭을 잴 수 없을 때(빈 화면, 콘솔 끔)는 기억한 폭을 줄이지 않는다.
-      max: () => (strips.clientWidth ? Math.max(BUS_MIN, strips.clientWidth - STRIPS_MIN) : Math.max(BUS_MIN, layout.bus)),
+      max: () => Math.max(BUS_MIN, strips.clientWidth - STRIPS_MIN),
       onEnd: saveLayout,
     }),
   ];
@@ -1564,8 +1577,9 @@ const bindLayout = () => {
     if (!inspector.hidden) splitters[0].apply(layout.inspector);
     splitters[1].apply(layout.head);
     splitters[2].apply(layout.console);
-    splitters[3].apply(layout.bus);
   };
+  // 마스터 칸 폭은 비율(%)이라 창 크기가 바뀌어도 CSS가 맞춘다.
+  showBus();
   fit();
   // 창이 작아지면 콘솔과 헤더가 화면을 넘지 않도록 다시 맞춘다.
   window.addEventListener('resize', fit);

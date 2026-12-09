@@ -1278,7 +1278,7 @@ select.lcd-input option { color: #000; }
 .bus-pane {
   flex: 0 1 auto;
   box-sizing: content-box;   /* --bus는 테두리를 뺀 안쪽 폭이다. 기본값이면 마스터 스트립이 꼭 맞는다. */
-  width: var(--bus, 100px);
+  width: var(--bus, 52%);
   min-width: 40px;
   background: var(--bg-1);
   border-left: 1px solid #0d0d0e;
@@ -1458,6 +1458,9 @@ select.lcd-input option { color: #000; }
 .strip-btns .msr { min-width: 0; padding: 0; }
 
 .master-gap { height: 17px; }
+
+/* 메트로놈 칸의 단추는 M 하나라 왼쪽 한 칸만 쓴다. 마스터와 나란히 두고 사이에 선을 긋는다. */
+.strip-metro { border-left: 1px solid #141415; }
 
 /* 맨 아래 이름표 */
 .strip-name {

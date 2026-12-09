@@ -1,4 +1,5 @@
 // 소리 엔진. 트랙마다 EQ, 팬, 볼륨을 거쳐 마스터로 모으고, 재생, 반복 구간, 메트로놈, 녹음, 내보내기를 맡는다.
+// 메트로놈은 마스터를 거치지 않고 자기 채널(콘솔의 메트로놈 칸)로 바로 나간다. 그래서 내보내기에는 들어가지 않는다.
 
 import { beatSeconds, dbToGain, isAudible, projectEnd } from './project.js';
 
@@ -107,13 +108,13 @@ const scheduleClip = (context, { clip, buffer, ready }, destination, pass) => {
 
 /* ---------- 메트로놈 소리 ---------- */
 
-const click = (context, when, downbeat) => {
+const click = (context, destination, when, downbeat) => {
   const oscillator = context.createOscillator();
   const envelope = context.createGain();
   oscillator.frequency.value = downbeat ? 1500 : 1000;
   envelope.gain.setValueAtTime(downbeat ? 0.5 : 0.3, when);
   envelope.gain.exponentialRampToValueAtTime(0.0008, when + 0.05);
-  oscillator.connect(envelope).connect(context.destination);
+  oscillator.connect(envelope).connect(destination);
   oscillator.start(when);
   oscillator.stop(when + 0.06);
 };
@@ -123,6 +124,7 @@ const click = (context, when, downbeat) => {
 export const createEngine = ({ getProject, library }) => {
   let context = null;
   let master = null;
+  let metronome = null;   // 메트로놈 채널
   const channels = new Map();
   let transport = null;   // 재생 중일 때만 있다.
   let recording = null;
@@ -132,6 +134,7 @@ export const createEngine = ({ getProject, library }) => {
       const Context = window.AudioContext || window.webkitAudioContext;
       context = new Context({ latencyHint: 'interactive' });
       master = createChannel(context, context.destination, true);
+      metronome = createChannel(context, context.destination, true);
       // 아이폰 무음 스위치가 켜져 있어도 들리게 한다.
       if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
     }
@@ -155,6 +158,7 @@ export const createEngine = ({ getProject, library }) => {
       channels.get(track.id).apply(track, isAudible(project, track));
     });
     master.apply(project.master);
+    metronome.apply(project.metronomeBus ?? { volume: 0 }, project.metronome);
   };
 
   /* ----- 재생 ----- */
@@ -179,7 +183,7 @@ export const createEngine = ({ getProject, library }) => {
       const when = pass.at + (time - pass.from);
       if (time >= pass.to || when > until) return;
       if (project.metronome && when >= context.currentTime - 0.005) {
-        click(context, when, pass.beat % project.beatsPerBar === 0);
+        click(context, metronome.input, when, pass.beat % project.beatsPerBar === 0);
       }
       pass.beat += 1;
     }
@@ -295,6 +299,7 @@ export const createEngine = ({ getProject, library }) => {
     if (!context) return null;
     return {
       master: master.meter.read(),
+      metronome: metronome.meter.read(),
       tracks: new Map([...channels].map(([id, channel]) => [id, channel.meter.read()])),
     };
   };
