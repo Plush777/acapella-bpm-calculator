@@ -4,7 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="DAW를 설치하지 않고 웹에서 아카펠라와 반주를 얹어 보고, 타임 스트레치로 길이를 맞춰 볼 수 있는 플레이그라운드">
-  <title>플레이그라운드 - 아카펠라 박자 계산기</title>
+  <title>플레이그라운드</title>
+  <script>
+    // 지난번에 열어 둔 탭이 있으면 그 제목을 먼저 넣어 둔다. 스크립트가 탭을 다시 여는 동안 제목이 바뀌었다가 돌아오지 않게 한다.
+    try {
+      const title = JSON.parse(localStorage.getItem('acapella-playground-tabs'))?.title;
+      if (typeof title === 'string' && title) document.title = title;
+    } catch {}
+  </script>
 
   <link rel="stylesheet" href="/src/css/inter.css">
   <link rel="stylesheet" href="/src/css/tokens.css">

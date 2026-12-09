@@ -82,9 +82,15 @@ const toast = (message, ms = 2600) => {
 
 /* ---------- 바꾸기 ---------- */
 
+// 지난번 탭들을 다시 여는 동안에는 문서 제목을 바꾸지 않는다. playground.html이 미리 지난번 제목을 넣어 두므로,
+// 그 사이 빈 화면이나 다른 탭의 이름으로 잠깐 바뀌었다가 돌아오는 깜빡임을 막는다. 다 열면 맨 아래에서 false로 바꾼다.
+let restoringTabs = true;
+
 const renderTitle = () => {
   // 저장하지 않은 내용이 있으면 이름 앞에 *를 붙인다. 탭 줄의 이름과 표시도 함께 바꾼다.
-  document.title = tabs.length ? `${view.dirty ? '*' : ''}${project.name} - 플레이그라운드` : '플레이그라운드';
+  if (!restoringTabs) {
+    document.title = tabs.length ? `${view.dirty ? '*' : ''}${project.name} - 플레이그라운드` : '플레이그라운드';
+  }
   renderTabs();
 };
 
@@ -982,11 +988,15 @@ const adoptTab = () => {
   persistTabs();
 };
 
-/** 저장해 둔 탭들을 기억한다. 다음에 열면 이 탭들을 다시 연다. 저장하지 않은 탭은 기억하지 않는다. */
+/**
+ * 저장해 둔 탭들을 기억한다. 다음에 열면 이 탭들을 다시 연다. 저장하지 않은 탭은 기억하지 않는다.
+ * title은 다시 열 지금 탭의 문서 제목이다. playground.html이 스크립트를 받기 전에 미리 넣어 둔다.
+ */
 const persistTabs = () => {
   try {
     const ids = tabs.map((tab) => tabInfo(tab).saveId).filter(Boolean);
-    localStorage.setItem(TABS_KEY, JSON.stringify({ ids, active: view.saveId }));
+    const title = view.saveId && ids.includes(view.saveId) ? `${project.name} - 플레이그라운드` : null;
+    localStorage.setItem(TABS_KEY, JSON.stringify({ ids, active: view.saveId, title }));
   } catch {
     // 기억하지 못하면 다음에 빈 프로젝트로 시작할 뿐이다.
   }
@@ -1689,6 +1699,15 @@ requestAnimationFrame(frame);
 
 // 지난번에 열어 둔 탭들을 다시 연다(저장해 둔 프로젝트만). 예전 방식으로 하나만 저장해 둔 것이 있으면 먼저 목록으로 옮긴다.
 (async () => {
+  try {
+    await restoreTabs();
+  } finally {
+    restoringTabs = false;
+    renderTitle();
+  }
+})();
+
+async function restoreTabs() {
   let stored = null;
   try {
     stored = JSON.parse(localStorage.getItem(TABS_KEY));
@@ -1735,4 +1754,4 @@ requestAnimationFrame(frame);
   persistTabs();
   if (opened > 1) toast(`지난번에 열어 둔 프로젝트 ${opened}개를 탭으로 다시 엽니다.`);
   else if (opened === 1 && project.clips.length) toast(`저장해 둔 '${project.name}' 프로젝트를 이어서 엽니다.`);
-})();
+}
