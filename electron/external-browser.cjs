@@ -51,7 +51,8 @@ const downloadDirOf = (browser) => {
 //   hide    창을 숨긴다(패널을 닫거나 다른 사이트를 볼 때).
 //   detach  자식 창에서 빼내 숨긴다(앱 창이 닫히기 직전. 앱 창과 함께 부서지지 않게).
 //   focus   키보드 입력이 브라우저 창으로 가게 한다. 자식 창은 Windows가 활성 창(플레이그라운드)으로 키를 보내므로 직접 넘긴다.
-//   unfocus 키보드 초점을 플레이그라운드 창으로 되돌린다(앱 화면을 누를 때).
+//           브라우저에 딸린 작은 창(다운로드 말풍선 등)도 닫는다. 페이지 안을 누른 것이므로 바깥을 누른 것과 같다.
+//   unfocus 키보드 초점을 플레이그라운드 창으로 되돌린다(앱 화면을 누를 때). 딸린 작은 창도 닫는다.
 //   alive   창이 아직 있는지 본다.
 //   close   창을 닫는다(앱을 닫은 뒤).
 const HELPER_SCRIPT = String.raw`
@@ -87,6 +88,22 @@ public static class PgWin {
   [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
   [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+  // 브라우저 창에 딸린 작은 창(다운로드 말풍선, 메뉴, 고르기 목록)을 닫는다. 보통 Chrome은 바깥을 누르면 닫지만,
+  // 자식 창으로 넣은 뒤에는 바깥 누름(활성 바뀜)을 알지 못해 계속 떠 있다.
+  // 자식 창의 작은 창은 Windows가 맨 위 창(플레이그라운드, owner)을 주인으로 삼으므로, owner가 주인이면서
+  // 브라우저 프로세스의 창인 것만 닫는다. 플레이그라운드 자신의 창(로그인 창 등)은 프로세스가 달라 건드리지 않는다.
+  public static int Dismiss(IntPtr h, IntPtr owner) {
+    uint browserPid; GetWindowThreadProcessId(h, out browserPid);
+    var popups = new List<IntPtr>();
+    EnumWindows((w, l) => {
+      uint pid; GetWindowThreadProcessId(w, out pid);
+      if (pid == browserPid && IsWindowVisible(w) && GetWindow(w, 4) == owner) popups.Add(w);   // GW_OWNER
+      return true;
+    }, IntPtr.Zero);
+    foreach (var w in popups) PostMessage(w, 0x0010, IntPtr.Zero, IntPtr.Zero);   // WM_CLOSE
+    return popups.Count;
+  }
   // 브라우저 창에 키보드 초점을 준다. 다른 프로세스의 창이라 그 입력 줄에 잠깐 붙어서 SetFocus하고,
   // 브라우저가 자기 창이 활성이라고 여기게 WM_ACTIVATE를 보낸다(그래야 웹 화면이 키를 받는다).
   public static void Focus(IntPtr h) {
@@ -192,8 +209,9 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'place' { if ([PgWin]::IsWindow($h)) { [PgWin]::Place($h, $o, $c.x, $c.y, $c.w, $c.h) }; Reply @{ ok = $true } }
       'hide' { if ([PgWin]::IsWindow($h)) { [PgWin]::ShowWindow($h, 0) | Out-Null }; Reply @{ ok = $true } }
       'detach' { if ([PgWin]::IsWindow($h)) { [PgWin]::Detach($h) }; Reply @{ ok = $true } }
-      'focus' { if ([PgWin]::IsWindow($h)) { [PgWin]::Focus($h) }; Reply @{ ok = $true } }
-      'unfocus' { if ([PgWin]::IsWindow($h)) { [PgWin]::Unfocus($h, $o) }; Reply @{ ok = $true } }
+      'focus' { if ([PgWin]::IsWindow($h)) { [PgWin]::Dismiss($h, $o) | Out-Null; [PgWin]::Focus($h) }; Reply @{ ok = $true } }
+      'unfocus' { if ([PgWin]::IsWindow($h)) { [PgWin]::Dismiss($h, $o) | Out-Null; [PgWin]::Unfocus($h, $o) }; Reply @{ ok = $true } }
+      'popups' { $n = if ([PgWin]::IsWindow($h)) { [PgWin]::Dismiss($h, $o) } else { 0 }; Reply @{ closed = $n } }
       'alive' { Reply @{ alive = [PgWin]::IsWindow($h) } }
       'close' { if ([PgWin]::IsWindow($h)) { [PgWin]::PostMessage($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }; Reply @{ ok = $true } }
       default { Reply @{ error = 'unknown' } }
@@ -309,7 +327,7 @@ const createDock = (win, { onClosed }) => {
       const message = wParam.readUInt16LE(0);
       if (hwnd && visible && (message === 0x0201 || message === 0x0204 || message === 0x0207)) {
         browserFocused = true;
-        helper.send({ cmd: 'focus', hwnd });
+        helper.send({ cmd: 'focus', hwnd, owner });
       }
     });
   }
@@ -366,12 +384,17 @@ const createDock = (win, { onClosed }) => {
     sync();
   };
 
-  // 브라우저에 초점을 넘겼을 때만 되돌린다. 앱 화면을 누를 때마다 도우미를 부르지 않게.
+  // 키보드 초점은 브라우저에 넘겼을 때만 되돌린다.
   let browserFocused = false;
   const focusApp = () => {
-    if (!hwnd || !browserFocused || win.isDestroyed()) return;
-    browserFocused = false;
-    helper.send({ cmd: 'unfocus', hwnd, owner });
+    if (!hwnd || win.isDestroyed()) return;
+    // 다운로드 말풍선은 앱 화면에 있는 동안 받기가 끝나도 뜨므로, 앱 화면을 누를 때마다 닫아 본다.
+    if (browserFocused) {
+      browserFocused = false;
+      helper.send({ cmd: 'unfocus', hwnd, owner });
+    } else {
+      helper.send({ cmd: 'popups', hwnd, owner });
+    }
   };
 
   return { open, update, focusApp, isDocked: () => Boolean(hwnd) };
