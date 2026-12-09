@@ -500,7 +500,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
       const name = SITES[site].name;
       const tail = folder && folderReady ? '받은 샘플은 연결한 폴더에서 목록에 올라옵니다.' : '받는 폴더를 연결해 두면 받은 샘플이 목록에 올라옵니다.';
       if (!browser) toast(`${name} 사이트를 기본 브라우저로 열었습니다. ${tail}`, 5000);
-      else if (placed) toast(`${name} 사이트를 ${browser} 창으로 열었습니다. ${tail}`, 5000);
+      else if (placed) toast(`${name} 사이트를 ${browser}로 패널 안에 열었습니다. ${tail}`, 5000);
       else toast(`${name} 사이트를 ${browser} 창으로 열었습니다. 창을 옆에 놓고 쓰세요. ${tail}`, 5000);
     } catch {
       toast('브라우저를 열지 못했습니다.', 4000);
@@ -529,11 +529,13 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
 
   byId('sb-web-open').addEventListener('click', () => (desktop ? openBrowserWindow() : openPopup()));
   // 다른 곳에 열린 SampleFocus를 닫은 뒤처럼, 패널 안에서 다시 열어 본다. 정상으로 열리면 안내가 걷힌다.
-  byId('sb-web-retry').addEventListener('click', () => {
+  // 패널 안에 끼워 둔 브라우저 창은 숨기고(닫지 않는다), 다시 막히면 그대로 다시 보인다.
+  const retryInPanel = () => {
     blockedSites[site] = false;
     showSite();
     webviews[site]?.loadURL(SITES[site].home);
-  });
+  };
+  byId('sb-web-retry').addEventListener('click', retryInPanel);
 
   const webviewOf = (key) => {
     if (webviews[key]) return webviews[key];
@@ -589,7 +591,11 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     const view = webviews[site];
     if (view?.canGoBack()) view.goBack();
   });
-  byId('sb-reload').addEventListener('click', () => webviews[site]?.reload());
+  // 막힌 사이트에서는 새로고침이 '패널에서 다시 시도'다. 끼워 둔 브라우저 창이 안내 카드를 덮고 있어도 누를 수 있게.
+  byId('sb-reload').addEventListener('click', () => {
+    if (desktop && blockedSites[site]) retryInPanel();
+    else webviews[site]?.reload();
+  });
   byId('sb-home').addEventListener('click', () => {
     if (!desktop) openPopup();
     else if (blockedSites[site]) openBrowserWindow();
