@@ -1657,10 +1657,10 @@ select.lcd-input option { color: #000; }
   border-bottom: 1px solid rgb(0 0 0 / 0.18);
 }
 
-/* 조옮김, 늘인 비율, 지금 템포 */
+/* 늘인 비율, 지금 템포, 지금 키 */
 .clip-tags { right: 3px; top: 18px; display: flex; gap: 3px; height: auto; }
 
-.clip-pitch, .clip-ratio, .clip-bpm {
+.clip-ratio, .clip-bpm, .clip-key {
   padding: 0 4px;
   font-family: var(--num);
   font-size: 10px;
@@ -1671,7 +1671,10 @@ select.lcd-input option { color: #000; }
 
 .clip-ratio { color: var(--cycle); }
 
-.clip-pitch { color: #c9a2ff; }
+/* 키는 흰 글자, 조옮김했으면 보라 */
+.clip-key { color: var(--tx-1); }
+
+.clip-key.shifted { color: #c9a2ff; }
 
 .clip-tags [hidden] { display: none; }
 

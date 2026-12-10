@@ -35,7 +35,7 @@ import {
   snapTime, stretchClip, trimEnd, trimStart,
 } from './project.js';
 import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
-import { camelotOf, clipKey, keyName } from './key.js';
+import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
 import { drawWaveform } from './waveform.js';
 import { drawLevelBar, PEAK_TITLE } from './console.js';
 import { SAMPLE_TYPE } from './samples.js';
@@ -127,20 +127,30 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     </div>`;
   };
 
-  /** 조옮김, 늘인 비율, 지금 템포 표시. 템포가 프로젝트 템포와 같으면 초록, 다르면 주황 */
+  /**
+   * 키 표시. BPM처럼 늘 지금 키(조옮김했으면 옮긴 뒤의 키)를 '8B C major'로 보인다. 조옮김한 클립은 보라(.shifted).
+   * 키를 모르면 숨기고, 모르는데 조옮김했으면 '-5반음'처럼 반음만 보인다.
+   */
+  const fillKey = (el, clip) => {
+    const semitones = pitchOf(clip);
+    const key = clipKey(getProject(), clip, library.get(clip.sourceId), semitones);
+    el.hidden = !key && !semitones;
+    el.classList.toggle('shifted', Boolean(semitones));
+    el.textContent = key ? `${camelotOf(key.key)} ${keyName(key.key)}` : `${pitchText(semitones)}반음`;
+    const from = key ? `원본 ${camelotOf(key.source)} ${keyName(key.source)}(${KEY_FROM[key.from]})` : '원본 키 모름';
+    el.title = semitones
+      ? `${from}에서 ${pitchText(semitones)}반음 조옮김했습니다. 길이는 그대로입니다.`
+      : `${from}. 오른쪽 클릭, 조옮김…에서 키를 옮기거나 원본 키를 고칠 수 있습니다.`;
+  };
+
+  /** 늘인 비율, 지금 템포, 지금 키 표시. 템포가 프로젝트 템포와 같으면 초록, 다르면 주황. 조옮김한 키는 보라 */
   const fillTags = (tags, clip) => {
     const project = getProject();
-    const pitch = tags.querySelector('.clip-pitch');
     const ratio = tags.querySelector('.clip-ratio');
     const bpm = tags.querySelector('.clip-bpm');
-    // 조옮김: 키를 알면 옮긴 뒤의 카멜롯 이름(9B)을, 모르면 반음(-5반음)을 보인다.
-    const semitones = pitchOf(clip);
-    const key = semitones ? clipKey(project, clip, library.get(clip.sourceId), semitones) : null;
-    pitch.hidden = !semitones;
-    pitch.textContent = key ? camelotOf(key.key) : `${pitchText(semitones)}반음`;
-    pitch.title = `조옮김 ${pitchText(semitones)}반음${key ? `: ${keyName(key.source)}에서 ${keyName(key.key)}로` : ''}. 길이는 그대로 두고 키만 바꿨습니다.`;
     ratio.hidden = Math.abs(clip.ratio - 1) < 1e-6;
     ratio.textContent = percentText(clip.ratio);
+    fillKey(tags.querySelector('.clip-key'), clip);
     const tempo = clipTempo(project, clip, library.get(clip.sourceId));
     bpm.hidden = !tempo;
     if (!tempo) return;
@@ -161,7 +171,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       <canvas aria-hidden="true"></canvas>
       <svg class="gain-env" aria-hidden="true"></svg>
       <span class="clip-name">${escape(clip.name)}</span>
-      <span class="clip-tags"><span class="clip-pitch" hidden></span><span class="clip-ratio" hidden></span><span class="clip-bpm" hidden></span></span>
+      <span class="clip-tags"><span class="clip-ratio" hidden></span><span class="clip-bpm" hidden></span><span class="clip-key" hidden></span></span>
       <span class="clip-busy">${Math.abs(clip.ratio - 1) < 1e-6 ? '조옮김하는 중…' : '늘이는 중…'}</span>
       <span class="edge l" data-edge="l"></span><span class="edge r" data-edge="r"></span>
     </div>`;
