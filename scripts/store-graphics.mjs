@@ -57,6 +57,6 @@ await sharp(Buffer.from(featureGraphic))
   .png()
   .toFile('store/feature-graphic.png');
 // 스토어 아이콘은 꽉 찬 정사각형으로 올린다. 모서리는 Google Play가 둥글게 자른다.
-await fullTile(512).png().toFile('store/icon-512.png');
+(await fullTile(512)).png().toFile('store/icon-512.png');
 console.log('만듦: store/feature-graphic.png (1024 x 500)');
 console.log('만듦: store/icon-512.png (512 x 512)');
