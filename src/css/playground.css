@@ -262,6 +262,9 @@ select.lcd-input option { color: #000; }
 /* 컨트롤 바 마스터 미터 */
 .master-view { display: flex; align-items: center; gap: 6px; }
 
+/* 미터 왼쪽의 작은 이름표 */
+.master-lab { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; color: var(--tx-3); }
+
 .hmeter {
   width: 120px;
   height: 10px;
@@ -1212,7 +1215,37 @@ select.lcd-input option { color: #000; }
 
 .tdel .icon { width: 13px; height: 13px; }
 
-.msr-row { grid-column: 3 / 5; display: flex; gap: 3px; padding-left: 4px; }
+.msr-row { grid-column: 3 / 5; display: flex; align-items: center; gap: 3px; padding-left: 4px; }
+
+/* 트랙 헤더의 가로 미터와 미터 피크. M S R 오른쪽 남는 자리를 쓴다. */
+.tmeter-wrap { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; margin-left: 4px; }
+
+.tmeter {
+  flex: 1;
+  min-width: 16px;
+  max-width: 90px;
+  height: 7px;
+  background: #0d0d0e;
+  border: 1px solid #0b0b0c;
+  border-radius: 2px;
+}
+
+.tpeak {
+  flex: none;
+  min-width: 30px;
+  height: 15px;
+  padding: 0 3px;
+  font: 500 10px/15px var(--num);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--tx-2);
+  background: #17181a;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.tpeak.over { color: #fff; background: var(--rec); }
 
 /* M S R 버튼. 트랙 헤더의 R은 오토메이션 읽기(모든 항목)다. */
 .msr {

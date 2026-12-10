@@ -35,6 +35,7 @@ import {
 } from './project.js';
 import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
 import { drawWaveform } from './waveform.js';
+import { drawLevelBar, PEAK_TITLE } from './console.js';
 import { SAMPLE_TYPE } from './samples.js';
 import {
   AUTO_PARAMS, CLIP_GAIN, dbAt, dbText, envelopeSvg, isDefault, isFlat, isReading, levelAt, levelOfY, parseDb, readState,
@@ -162,6 +163,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       <button type="button" class="msr auto-read" data-act="auto-read-all" ${pressed(readPressed(track))}
         aria-label="트랙 ${i + 1} 오토메이션 읽기(모든 항목)"
         title="오토메이션 읽기: 이 트랙의 모든 항목을 한 번에 켜고 끕니다. 항목별로는 레인의 R을 누릅니다.">R</button>
+      <span class="tmeter-wrap">
+        <canvas class="tmeter" width="60" height="7" aria-hidden="true"></canvas>
+        <button type="button" class="tpeak" data-act="clear-peak" aria-label="트랙 ${i + 1} 미터 피크" title="${PEAK_TITLE}">-∞</button>
+      </span>
     </div>
     <div class="tauto-row">
       <button type="button" class="tauto${isDefault(track.automation?.volume) ? '' : ' has-auto'}" data-act="lanes"
@@ -1124,6 +1129,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     else if (act === 'auto-clear') actions.resetAutomation(trackId);
     else if (act === 'auto-read') actions.toggleAutoRead(trackId, button.dataset.param);
     else if (act === 'auto-read-all') actions.toggleAllAutoRead(trackId);
+    else if (act === 'clear-peak') actions.clearPeak(trackId);
     else actions.toggleTrack(trackId, act);
   });
 
@@ -1254,8 +1260,20 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     root.scrollLeft = Math.max(0, time * view.pps - offset);
   };
 
+  /** 트랙 헤더의 가로 미터와 미터 피크. 값은 콘솔이 모은 것(levelOf)을 그대로 쓴다. 매 화면마다 부른다. */
+  const drawMeters = (levelOf) => {
+    sheet.querySelectorAll('.thead[data-track]').forEach((row) => {
+      const state = levelOf(row.dataset.track);
+      drawLevelBar(row.querySelector('.tmeter'), state);
+      const out = row.querySelector('.tpeak');
+      const text = formatDb(state ? state.max : -Infinity);
+      if (out.textContent !== text) out.textContent = text;
+      out.classList.toggle('over', Boolean(state?.over));
+    });
+  };
+
   /** 화면 오른쪽 끝의 시간(초). 볼륨 그래프를 켤 때 처음 점 한 쌍의 끝을 정한다. */
   const visibleEnd = () => (root.scrollLeft + root.clientWidth - head()) / view.pps;
 
-  return { render, movePlayhead, follow, extend, zoomAround, showVolume, visibleEnd };
+  return { render, movePlayhead, follow, extend, zoomAround, showVolume, visibleEnd, drawMeters };
 };

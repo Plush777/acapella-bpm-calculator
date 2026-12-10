@@ -25,6 +25,10 @@ const MAX_GAIN = 10 ** (MAX_DB / 20);
 const FLOOR = (10 ** (MIN_DB / 20) / MAX_GAIN) ** 0.25;
 
 /** dB를 높이 비율(0~1)로 */
+/** 미터 피크(최대 레벨) 숫자의 툴팁. 콘솔과 트랙 헤더가 함께 쓴다. */
+export const PEAK_TITLE = '미터 피크(Meter Peak): 지금까지 가장 컸던 소리 크기(dB)입니다. '
+  + '0이 디지털 소리가 담을 수 있는 최대라서, 0을 넘으면 소리가 찌그러졌다는 뜻으로 빨갛게 됩니다. 누르면 지웁니다.';
+
 export const meterLevel = (db) => {
   if (!(db > MIN_DB)) return 0;
   const x = (10 ** (db / 20) / MAX_GAIN) ** 0.25;
@@ -94,6 +98,26 @@ const setKnob = (knob, value) => {
   knob.setAttribute('aria-valuetext', display(knob.dataset.k, value));
 };
 
+/**
+ * 가로 레벨 미터. 컨트롤 바의 마스터 미터와 트랙 헤더 미터가 함께 쓴다.
+ * 위아래 두 줄이 왼쪽·오른쪽 채널이고, 흰 세로 선이 미터 피크다(0을 넘으면 빨갛다).
+ */
+export const drawLevelBar = (canvas, state) => {
+  const ctx = canvas.getContext('2d');
+  const { width, height } = canvas;
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillRect(0, 0, width, height);
+  if (!state) return;
+  const row = (height - 1) / 2;
+  state.shown.forEach((db, c) => {
+    ctx.fillStyle = db > 0 ? '#e0604f' : db > -6 ? '#e6c84f' : '#2fbf71';
+    ctx.fillRect(0, c * (row + 1), meterLevel(db) * width, row);
+  });
+  ctx.fillStyle = state.peak > 0 ? '#ff5a4f' : '#f2f2f2';
+  if (state.peak > MIN_DB) ctx.fillRect(meterLevel(state.peak) * width - 1, 0, 2, height);
+};
+
 /* ---------- 채널 스트립 ---------- */
 
 /** 볼륨 페이더, 눈금, 미터. 볼륨 값과 최대 레벨은 페이더 아래에 둔다. */
@@ -113,7 +137,7 @@ const faderHtml = (name, volume) => `
   </div>
   <div class="readouts">
     <output class="db" data-out="volume" title="볼륨">${formatDb(volume)}</output>
-    <output class="peak" title="지금까지 가장 컸던 레벨(dB). 0을 넘으면 빨갛게 됩니다. 누르면 지웁니다.">-∞</output>
+    <output class="peak" title="${PEAK_TITLE}">-∞</output>
   </div>`;
 
 /** 팬 노브. 트랙, 마스터, 메트로놈 칸이 함께 쓴다. pan은 -1~1이다. */
@@ -267,14 +291,8 @@ export const createConsole = ({ root, getProject, actions }) => {
       turnKnob(event, knob);
       return;
     }
-    // 미터나 최대 레벨 표시를 누르면 넘침 표시를 지운다.
-    if (event.target.closest('.vmeter, .peak')) {
-      const state = holds.get(stripOf(event.target).dataset.id);
-      if (state) {
-        state.over = false;
-        state.max = MIN_DB;
-      }
-    }
+    // 미터나 미터 피크를 누르면 넘침 표시를 지운다.
+    if (event.target.closest('.vmeter, .peak')) clearPeak(stripOf(event.target).dataset.id);
   });
 
   root.addEventListener('click', (event) => {
@@ -285,6 +303,15 @@ export const createConsole = ({ root, getProject, actions }) => {
   /* ---------- 레벨 미터 ---------- */
 
   /** 왼쪽, 오른쪽 소리 크기(배율)를 받아 dB로 바꾸고 붙잡아 둘 값을 정한다. */
+  /** 미터 피크(지금까지 가장 컸던 값)와 넘침 표시를 지운다. 콘솔과 트랙 헤더의 숫자가 함께 지워진다. */
+  const clearPeak = (id) => {
+    const state = holds.get(id);
+    if (state) {
+      state.over = false;
+      state.max = MIN_DB;
+    }
+  };
+
   const hold = (id, peaks) => {
     const now = performance.now();
     const state = holds.get(id) || { shown: [MIN_DB, MIN_DB], peak: MIN_DB, peakAt: 0, over: false, max: MIN_DB };
@@ -346,8 +373,8 @@ export const createConsole = ({ root, getProject, actions }) => {
     });
   };
 
-  /** 마스터의 지금 소리 크기. 컨트롤 바에 보여 준다. */
-  const masterState = () => holds.get('master');
+  /** 칸 하나(트랙 id, 'master', 'metronome')의 지금 소리 크기와 미터 피크. 컨트롤 바와 트랙 헤더 미터가 쓴다. */
+  const levelOf = (id) => holds.get(id);
 
   /** 다른 곳(트랙 헤더의 볼륨 슬라이더)에서 바꾼 볼륨을 페이더와 dB 표시에 옮긴다. 끌고 있는 페이더는 건드리지 않는다. */
   const showVolume = (id, db) => {
@@ -358,5 +385,5 @@ export const createConsole = ({ root, getProject, actions }) => {
     showValue(strip, 'volume', db);
   };
 
-  return { render, drawMeters, masterState, showVolume };
+  return { render, drawMeters, levelOf, clearPeak, showVolume };
 };
