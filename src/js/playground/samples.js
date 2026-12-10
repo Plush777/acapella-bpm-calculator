@@ -736,10 +736,8 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     if (panel.hidden) setOpen(true);
   };
 
+  // 맨 위 줄의 ◀◀. 웹은 사이트를 옆 창으로만 열어 그 아래 사이트 머리 줄(사이트 고르기, 이동 단추)은 CSS로 숨긴다.
   byId('sb-close').addEventListener('click', () => setOpen(false));
-  // 웹은 사이트를 옆 창으로만 열어 패널 머리 줄(사이트 고르기, 이동 단추)이 필요 없다. 닫기는 목록 머리로 옮긴다.
-  byId('sb-list-close').hidden = Boolean(desktop);
-  byId('sb-list-close').addEventListener('click', () => setOpen(false));
   document.querySelectorAll('[data-sample-site]').forEach((button) => {
     button.addEventListener('click', () => openSite(button.dataset.sampleSite));
     // PC 앱이 아니면 사이트가 새 창으로 열리므로, 누르기 전에 알 수 있게 단추 오른쪽에 새 창 아이콘을 보인다.

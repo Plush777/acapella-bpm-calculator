@@ -204,11 +204,13 @@
         <svg class="icon flip" aria-hidden="true"><use href="img/icons.svg#collapse"/></svg>
       </button>
       <aside class="inspector" id="inspector" aria-label="인스펙터">
-        <h2 class="insp-head insp-top">
+        <!-- 맨 위 줄에는 ◀◀ 닫기 단추만 둔다(샘플 브라우저의 .sb-top과 같은 줄). -->
+        <div class="insp-top">
           <button type="button" class="insp-close" id="show-inspector" title="인스펙터 닫기 (I)" aria-label="인스펙터 닫기">
             <svg class="icon" aria-hidden="true"><use href="img/icons.svg#collapse"/></svg>
-          </button>클립
-        </h2>
+          </button>
+        </div>
+        <h2 class="insp-head">클립</h2>
         <p class="ins-empty" id="ins-empty">클립을 <b>클릭</b>해 고르면 위치, 길이, 늘이기 비율을 보고 바꿀 수 있습니다.</p>
         <div class="ins-body" id="ins-body" hidden>
           <strong class="clip-title" id="ins-name"></strong>
@@ -260,8 +262,14 @@
 
       <!-- 샘플 브라우저(samples.js): 위는 사이트(PC 앱은 패널 안, 웹은 옆 창 안내), 아래는 받은 샘플 목록 -->
       <aside class="sb-panel" id="sample-panel" aria-label="샘플 브라우저" hidden>
+        <!-- 맨 위 줄에는 인스펙터처럼 ◀◀ 닫기 단추만 둔다(웹, PC 앱 같다). -->
+        <div class="sb-top">
+          <button type="button" class="insp-close" id="sb-close" title="샘플 브라우저 닫기 (B)" aria-label="샘플 브라우저 닫기">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#collapse"/></svg>
+          </button>
+        </div>
         <div class="sb-head">
-          <!-- 왼쪽: 사이트 안에서 오가는 단추(뒤로, 앞으로, 홈)와 사이트 고르기. 오른쪽: 새로 고침과 닫기 -->
+          <!-- PC 앱만. 왼쪽: 사이트 안에서 오가는 단추(뒤로, 앞으로, 홈)와 사이트 고르기. 오른쪽: 새로 고침 -->
           <span class="sb-tools sb-nav" role="group" aria-label="사이트 이동">
             <button type="button" class="cbtn small sb-back" id="sb-back" title="뒤로" aria-label="뒤로">
               <svg class="icon" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
@@ -280,9 +288,6 @@
           <span class="sb-tools sb-end">
             <button type="button" class="cbtn small" id="sb-reload" title="새로 고침" aria-label="새로 고침">
               <svg class="icon" aria-hidden="true"><use href="img/icons.svg#refresh"/></svg>
-            </button>
-            <button type="button" class="cbtn small" id="sb-close" title="샘플 브라우저 닫기" aria-label="샘플 브라우저 닫기">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
             </button>
           </span>
         </div>
@@ -314,10 +319,6 @@
         <div class="splitter h" id="split-sample-list"></div>
         <div class="sb-shelf" id="sb-shelf">
         <div class="sb-list-head" id="sb-list-head">
-          <!-- 웹은 패널 머리 줄이 없으므로 여기서 패널을 닫는다. 인스펙터 닫기와 같은 모양(◀◀, 제목 왼쪽)이다. -->
-          <button type="button" class="insp-close sb-list-close" id="sb-list-close" title="샘플 브라우저 닫기 (B)" aria-label="샘플 브라우저 닫기" hidden>
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#collapse"/></svg>
-          </button>
           <span class="sb-list-title">받은 샘플 <span class="sb-count" id="sb-count"></span></span>
           <span class="sb-folder-name" id="sb-folder-name" hidden></span>
           <button type="button" class="sb-link" id="sb-folder-change" hidden>다른 폴더로 변경…</button>

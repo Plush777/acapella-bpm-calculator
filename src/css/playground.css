@@ -659,8 +659,16 @@ select.lcd-input option { color: #000; }
 /* 닫힐 만큼 좁히면 흐려진다. 이때 손을 떼면 닫힌다. */
 .inspector.closing { opacity: 0.4; }
 
-/* 첫 제목 줄 왼쪽 위에 ◀◀ 닫기 버튼 */
-.insp-top { display: flex; align-items: center; gap: 6px; padding-left: 4px; }
+/* 맨 위 줄: 왼쪽에 ◀◀ 닫기 단추 하나만 둔다. 인스펙터와 샘플 브라우저(.sb-top)가 같은 높이라 한 줄로 이어 보인다. */
+.insp-top, .sb-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 4px;
+  background: var(--bg-1);
+  border-bottom: 1px solid var(--line);
+}
 
 .insp-close, .insp-rail {
   display: grid;
@@ -881,12 +889,6 @@ select.lcd-input option { color: #000; }
 /* 웹은 사이트를 옆 창으로만 열어 사이트 칸이 없다. 받은 샘플 칸이 패널을 다 쓰고, 높이 손잡이도 없다. */
 .sb-panel:not(.desktop) .sb-head, .sb-panel:not(.desktop) .sb-view, .sb-panel:not(.desktop) #split-sample-list { display: none; }
 
-/* 웹에서 목록 머리 왼쪽 끝에 두는 닫기 단추. 인스펙터 닫기(.insp-close, ◀◀)와 같은 모양이라 머리 줄 왼쪽 여백도 그만큼 줄인다. */
-.sb-list-close.insp-close { flex: none; margin-right: -2px; }
-
-.sb-list-head:has(> .sb-list-close:not([hidden])) { padding-left: 4px; }
-
-.sb-list-close[hidden] { display: none; }
 
 .sb-panel:not(.desktop) .sb-shelf { flex: 1 1 auto; height: auto !important; }
 
