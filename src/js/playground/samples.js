@@ -739,6 +739,11 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
   byId('sb-list-close').addEventListener('click', () => setOpen(false));
   document.querySelectorAll('[data-sample-site]').forEach((button) => {
     button.addEventListener('click', () => openSite(button.dataset.sampleSite));
+    // PC 앱이 아니면 사이트가 새 창으로 열리므로, 누르기 전에 알 수 있게 단추 오른쪽에 새 창 아이콘을 보인다.
+    if (!desktop) {
+      button.querySelector('.ext-open').removeAttribute('hidden');   // svg에는 .hidden 속성이 없어 속성을 직접 지운다
+      button.title = `${SITES[button.dataset.sampleSite].name} 사이트를 새 창으로 엽니다`;
+    }
   });
 
   /* ---------- 목록 다루기 ---------- */

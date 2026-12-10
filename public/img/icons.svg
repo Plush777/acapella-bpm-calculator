@@ -103,6 +103,12 @@
       <path d="M7.5 3.5v5h8v-5M7.5 20.5v-6h9v6"/>
     </symbol>
 
+    <!-- 새 창으로 열기: 네모 오른쪽 위로 빠져나가는 화살표 -->
+    <symbol id="open-new" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 4.5h5.5V10M19.5 4.5 11 13"/>
+      <path d="M17.5 13.5v5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1h5"/>
+    </symbol>
+
     <!-- 내보내기 -->
     <symbol id="export" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <path d="M12 3.5v12M7.5 11 12 15.5 16.5 11M4 17.5v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/>
