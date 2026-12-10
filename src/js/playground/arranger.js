@@ -2,7 +2,8 @@
 //
 // 클립 조작
 //   누르기                       클립 고르기 (끌어서 옮기거나 끝을 자른 클립도 골라진다)
-//   끌기                         위치 옮기기 (위아래로 끌면 다른 트랙으로)
+//   Ctrl이나 Shift + 누르기      여러 클립 고르기. 고른 클립을 다시 누르면 뺀다.
+//   끌기                         위치 옮기기 (위아래로 끌면 다른 트랙으로). 여러 개를 골랐으면 함께 옮긴다.
 //   양쪽 끝 끌기                 앞뒤 자르기
 //   Ctrl+Shift + 오른쪽 끝 끌기  고른 클립을 타임 스트레치
 //   Alt를 누른 채 클립 누르기    그 자리에서 클립을 둘로 자른다 (커서가 가위로 바뀐다).
@@ -13,7 +14,7 @@
 // 트랙 헤더나 트랙 줄을 누르면 그 트랙을 고른다. 붙여넣기는 고른 트랙에 한다.
 
 import {
-  barSeconds, beatSeconds, clipEnd, clipOf, isAudible, MIN_CLIP, projectEnd, snapTime, stretchClip, trimEnd, trimStart,
+  barSeconds, beatSeconds, clamp, clipEnd, clipOf, isAudible, MIN_CLIP, projectEnd, snapTime, stretchClip, trimEnd, trimStart,
 } from './project.js';
 import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
 import { drawWaveform } from './waveform.js';
@@ -39,6 +40,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   const cutKey = (event) => event.altKey || held.alt;
   const stretchKeys = (event) =>
     (event.ctrlKey || event.metaKey || held.ctrl) && (event.shiftKey || held.shift);
+  const multiKey = (event) => event.ctrlKey || event.metaKey || event.shiftKey || held.ctrl || held.shift;
   let dragging = false;      // 끄는 동안에는 다시 그리지 않고 미뤄 둔다.
   let deferred = false;
   const timeAt = (clientX) => (clientX - sheet.getBoundingClientRect().left - head()) / view.pps;
@@ -90,7 +92,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   const clipHtml = (clip) => {
     const classes = ['clip'];
-    if (view.selected === clip.id) classes.push('sel');
+    if (actions.isSelected(clip.id)) classes.push('sel');
     if (library.isPending(clip)) classes.push('pending');
     return `<div class="${classes.join(' ')}" data-clip="${clip.id}" style="left:${px(clip.start)}px;width:${px(clip.length)}px">
       <canvas aria-hidden="true"></canvas>
@@ -224,19 +226,41 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     drawClip(el, clip);
   };
 
+  /**
+   * 고른 클립들을 함께 옮긴다. 누른 클립을 스냅에 맞추고 나머지는 같은 만큼 움직여서 서로의 간격이 그대로다.
+   * 맨 앞 클립이 0초 앞으로, 맨 위나 맨 아래 클립이 트랙 밖으로 나가지 않게 막는다.
+   */
+  const moveGroup = (group, clip, dx, clientY, snap) => {
+    const lanes = trackLanes();
+    const laneIndex = (c) => lanes.findIndex((lane) => lane.dataset.track === c.trackId);
+    const earliest = Math.min(...group.map((c) => c.start));
+    const shift = Math.max(-earliest, snap(clip.start + dx) - clip.start);
+    const indexes = group.map(laneIndex);
+    const wanted = lanes.indexOf(laneAt(clientY)) - laneIndex(clip);
+    const rows = clamp(wanted, -Math.min(...indexes), lanes.length - 1 - Math.max(...indexes));
+    return group.map((c, i) => {
+      const from = lanes[indexes[i]];
+      const to = lanes[indexes[i] + rows];
+      return { clip: { ...c, start: c.start + shift, trackId: to.dataset.track }, from, to };
+    });
+  };
+
   const dragClip = (event, el, mode) => {
     const project = getProject();
     const clip = clipOf(project, el.dataset.clip);
     const source = library.get(clip.sourceId);
     const startX = event.clientX;
     const startY = event.clientY;
-    const originLane = el.parentElement;
+    // 함께 옮길 클립들과 그 화면 요소. 옮기기가 아니면 누른 클립만 바꾼다.
+    const group = mode === 'move' ? actions.dragGroup(clip.id) : [clip];
+    const els = new Map(group.map((c) => [c.id, sheet.querySelector(`.clip[data-clip="${c.id}"]`)]));
     let draft = clip;
+    let drafts = null;
     let moved = false;
 
     el.setPointerCapture(event.pointerId);
     dragging = true;
-    el.classList.add('dragging', `drag-${mode}`);
+    els.forEach((clipEl) => clipEl.classList.add('dragging', `drag-${mode}`));
     if (mode === 'stretch') root.classList.add('stretching');
 
     const onMove = (ev) => {
@@ -246,10 +270,15 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       const snap = (time) => (ev.altKey ? time : snapTime(project, time));
 
       if (mode === 'move') {
-        const lane = laneAt(ev.clientY);
-        draft = { ...clip, start: Math.max(0, snap(clip.start + dx)), trackId: lane.dataset.track };
-        el.style.transform = `translateY(${lane.offsetTop - originLane.offsetTop}px)`;
-      } else if (mode === 'trim-end') {
+        drafts = moveGroup(group, clip, dx, ev.clientY, snap);
+        drafts.forEach(({ clip: next, from, to }) => {
+          const clipEl = els.get(next.id);
+          clipEl.style.transform = `translateY(${to.offsetTop - from.offsetTop}px)`;
+          place(clipEl, next);
+        });
+        return;
+      }
+      if (mode === 'trim-end') {
         draft = trimEnd(clip, snap(clipEnd(clip) + dx) - clip.start, source.duration);
       } else if (mode === 'trim-start') {
         draft = trimStart(clip, snap(clip.start + dx));
@@ -264,14 +293,19 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onUp);
-      el.classList.remove('dragging', `drag-${mode}`);
+      els.forEach((clipEl) => {
+        clipEl.classList.remove('dragging', `drag-${mode}`);
+        clipEl.style.transform = '';
+      });
       root.classList.remove('stretching');
-      el.style.transform = '';
       dragging = false;
       // 누르는 순간 고르면 다시 그리면서 끌고 있는 클립이 사라지므로, 손을 뗀 뒤에 고른다.
-      if (moved && draft !== clip) actions.updateClip(draft, mode === 'stretch');
+      // 여러 개를 고른 채 끌거나 끝을 잘랐으면 고른 것을 그대로 두고, 그냥 눌렀다 떼면 그 클립 하나만 고른다.
+      const keep = moved && actions.isSelected(clip.id);
+      if (!keep && (view.selected !== clip.id || view.selection.length > 1)) actions.select(clip.id);
+      if (drafts) actions.updateClips(drafts.map((d) => d.clip));
+      else if (moved && draft !== clip) actions.updateClip(draft, mode === 'stretch');
       else if (deferred) render();
-      if (view.selected !== clip.id) actions.select(clip.id);
     };
 
     el.addEventListener('pointermove', onMove);
@@ -374,7 +408,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   /* ---------- 입력 연결 ---------- */
 
   const deselect = () => {
-    if (view.selected) actions.select(null);
+    if (view.selection.length) actions.select(null);
   };
 
   sheet.addEventListener('pointerdown', (event) => {
@@ -391,12 +425,13 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     if (el) {
       event.preventDefault();
       const edge = event.target.closest('.edge')?.dataset.edge;
-      const selected = view.selected === el.dataset.clip;
+      const selected = actions.isSelected(el.dataset.clip);
       if (cutKey(event)) {
         actions.splitClip(el.dataset.clip, cutTimeAt(el, event.clientX));
         return;
       }
       if (edge === 'r' && stretchKeys(event) && selected) dragClip(event, el, 'stretch');
+      else if (multiKey(event)) actions.toggleSelect(el.dataset.clip);
       else if (edge) dragClip(event, el, edge === 'l' ? 'trim-start' : 'trim-end');
       else dragClip(event, el, 'move');
       return;
@@ -427,7 +462,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   sheet.addEventListener('dblclick', (event) => {
     // Alt를 누른 채 빠르게 두 번 자르면 더블클릭이 되는데, 이때 고른 클립이 바뀌지 않게 한다.
-    if (event.altKey) return;
+    // Ctrl이나 Shift를 누른 채 빠르게 두 번 눌러 여러 개를 고를 때도 고른 것을 그대로 둔다.
+    if (event.altKey || multiKey(event)) return;
     const el = event.target.closest('.clip');
     if (el) actions.select(el.dataset.clip);
     else if (event.target.closest('.lane')) actions.select(null);

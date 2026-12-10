@@ -65,6 +65,8 @@
           <button type="button" role="menuitem" data-act="copy"><span>복사</span><kbd>Ctrl+C</kbd></button>
           <button type="button" role="menuitem" data-act="paste"><span>붙여넣기</span><kbd>Ctrl+V</kbd></button>
           <button type="button" role="menuitem" data-act="delete"><span>클립 지우기</span><kbd>Delete</kbd></button>
+          <button type="button" role="menuitem" data-act="merge"><span>클립 합치기</span><kbd>Ctrl+J</kbd></button>
+          <button type="button" role="menuitem" data-act="select-all"><span>모든 클립 고르기</span><kbd>Ctrl+A</kbd></button>
           <button type="button" role="menuitem" data-act="deselect"><span>선택 해제</span><kbd>Esc</kbd></button>
           <hr role="separator">
           <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="snap"><span>박에 붙이기(스냅)</span></button>
@@ -219,7 +221,7 @@
         <!-- 클립: 고른 클립의 위치, 길이, 늘이기 -->
         <section class="insp-pane" id="insp-clip" role="tabpanel" aria-labelledby="insp-tab-clip">
         <h2 class="insp-head">클립</h2>
-        <p class="ins-empty" id="ins-empty">클립을 <b>클릭</b>해 고르면 위치, 길이, 늘이기 비율을 보고 바꿀 수 있습니다.</p>
+        <p class="ins-empty" id="ins-empty">클립을 <b>클릭</b>해 고르면 위치, 길이, 늘이기 비율을 보고 바꿀 수 있습니다. <kbd>Ctrl</kbd>이나 <kbd>Shift</kbd>를 누른 채 누르면 여러 개를 고릅니다.</p>
         <div class="ins-body" id="ins-body" hidden>
           <strong class="clip-title" id="ins-name"></strong>
           <dl class="insp-rows">
@@ -244,6 +246,21 @@
             </button>
           </div>
         </div>
+        <!-- 여러 클립을 골랐을 때: 처음부터 끝까지의 범위, 합치기, 지우기 -->
+        <div class="ins-body" id="ins-multi" hidden>
+          <strong class="clip-title" id="ins-multi-name"></strong>
+          <dl class="insp-rows">
+            <div><dt>위치</dt><dd id="ins-multi-start"></dd></div>
+            <div><dt>길이</dt><dd id="ins-multi-length"></dd></div>
+          </dl>
+          <div class="insp-actions">
+            <button type="button" class="ibtn accent" id="ins-merge">클립 합치기</button>
+            <p class="ins-multi-note" id="ins-multi-note" hidden></p>
+            <button type="button" class="ibtn danger" id="ins-multi-delete">
+              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg><span id="ins-multi-delete-label">클립 지우기</span>
+            </button>
+          </div>
+        </div>
         </section>
 
         <!-- 확장: 샘플 사이트를 옆 패널에 연다(samples.js). 계정은 사용자 본인 것으로 로그인한다. -->
@@ -263,6 +280,8 @@
         <ul class="insp-tips">
           <li><b>파일</b>을 트랙으로 끌어 놓기</li>
           <li><b>클릭</b>으로 클립 고르기</li>
+          <li><kbd>Ctrl</kbd>/<kbd>Shift</kbd> + 클릭: <b>여러 개 고르기</b>, 끌면 함께 옮기기</li>
+          <li><kbd>Ctrl</kbd><kbd>J</kbd>: 자른 클립 <b>합치기</b></li>
           <li><kbd>Ctrl</kbd><kbd>Shift</kbd> + 오른쪽 끝 끌기: <b>타임 스트레치</b></li>
           <li>끝 끌기: 자르기</li>
           <li><kbd>Ctrl</kbd><kbd>C</kbd> 복사, 트랙을 누르고 <kbd>Ctrl</kbd><kbd>V</kbd> 붙여넣기</li>
@@ -569,8 +588,11 @@
       <div><dt><kbd>I</kbd> / <kbd>X</kbd></dt><dd>인스펙터 / 콘솔 보이기</dd></div>
       <div><dt><kbd>Home</kbd></dt><dd>처음으로</dd></div>
       <div><dt>클릭</dt><dd>클립 고르기. 끌어서 옮긴 클립도 골라집니다. 클립 바깥 아무 곳이나 누르거나 <kbd>Esc</kbd>를 누르면 고른 것을 풉니다.</dd></div>
+      <div><dt><kbd>Ctrl</kbd> / <kbd>Shift</kbd> + 클릭</dt><dd>여러 클립 고르기. 고른 클립을 다시 누르면 뺍니다. 고른 클립 하나를 끌면 모두 함께 옮겨지고, 간격과 트랙 차이는 그대로입니다.</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>A</kbd></dt><dd>모든 클립 고르기</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>J</kbd></dt><dd>고른 클립 합치기. 한 클립을 잘라 만든 조각들을 다시 하나로 붙입니다. 자른 그대로 있거나 함께 옮긴 조각만 합쳐지고, 사이의 빈 곳은 잘라 내기 전의 소리로 채워집니다.</dd></div>
       <div><dt><kbd>Delete</kbd></dt><dd>고른 클립 지우기</dd></div>
-      <div><dt><kbd>Ctrl</kbd> <kbd>C</kbd> / <kbd>Ctrl</kbd> <kbd>V</kbd></dt><dd>고른 클립 복사 / 붙여넣기. 트랙 헤더나 트랙 줄을 눌러 고른 트랙의 재생선 위치에 놓입니다.</dd></div>
+      <div><dt><kbd>Ctrl</kbd> <kbd>C</kbd> / <kbd>Ctrl</kbd> <kbd>V</kbd></dt><dd>고른 클립 복사 / 붙여넣기. 트랙 헤더나 트랙 줄을 눌러 고른 트랙의 재생선 위치에 놓입니다. 여러 개를 복사했으면 간격과 트랙 차이를 그대로 지킵니다.</dd></div>
       <div><dt>클립 끌기</dt><dd>위치 옮기기. 다른 트랙으로도 옮길 수 있습니다.</dd></div>
       <div><dt>클립 끝 끌기</dt><dd>앞뒤 자르기</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> + 오른쪽 끝 끌기</dt><dd>고른 클립을 타임 스트레치 (음높이는 그대로, 길이만 바뀝니다)</dd></div>
