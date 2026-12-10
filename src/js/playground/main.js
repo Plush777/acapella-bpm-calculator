@@ -9,7 +9,7 @@ import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
 import {
   barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, formatDb, formatText, MAX_RATIO, MIN_DB, MIN_RATIO,
-  newId, splitClip, stretchClip,
+  newId, projectEnd, splitClip, stretchClip,
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
 import {
@@ -18,7 +18,9 @@ import {
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
 import { createContextMenu } from './context-menu.js';
-import { AUTO_PARAMS, dbText, mergePoints, readMap, readState } from './envelope.js';
+import {
+  AUTO_PARAMS, CLIP_GAIN, copyRange, dbText, defaultPair, isDefault, mergePoints, pasteRange, readMap, readState, removeRange, VOLUME,
+} from './envelope.js';
 import { createSaves } from './saves.js';
 import { createTabs } from './tabs.js';
 import { createAsk } from './ask.js';
@@ -51,6 +53,9 @@ const view = {
   lanes: [],            // 오토메이션 레인을 펼친 트랙 id들(트랙 헤더의 오토메이션 단추)
   gainEdit: [],         // 클립 편집 대상을 '게인'으로 고른 트랙 id들. 이 트랙의 클립에만 게인 그래프가 보인다.
   clipboard: null,      // 복사한 클립들(배열)
+  envSel: null,         // 그래프에서 끌어 고른 구간 { kind: 'auto'(트랙 볼륨) | 'gain'(클립 게인), id: 트랙이나 클립 id, from, to }
+  envClipboard: null,   // 복사한 그래프 구간(envelope.js의 copyRange 값). 다른 트랙, 다른 탭에도 붙여 넣는다.
+  copied: null,         // 마지막에 복사한 것: 'clips' 또는 'env'. Ctrl+V는 이것을 붙여 넣는다.
   playhead: 0,          // 재생선 위치(초)
   playFrom: 0,          // 정지하면 돌아갈 위치
   dirty: false,
@@ -144,6 +149,7 @@ const replaceClips = (clips) => {
 // 하나만 골랐을 때는 둘이 같은 클립을 가리킨다. 아무것도 고르지 않았으면 []와 null이다.
 
 const setSelection = (ids, primary = ids[ids.length - 1] ?? null) => {
+  if (ids.length) view.envSel = null;   // 클립을 고르면 그래프에서 고른 구간은 푼다(둘 중 하나만 고른다).
   view.selection = ids;
   view.selected = ids.includes(primary) ? primary : ids[ids.length - 1] ?? null;
 };
@@ -292,6 +298,7 @@ const TOGGLES = new Set(['mute', 'solo', 'phase']);
 const actions = {
   /** 클립 하나만 고른다. null이면 모두 놓는다. */
   select: (id) => {
+    if (!id) view.envSel = null;
     setSelection(id ? [id] : []);
     renderSelection();
   },
@@ -327,11 +334,30 @@ const actions = {
     const clip = clipOf(project, clipId);
     if (clip) commit(replaceClip({ ...clip, gain: points }), { clips: true });
   },
-  /** 트랙 아래의 오토메이션 레인을 펼치거나 접는다. 화면 상태라 실행 취소 기록에 남기지 않는다. */
+  /**
+   * 트랙 아래의 오토메이션 레인을 펼치거나 접는다. 펼친 상태는 화면 상태라 실행 취소 기록에 남기지 않는다.
+   * 그래프가 비어 있으면 Cakewalk처럼 양 끝에 0dB 점 한 쌍을 넣어 켠다(이것은 실행 취소할 수 있다).
+   */
   toggleLanes: (trackId) => {
-    view.lanes = view.lanes.includes(trackId) ? view.lanes.filter((id) => id !== trackId) : [...view.lanes, trackId];
-    arranger.render();
+    const open = view.lanes.includes(trackId);
+    view.lanes = open ? view.lanes.filter((id) => id !== trackId) : [...view.lanes, trackId];
+    const track = project.tracks.find((t) => t.id === trackId);
+    if (!open && track && !track.automation?.volume?.length) actions.setAutomation(trackId, autoPair());
+    else arranger.render();
   },
+  /** 레인의 초기화 단추. 그래프를 처음 켰을 때처럼 0dB 점 한 쌍으로 되돌린다. */
+  resetAutomation: (trackId) => actions.setAutomation(trackId, autoPair()),
+  /** 그래프에서 끌어 고른 구간. null이면 푼다. 고른 클립은 놓는다. */
+  setEnvSelection: (sel) => {
+    if (view.selection.length) setSelection([]);
+    view.envSel = sel;
+    arranger.render();
+    renderInspector();
+  },
+  copyEnvelope: () => copyEnvelope(),
+  /** 그래프 메뉴의 붙여넣기. ref 그래프의 at(그래프 시간) 자리에 붙여 넣는다. */
+  pasteEnvelope: (ref, at) => pasteEnvelope({ ref, at }),
+  deleteEnvSelection: () => deleteEnvSelection(),
   /** 항목 하나의 오토메이션 읽기(레인의 R)를 켜고 끈다. 끄면 그래프는 남아 있지만 소리는 페이더 값 그대로다. */
   toggleAutoRead: (trackId, key) => commit(
     replaceTrack(trackId, (track) => {
@@ -352,7 +378,10 @@ const actions = {
   setClipEdit: (trackId, target) => {
     const others = view.gainEdit.filter((id) => id !== trackId);
     view.gainEdit = target === 'gain' ? [...others, trackId] : others;
-    arranger.render();
+    // 게인 그래프를 켤 때 그래프가 빈 클립에는 클립 양 끝에 0dB 점 한 쌍을 넣는다(Cakewalk의 클립 게인 엔벨로프).
+    const empty = target === 'gain' ? project.clips.filter((clip) => clip.trackId === trackId && !clip.gain?.length) : [];
+    if (empty.length) commit(replaceClips(empty.map((clip) => ({ ...clip, gain: gainPair(clip) }))), { clips: true });
+    else arranger.render();
   },
   /** 클립을 time 위치에서 둘로 자른다. 고른 클립을 잘랐으면 뒤 조각을 고른 채로 둔다. */
   splitClip: (id, time) => {
@@ -494,6 +523,10 @@ const selectAll = () => {
 };
 
 const deleteSelected = () => {
+  if (view.envSel) {
+    deleteEnvSelection();
+    return;
+  }
   const ids = new Set(selectedClips().map((clip) => clip.id));
   if (!ids.size) return;
   setSelection([]);
@@ -502,12 +535,17 @@ const deleteSelected = () => {
 
 /** 고른 클립들을 복사해 둔다. 붙여넣기 전에 원본 클립을 바꾸거나 지워도 복사한 내용은 그대로다. */
 const copySelected = () => {
+  if (view.envSel) {
+    copyEnvelope();
+    return;
+  }
   const clips = selectedClips();
   if (!clips.length) {
     toast('복사할 클립을 클릭해 먼저 골라 주세요.');
     return;
   }
   view.clipboard = clips.map((clip) => ({ ...clip }));
+  view.copied = 'clips';
   const what = clips.length === 1 ? `'${clips[0].name}' 클립을` : `클립 ${clips.length}개를`;
   toast(`${what} 복사했습니다. 붙여넣을 트랙을 누르고 Ctrl+V를 누르세요.`);
 };
@@ -518,6 +556,10 @@ const copySelected = () => {
  * 가장 위 트랙의 클립이 고른 트랙에 온다. 트랙이 모자라면 새로 만든다.
  */
 const pasteClip = () => {
+  if (view.copied === 'env' && view.envClipboard) {
+    pasteEnvelope();
+    return;
+  }
   const copied = (view.clipboard || []).filter((clip) => library.get(clip.sourceId));
   if (!copied.length) {
     toast('붙여넣을 클립이 없습니다. 클립을 고르고 Ctrl+C로 먼저 복사해 주세요.');
@@ -547,6 +589,96 @@ const pasteClip = () => {
   commit({ ...next, clips: [...next.clips, ...clips] }, { clips: true });
   const what = clips.length === 1 ? '' : `클립 ${clips.length}개를 `;
   toast(`'${track.name}' 트랙 ${clock(view.playhead)} 위치에 ${what}붙여넣었습니다.`);
+};
+
+/* ---------- 그래프 구간: 처음 점 한 쌍, 고르기, 복사, 붙여넣기 (Cakewalk 참고) ---------- */
+//
+// 볼륨 오토메이션 레인의 빈 곳이나 게인 그래프를 켠 클립의 파형 칸을 끌면 시간 구간을 고른다(view.envSel).
+// Ctrl+C로 그 구간의 그래프를 복사하고, Ctrl+V로 다른 곳(같은 그래프, 다른 트랙, 다른 클립)에 붙여 넣는다.
+// 볼륨에서 복사한 것을 클립 게인에, 클립 게인에서 복사한 것을 볼륨에 붙여 넣을 수도 있다.
+
+/** 볼륨 그래프를 켤 때 넣는 점 한 쌍. 0초와 마지막 클립 끝(화면에 보이는 끝이 더 멀면 그곳) */
+const autoPair = () => defaultPair(0, Math.max(projectEnd(project), arranger.visibleEnd()));
+
+/** 클립 게인 그래프를 켤 때 넣는 점 한 쌍. 클립 처음과 끝(클립 게인 시간은 offset 기준) */
+const gainPair = (clip) => defaultPair(clip.offset, clip.offset + clip.length);
+
+/** { kind, id }가 가리키는 그래프. 점, 값 범위, 이름, 저장하기 */
+const graphOf = (ref) => {
+  if (ref?.kind === 'auto') {
+    const track = project.tracks.find((t) => t.id === ref.id);
+    return track && {
+      points: track.automation?.volume || [], scale: VOLUME, name: `'${track.name}' 트랙 볼륨`,
+      toProject: (t) => t,
+      save: (points) => actions.setAutomation(track.id, points),
+    };
+  }
+  const clip = ref?.kind === 'gain' && clipOf(project, ref.id);
+  return clip && {
+    points: clip.gain || [], scale: CLIP_GAIN, name: `'${clip.name}' 클립 게인`,
+    toProject: (t) => t - clip.offset + clip.start,
+    save: (points) => actions.setClipGain(clip.id, points),
+  };
+};
+
+const copyEnvelope = () => {
+  const sel = view.envSel;
+  const graph = graphOf(sel);
+  if (!graph) return;
+  view.envClipboard = copyRange(graph.points, sel.from, sel.to, graph.scale);
+  view.copied = 'env';
+  toast(`${graph.name} 그래프 ${(sel.to - sel.from).toFixed(2)}초 구간을 복사했습니다. 붙여넣을 트랙이나 클립을 고르고 재생선을 옮긴 뒤 Ctrl+V를 누르세요.`, 4500);
+};
+
+const deleteEnvSelection = () => {
+  const sel = view.envSel;
+  const graph = graphOf(sel);
+  if (!graph) return;
+  graph.save(removeRange(graph.points, sel.from, sel.to));
+};
+
+/**
+ * Ctrl+V로 붙여 넣을 그래프와 자리(Cakewalk처럼 재생선 위치).
+ * 1. 게인 그래프를 켠 트랙의 클립 하나를 골랐으면 그 클립의 게인
+ * 2. 고른 트랙(트랙 헤더나 트랙 줄을 누른 트랙)이 게인 그래프를 켰고 재생선 아래에 클립이 있으면 그 클립의 게인,
+ *    재생선 아래에 클립이 없지만 그 트랙 클립의 게인 구간을 고르고 있으면 그 클립의 게인
+ * 3. 그 밖에는 고른 트랙의 볼륨 오토메이션
+ * 클립 게인에 붙일 때 재생선이 클립 밖이면 클립 처음에 붙인다.
+ */
+const pasteTarget = () => {
+  const inClip = (clip) => view.playhead >= clip.start && view.playhead < clipEnd(clip);
+  const gainOf = (clip) => ({
+    ref: { kind: 'gain', id: clip.id },
+    at: inClip(clip) ? view.playhead - clip.start + clip.offset : clip.offset,
+  });
+  const one = selectedClip();
+  if (one && view.gainEdit.includes(one.trackId)) return gainOf(one);
+  const selClip = view.envSel?.kind === 'gain' ? clipOf(project, view.envSel.id) : null;
+  const trackId = view.track ?? (selClip ? selClip.trackId : view.envSel?.id);
+  if (!project.tracks.some((t) => t.id === trackId)) return null;
+  if (view.gainEdit.includes(trackId)) {
+    const under = project.clips.find((clip) => clip.trackId === trackId && inClip(clip));
+    if (under) return gainOf(under);
+    if (selClip?.trackId === trackId) return gainOf(selClip);
+  }
+  return { ref: { kind: 'auto', id: trackId }, at: view.playhead };
+};
+
+/** 복사한 그래프 구간을 붙여 넣는다. 붙여 넣은 구간을 고른 채로 두어 바로 지우거나 다시 복사할 수 있다. */
+const pasteEnvelope = (target = pasteTarget()) => {
+  const copied = view.envClipboard;
+  if (!copied) return;
+  const graph = target && graphOf(target.ref);
+  if (!graph) {
+    toast('붙여넣을 트랙을 먼저 눌러 고르세요. 클립 게인에 붙이려면 그 트랙의 클립 편집 대상을 Gain으로 고르세요.', 4500);
+    return;
+  }
+  const { ref, at } = target;
+  if (ref.kind === 'auto' && !view.lanes.includes(ref.id)) view.lanes = [...view.lanes, ref.id];   // 붙인 것이 보이게 레인을 편다
+  if (view.selection.length) setSelection([]);
+  view.envSel = { ...ref, from: at, to: at + copied.length };
+  graph.save(pasteRange(graph.points, copied, at, graph.scale));
+  toast(`${graph.name} 그래프의 ${clock(graph.toProject(at))} 위치에 붙여넣었습니다.`);
 };
 
 /* ---------- 클립 합치기 ---------- */
@@ -643,7 +775,7 @@ const renderInspector = () => {
   byId('ins-gain').textContent = gain.length < 2
     ? dbText(dbs[0] ?? 0)
     : `그래프 점 ${gain.length}개\n${dbText(Math.min(...dbs))} ~ ${dbText(Math.max(...dbs))}`;
-  byId('ins-gain-reset').hidden = !gain.length;
+  byId('ins-gain-reset').hidden = isDefault(gain);
   const input = byId('ins-ratio');
   if (document.activeElement !== input) input.value = (clip.ratio * 100).toFixed(2);
 
@@ -1108,13 +1240,13 @@ const saves = createSaves(byId('saves'), {
 // 그래서 한 탭에서 복사한 클립을 다른 탭에 붙여넣을 수 있다.
 
 const TABS_KEY = 'acapella-playground-tabs';   // 다음에 다시 열 탭들 (저장 목록 칸 id)
-const TAB_FIELDS = ['selection', 'selected', 'lanes', 'gainEdit', 'track', 'playhead', 'playFrom', 'dirty', 'saveId', 'pps'];
+const TAB_FIELDS = ['selection', 'selected', 'lanes', 'gainEdit', 'track', 'playhead', 'playFrom', 'dirty', 'saveId', 'pps', 'envSel'];
 
 const makeTab = (tabProject = createProject(calculator.bpm.bi)) => ({
   id: newId('tab'),
   project: tabProject,
   history: { past: [], future: [] },
-  state: { selection: [], selected: null, lanes: [], gainEdit: [], track: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, pps: view.pps, scroll: [0, 0] },
+  state: { selection: [], selected: null, lanes: [], gainEdit: [], track: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, pps: view.pps, envSel: null, scroll: [0, 0] },
 });
 
 // 처음에는 열린 탭이 없는 빈 화면으로 시작한다. 지난번에 열어 둔 탭이 있으면 아래 시작 부분에서 다시 연다.
@@ -1320,9 +1452,10 @@ const loadProject = async (blob) => {
   project = { ...loaded, clips: loaded.clips.filter((clip) => ids.has(clip.sourceId)) };
   history.past = [];
   history.future = [];
-  Object.assign(view, { selection: [], selected: null, track: null, playhead: 0, playFrom: 0, dirty: false, gainEdit: [] });
+  Object.assign(view, { selection: [], selected: null, track: null, playhead: 0, playFrom: 0, dirty: false, gainEdit: [], envSel: null });
   // 오토메이션 그래프가 있는 트랙은 레인을 펼쳐서 연다. 그래프가 있는 것을 바로 알 수 있게
-  view.lanes = project.tracks.filter((track) => track.automation?.volume?.length).map((track) => track.id);
+  // 처음 한 쌍 그대로(0dB)인 그래프는 그래프가 없는 것으로 본다.
+  view.lanes = project.tracks.filter((track) => !isDefault(track.automation?.volume)).map((track) => track.id);
   project.clips.forEach((clip) => library.prepare(clip));
   engine.syncMix();
   renderAll();
@@ -1585,17 +1718,21 @@ const bindMenubar = () => {
   const getState = () => ({
     labels: {
       'remove-track': pickedTrack() ? `'${pickedTrack().name}' 트랙 지우기` : '',
+      // 그래프 구간을 골랐거나 복사했으면 같은 명령이 그래프에 듣는다.
+      delete: view.envSel ? '고른 그래프 점 지우기' : '',
+      copy: view.envSel ? '그래프 구간 복사' : '',
+      paste: view.copied === 'env' && view.envClipboard ? '그래프 붙여넣기' : '',
     },
     disabled: new Set([
       ...(tabs.length ? [] : Object.keys(commands).filter((act) => !withoutTabs.has(act))),
       !history.past.length && 'undo',
       !history.future.length && 'redo',
-      !view.selection.length && 'delete',
-      !view.selection.length && 'copy',
-      !view.clipboard?.length && 'paste',
+      !view.selection.length && !view.envSel && 'delete',
+      !view.selection.length && !view.envSel && 'copy',
+      !(view.copied === 'env' ? view.envClipboard : view.clipboard?.length) && 'paste',
       !project.clips.length && 'select-all',
       Boolean(mergePlan(selectedClips()).reason) && 'merge',
-      !view.selection.length && 'deselect',
+      !view.selection.length && !view.envSel && 'deselect',
       (!project.clips.length || view.exporting) && 'export',
       (!project.clips.length || view.exporting) && 'export-stems',
       view.pps >= MAX_PPS && 'zoom-in',
@@ -1977,7 +2114,7 @@ const bindInspector = () => {
   on('ins-reset', 'click', () => setRatio(1));
   on('ins-gain-reset', 'click', () => {
     const clip = selectedClip();
-    if (clip) actions.setClipGain(clip.id, []);
+    if (clip) actions.setClipGain(clip.id, gainPair(clip));
   });
   on('ins-delete', 'click', deleteSelected);
   on('ins-merge', 'click', mergeSelected);

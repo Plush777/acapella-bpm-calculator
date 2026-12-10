@@ -1380,6 +1380,11 @@ select.lcd-input option { color: #000; }
 
 .env-node { fill: #1c1c1e; stroke: var(--env); stroke-width: 1.5; }
 
+/* 끌어 고른 구간: 흰 면을 옅게 깔고, 구간 안의 점은 그래프 색으로 채운다. */
+.env-sel { fill: rgb(255 255 255 / 0.13); stroke: rgb(255 255 255 / 0.35); stroke-width: 1; }
+
+.env-node.sel { fill: var(--env); stroke: #fff; }
+
 /* 클립 게인: 클립의 파형 자리(이름 줄 아래)에 같은 모양을 빨강으로 그린다. */
 .gain-env { top: 15px; width: 100%; height: calc(100% - 15px); }
 
@@ -1389,9 +1394,13 @@ select.lcd-input option { color: #000; }
 
 .gain-env .env-node { stroke: var(--gain-env); }
 
+.gain-env .env-sel { fill: rgb(255 255 255 / 0.22); }
+
+.gain-env .env-node.sel { fill: var(--gain-env); stroke: #fff; }
+
 .clip.gain-hot { cursor: copy; }
 
-.clip.node-hot { cursor: move; }
+.clip.node-hot, .clip.node-hot .edge { cursor: move; }
 
 /* 점을 끄는 동안 마우스 옆에 보이는 값 */
 .env-tip {
