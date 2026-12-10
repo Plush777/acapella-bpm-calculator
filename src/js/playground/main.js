@@ -1002,7 +1002,8 @@ const renameTab = (id, name) => {
 const tabStrip = createTabs(byId('tabstrip'), {
   select: (id) => selectTab(id),
   close: (id) => closeTab(id),
-  add: () => addTab(),
+  // + 단추와 탭 줄 빈 곳 더블클릭도 메뉴의 '새 프로젝트'처럼 설정 창을 먼저 연다.
+  add: () => newProject(),
   rename: renameTab,
 });
 
@@ -1202,7 +1203,7 @@ const openProjectFile = async (file) => {
 
 /**
  * 새 프로젝트 창에서 이름, 템포, 박자, 트랙 수를 정해 새 탭에 만든다. 열려 있던 프로젝트는 그대로 남는다.
- * 탭 줄의 + 단추는 창 없이 기본값으로 바로 새 탭을 연다.
+ * 메뉴, 빈 화면의 '프로젝트 만들기', 탭 줄의 + 단추가 모두 이 함수를 부른다.
  */
 const newProject = async () => {
   const options = await newProjectDialog.open({ bpm: calculator.bpm.bi });
