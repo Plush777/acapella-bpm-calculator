@@ -221,8 +221,9 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   const drawClip = (el, draft) => {
     const project = getProject();
     const clip = draft || clipOf(project, el.dataset.clip);
-    // 색을 채운 클립 위에 어두운 파형을 그린다.
-    drawWaveform(el.querySelector('canvas'), clip, library.get(clip.sourceId), WAVE_COLOR);
+    // 색을 채운 클립 위에 어두운 파형을 그린다. 클립 게인만큼 파형 높이도 바뀐다.
+    const gainAt = isFlat(clip.gain) ? null : (t) => CLIP_GAIN.toGain(levelAt(clip.gain, t, CLIP_GAIN));
+    drawWaveform(el.querySelector('canvas'), clip, library.get(clip.sourceId), WAVE_COLOR, gainAt);
     drawGain(el, clip);
   };
 
@@ -413,7 +414,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       toT: (clientX) => toClip(timeAt(clientX)),
       range: [clip.offset, clip.offset + clip.length],
       snapT: (t, ev) => (freeKey(ev) ? t : toClip(snapTime(getProject(), t + clip.start - clip.offset))),
-      draw: (next) => drawGain(el, { ...clip, gain: next }),
+      draw: (next) => drawClip(el, { ...clip, gain: next }),   // 끄는 동안 파형도 함께 바뀐다
       save: (next) => actions.setClipGain(clip.id, next),
     }, index);
   };
