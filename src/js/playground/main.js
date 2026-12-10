@@ -358,6 +358,8 @@ const actions = {
     renderSelection();
   },
   isSelected,
+  /** 클립을 더블클릭하면 인스펙터를 열고 클립 내용을 보인다. 이미 열려 있으면 클립 내용으로만 바꾼다. */
+  openClipInspector: () => showClipInspector(),
   /** 트랙 화면의 오른쪽 클릭. 클립 칸은 편집 메뉴, 트랙 칸은 트랙 메뉴 */
   contextMenu: (kind, x, y) => openContextMenu(kind, x, y),
   /** 끌기를 시작할 때 함께 움직일 클립들. 누른 클립이 고른 목록에 있으면 고른 클립 모두, 아니면 그 클립만. */
@@ -1518,6 +1520,9 @@ const toggleConsole = () => {
 // 패널을 열고 닫을 때 폭과 경계 손잡이를 맞춘다. 실제 내용은 bindLayout에서 채운다.
 let layoutSamples = () => {};
 
+// 인스펙터를 열고 클립 내용을 보인다(클립 더블클릭). 실제 내용은 bindLayout에서 채운다.
+let showClipInspector = () => {};
+
 const samples = createSamples({
   toast,
   confirmAsk,
@@ -1734,6 +1739,9 @@ const bindLayout = () => {
     else if (inspector.hidden) showInspector(true);
     else renderInspectorBar();
   };
+
+  // 닫혀 있으면 열고, 다른 내용(확장, 사용법)을 보고 있으면 클립으로 바꾼다. 이미 클립을 보고 있으면 그대로 둔다.
+  showClipInspector = () => pickInspectorPane('clip', { toggle: false });
 
   // 맨 위 ◀◀ / ▶▶ 단추는 인스펙터를 열고 닫는다. 메뉴와 I 키도 이 단추를 누른다.
   inspectorButton.addEventListener('click', () => showInspector(inspector.hidden));
