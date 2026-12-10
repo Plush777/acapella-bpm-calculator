@@ -103,6 +103,13 @@ export const createLibrary = () => {
   const add = async (context, { name, bytes, type = '', id = newId('s') }) => {
     const buffer = await context.decodeAudioData(bytes.slice(0));
     const source = { id, name, type, bytes, buffer, duration: buffer.duration, ...computePeaks(buffer), stretched: new Map() };
+    // DJ 패드 효과음(type에 dj-pad가 붙은 것)은 박자도 음높이도 없는 짧은 소리라 템포와 키를 찾지 않는다.
+    // 찾으면 클립에 엉뚱한 BPM과 키가 붙고, 키 감지가 끝날 때 재생을 다시 예약하느라 녹화 중 소리가 끊긴다.
+    if (/dj-pad/.test(type)) {
+      Object.assign(source, { bpm: null, bpmFrom: 'detect', key: null, keyFrom: 'detect' });
+      sources.set(id, source);
+      return source;
+    }
     // 원본 템포: 파일 이름에 있으면 그 값을, 없으면 소리를 분석해 어림한다.
     const named = bpmFromName(name);
     source.bpm = named ?? estimateBpm(source.peaks, source.perPeak);

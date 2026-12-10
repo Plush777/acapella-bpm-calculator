@@ -121,6 +121,13 @@
       <rect x="13.2" y="4.2" width="5" height="5" rx="1" transform="rotate(45 15.7 6.7)"/>
     </symbol>
 
+    <!-- DJ: 턴테이블. 둥근 판과 가운데 구멍, 오른쪽 위에서 내려오는 톤암 -->
+    <symbol id="dj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="10.5" cy="13" r="7.5"/>
+      <circle cx="10.5" cy="13" r="1.6"/>
+      <path d="M20.5 3.5v8.5l-4.5 4"/>
+    </symbol>
+
     <!-- 새 창으로 열기: 네모 오른쪽 위로 빠져나가는 화살표 -->
     <symbol id="open-new" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <path d="M14 4.5h5.5V10M19.5 4.5 11 13"/>

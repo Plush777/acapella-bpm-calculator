@@ -192,7 +192,22 @@ Windows 시스템 대화상자의 **구조**에 Logic Pro의 **색과 질감**�
 - 컨트롤 바 마스터 미터 왼쪽에 10px `--tx-3` 이름표 `Master`(`.master-lab`).
 - 트랙 헤더 셋째 줄: 오토메이션 단추(`.tauto`, 28×18px, 트랙 아이콘 바로 아래, M/S/R과 같은 바탕, 켜지면 노란 바탕)와
   클립 편집 대상 고르기(`.tedit`, 18px 어두운 칸, Gain을 고르면 글자가 빨강).
-- 셀렉트 안의 항목 이름(Clip, Clip Automation, Gain, Volume)은 영어로 쓴다.
+- 셀렉트 안의 항목 이름(Clip, Clip Automation, Gain, Volume, Filter 등)은 영어로 쓴다. 오토메이션 항목 셀렉트의 DJ 효과는 `DJ` 묶음(optgroup)에 넣는다.
+- DJ 효과 레인(Filter, Echo, Reverb, Flanger)도 같은 노랑 그래프다. Filter 값 상자의 막대는 팬처럼 가운데(끔)에서 위(HP)나 아래(LP)로 채운다.
+
+### DJ 칸 (`.dj-*`)
+
+인스펙터의 DJ 내용. 바탕과 글자는 다른 인스펙터 내용과 같다.
+
+- 대상 고르기(`.dj-track`): 높이 22px 어두운 칸(`#1e1e20`, 안쪽 그림자). 재생 중에 꺼지면 글자가 `--tx-3`.
+- 녹화 단추(`.dj-rec`): 높이 22px, `.ibtn` 질감에 `record` 아이콘 11px(`--rec`)과 굵은 `REC`. 켜면(`aria-pressed="true"`) 빨강(`#e2473c → #c1342b`)에 흰 글자,
+  녹화 중(`.live`)에는 점이 1초마다 깜박인다(움직임 줄이기 설정이면 깜박이지 않는다).
+- 효과 노브 칸(`.dj-knobs`): 콘솔 EQ 칸처럼 어두운 홈(`#1e1e20`, 둥글기 5px) 안에 콘솔과 같은 노브(`.knob.md`, 값 호 `#6fb1ff`) 넷을 나란히.
+  칸이 좁으면 노브가 36px보다 작아진다. 재생 중이 아니면 60%로 흐리고, 붙잡은 노브(`.latched`)는 둘레가 `--env` 노랑.
+  노브 아래 10px 이름(`.knob-lab`)과 10px 값(`.dj-knob-out`, `--tx-2`).
+- 패드(`.dj-pad`): 높이 44px 금속 단추(`#4a4a4f → #3a3a3e`, 둥글기 5px), 왼쪽 위 숫자 키(`.dj-pad-key`, 9px, 검은 30% 바탕), 아래쪽 10px 이름(두 줄까지).
+  누르면 140ms 동안 파랑(`#3f8cf0 → #2a6fd0`). 소리를 바꾼 패드(`.custom`)는 오른쪽 위 5px `--env` 점. 파일을 끌어 올리면(`.drop`) 2px 파란 점선 테두리.
+- 칸 폭이 180px 이하면(컨테이너 쿼리) 노브 이름을 8.5px로 줄이고 패드를 2열, 높이 28px로 놓고 숫자 키를 이름 앞에 둔다.
 
 ### 콘솔 페이더 (`.fader-area`)
 
@@ -216,7 +231,7 @@ Cakewalk 콘솔의 배치에 Logic Pro 콘솔의 회색 손잡이를 쓴다. 왼
 인스펙터 왼쪽 끝에 늘 붙어 있는 폭 32px 줄. 바탕은 `--bg-1`보다 어두운 `#1f1f21`, 오른쪽 `--line` 경계.
 
 - 맨 위 열고 닫기(`.insp-toggle`): 줄 폭을 다 쓰는 높이 26px 칸, 아래 `--line` 경계. 열려 있으면 ◀◀, 닫혀 있으면 ▶▶(`collapse` 아이콘을 `.flip`).
-- 그 아래 내용 단추(`.insp-bar-btn[role=tab]`): 26px 네모, 16px 아이콘, 사이 4px. 클립 `wave`, 확장 `extension`, 사용법 `info`.
+- 그 아래 내용 단추(`.insp-bar-btn[role=tab]`): 26px 네모, 16px 아이콘, 사이 4px. 클립 `wave`, 확장 `extension`, DJ `dj`(턴테이블), 사용법 `info`.
   평소 `--tx-2`, 마우스를 올리면 흰색에 흰 10% 바탕. 인스펙터가 열려 있고 보고 있는 단추(`aria-selected="true"`)는
   `#7fb6ff` 아이콘에 파랑 16% 바탕, 줄 왼쪽 끝에 2px `--blue` 막대. 인스펙터가 닫혀 있으면 고른 표시를 하지 않는다.
 - 인스펙터 안에는 고른 내용(`.insp-pane`) 하나만 보이고, 그 첫 제목 줄(`.insp-head`)은 높이 26px로 맞춘다.
@@ -268,7 +283,7 @@ Cakewalk 콘솔의 배치에 Logic Pro 콘솔의 회색 손잡이를 쓴다. 왼
 ### 아이콘
 
 모든 아이콘은 `public/img/icons.svg` 한 파일의 `<symbol>`이고 `<svg class="icon"><use href="img/icons.svg#이름"/></svg>`로 쓴다.
-색은 `currentColor`라 글자 색을 따른다. 플레이그라운드에서 새로 더한 것: `cloud-up`, `cloud-check`, `pencil`
+색은 `currentColor`라 글자 색을 따른다. 플레이그라운드에서 새로 더한 것: `cloud-up`, `cloud-check`, `pencil`, `dj`
 (그 밖에 `info`, `alert`, `close` 등을 함께 쓴다).
 
 ---

@@ -35,6 +35,7 @@ import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
 import { encodeWav } from './wav.js';
 import { createSamples } from './samples.js';
+import { createDj } from './dj.js';
 
 const AUDIO_FILE = /\.(mp3|wav|wave|ogg|oga|opus|m4a|aac|flac|webm|aif|aiff)$/i;
 const HISTORY_LIMIT = 100;
@@ -56,7 +57,7 @@ const view = {
   lanes: [],            // 오토메이션 레인을 펼친 트랙 id들(트랙 헤더의 오토메이션 단추)
   gainEdit: [],         // 클립 편집 대상을 '게인'으로 고른 트랙 id들. 이 트랙의 클립에만 게인 그래프가 보인다.
   clipboard: null,      // 복사한 클립들(배열)
-  envSel: null,         // 그래프에서 끌어 고른 구간 { kind: 'auto'(트랙 오토메이션) | 'gain'(클립 게인), id: 트랙이나 클립 id, param?: 'volume' | 'pan'(auto일 때, 없으면 volume), from, to }
+  envSel: null,         // 그래프에서 끌어 고른 구간 { kind: 'auto'(트랙 오토메이션) | 'gain'(클립 게인), id: 트랙이나 클립 id, param?: 'volume' | 'pan' | DJ 효과 항목(auto일 때, 없으면 volume), from, to }
   envClipboard: null,   // 복사한 그래프 구간(envelope.js의 copyRange 값). 다른 트랙, 다른 탭에도 붙여 넣는다.
   copied: null,         // 마지막에 복사한 것: 'clips' 또는 'env'. Ctrl+V는 이것을 붙여 넣는다.
   playhead: 0,          // 재생선 위치(초)
@@ -270,13 +271,16 @@ const startPlay = () => {
   view.playFrom = view.playhead;
   engine.play(view.playhead);
   renderTransport();
+  dj.onPlay();   // DJ 칸의 녹화를 켜 두었으면 기록을 시작한다
 };
 
 const stopTransport = async () => {
+  dj.onStop();   // DJ 칸에서 녹화한 것을 그래프와 클립으로 남긴다. 붙잡은 효과 값을 읽어야 해서 정지보다 먼저 한다.
   engine.stop();
   view.playhead = view.playFrom;
   renderTransport();
   arranger.movePlayhead(view.playhead);
+  dj.afterStop();
 };
 
 const togglePlay = () => (engine.isPlaying() ? stopTransport() : startPlay());
@@ -366,7 +370,7 @@ const actions = {
   /** 레인의 초기화 단추. 그래프를 처음 켰을 때처럼 0 점 한 쌍으로 되돌린다. */
   resetAutomation: (trackId, key = 'volume') => actions.setAutomation(trackId, autoPair(), key),
   /**
-   * 레인의 + 단추. 아직 레인이 없는 첫 항목(Volume, Pan 순서)의 레인을 그 레인 바로 아래에 더한다.
+   * 레인의 + 단추. 아직 레인이 없는 첫 항목(Volume, Pan, Filter, Echo, Reverb, Flanger 순서)의 레인을 그 레인 바로 아래에 더한다.
    * 같은 항목은 두 번 두지 않는다. 새 그래프는 0 점 한 쌍이라 소리는 바뀌지 않는다.
    */
   addLane: (trackId, afterKey) => {
@@ -585,6 +589,43 @@ const arranger = createArranger({
 
 const mixer = createConsole({ root: byId('strips'), getProject, actions });
 
+/* ---------- DJ 칸 (dj.js) ---------- */
+
+/** 인스펙터가 열려 있고 DJ 칸을 보고 있는지. 숫자 키 1~8로 패드를 누를 수 있는 때다. */
+const djVisible = () => !byId('inspector').hidden && !byId('insp-dj').hidden;
+
+/**
+ * DJ 칸의 녹화 한 번을 마친다. 녹화를 시작하기 전 상태(base)를 실행 취소 기록에 하나만 남겨 한 번에 되돌린다.
+ * 녹화 중에 놓은 효과음 클립은 기록 없이 이미 들어가 있고, 노브 움직임(next)은 여기서 넣는다.
+ */
+const finishDjTake = (base, next, { trackId, written, clips }) => {
+  remember(base);
+  if (written.length && !view.lanes.includes(trackId)) view.lanes = [...view.lanes, trackId];   // 남긴 그래프가 보이게 레인을 편다
+  if (next !== project) commit(next, { clips: true, record: false });
+  else {
+    markDirty();
+    renderAll();
+  }
+  const track = project.tracks.find((t) => t.id === trackId);
+  const parts = [];
+  if (written.length) parts.push(`'${track?.name}' 트랙에 ${written.map((key) => paramOf(key).name).join(', ')} 움직임을 그래프로 남겼습니다.`);
+  if (clips) parts.push(`효과음 클립 ${clips}개를 'DJ 효과음' 트랙에 놓았습니다.`);
+  toast(`${parts.join(' ')} Ctrl+Z로 한 번에 되돌릴 수 있습니다.`, 5000);
+};
+
+const dj = createDj({
+  getProject,
+  view,
+  engine,
+  library,
+  toast,
+  menu: (html, x, y, label, onPick) => openCustomMenu(html, x, y, label, onPick),
+  sampleFile: (id) => samples.fileOf(id),
+  apply: (next) => commit(next, { record: false }),
+  finishTake: finishDjTake,
+  isVisible: djVisible,
+});
+
 /* ---------- 고른 클립 ---------- */
 
 /** 클립 하나만 골랐을 때 그 클립. 여러 개를 골랐거나 고르지 않았으면 null */
@@ -707,7 +748,8 @@ const copyEnvelope = () => {
   const sel = view.envSel;
   const graph = graphOf(sel);
   if (!graph) return;
-  view.envClipboard = copyRange(graph.points, sel.from, sel.to, graph.scale);
+  // 트랙 오토메이션은 어느 항목에서 복사했는지도 적어 두어, 같은 항목의 레인에 붙여 넣는다(DJ 효과).
+  view.envClipboard = { ...copyRange(graph.points, sel.from, sel.to, graph.scale), param: sel.kind === 'auto' ? sel.param || 'volume' : null };
   view.copied = 'env';
   toast(`${graph.name} 그래프 ${(sel.to - sel.from).toFixed(2)}초 구간을 복사했습니다. 붙여넣을 트랙이나 클립을 고르고 재생선을 옮긴 뒤 Ctrl+V를 누르세요.`, 4500);
 };
@@ -743,8 +785,10 @@ const pasteTarget = () => {
     if (under) return gainOf(under);
     if (selClip?.trackId === trackId) return gainOf(selClip);
   }
-  // 트랙 오토메이션은 복사한 그래프와 같은 종류의 항목에 붙인다(팬은 팬, 볼륨과 클립 게인은 볼륨).
-  const param = view.envClipboard?.unit === 'pan' ? 'pan' : 'volume';
+  // 트랙 오토메이션은 복사한 그래프와 같은 종류의 항목에 붙인다(팬은 팬, 볼륨과 클립 게인은 볼륨, DJ 효과는 복사한 항목).
+  const copied = view.envClipboard;
+  const unit = copied?.unit || 'db';
+  const param = unit === 'db' ? 'volume' : copied.param || 'pan';
   return { ref: { kind: 'auto', id: trackId, param }, at: view.playhead };
 };
 
@@ -757,11 +801,10 @@ const pasteEnvelope = (target = pasteTarget()) => {
     toast('붙여넣을 트랙을 먼저 눌러 고르세요. 클립 게인에 붙이려면 그 트랙의 클립 편집 대상을 Gain으로 고르세요.', 4500);
     return;
   }
-  // 팬 그래프와 dB 그래프(볼륨, 클립 게인)는 값의 뜻이 달라 서로 붙이지 않는다. 예전에 복사한 것은 dB다.
+  // 값의 뜻이 다른 그래프(dB인 볼륨과 클립 게인, 팬, 필터, 효과 양인 에코와 리버브와 플랜저)끼리는 붙이지 않는다. 예전에 복사한 것은 dB다.
   if ((copied.unit || 'db') !== graph.scale.unit) {
-    toast(copied.unit === 'pan'
-      ? '팬 그래프는 팬 레인에만 붙여넣을 수 있습니다.'
-      : '볼륨이나 클립 게인 그래프는 팬 레인에 붙여넣을 수 없습니다.', 4000);
+    const kinds = { db: '볼륨이나 클립 게인', pan: '팬', filter: '필터', amount: '에코, 리버브, 플랜저' };
+    toast(`${kinds[copied.unit || 'db']} 그래프는 ${kinds[copied.unit || 'db']} 레인에만 붙여넣을 수 있습니다.`, 4000);
     return;
   }
   const { ref, at } = target;
@@ -963,6 +1006,7 @@ const renderAll = () => {
   arranger.render();
   mixer.render();
   renderInspector();
+  dj.render();
 };
 
 let lastLcd = '';
@@ -2012,6 +2056,7 @@ const bindLayout = () => {
     const same = key === inspectorPane && !inspector.hidden;
     inspectorPane = key;
     try { localStorage.setItem(INSPECTOR_PANE_KEY, key); } catch { /* 기억하지 못해도 괜찮다 */ }
+    if (key === 'dj') dj.prepare();   // 패드 소리를 미리 만들어 처음 누를 때 늦지 않게
     if (same && toggle) showInspector(false);
     else if (inspector.hidden) showInspector(true);
     else renderInspectorBar();
@@ -2333,6 +2378,13 @@ const bindKeys = () => {
     }
     if (mod || event.altKey) return;
 
+    // DJ 칸을 보고 있으면 숫자 키 1~8이 효과음 패드다. 누르고 있어 되풀이되는 입력은 받지 않는다.
+    if (/^Digit[1-8]$/.test(event.code) && djVisible()) {
+      event.preventDefault();
+      if (!event.repeat) dj.trigger(Number(event.code.slice(5)) - 1);
+      return;
+    }
+
     const handlers = {
       Space: togglePlay,
       KeyL: () => byId('loop').click(),
@@ -2389,6 +2441,7 @@ const frame = () => {
   drawMasterBar();
   arranger.drawMeters(mixer.levelOf);
   arranger.drawLaneValues(view.playhead);   // 레인 값 상자: 재생선 자리의 실제 값(재생하면 그래프를 따라간다)
+  dj.frame();   // DJ 칸: 녹화 기록과 효과 노브 표시
   requestAnimationFrame(frame);
 };
 

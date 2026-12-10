@@ -227,6 +227,9 @@
           <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-ext" data-insp="ext" aria-controls="insp-ext" aria-selected="false" tabindex="-1" title="확장" aria-label="확장">
             <svg class="icon" aria-hidden="true"><use href="img/icons.svg#extension"/></svg>
           </button>
+          <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-dj" data-insp="dj" aria-controls="insp-dj" aria-selected="false" tabindex="-1" title="DJ" aria-label="DJ">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#dj"/></svg>
+          </button>
           <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-tips" data-insp="tips" aria-controls="insp-tips" aria-selected="false" tabindex="-1" title="사용법" aria-label="사용법">
             <svg class="icon" aria-hidden="true"><use href="img/icons.svg#info"/></svg>
           </button>
@@ -298,6 +301,27 @@
         </div>
         </section>
 
+        <!-- DJ: 재생하면서 디제잉 효과를 돌리고 효과음 패드를 누른다. 녹화하면 오토메이션 그래프와 클립으로 남는다(dj.js). -->
+        <section class="insp-pane dj" id="insp-dj" role="tabpanel" aria-labelledby="insp-tab-dj" hidden>
+        <h2 class="insp-head">DJ</h2>
+        <div class="dj-body">
+          <div class="dj-top">
+            <label class="dj-lab" for="dj-track">대상</label>
+            <select class="dj-track" id="dj-track" title="효과를 걸 트랙. 재생하는 동안에는 바꿀 수 없습니다."></select>
+            <button type="button" class="dj-rec" id="dj-rec" aria-pressed="false"
+              title="녹화: 켜고 재생하면 노브 움직임은 대상 트랙의 오토메이션 그래프로, 패드는 'DJ 효과음' 트랙의 클립으로 남습니다.">
+              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#record"/></svg>REC
+            </button>
+          </div>
+          <p class="dj-status" id="dj-status" aria-live="polite"></p>
+          <div class="dj-knobs" id="dj-knobs"></div>
+          <h3 class="dj-sub">효과음 패드 <small>숫자 키 1~8</small></h3>
+          <div class="dj-pads" id="dj-pads"></div>
+          <p class="dj-note">패드에 오디오 파일을 끌어 놓거나 오른쪽 클릭해 소리를 바꿉니다. 바꾼 소리는 이 브라우저에 기억합니다.</p>
+          <input type="file" id="dj-pad-file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.aif,.aiff" hidden>
+        </div>
+        </section>
+
         <section class="insp-pane" id="insp-tips" role="tabpanel" aria-labelledby="insp-tab-tips" hidden>
         <h2 class="insp-head">사용법</h2>
         <ul class="insp-tips">
@@ -315,6 +339,7 @@
           <li>트랙의 'Clip' 칸에서 <b>Gain</b>: 클립 게인 그래프(빨강)</li>
           <li>그래프 점 오른쪽 클릭: 값 입력, 지우기, 구간 모양</li>
           <li>그래프 빈 곳 좌우로 끌기: 구간 고르기, <kbd>Ctrl</kbd><kbd>C</kbd> / <kbd>Ctrl</kbd><kbd>V</kbd>로 다른 트랙에도 복사</li>
+          <li><b>DJ</b> 칸: 재생하며 필터, 에코 노브 돌리기, 패드(<kbd>1</kbd>~<kbd>8</kbd>) 누르기. <b>REC</b>를 켜면 그래프와 클립으로 남기</li>
         </ul>
         </section>
       </aside>
@@ -689,7 +714,8 @@
       <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> + 오른쪽 끝 끌기</dt><dd>고른 클립을 타임 스트레치 (음높이는 그대로, 길이만 바뀝니다)</dd></div>
       <div><dt>스냅 버튼</dt><dd>켜면 클립 옮기기·자르기, 재생 위치, 반복 구간이 박에 맞춰집니다. 끄면 박과 상관없이 자유롭게 놓입니다.</dd></div>
       <div><dt><kbd>Alt</kbd> + 끌기</dt><dd>스냅이 켜져 있어도 잠시 끄고 자유롭게 옮기기 (클립은 이미 끄는 중일 때 <kbd>Alt</kbd>를 누릅니다)</dd></div>
-      <div><dt>트랙 헤더 오토메이션 단추</dt><dd>트랙 아래에 오토메이션 레인(Volume, Pan)을 펼칩니다. 레인 왼쪽에 <b>-</b>(레인 빼기), <b>+</b>(레인 더하기), <b>R</b>(이 항목의 오토메이션 읽기), 초기화, 항목, 값 상자가 있습니다. 같은 항목의 레인은 하나만 둘 수 있습니다. 트랙 헤더의 S(솔로) 옆 <b>R</b>은 그 트랙의 모든 항목 읽기를 한 번에 켜고 끕니다. 레인을 펼칠 때 그래프가 비어 있으면 양 끝에 0 점 한 쌍(0dB, 팬은 C)이 생깁니다. 선이나 빈 곳을 누르면 점이 하나 생기고, 점을 끌어 옮기고, 더블클릭하면 지웁니다.</dd></div>
+      <div><dt>트랙 헤더 오토메이션 단추</dt><dd>트랙 아래에 오토메이션 레인(Volume, Pan, DJ 효과인 Filter, Echo, Reverb, Flanger)을 펼칩니다. 레인 왼쪽에 <b>-</b>(레인 빼기), <b>+</b>(레인 더하기), <b>R</b>(이 항목의 오토메이션 읽기), 초기화, 항목, 값 상자가 있습니다. 같은 항목의 레인은 하나만 둘 수 있습니다. 트랙 헤더의 S(솔로) 옆 <b>R</b>은 그 트랙의 모든 항목 읽기를 한 번에 켜고 끕니다. 레인을 펼칠 때 그래프가 비어 있으면 양 끝에 0 점 한 쌍(0dB, 팬은 C, DJ 효과는 끔)이 생깁니다. 선이나 빈 곳을 누르면 점이 하나 생기고, 점을 끌어 옮기고, 더블클릭하면 지웁니다.</dd></div>
+      <div><dt>인스펙터의 DJ 칸</dt><dd>재생하면서 <b>대상</b> 트랙에 Filter(왼쪽은 LP, 오른쪽은 HP), Echo, Reverb, Flanger 노브를 돌립니다. 돌린 값은 정지할 때까지 그대로 붙잡고, 노브를 더블클릭하면 끕니다. <b>REC</b>를 켜고 재생하면 정지할 때 움직임이 그 트랙의 오토메이션 레인(그래프)으로 남고, 효과음 패드(<kbd>1</kbd>~<kbd>8</kbd>)를 누른 자리에는 'DJ 효과음' 트랙에 클립이 놓입니다. 녹화 한 번은 <kbd>Ctrl</kbd> <kbd>Z</kbd> 한 번으로 되돌립니다. 패드에 오디오 파일을 끌어 놓으면 그 소리로 바뀝니다.</dd></div>
       <div><dt>레인의 값 상자</dt><dd>재생선 자리의 실제 값(콘솔 페이더나 팬 노브 값 + 그래프)을 보여 주기만 합니다. 재생하면 그래프를 따라 움직입니다.</dd></div>
       <div><dt>트랙 헤더 위아래로 끌기</dt><dd>트랙 순서를 바꿉니다(번호, 아이콘 같은 빈 곳을 끕니다). 트랙 번호는 위에서부터 1, 2, 3 그대로입니다. 트랙 메뉴의 위로, 아래로 옮기기도 됩니다.</dd></div>
       <div><dt>트랙 헤더 'Clip' 칸에서 Gain</dt><dd>그 트랙 클립마다 빨간 클립 게인 그래프가 보이고, 그래프가 빈 클립에는 양 끝에 0dB 점 한 쌍이 생깁니다. 선을 누르면 점이 생기고, 다루는 법은 오토메이션 레인과 같습니다. 이때 클립은 이름 줄을 끌어 옮깁니다.</dd></div>

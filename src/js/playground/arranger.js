@@ -18,7 +18,7 @@
 // 고르지 않은 클립을 오른쪽 클릭하면 그 클립 하나를 먼저 고른다(고른 클립이면 고른 것을 그대로 둔다).
 //
 // 소리 크기 (Cakewalk 참고)
-//   트랙 헤더의 오토메이션 단추  트랙 아래에 오토메이션 레인(Volume, Pan)을 펼친다. 레인 왼쪽에 -/+, R(읽기), 초기화, 항목, 값 상자(보기만)가 있다.
+//   트랙 헤더의 오토메이션 단추  트랙 아래에 오토메이션 레인(Volume, Pan, DJ 효과)을 펼친다. 레인 왼쪽에 -/+, R(읽기), 초기화, 항목, 값 상자(보기만)가 있다.
 //   트랙 헤더 위아래로 끌기       트랙 순서 바꾸기(이름 칸과 단추 밖을 끈다). 트랙 번호는 위에서부터 1, 2, 3 그대로다.
 //   레인의 페이더                콘솔 페이더와 같은 값. 더블클릭하면 0dB
 //   그래프를 켤 때               레인을 펼치거나 Gain을 고를 때 그래프가 비어 있으면 양 끝에 0dB 점 한 쌍을 넣는다.
@@ -40,7 +40,7 @@ import { drawWaveform } from './waveform.js';
 import { drawLevelBar, PEAK_TITLE } from './console.js';
 import { SAMPLE_TYPE } from './samples.js';
 import {
-  AUTO_PARAMS, CLIP_GAIN, dbAt, envelopeSvg, isDefault, isFlat, isReading, lanesOf, levelAt, levelOfY, paramOf, pointsOf,
+  AUTO_PARAMS, CLIP_GAIN, dbAt, DJ_PARAMS, envelopeSvg, isDefault, isFlat, isReading, lanesOf, levelAt, levelOfY, paramOf, pointsOf,
   PAN, readPoints, readState, SAME_TIME, segmentAt, SHAPES, VOLUME,
 } from './envelope.js';
 
@@ -75,6 +75,30 @@ const LANE_VALUES = {
     text: formatPan,
     name: '팬',
   },
+  // 디제잉 효과는 콘솔에 따로 정한 값이 없어 그래프 값이 곧 실제 값이다(그래프가 없으면 끔).
+  ...Object.fromEntries(DJ_PARAMS.map(({ key, name, scale }) => [key, {
+    at: (track, time) => dbAt(readPoints(track, key), time, scale),
+    toLevel: (value) => scale.toLevel(value),
+    text: scale.text,
+    name,
+  }])),
+};
+
+/** 값 상자 막대를 가운데(0)에서 채우는 항목: 팬과 필터 */
+const CENTERED = new Set(['pan', 'filter']);
+
+/** 레인 값 상자의 설명 */
+const valueTitle = (key) => {
+  if (key === 'pan') return '재생선 자리의 실제 팬: 콘솔 팬 노브 값에 팬 그래프를 더한 값입니다.';
+  if (key === 'volume') return '재생선 자리의 실제 볼륨: 콘솔 페이더 값에 볼륨 그래프를 곱한 값(dB로는 더한 값)입니다.';
+  return `재생선 자리의 ${paramOf(key).name} 값입니다. 인스펙터의 DJ 칸에서 녹화하거나 그래프를 고쳐 바꿉니다.`;
+};
+
+/** 레인의 R을 끄면 어떻게 되는지 */
+const readOffText = (key) => {
+  if (key === 'pan') return '소리는 팬 노브 값 그대로 냅니다.';
+  if (key === 'volume') return '소리는 페이더 값 그대로 냅니다.';
+  return `${paramOf(key).name} 효과를 끕니다.`;
 };
 
 /** 그래프 상자(높이 height, 여백 pad) 안에서 높이(0~1)의 y */
@@ -209,7 +233,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     <div class="tauto-row">
       <button type="button" class="tauto${hasAuto(track) ? ' has-auto' : ''}" data-act="lanes"
         ${pressed(lanesOpen(track))} aria-label="트랙 ${i + 1} 오토메이션"
-        title="오토메이션: 트랙 아래에 오토메이션 레인(Volume, Pan 그래프)을 펼칩니다.">${icon('envelope')}</button>
+        title="오토메이션: 트랙 아래에 오토메이션 레인(Volume, Pan, DJ 효과 그래프)을 펼칩니다.">${icon('envelope')}</button>
       <select class="tedit${gainEdit(track.id) ? ' gain' : ''}" data-act="clip-edit" aria-label="트랙 ${i + 1} 클립 편집 대상"
         title="클립에서 고칠 것. Gain을 고르면 클립마다 게인 그래프가 보입니다.">
         <option value="clips">Clip</option>
@@ -225,8 +249,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   // 트랙 헤더의 R: 모두 켜짐 true, 일부만 켜짐 mixed, 모두 꺼짐 false
   const readPressed = (track) => ({ on: 'true', mixed: 'mixed', off: 'false' })[readState(track)];
 
-  /** 값 상자 안의 막대 위치. 볼륨은 아래에서 값까지, 팬은 가운데(C)에서 값까지 채운다. */
-  const valueBar = (key, level) => (key === 'pan'
+  /** 값 상자 안의 막대 위치. 볼륨과 효과 양은 아래에서 값까지, 팬과 필터는 가운데(C, 끔)에서 값까지 채운다. */
+  const valueBar = (key, level) => (CENTERED.has(key)
     ? `bottom:${(Math.min(level, 0.5) * 100).toFixed(1)}%;height:${(Math.abs(level - 0.5) * 100).toFixed(1)}%`
     : `bottom:0;height:${(level * 100).toFixed(1)}%`);
 
@@ -238,9 +262,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     const spec = LANE_VALUES[key];
     const value = spec.at(track, view.playhead);
     return `<div class="auto-value" role="img" data-k="${key}" aria-label="${spec.name} ${spec.text(value)}"
-        title="${key === 'pan'
-          ? '재생선 자리의 실제 팬: 콘솔 팬 노브 값에 팬 그래프를 더한 값입니다.'
-          : '재생선 자리의 실제 볼륨: 콘솔 페이더 값에 볼륨 그래프를 곱한 값(dB로는 더한 값)입니다.'} 재생하면 그래프를 따라 움직입니다. 값은 콘솔과 그래프에서 바꿉니다.">
+        title="${valueTitle(key)} 재생하면 그래프를 따라 움직입니다.${paramOf(key).dj ? '' : ' 값은 콘솔과 그래프에서 바꿉니다.'}">
         ${icon('envelope')}
         <span class="auto-value-track"><span class="auto-value-bar" style="${valueBar(key, spec.toLevel(value))}"></span></span>
         <output class="auto-value-text">${spec.text(value)}</output>
@@ -255,8 +277,11 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   const laneHtml = (track, key, lanes) => {
     const { label, name, scale } = paramOf(key);
     const full = lanes.length >= AUTO_PARAMS.length;
-    const options = AUTO_PARAMS.map((param) => `<option value="${param.key}"${param.key === key ? ' selected' : ''}${
-      param.key !== key && lanes.includes(param.key) ? ' disabled' : ''}>${param.label}</option>`).join('');
+    const option = (param) => `<option value="${param.key}"${param.key === key ? ' selected' : ''}${
+      param.key !== key && lanes.includes(param.key) ? ' disabled' : ''}>${param.label}</option>`;
+    // 디제잉 효과 항목은 따로 묶어 보인다.
+    const options = AUTO_PARAMS.filter((param) => !param.dj).map(option).join('')
+      + `<optgroup label="DJ">${DJ_PARAMS.map(option).join('')}</optgroup>`;
     return `<div class="auto-head" data-track="${track.id}" data-param="${key}" style="--c:${track.color}">
       <span class="auto-pm">
         <button type="button" data-act="auto-remove" data-param="${key}" ${lanes.length < 2 ? 'disabled' : ''}
@@ -264,11 +289,11 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
           title="${lanes.length < 2 ? '레인은 하나 이상 있어야 합니다.' : `${name} 레인과 그래프를 뺍니다. Ctrl+Z로 되돌릴 수 있습니다.`}">${icon('minus')}</button>
         <button type="button" data-act="auto-add" data-param="${key}" ${full ? 'disabled' : ''}
           aria-label="오토메이션 레인 더하기"
-          title="${full ? '모든 항목(Volume, Pan)의 레인이 이미 있습니다.' : '아래에 아직 없는 항목의 레인을 더합니다.'}">${icon('plus')}</button>
+          title="${full ? '모든 항목의 레인이 이미 있습니다.' : '아래에 아직 없는 항목의 레인을 더합니다.'}">${icon('plus')}</button>
       </span>
       <div class="auto-top">
         <button type="button" class="msr auto-read" data-act="auto-read" data-param="${key}" ${pressed(isReading(track, key))}
-          title="오토메이션 읽기(이 항목만). 끄면 그래프는 두고 소리는 ${key === 'pan' ? '팬 노브' : '페이더'} 값 그대로 냅니다.">R</button>
+          title="오토메이션 읽기(이 항목만). 끄면 그래프는 두고 ${readOffText(key)}">R</button>
         <button type="button" class="auto-clear" data-act="auto-clear" data-param="${key}" ${isDefault(pointsOf(track, key)) ? 'disabled' : ''}
           aria-label="${label} 그래프 초기화"
           title="초기화: 그래프를 처음 켰을 때처럼 양 끝의 ${scale.zeroText} 점 한 쌍으로 되돌립니다.">${icon('refresh')}</button>
@@ -340,7 +365,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     drawGain(el, clip);
   };
 
-  /* ---------- 그래프: 트랙 오토메이션(볼륨, 팬)과 클립 게인 ---------- */
+  /* ---------- 그래프: 트랙 오토메이션(볼륨, 팬, DJ 효과)과 클립 게인 ---------- */
 
   /** 오토메이션 레인 요소의 트랙 그래프 점 */
   const autoPoints = (lane) => {
