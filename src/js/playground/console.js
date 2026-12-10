@@ -81,8 +81,8 @@ const arc = (r, from, to) => {
   return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
 };
 
-/** 가운데(0)에서 지금 값까지 빛나는 호를 그린다. */
-const knobSvg = (value, min, max) => {
+/** 가운데(0)에서 지금 값까지 빛나는 호를 그린다. DJ 칸의 효과 노브(dj.js)도 같은 모양을 쓴다. */
+export const knobSvg = (value, min, max) => {
   const angleOf = (v) => -ANGLE + ((v - min) / (max - min)) * 2 * ANGLE;
   const angle = angleOf(value);
   const zero = angleOf(Math.max(min, Math.min(max, 0)));

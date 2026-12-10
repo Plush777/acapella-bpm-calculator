@@ -1,4 +1,4 @@
-// 그래프(엔벨로프)로 소리를 시간에 따라 바꾼다. 트랙 오토메이션(볼륨, 팬)과 클립 게인이 함께 쓴다.
+// 그래프(엔벨로프)로 소리를 시간에 따라 바꾼다. 트랙 오토메이션(볼륨, 팬, DJ 효과)과 클립 게인이 함께 쓴다.
 //
 // 점은 { t: 시간(초), db, shape? } 이고 시간 순서로 둔다.
 //   - db는 점의 값이다. 볼륨과 클립 게인은 dB, 팬은 -100(L100)~100(R100)이다(예전 파일과 맞추려고 이름은 db로 둔다).
@@ -93,6 +93,64 @@ export const PAN = {
   zeroText: 'C',
 };
 
+/*
+ * 디제잉 효과 눈금(DJ 칸과 오토메이션 레인이 함께 쓴다). 그래프가 없거나 0이면 효과가 꺼져 소리가 그대로다.
+ * toParam은 엔진이 실제 소리 값으로 바꾸기 전의 값이다(필터는 -1~1, 나머지는 0~1).
+ */
+
+/** 필터 값 글. 0은 '끔', 음수는 로우패스(LP, 높은 소리를 깎는다), 양수는 하이패스(HP, 낮은 소리를 깎는다) */
+export const filterText = (value) => {
+  const v = Math.round(value);
+  if (!v) return '끔';
+  return v < 0 ? `LP ${-v}` : `HP ${v}`;
+};
+
+/** 사람이 적은 필터 글. 'LP30', 'HP 30', '끔', 'off', -100~100 숫자를 읽는다. 못 읽으면 null */
+export const parseFilter = (text) => {
+  const value = String(text).trim().toUpperCase();
+  if (value === '끔' || value === 'OFF' || value === 'C') return 0;
+  const side = /^(LP|HP)\s*(\d+(?:\.\d+)?)$/.exec(value);
+  if (side) return (side[1] === 'LP' ? -1 : 1) * Number(side[2]);
+  const n = Number(value.replace(',', '.'));
+  return value !== '' && Number.isFinite(n) ? n : null;
+};
+
+/** 필터 눈금. 아래가 LP 100, 가운데가 끔, 위가 HP 100이다(팬 그래프처럼 가운데가 0). */
+export const FILTER = {
+  unit: 'filter',
+  min: -100,
+  max: 100,
+  toParam: (level) => clamp(level, 0, 1) * 2 - 1,
+  toLevel: (value) => clamp((value + 100) / 200, 0, 1),
+  toValue: (level) => Math.round(clamp(level, 0, 1) * 200 - 100),
+  fit: (value) => Math.round(clamp(value, -100, 100)),
+  text: filterText,
+  editText: filterText,
+  parse: parseFilter,
+  hint: '필터 값을 넣고 Enter. LP100(낮은 소리만)부터 끔, HP100(높은 소리만)까지. -100~100 숫자도 됩니다.',
+  zeroText: '끔',
+};
+
+/** 효과 양 눈금(에코, 리버브, 플랜저). 0%는 끔, 100%가 가장 세다. */
+export const AMOUNT = {
+  unit: 'amount',
+  min: 0,
+  max: 100,
+  toParam: (level) => clamp(level, 0, 1),
+  toLevel: (value) => clamp(value / 100, 0, 1),
+  toValue: (level) => Math.round(clamp(level, 0, 1) * 100),
+  fit: (value) => Math.round(clamp(value, 0, 100)),
+  text: (value) => `${Math.round(value)}%`,
+  editText: (value) => String(Math.round(value)),
+  parse: (text) => {
+    const value = String(text).trim().replace(/\s*%$/, '').replace(',', '.');
+    const n = Number(value);
+    return value !== '' && Number.isFinite(n) ? n : null;
+  },
+  hint: '효과 양(%)을 넣고 Enter. 0은 끔, 100이 가장 셉니다.',
+  zeroText: '0%',
+};
+
 export const SAME_TIME = 0.001;   // 두 점이 이보다 가까우면 같은 자리로 본다(초).
 
 /** 구간 모양과 메뉴에 보일 이름 */
@@ -132,11 +190,19 @@ export const levelAt = (points, t, scale) => {
 /**
  * 트랙 오토메이션 항목. 레인 왼쪽의 항목 셀렉트에 보이는 이름은 영어로 둔다.
  * 트랙마다 이 가운데 몇 개를 레인으로 두고(automation.lanes), 같은 항목을 두 번 두지 않는다.
+ * dj가 붙은 항목은 디제잉 효과다(인스펙터의 DJ 칸에서 돌려 녹화한다). 그래프가 없으면 효과가 꺼져 있다.
  */
 export const AUTO_PARAMS = [
   { key: 'volume', label: 'Volume', name: '볼륨', scale: VOLUME },
   { key: 'pan', label: 'Pan', name: '팬', scale: PAN },
+  { key: 'filter', label: 'Filter', name: '필터', scale: FILTER, dj: true },
+  { key: 'echo', label: 'Echo', name: '에코', scale: AMOUNT, dj: true },
+  { key: 'reverb', label: 'Reverb', name: '리버브', scale: AMOUNT, dj: true },
+  { key: 'flanger', label: 'Flanger', name: '플랜저', scale: AMOUNT, dj: true },
 ];
+
+/** 디제잉 효과 항목들(DJ 칸의 노브 순서) */
+export const DJ_PARAMS = AUTO_PARAMS.filter((param) => param.dj);
 
 /** 항목 이름(key)으로 항목 정보 */
 export const paramOf = (key) => AUTO_PARAMS.find((param) => param.key === key) || AUTO_PARAMS[0];

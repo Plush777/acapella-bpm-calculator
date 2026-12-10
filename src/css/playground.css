@@ -848,6 +848,180 @@ select.lcd-input option { color: #000; }
 
 .ibtn.ext-samplefocus { --brand-hi: #ff8a3d; --brand-lo: #e8621c; --brand-edge: #87340c; }
 
+/* ---------- 인스펙터의 DJ 칸 (dj.js) ---------- */
+
+/* 맨 위 줄: 대상 트랙 고르기와 녹화(REC) 단추 */
+/* 한 칸짜리 grid가 노브 줄의 최소 폭만큼 넓어지지 않게 칸 폭을 0부터 잡는다(인스펙터를 좁혀도 안에 들어오게). */
+.dj-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px 10px 12px; container-type: inline-size; }
+
+.dj-top { display: flex; align-items: center; gap: 6px; }
+
+.dj-lab { flex: none; font-size: 11px; color: var(--tx-3); }
+
+.dj-track {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px;
+  font: 500 11px var(--pg-font);
+  color: var(--tx-1);
+  color-scheme: dark;
+  background: #1e1e20;
+  border: 1px solid #111;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4);
+  cursor: pointer;
+}
+
+.dj-track:disabled { color: var(--tx-3); cursor: default; }
+
+.dj-track:focus-visible { border-color: var(--blue); outline: none; }
+
+/* 녹화 단추: 꺼짐은 회색 단추에 빨간 점, 켜면 빨간 단추, 녹화 중이면 점이 깜박인다. */
+.dj-rec {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px 0 6px;
+  font: 700 10.5px/1 var(--pg-font);
+  letter-spacing: 0.04em;
+  color: var(--tx-1);
+  background: linear-gradient(#56565a, #47474b);
+  border: 1px solid #1d1d1f;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
+  cursor: pointer;
+}
+
+.dj-rec .icon { width: 11px; height: 11px; color: var(--rec); }
+
+.dj-rec:hover { background: linear-gradient(#606065, #505055); }
+
+.dj-rec[aria-pressed="true"] { color: #fff; background: linear-gradient(#e2473c, #c1342b); border-color: #6e1712; }
+
+.dj-rec[aria-pressed="true"] .icon { color: #fff; }
+
+.dj-rec.live .icon { animation: dj-blink 1s steps(2, jump-none) infinite; }
+
+@keyframes dj-blink { 50% { opacity: 0.25; } }
+
+.dj-status { margin: 0; font-size: 11px; line-height: 1.45; color: var(--tx-3); word-break: keep-all; }
+
+/* 효과 노브 넷: 위에 이름, 아래에 값. 재생 중에 돌려 붙잡은 노브는 노란 테두리(오토메이션 색) */
+.dj-knobs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px 2px 6px;
+  background: #1e1e20;
+  border: 1px solid #141415;
+  border-radius: 5px;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4);
+}
+
+.dj-knob-cell { display: grid; justify-items: center; gap: 2px; min-width: 0; }
+
+/* 인스펙터가 좁으면 노브도 칸 폭에 맞춰 작아진다. */
+.dj-knob { --c: #6fb1ff; width: min(36px, 100%); height: auto; aspect-ratio: 1; }
+
+.pg .dj:not(.playing) .dj-knob { opacity: 0.6; cursor: default; }
+
+.dj-knob.latched .k-cap { stroke: var(--env); stroke-width: 1.5; }
+
+.dj-knob:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+.dj-knob-out {
+  max-width: 100%;
+  overflow: hidden;
+  font: 500 10px var(--num);
+  font-variant-numeric: tabular-nums;
+  color: var(--tx-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dj-sub { display: flex; align-items: baseline; gap: 6px; margin: 2px 0 0; font-size: 11px; font-weight: 700; color: var(--tx-1); }
+
+.dj-sub small { font-size: 10px; font-weight: 500; color: var(--tx-3); }
+
+/* 효과음 패드 4 x 2. 누르면 잠깐 빛나고, 소리를 바꾼 패드는 오른쪽 위에 노란 점 */
+.dj-pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+
+.dj-pad {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  height: 44px;
+  padding: 0 3px 4px;
+  font: 600 10px/1.15 var(--pg-font);
+  color: var(--tx-1);
+  text-align: left;
+  background: linear-gradient(#4a4a4f, #3a3a3e);
+  border: 1px solid #141415;
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 1px 2px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.dj-pad:hover { background: linear-gradient(#55555a, #444448); }
+
+.dj-pad:active, .dj-pad.hit { background: linear-gradient(#3f8cf0, #2a6fd0); border-color: #173f7a; }
+
+.dj-pad.drop { outline: 2px dashed var(--blue); outline-offset: 1px; }
+
+.dj-pad.custom::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--env);
+}
+
+.dj-pad-key {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  padding: 0 3px;
+  font: 600 9px/13px var(--num);
+  color: var(--tx-3);
+  background: rgb(0 0 0 / 0.3);
+  border-radius: 3px;
+}
+
+.dj-pad-name {
+  display: -webkit-box;
+  overflow: hidden;
+  letter-spacing: -0.04em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.dj-note { margin: 0; font-size: 10.5px; line-height: 1.45; color: var(--tx-3); word-break: keep-all; }
+
+.dj-knob-cell .knob-lab { white-space: nowrap; }
+
+/* 인스펙터를 아주 좁혔을 때: 노브 이름을 줄이고 패드는 두 줄로 놓는다. */
+@container (max-width: 180px) {
+  .dj-knob-cell .knob-lab { font-size: 8.5px; letter-spacing: 0; }
+  .dj-pads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dj-pad { height: 28px; align-items: center; gap: 4px; padding: 0 4px; }
+  .dj-pad-key { position: static; flex: none; }
+  .dj-pad-name { -webkit-line-clamp: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dj-rec.live .icon { animation: none; }
+}
+
 /* ---------- 샘플 브라우저 (samples.js) ---------- */
 
 /* 인스펙터 오른쪽에 붙는 패널. 위는 사이트, 아래는 받은 샘플 목록이다. */
