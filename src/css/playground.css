@@ -2707,7 +2707,12 @@ select.np-input { width: 132px; }
 
 .tp-check input { width: 14px; height: 14px; margin: 0; accent-color: var(--blue); }
 
-.tp-origin { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.tp-origin { display: flex; align-items: center; gap: 10px; margin: 12px 0 14px; }
+
+/* 키 재설정 이름과 ⓘ. 이름이 창 왼쪽 끝이라 설명 상자는 ⓘ 위에 띄운다. */
+.tp-origin-name { display: inline-flex; align-items: center; gap: 2px; }
+
+.tp-origin .win-tip-box { top: auto; right: auto; bottom: calc(100% + 8px); left: -8px; width: 300px; }
 
 .tp-origin select.np-input { width: 168px; font-family: var(--num); }
 
@@ -2716,7 +2721,7 @@ select.np-input { width: 132px; }
 
 .tp-from.guess { color: #f0a640; }
 
-.tp-note { margin: 10px 0 14px; font-size: 11px; line-height: 1.5; color: var(--tx-3); word-break: keep-all; }
+.tp-note { margin: -4px 0 14px; font-size: 11px; line-height: 1.5; color: var(--tx-3); word-break: keep-all; }
 
 @media (max-width: 560px) {
   .tp-change { width: 48px; }

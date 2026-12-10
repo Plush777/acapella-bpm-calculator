@@ -147,11 +147,9 @@ export const createTranspose = (dialog) => {
     openedKey = key ? keyValue(key) : '';
     openedFrom = key ? keyFrom : '';
     sourceEl.value = openedKey;
-    // 추정값이면 정확하지 않을 수 있다고 알린다. 태그나 이름에 적힌 값, 직접 고른 값은 그대로 믿는다.
-    const guess = key && keyFrom === 'detect' ? ' 원본 키는 소리를 듣고 어림한 값이라, 다르면 아래 목록에서 고쳐 주세요.' : '';
-    noteEl.textContent = count > 1
-      ? `고른 클립 ${count}개를 모두 이 값으로 맞춥니다. 길이는 그대로 두고 키만 바꿉니다.${guess}`
-      : `길이는 그대로 두고 키만 바꿉니다.${guess}`;
+    // 여러 클립을 고른 때만 모두 같은 값으로 맞춘다고 알린다. 키 재설정 설명은 ⓘ 툴팁에 있다.
+    noteEl.textContent = count > 1 ? `고른 클립 ${count}개를 모두 이 값으로 맞춥니다.` : '';
+    noteEl.hidden = count <= 1;
     render();
     dialog.showModal();
     rangeEl.focus();
