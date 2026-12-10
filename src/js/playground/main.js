@@ -396,6 +396,18 @@ const actions = {
     }, { clips: true });
     toast(`'${track.name}' 트랙을 지웠습니다. Ctrl+Z로 되돌릴 수 있습니다.`);
   },
+  /** 트랙과 클립을 모두 지운다. 한꺼번에 많이 사라지므로 먼저 묻는다. 실행 취소로 되돌릴 수 있다. */
+  removeAllTracks: async () => {
+    const count = project.tracks.length;
+    if (!count) return;
+    const clips = project.clips.length;
+    const what = clips ? `트랙 ${count}개와 그 안의 클립 ${clips}개를` : `트랙 ${count}개를`;
+    if (!(await confirmAsk('모든 트랙 지우기', `${what} 모두 지울까요? Ctrl+Z로 되돌릴 수 있습니다.`, { ok: '모두 지우기', danger: true }))) return;
+    setSelection([]);
+    view.track = null;
+    commit({ ...project, tracks: [], clips: [] }, { clips: true });
+    toast('모든 트랙을 지웠습니다. Ctrl+Z로 되돌릴 수 있습니다.');
+  },
   toggleTrack: (id, key) => {
     // 메트로놈 칸의 M은 메트로놈을 켜고 끈다(컨트롤 바의 메트로놈 단추와 같다).
     if (id === 'metronome' && key === 'mute') {
@@ -1551,6 +1563,8 @@ const bindMenubar = () => {
     'zoom-in': () => zoomBy(1.25),
     'zoom-out': () => zoomBy(0.8),
     'add-track': actions.addTrack,
+    'remove-track': () => actions.removeTrack(view.track),
+    'remove-all-tracks': actions.removeAllTracks,
     play: togglePlay,
     record: toggleRecord,
     rewind: () => seek(0),
@@ -1568,7 +1582,12 @@ const bindMenubar = () => {
   });
 
   // 메뉴를 열 때마다 지금 할 수 없는 항목은 끄고, 켜져 있는 기능에는 체크 표시를 한다.
+  // 트랙 지우기는 고른 트랙(트랙 헤더나 트랙 줄을 누르거나 오른쪽 클릭한 트랙)을 지운다. 어느 트랙인지 이름을 보여 준다.
+  const pickedTrack = () => project.tracks.find((track) => track.id === view.track);
   const getState = () => ({
+    labels: {
+      'remove-track': pickedTrack() ? `'${pickedTrack().name}' 트랙 지우기` : '',
+    },
     disabled: new Set([
       ...(tabs.length ? [] : Object.keys(commands).filter((act) => !withoutTabs.has(act))),
       !history.past.length && 'undo',
@@ -1583,6 +1602,8 @@ const bindMenubar = () => {
       (!project.clips.length || view.exporting) && 'export-stems',
       view.pps >= MAX_PPS && 'zoom-in',
       view.pps <= MIN_PPS && 'zoom-out',
+      !pickedTrack() && 'remove-track',
+      !project.tracks.length && 'remove-all-tracks',
     ].filter(Boolean)),
     checked: {
       snap: project.snap,

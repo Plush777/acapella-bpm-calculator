@@ -6,11 +6,17 @@
 
 /**
  * 지금 상태에 맞게 메뉴 항목을 끄고(disabled) 체크 표시를 한다.
+ * labels에 글이 있으면 항목 이름을 그 글로 바꾸고, 없으면 HTML에 적은 원래 이름으로 돌린다.
  * 메뉴 줄과 오른쪽 클릭 메뉴(context-menu.js)가 함께 쓴다.
  */
-export const applyMenuState = (menu, { disabled, checked }) => {
+export const applyMenuState = (menu, { disabled, checked, labels = {} }) => {
   menu.querySelectorAll('[data-act]').forEach((item) => {
     const { act } = item.dataset;
+    const name = item.querySelector('span');
+    if (name) {
+      item.dataset.label ??= name.textContent;
+      name.textContent = labels[act] || item.dataset.label;
+    }
     item.disabled = disabled.has(act);
     if (item.getAttribute('role') === 'menuitemcheckbox') item.setAttribute('aria-checked', String(Boolean(checked[act])));
   });
@@ -20,8 +26,8 @@ export const applyMenuState = (menu, { disabled, checked }) => {
  * @param {HTMLElement} root  role="menubar"
  * @param {object} options
  * @param {(act: string) => void} options.onAction
- * @param {() => { disabled: Set<string>, checked: Record<string, boolean> }} options.getState
- *        메뉴를 열 때마다 불러 항목을 끄거나(disabled) 체크 표시를 한다.
+ * @param {() => { disabled: Set<string>, checked: Record<string, boolean>, labels?: Record<string, string> }} options.getState
+ *        메뉴를 열 때마다 불러 항목을 끄거나(disabled) 체크 표시를 하고, 이름이 바뀌는 항목(labels)을 채운다.
  */
 export const createMenubar = (root, { onAction, getState }) => {
   const tops = [...root.querySelectorAll('.mb-top')];

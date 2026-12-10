@@ -8,6 +8,12 @@ import { applyMenuState } from './menubar.js';
 
 const EDGE = 4;   // 창 끝에서 이만큼은 띄운다(px).
 
+const NOT_TEXT = new Set(['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit']);
+
+/** 글자를 넣는 칸인지(input의 글 종류, textarea, 고칠 수 있는 요소) */
+const isTextField = (el) => (el.matches?.('input') && !NOT_TEXT.has(el.type))
+  || el.matches?.('textarea') || el.isContentEditable;
+
 /**
  * @param {HTMLElement} host  메뉴를 붙일 곳(.pg 안)
  * @param {object} options
@@ -89,6 +95,13 @@ export const createContextMenu = (host, { onAction, getState }) => {
   document.addEventListener('wheel', close, { capture: true, passive: true });
   window.addEventListener('blur', close);
   window.addEventListener('resize', close);
+
+  // 플레이그라운드 어디서든 브라우저의 오른쪽 클릭 메뉴(뒤로, 새로 고침, 검사 …)를 띄우지 않는다.
+  // 트랙 화면은 위의 편집, 트랙 메뉴를 띄우고(arranger.js), 그 밖의 곳은 아무것도 뜨지 않는다.
+  // 글을 고치는 칸(이름, 템포 숫자 등)만은 잘라 내기, 복사, 붙여넣기를 쓸 수 있게 브라우저 메뉴를 둔다.
+  document.addEventListener('contextmenu', (event) => {
+    if (!isTextField(event.target)) event.preventDefault();
+  });
 
   return { open, close, isOpen };
 };
