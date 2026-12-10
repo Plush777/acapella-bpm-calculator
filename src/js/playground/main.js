@@ -27,6 +27,7 @@ import { createTabs } from './tabs.js';
 import { createAsk } from './ask.js';
 import { createNewProject } from './new-project.js';
 import { createTranspose } from './transpose.js';
+import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
 import {
   cloudEnabled, cloudMessage, deleteCloud, downloadCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
 } from './cloud.js';
@@ -841,29 +842,43 @@ const setPitch = (semitones) => {
   actions.updateClip(transposeClip(clip, semitones), true);
 };
 
+/** 클립의 원본 키와 조옮김한 뒤의 키(key.js). 모르면 null */
+const keyOfClip = (clip) => clipKey(project, clip, library.get(clip.sourceId), pitchOf(clip));
+
 /**
- * 조옮김 창을 열고, 넣은 양(반음)을 고른 클립 모두의 지금 음높이에 더한다(편집 메뉴, 오른쪽 클릭 메뉴).
- * 실행 취소 한 번으로 모두 되돌아간다. 범위(-24 ~ +24반음) 밖으로 나가는 클립은 끝 값에서 멈춘다.
+ * 조옮김 창을 열고(편집 메뉴, 오른쪽 클릭 메뉴, 여러 개를 골랐을 때 인스펙터 단추), 고른 클립 모두를 막대 값으로 맞춘다.
+ * 창은 마지막에 고른 클립의 지금 값과 키로 열린다. 원본 키를 고쳤으면 그 클립 소리의 원본 키로 함께 남긴다.
+ * 조옮김과 원본 키가 한 번에 바뀌어서 실행 취소도 한 번에 된다.
  */
 const transposeSelected = async () => {
   const clips = selectedClips();
   if (!clips.length) return;
-  const amount = await transposeDialog.open({ pitches: clips.map(pitchOf) });
-  if (!amount) return;
-  // 창이 열린 사이 프로젝트가 바뀌었을 수도 있으니 같은 클립을 다시 찾아 지금 값에 더한다.
-  const current = clips.map((clip) => clipOf(project, clip.id)).filter(Boolean);
-  const next = current.map((clip) => transposeClip(clip, pitchOf(clip) + amount));
-  const changed = next.filter((clip, i) => pitchOf(clip) !== pitchOf(current[i]));
-  if (!changed.length) {
-    toast(`조옮김은 ${MIN_PITCH}부터 +${MAX_PITCH}반음까지라 더 옮길 수 없습니다.`);
-    return;
+  const primary = clipOf(project, view.selected) || clips[0];
+  const known = keyOfClip(primary);
+  const result = await transposeDialog.open({
+    pitch: pitchOf(primary), key: known?.source ?? null, keyFrom: known?.from ?? '', count: clips.length,
+  });
+  if (!result) return;
+
+  // 원본 키를 고쳤으면 project.keys에 남긴다. '모름'을 고르면 직접 고른 값을 지우고 파일 이름이나 추정값으로 돌아간다.
+  const keys = { ...project.keys };
+  if (result.keyChanged) {
+    if (result.key) keys[primary.sourceId] = { ...result.key, from: 'user' };
+    else delete keys[primary.sourceId];
   }
-  const limited = next.some((clip, i) => pitchOf(clip) !== pitchOf(current[i]) + amount);
+  // 창이 열린 사이 프로젝트가 바뀌었을 수도 있으니 같은 클립을 다시 찾는다.
+  const changed = clips.map((clip) => clipOf(project, clip.id))
+    .filter((clip) => clip && pitchOf(clip) !== result.pitch)
+    .map((clip) => transposeClip(clip, result.pitch));
+  if (!changed.length && !result.keyChanged) return;
   changed.forEach((clip) => library.prepare(clip));
-  actions.updateClips(changed);
-  toast(limited
-    ? `조옮김했습니다. 일부 클립은 ${MIN_PITCH} ~ +${MAX_PITCH}반음 끝에서 멈췄습니다. Ctrl+Z로 되돌릴 수 있습니다.`
-    : `${current.length > 1 ? `클립 ${current.length}개를 ` : ''}${pitchText(amount)}반음 조옮김했습니다. Ctrl+Z로 되돌릴 수 있습니다.`);
+  commit({ ...replaceClips(changed), keys }, { clips: true });
+
+  const after = keyOfClip(clipOf(project, primary.id) || primary);
+  const keyText = after ? `, ${camelotOf(after.key)} ${keyName(after.key)}` : '';
+  toast(changed.length
+    ? `${clips.length > 1 ? `클립 ${clips.length}개를 ` : ''}${pitchText(result.pitch)}반음으로 조옮김했습니다${keyText}. Ctrl+Z로 되돌릴 수 있습니다.`
+    : '원본 키를 바꿨습니다.');
 };
 
 /** 여러 클립을 골랐을 때 인스펙터: 개수, 처음부터 끝까지의 범위, 합치기 */
@@ -904,6 +919,13 @@ const renderInspector = () => {
   const pitchInput = byId('ins-pitch');
   if (document.activeElement !== pitchInput) pitchInput.value = String(pitchOf(clip));
   byId('ins-pitch-reset').hidden = !pitchOf(clip);
+  // 키: 조옮김한 뒤의 키(카멜롯 이름과 키 이름). 조옮김했으면 원본 키도 함께 보인다.
+  const key = keyOfClip(clip);
+  const keyEl = byId('ins-key');
+  keyEl.textContent = key
+    ? `${camelotOf(key.key)} ${keyName(key.key)}${pitchOf(clip) ? `\n원본 ${camelotOf(key.source)} ${keyName(key.source)}` : ''}`
+    : '모름';
+  keyEl.title = key ? `원본 키: ${KEY_FROM[key.from]}. 조옮김 창에서 고칠 수 있습니다.` : '조옮김 창에서 원본 키를 고르면 보입니다.';
 
   // 템포: 원본 템포와 늘인 뒤의 템포, 프로젝트 템포와 같은지
   const tempo = clipTempo(project, clip, library.get(clip.sourceId));
@@ -2239,7 +2261,7 @@ const bindInspector = () => {
   on('ins-pitch', 'change', ({ target }) => {
     const value = Number(target.value);
     if (target.value.trim() !== '' && Number.isInteger(value) && value >= MIN_PITCH && value <= MAX_PITCH) setPitch(value);
-    else toast(`조옮김은 ${MIN_PITCH}부터 +${MAX_PITCH}까지 정수(반음)로 넣을 수 있습니다.`);
+    else toast(`조옮김은 카멜롯 휠 한 바퀴인 ${MIN_PITCH}부터 +${MAX_PITCH}까지 정수(반음)로 넣을 수 있습니다.`);
     renderInspector();
   });
   on('ins-pitch', 'keydown', (event) => {

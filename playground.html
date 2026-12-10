@@ -254,8 +254,9 @@
             <div><dt>템포</dt><dd class="insp-tempo" id="ins-tempo"></dd></div>
             <div>
               <dt><label for="ins-pitch">조옮김</label></dt>
-              <dd class="insp-ratio"><input id="ins-pitch" type="number" inputmode="numeric" min="-24" max="24" step="1" title="길이는 그대로 두고 음높이만 반음 단위로 바꿉니다. 12반음이 한 옥타브입니다."><span>반음</span></dd>
+              <dd class="insp-ratio"><input id="ins-pitch" type="number" inputmode="numeric" min="-6" max="6" step="1" title="길이는 그대로 두고 키만 반음 단위로 바꿉니다(-6 ~ +6). 카멜롯 휠 칸으로 옮기려면 오른쪽 클릭, 조옮김…을 고릅니다."><span>반음</span></dd>
             </div>
+            <div><dt>키</dt><dd class="insp-key" id="ins-key"></dd></div>
           </dl>
           <div class="insp-actions">
             <button type="button" class="ibtn accent" id="ins-fit" hidden></button>
@@ -305,7 +306,7 @@
           <li><kbd>Ctrl</kbd>/<kbd>Shift</kbd> + 클릭: <b>여러 개 고르기</b>, 끌면 함께 옮기기</li>
           <li><kbd>Ctrl</kbd><kbd>J</kbd>: 자른 클립 <b>합치기</b></li>
           <li><kbd>Ctrl</kbd><kbd>Shift</kbd> + 오른쪽 끝 끌기: <b>타임 스트레치</b></li>
-          <li>클립 오른쪽 클릭, <b>조옮김…</b>: 길이는 두고 키만 반음 단위로 올리고 내리기</li>
+          <li>클립 오른쪽 클릭, <b>조옮김…</b>: 길이는 두고 키만 카멜롯 휠 칸(또는 반음)으로 옮기기</li>
           <li>끝 끌기: 자르기</li>
           <li><kbd>Ctrl</kbd><kbd>C</kbd> 복사, 트랙을 누르고 <kbd>Ctrl</kbd><kbd>V</kbd> 붙여넣기</li>
           <li><kbd>Alt</kbd> + 클립 누르기: <b>클립 자르기</b></li>
@@ -499,7 +500,7 @@
     </div>
   </dialog>
 
-  <!-- 조옮김 창 (transpose.js). 고른 클립의 음높이를 반음 단위로 올리거나 내린다. 길이는 그대로다 -->
+  <!-- 조옮김 창 (transpose.js). 피치 막대로 클립의 키를 카멜롯 휠 칸(또는 반음) 단위로 옮긴다. 길이는 그대로다 -->
   <dialog class="win-dialog tp" id="transpose" aria-labelledby="tp-title">
     <div class="win-titlebar">
       <h2 id="tp-title">조옮김</h2>
@@ -507,21 +508,32 @@
         <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
       </button>
     </div>
-    <form class="np-form" id="tp-form" novalidate>
-      <div class="np-fields">
-        <label class="np-label" for="tp-amount">양</label>
-        <span class="np-unit">
-          <input class="np-input" id="tp-amount" type="number" inputmode="numeric" min="-48" max="48" step="1" aria-describedby="tp-note tp-msg">
-          <span>반음</span>
-        </span>
-        <p class="np-note" id="tp-note">길이는 그대로 두고 음높이만 바꿉니다. 올리려면 +, 내리려면 -를 넣고, 12반음이 한 옥타브입니다.</p>
-
-        <span class="np-label">지금</span>
-        <output class="tp-value" id="tp-now"></output>
-        <span class="np-label">바꾼 뒤</span>
-        <output class="tp-value" id="tp-after" aria-live="polite"></output>
+    <form class="tp-form" id="tp-form" novalidate>
+      <div class="tp-panel">
+        <div class="tp-main">
+          <div class="tp-head">
+            <label class="tp-label" for="tp-range">피치</label>
+            <output class="tp-amount" id="tp-amount" for="tp-range"></output>
+          </div>
+          <input class="tp-range" id="tp-range" type="range" min="-6" max="6" step="1" aria-describedby="tp-detail">
+          <div class="tp-scale" aria-hidden="true"><span>-6</span><span>0</span><span>+6</span></div>
+          <p class="tp-detail" id="tp-detail"></p>
+        </div>
+        <div class="tp-side">
+          <div class="tp-key" aria-live="polite">
+            <span class="tp-label">음악 키</span>
+            <strong class="tp-key-code" id="tp-key-code"></strong>
+            <span class="tp-key-name" id="tp-key-name"></span>
+          </div>
+          <label class="tp-check"><input type="checkbox" id="tp-semitone"><span>반음</span></label>
+        </div>
       </div>
-      <p class="np-msg" id="tp-msg" role="alert"></p>
+      <div class="tp-origin">
+        <label class="tp-label" for="tp-source">원본 키</label>
+        <select class="np-input" id="tp-source"></select>
+        <small class="tp-from" id="tp-from"></small>
+      </div>
+      <p class="tp-note" id="tp-note"></p>
     </form>
     <div class="ask-buttons">
       <button type="button" class="win-btn" data-act="close">취소</button>

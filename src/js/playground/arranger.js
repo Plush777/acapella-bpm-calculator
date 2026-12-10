@@ -35,6 +35,7 @@ import {
   snapTime, stretchClip, trimEnd, trimStart,
 } from './project.js';
 import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
+import { camelotOf, clipKey, keyName } from './key.js';
 import { drawWaveform } from './waveform.js';
 import { drawLevelBar, PEAK_TITLE } from './console.js';
 import { SAMPLE_TYPE } from './samples.js';
@@ -132,10 +133,12 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     const pitch = tags.querySelector('.clip-pitch');
     const ratio = tags.querySelector('.clip-ratio');
     const bpm = tags.querySelector('.clip-bpm');
+    // 조옮김: 키를 알면 옮긴 뒤의 카멜롯 이름(9B)을, 모르면 반음(-5반음)을 보인다.
     const semitones = pitchOf(clip);
+    const key = semitones ? clipKey(project, clip, library.get(clip.sourceId), semitones) : null;
     pitch.hidden = !semitones;
-    pitch.textContent = `${pitchText(semitones)}반음`;
-    pitch.title = `조옮김 ${pitchText(semitones)}반음. 길이는 그대로 두고 음높이만 바꿨습니다.`;
+    pitch.textContent = key ? camelotOf(key.key) : `${pitchText(semitones)}반음`;
+    pitch.title = `조옮김 ${pitchText(semitones)}반음${key ? `: ${keyName(key.source)}에서 ${keyName(key.key)}로` : ''}. 길이는 그대로 두고 키만 바꿨습니다.`;
     ratio.hidden = Math.abs(clip.ratio - 1) < 1e-6;
     ratio.textContent = percentText(clip.ratio);
     const tempo = clipTempo(project, clip, library.get(clip.sourceId));
