@@ -2,7 +2,7 @@
 //
 //   기본 단위는 카멜롯 휠 한 칸('한 키')이고, '반음'을 켜면 반음 단위로 움직인다. 범위는 휠 한 바퀴(-6 ~ +6)다.
 //   막대 값은 원본에서 얼마나 옮겼는지(절댓값)이고, 창을 열면 지금 값에서 한 키 올린 자리에 놓인다.
-//   오른쪽 '음악 키' 칸에 옮긴 뒤의 키(카멜롯 이름과 키 이름)가 보인다.
+//   위쪽에 원본 키와 바꾼 키를 카드 두 장(before → after)으로 나란히 보이고, 화살표 아래에 옮기는 양을 적는다.
 //
 //   const result = await dialog.open({ pitch, key, keyFrom, count })
 //     pitch: 지금 피치(반음), key: 원본 키(모르면 null), keyFrom: 원본 키를 어디서 얻었는지, count: 고른 클립 수
@@ -37,8 +37,11 @@ export const createTranspose = (dialog) => {
   const form = dialog.querySelector('#tp-form');
   const rangeEl = dialog.querySelector('#tp-range');
   const amountEl = dialog.querySelector('#tp-amount');
-  const detailEl = dialog.querySelector('#tp-detail');
+  const changeEl = dialog.querySelector('#tp-change');
   const semitoneEl = dialog.querySelector('#tp-semitone');
+  const beforeCodeEl = dialog.querySelector('#tp-before-code');
+  const beforeNameEl = dialog.querySelector('#tp-before-name');
+  const afterEl = dialog.querySelector('#tp-after');
   const codeEl = dialog.querySelector('#tp-key-code');
   const nameEl = dialog.querySelector('#tp-key-name');
   const sourceEl = dialog.querySelector('#tp-source');
@@ -66,7 +69,7 @@ export const createTranspose = (dialog) => {
     return semitoneEl.checked ? value : stepsToSemitones(value);
   };
 
-  /** 막대, 값 글자, 음악 키 칸을 지금 값에 맞춘다. */
+  /** 막대, 값 글자, 원본 키와 바꾼 키 카드(before / after)를 지금 값에 맞춘다. */
   const render = () => {
     const value = Number(rangeEl.value);
     const semis = semitones();
@@ -77,29 +80,29 @@ export const createTranspose = (dialog) => {
     const at = ((value + MAX_STEPS) / (MAX_STEPS * 2)) * 100;
     rangeEl.style.setProperty('--from', `${Math.min(50, at)}%`);
     rangeEl.style.setProperty('--to', `${Math.max(50, at)}%`);
-
     amountEl.innerHTML = `<b>${pitchText(value)}</b><small>${unit}</small>`;
-    // 다른 단위로는 얼마인지도 적는다(휠 칸과 반음이 달라 헷갈리지 않게).
-    detailEl.textContent = semitoneEl.checked
-      ? `${pitchText(semis)}반음, 카멜롯 휠로는 ${pitchText(steps)}칸`
-      : `카멜롯 휠 ${pitchText(steps)}칸, 소리로는 ${pitchText(semis)}반음`;
 
+    // 두 카드 사이 화살표 아래: 얼마나 옮기는지. 휠 칸과 반음이 달라 헷갈리지 않게 둘 다 적는다.
+    changeEl.innerHTML = semis
+      ? `<b>${pitchText(steps)}칸</b><small>${pitchText(semis)}반음</small>`
+      : '<b>그대로</b><small>0반음</small>';
+
+    // before: 원본 키와 어디서 얻었는지. after: 옮긴 뒤의 키. 옮기지 않았으면 after를 흐리게 둔다.
     const source = parseKeyValue(sourceEl.value);
-    if (source) {
-      const key = shiftKey(source, semis);
-      codeEl.textContent = camelotOf(key);
-      nameEl.textContent = keyName(key);
-    } else {
-      codeEl.textContent = '?';
-      nameEl.textContent = '원본 키를 고르세요';
-    }
-    rangeEl.setAttribute('aria-valuetext', `${pitchText(value)}${unit}${source ? `, ${keyLabel(shiftKey(source, semis))}` : ''}`);
+    const key = source && shiftKey(source, semis);
+    beforeCodeEl.textContent = source ? camelotOf(source) : '?';
+    beforeNameEl.textContent = source ? keyName(source) : '모름';
+    codeEl.textContent = key ? camelotOf(key) : '?';
+    nameEl.textContent = key ? keyName(key) : '원본 키를 고르세요';
+    afterEl.classList.toggle('same', !semis);
     fromEl.textContent = sourceEl.value === openedKey ? (KEY_FROM[openedFrom] || '') : KEY_FROM.user;
+    fromEl.classList.toggle('guess', fromEl.textContent === KEY_FROM.detect);
+    rangeEl.setAttribute('aria-valuetext', `${pitchText(value)}${unit}${key ? `, ${keyLabel(source)}에서 ${keyLabel(key)}로` : ''}`);
   };
 
   /**
    * '반음'은 막대 한 칸의 크기만 바꾼다. 막대 숫자와 손잡이 자리는 그대로 두고 단위만 바꾸므로
-   * +1칸(한 키, 9B)에서 켜면 +1반음(3B)이 되고, 음악 키 칸도 바뀐 키로 함께 바뀐다.
+   * +1칸(한 키, 9B)에서 켜면 +1반음(3B)이 되고, 바꾼 키 카드도 함께 바뀐다.
    */
   const switchUnit = () => {
     rememberSemitone(semitoneEl.checked);
@@ -144,9 +147,11 @@ export const createTranspose = (dialog) => {
     openedKey = key ? keyValue(key) : '';
     openedFrom = key ? keyFrom : '';
     sourceEl.value = openedKey;
+    // 추정값이면 정확하지 않을 수 있다고 알린다. 태그나 이름에 적힌 값, 직접 고른 값은 그대로 믿는다.
+    const guess = key && keyFrom === 'detect' ? ' 원본 키는 소리를 듣고 어림한 값이라, 다르면 아래 목록에서 고쳐 주세요.' : '';
     noteEl.textContent = count > 1
-      ? `고른 클립 ${count}개를 모두 이 값으로 맞춥니다. 길이는 그대로 두고 키만 바꿉니다.`
-      : '길이는 그대로 두고 키만 바꿉니다. 카멜롯 휠 한 칸 옮긴 키는 원래 키와 잘 어울립니다.';
+      ? `고른 클립 ${count}개를 모두 이 값으로 맞춥니다. 길이는 그대로 두고 키만 바꿉니다.${guess}`
+      : `길이는 그대로 두고 키만 바꿉니다.${guess}`;
     render();
     dialog.showModal();
     rangeEl.focus();

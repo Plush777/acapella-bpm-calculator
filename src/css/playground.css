@@ -2576,26 +2576,64 @@ select.np-input { width: 132px; }
 .ibtn:disabled { opacity: 0.55; cursor: default; }
 
 /* ---------- 대화상자: 피치 조절 창 ---------- */
-/* 어두운 판 안에 왼쪽 피치 막대, 오른쪽 음악 키 칸과 '반음' 칸. 막대는 가운데(0)에서 손잡이까지 보라로 채운다. */
+/* 위: 원본 키 → 바꾼 키 카드 두 장(before / after). 아래: 어두운 판 안의 피치 막대와 '반음' 칸.
+   막대는 가운데(0)에서 손잡이까지 보라로 채운다. */
 
 .win-dialog.tp { width: min(480px, calc(100vw - 24px)); }
 
 .tp-form { padding: 16px 18px 0; }
 
-.tp-panel {
+.tp-compare { display: flex; align-items: stretch; gap: 8px; margin-bottom: 12px; }
+
+.tp-card {
   display: flex;
-  gap: 18px;
-  align-items: flex-start;
-  padding: 14px 16px;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 8px 10px 9px;
+  background: #18181a;
+  border: 1px solid #111;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+}
+
+.tp-card > .tp-label { align-self: flex-start; }
+
+/* 바꾼 키는 보라 테두리로 눈에 띄게. 옮기지 않았으면(0) 흐리게 */
+.tp-card.after { border-color: rgb(201 162 255 / 0.45); }
+
+.tp-card.after.same { opacity: 0.45; border-color: #111; }
+
+.tp-change {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  font-family: var(--num);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.tp-arrow { width: 32px; height: 12px; fill: none; stroke: #8b7cf6; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+.tp-change b { display: block; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--tx-1); }
+
+.tp-change small { display: block; font-size: 10.5px; color: var(--tx-3); }
+
+.tp-panel {
+  padding: 12px 16px 10px;
   background: #1e1e20;
   border: 1px solid #111;
   border-radius: 6px;
   box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.45);
 }
 
-.tp-main { flex: 1; min-width: 0; padding-top: 4px; }
+.tp-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; }
 
-.tp-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.tp-head .tp-amount { margin-left: auto; }
 
 .tp-label { font-size: 11.5px; color: var(--tx-2); }
 
@@ -2658,21 +2696,10 @@ select.np-input { width: 132px; }
 
 .tp-scale { display: flex; justify-content: space-between; margin-top: 3px; font-family: var(--num); font-size: 10px; color: var(--tx-3); }
 
-.tp-detail { margin: 8px 0 0; font-size: 11px; color: var(--tx-3); }
+/* 원본 키는 흰 글자, 바꾼 키는 보라 */
+.tp-key-code { margin-top: 2px; font-family: var(--num); font-size: 24px; font-weight: 600; line-height: 1.2; color: var(--tx-1); }
 
-.tp-side { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 112px; flex: none; }
-
-.tp-key {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  padding: 7px 9px 9px;
-  background: #18181a;
-  border-radius: 4px;
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
-}
-
-.tp-key-code { margin-top: 2px; font-family: var(--num); font-size: 22px; font-weight: 600; line-height: 1.2; color: #c9a2ff; text-align: center; }
+.tp-card.after .tp-key-code { color: #c9a2ff; }
 
 .tp-key-name { font-size: 12px; color: var(--tx-1); text-align: center; word-break: keep-all; }
 
@@ -2680,20 +2707,21 @@ select.np-input { width: 132px; }
 
 .tp-check input { width: 14px; height: 14px; margin: 0; accent-color: var(--blue); }
 
-.tp-origin { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.tp-origin { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 
 .tp-origin select.np-input { width: 168px; font-family: var(--num); }
 
-.tp-from { font-size: 11px; color: var(--tx-3); }
+/* 원본 키를 어디서 얻었는지. 추정값이면 주황으로 정확하지 않을 수 있음을 보인다. */
+.tp-from { margin-top: 3px; font-size: 10.5px; color: var(--tx-3); }
+
+.tp-from.guess { color: #f0a640; }
 
 .tp-note { margin: 10px 0 14px; font-size: 11px; line-height: 1.5; color: var(--tx-3); word-break: keep-all; }
 
 @media (max-width: 560px) {
-  .tp-panel { flex-direction: column; align-items: stretch; }
+  .tp-change { width: 48px; }
 
-  .tp-side { flex-direction: row; width: auto; }
-
-  .tp-key { flex: 1; }
+  .tp-key-code { font-size: 20px; }
 }
 
 /* ---------- 좁은 화면 ---------- */
