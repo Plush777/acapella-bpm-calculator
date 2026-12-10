@@ -1320,8 +1320,8 @@ select.lcd-input option { color: #000; }
 
 /*
  * 오토메이션 레인(항목마다 하나): 트랙 바로 아래에 펼친다. 왼쪽 칸은 트랙 헤더처럼 가로로 스크롤해도 남는다.
- * Cakewalk의 레인 머리처럼 나눈다. 왼쪽 끝 세로 줄: -, +. 가운데 윗줄: 레인 번호(A1), R, 초기화.
- * 가운데 아랫줄: 항목 셀렉트. 오른쪽: 두 줄 높이의 값 상자(콘솔 페이더나 팬 노브 값).
+ * Cakewalk의 레인 머리처럼 나눈다. 왼쪽 끝 세로 줄: -, +. 가운데 윗줄: R, 초기화.
+ * 가운데 아랫줄: 항목 셀렉트. 오른쪽: 두 줄 높이의 값 상자(콘솔 페이더나 팬 노브 값을 보기만 한다).
  */
 .auto-head {
   position: sticky;
@@ -1346,23 +1346,9 @@ select.lcd-input option { color: #000; }
 
 .auto-head .auto-param { grid-column: 2; grid-row: 2; width: 100%; }
 
-/* 레인 번호: 이름 칸처럼 어두운 작은 칸 */
-.auto-num {
-  flex: none;
-  width: 30px;
-  height: 18px;
-  padding: 0 5px;
-  font: 500 10.5px/16px var(--num);
-  color: var(--tx-2);
-  background: #1e1e20;
-  border: 1px solid #111;
-  border-radius: 3px;
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4);
-}
-
 .auto-head .msr.auto-read { flex: none; height: 18px; }
 
-/* 값 상자: 어두운 칸. 왼쪽 위 그래프 그림, 오른쪽 끝 세로 막대, 오른쪽 아래 값. 위아래로 끌어 바꾼다. */
+/* 값 상자: 어두운 칸. 왼쪽 위 그래프 그림, 오른쪽 끝 세로 막대, 오른쪽 아래 값. 보기만 하는 칸이라 누를 수 없다. */
 .auto-value {
   position: relative;
   grid-column: 3;
@@ -1371,13 +1357,7 @@ select.lcd-input option { color: #000; }
   border: 1px solid #0f0f10;
   border-radius: 3px;
   box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.5), 0 1px 0 var(--edge-hi);
-  cursor: ns-resize;
-  touch-action: none;
 }
-
-.auto-value:hover, .auto-value.turning { background: #1d1d20; }
-
-.auto-value:focus-visible { border-color: var(--blue); outline: none; }
 
 .auto-value > .icon { position: absolute; top: 3px; left: 4px; width: 11px; height: 11px; color: var(--tx-3); }
 
