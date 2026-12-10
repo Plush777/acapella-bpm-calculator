@@ -97,10 +97,11 @@ export const createTranspose = (dialog) => {
     fromEl.textContent = sourceEl.value === openedKey ? (KEY_FROM[openedFrom] || '') : KEY_FROM.user;
   };
 
-  /** 반음과 카멜롯 칸을 바꿔도 소리(반음)는 그대로 두고 막대 자리만 옮긴다. */
+  /**
+   * '반음'은 막대 한 칸의 크기만 바꾼다. 막대 숫자와 손잡이 자리는 그대로 두고 단위만 바꾸므로
+   * +1칸(한 키, 9B)에서 켜면 +1반음(3B)이 되고, 음악 키 칸도 바뀐 키로 함께 바뀐다.
+   */
   const switchUnit = () => {
-    const semis = semitoneEl.checked ? stepsToSemitones(Number(rangeEl.value)) : Number(rangeEl.value);
-    rangeEl.value = String(semitoneEl.checked ? semis : semitonesToSteps(semis));
     rememberSemitone(semitoneEl.checked);
     render();
   };
