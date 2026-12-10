@@ -1,6 +1,5 @@
 // 플레이그라운드 시작점. 프로젝트 상태를 들고, 도구 모음, 트랙 화면, 콘솔, 소리 엔진을 이어 붙인다.
 
-import { fitRatio } from '../core/selectors.js';
 import { hydrate } from '../core/state.js';
 import { load } from '../features/storage.js';
 import { byId, on } from '../views/dom.js';
@@ -38,9 +37,8 @@ const MAX_PPS = 800;
 
 /* ---------- 상태 ---------- */
 
-// 계산기에 넣어 둔 BPM으로 새 프로젝트의 템포와 '계산기 비율'을 정한다.
+// 계산기에 넣어 둔 반주 BPM을 새 프로젝트의 처음 템포로 쓴다.
 const calculator = hydrate(load());
-const calcRatio = fitRatio(calculator);
 
 const library = createLibrary();
 let project = createProject(calculator.bpm.bi);
@@ -667,11 +665,6 @@ const renderInspector = () => {
   fit.hidden = !tempo || tempo.match || fitRatioValue < MIN_RATIO || fitRatioValue > MAX_RATIO;
   fit.textContent = `${bpmText(project.bpm)} BPM에 맞추기`;
   fit.title = tempo ? `프로젝트 템포에 맞춥니다. 원본 ${bpmText(tempo.source)} BPM을 ${percentText(fitRatioValue)}로 늘입니다.` : '';
-
-  const calc = byId('ins-calc');
-  calc.hidden = !(Number.isFinite(calcRatio) && Math.abs(calcRatio - 1) > 1e-6);
-  calc.textContent = `계산기 비율 ${percentText(calcRatio)}`;
-  calc.title = `계산기에 넣은 반주 ${calculator.bpm.bi} BPM, 아카펠라 ${calculator.bpm.bv} BPM으로 구한 길이 비율을 적용합니다.`;
 };
 
 /* ---------- 도구 모음 ---------- */
@@ -1957,7 +1950,6 @@ const bindInspector = () => {
   on('ins-ratio', 'keydown', (event) => {
     if (event.key === 'Enter') event.target.blur();
   });
-  on('ins-calc', 'click', () => setRatio(calcRatio));
   on('ins-fit', 'click', () => {
     const clip = selectedClip();
     const tempo = clip && clipTempo(project, clip, library.get(clip.sourceId));
