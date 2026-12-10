@@ -113,7 +113,7 @@ const faderHtml = (name, volume) => `
   </div>
   <div class="readouts">
     <output class="db" data-out="volume" title="볼륨">${formatDb(volume)}</output>
-    <output class="peak" title="최대 레벨. 누르면 지웁니다.">-∞</output>
+    <output class="peak" title="지금까지 가장 컸던 레벨(dB). 0을 넘으면 빨갛게 됩니다. 누르면 지웁니다.">-∞</output>
   </div>`;
 
 /** 팬 노브. 트랙, 마스터, 메트로놈 칸이 함께 쓴다. pan은 -1~1이다. */
@@ -147,8 +147,6 @@ const stripHtml = (track, i) => {
 };
 
 const masterHtml = (master) => `<div class="strip master" data-id="master">
-    <div class="slot-label master-space" aria-hidden="true">&nbsp;</div>
-    <div class="master-out master-space" aria-hidden="true"></div>
     ${panHtml('마스터', master.pan)}
     ${faderHtml('마스터', master.volume)}
     <div class="strip-btns">
@@ -159,8 +157,6 @@ const masterHtml = (master) => `<div class="strip master" data-id="master">
 
 /** 메트로놈 칸. M은 메트로놈 끄기(컨트롤 바의 메트로놈 단추와 같은 값), S는 마스터를 끄고 메트로놈만 듣기다. */
 const metronomeHtml = (bus, on) => `<div class="strip master strip-metro" data-id="metronome">
-    <div class="slot-label master-space" aria-hidden="true">&nbsp;</div>
-    <div class="master-out master-space" aria-hidden="true"></div>
     ${panHtml('메트로놈', bus.pan)}
     ${faderHtml('메트로놈', bus.volume)}
     <div class="strip-btns">
