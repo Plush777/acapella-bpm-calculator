@@ -1461,6 +1461,7 @@ const CONSOLE_BAR = 28;     // 콘솔을 끝까지 줄였을 때 남는 바 높�
 const CONSOLE_SNAP = 120;   // 이보다 낮게 줄이면 바만 남긴다.
 const INSPECTOR_MIN = 170;   // 인스펙터를 펼쳐 둘 때 가장 좁은 폭
 const INSPECTOR_SNAP = 120;  // 이보다 좁게 줄이고 손을 떼면 인스펙터를 닫는다.
+const INSPECTOR_PANE_KEY = 'acapella-playground-inspector-pane';   // 인스펙터에 마지막으로 보인 내용(clip, ext, tips)
 const BUS_MIN = 40;          // 마스터 칸을 가장 좁게 줄인 폭(px). 남은 부분은 가로로 스크롤해 본다.
 const STRIPS_MIN = 120;      // 마스터 칸을 넓혀도 트랙 스트립 칸은 이만큼 남긴다.
 const SAMPLES_MIN = 280;     // 샘플 브라우저의 가장 좁은 폭. 사이트 화면이 이보다 좁으면 쓰기 어렵다.
@@ -1505,8 +1506,27 @@ const bindLayout = () => {
   const fold = byId('console-fold');
   const splitInspector = byId('split-inspector');
   const inspectorButton = byId('show-inspector');
-  const inspectorRail = byId('open-inspector');
+  const inspectorTabs = [...document.querySelectorAll('#insp-bar [role="tab"]')];
   let inspectorOpen = Math.max(INSPECTOR_MIN, layout.inspector);   // 닫기 전 폭. 다시 열 때 쓴다.
+  // 인스펙터에 보이는 내용(clip, ext, tips). 세로 단추 줄에서 고르고, 다음에 열 때도 이어서 보인다.
+  let inspectorPane = inspectorTabs.some((tab) => tab.dataset.insp === localStorage.getItem(INSPECTOR_PANE_KEY))
+    ? localStorage.getItem(INSPECTOR_PANE_KEY) : 'clip';
+
+  /** 세로 단추 줄의 표시를 인스펙터 상태에 맞춘다. 고른 단추는 인스펙터가 열려 있을 때만 표시한다. */
+  const renderInspectorBar = () => {
+    const open = !inspector.hidden;
+    inspectorTabs.forEach((tab) => {
+      const current = tab.dataset.insp === inspectorPane;
+      tab.setAttribute('aria-selected', String(open && current));
+      tab.tabIndex = current ? 0 : -1;
+      byId(tab.getAttribute('aria-controls')).hidden = !current;
+    });
+    const label = open ? '인스펙터 닫기' : '인스펙터 열기';
+    inspectorButton.title = `${label} (I)`;
+    inspectorButton.setAttribute('aria-label', label);
+    inspectorButton.setAttribute('aria-expanded', String(open));
+    inspectorButton.querySelector('.icon').classList.toggle('flip', !open);   // 열림 ◀◀, 닫힘 ▶▶
+  };
 
   const setInspector = (width) => {
     layout.inspector = width;
@@ -1517,19 +1537,44 @@ const bindLayout = () => {
 
   /** 인스펙터를 열고 닫는다. 닫아도 폭은 기억해 두었다가 다시 열 때 쓴다. */
   const showInspector = (open) => {
-    // 누른 버튼이 사라지면 키보드 초점이 길을 잃으니, 맞은편 버튼으로 옮겨 준다.
-    const hadFocus = [inspectorButton, inspectorRail].includes(document.activeElement);
     inspector.hidden = !open;
     splitInspector.hidden = !open;
-    inspectorRail.hidden = open;
     inspector.classList.remove('closing');
     layout.inspector = inspectorOpen;
     inspector.style.width = `${inspectorOpen}px`;
-    if (hadFocus) (open ? inspectorButton : inspectorRail).focus();
+    renderInspectorBar();
   };
-  // 인스펙터 왼쪽 위의 ◀◀ 버튼은 닫고, 닫힌 뒤 남는 ▶▶ 띠는 연다. 메뉴와 I 키는 ◀◀ 버튼을 눌러 번갈아 바꾼다.
+
+  /**
+   * 세로 단추 줄의 내용 단추. 닫혀 있으면 그 내용으로 열고, 이미 그 내용을 보고 있으면 닫고, 아니면 그 내용으로 바꾼다.
+   * 키보드로 옮길 때(toggle: false)는 닫지 않는다.
+   */
+  const pickInspectorPane = (key, { toggle = true } = {}) => {
+    const same = key === inspectorPane && !inspector.hidden;
+    inspectorPane = key;
+    try { localStorage.setItem(INSPECTOR_PANE_KEY, key); } catch { /* 기억하지 못해도 괜찮다 */ }
+    if (same && toggle) showInspector(false);
+    else if (inspector.hidden) showInspector(true);
+    else renderInspectorBar();
+  };
+
+  // 맨 위 ◀◀ / ▶▶ 단추는 인스펙터를 열고 닫는다. 메뉴와 I 키도 이 단추를 누른다.
   inspectorButton.addEventListener('click', () => showInspector(inspector.hidden));
-  inspectorRail.addEventListener('click', () => showInspector(true));
+  inspectorTabs.forEach((tab) => tab.addEventListener('click', () => pickInspectorPane(tab.dataset.insp)));
+  // 내용 단추 사이는 위아래 화살표와 Home, End로 옮긴다. 옮기면 바로 그 내용을 보인다(닫혀 있으면 연다).
+  byId('insp-bar').querySelector('[role="tablist"]').addEventListener('keydown', (event) => {
+    const at = inspectorTabs.findIndex((tab) => tab === document.activeElement);
+    const to = {
+      ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, End: inspectorTabs.length - 1,
+    }[event.key];
+    if (at < 0 || to === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = inspectorTabs[(to + inspectorTabs.length) % inspectorTabs.length];
+    pickInspectorPane(next.dataset.insp, { toggle: false });
+    next.focus();
+  });
+  renderInspectorBar();
 
   // 접기 전 높이. 다시 펼 때 쓴다. 접힌 채로 열었으면 처음 높이로 편다.
   let lastOpen = layout.console >= CONSOLE_SNAP ? layout.console : LAYOUT_DEFAULT.console;
@@ -1634,7 +1679,7 @@ const bindLayout = () => {
     },
     min: () => SAMPLES_MIN,
     max: () => {
-      const used = (inspector.hidden ? 20 : layout.inspector) + ARRANGER_MIN;
+      const used = byId('insp-bar').offsetWidth + (inspector.hidden ? 0 : layout.inspector) + ARRANGER_MIN;
       return Math.max(SAMPLES_MIN, Math.min(SAMPLES_MAX, window.innerWidth - used));
     },
     onEnd: saveLayout,
