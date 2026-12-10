@@ -184,15 +184,15 @@ npm run android          # Android Studio로 열기
 
 ### 로고와 앱 아이콘
 
-로고 원본은 `assets/logo.png`(512 x 512)입니다. 로고를 바꿀 때는 이 파일을 바꾼 뒤 아래를 실행합니다.
+로고 원본은 `assets/logo.png`(1024 x 1024, 바깥이 투명한 둥근 사각형)입니다. 로고를 바꿀 때는 이 파일을 바꾼 뒤 아래를 실행합니다.
 
 - `npm run icons`: `scripts/icons.mjs`가 원본에서 둥근 사각형 로고를 잘라 `assets` 폴더의 아이콘과 시작 화면 이미지,
-  PC 앱 아이콘(`electron/build/icon.png`), 화면 안 로고(`public/img/logo.png`, 계산기 머리와 플레이그라운드 메뉴 줄)를 만들고,
+  PC 앱 아이콘(`electron/build/icon.png`), 화면 안 로고(`public/img/logo.png`, 계산기 머리와 플레이그라운드 메뉴 줄),
+  웹 파비콘(`public/favicon.ico`, `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png`, `android-chrome-*.png`)을 만들고,
   그것으로 안드로이드, iOS 앱 아이콘과 시작 화면을 만듭니다. 자르는 자리는 `scripts/logo.mjs`에 있습니다.
 - `npm run store:graphics`: 플레이스토어 아이콘과 그래픽 이미지(`store/`)를 다시 만듭니다.
 
-웹 파비콘(`public/favicon.ico`, `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png`, `android-chrome-*.png`)과
-`public/site.webmanifest`는 [favicon.io](https://favicon.io)에서 받은 파일을 그대로 씁니다. 세 페이지의 `<head>`가 이 파일들을 가리킵니다.
+`public/site.webmanifest`는 손으로 고칩니다. 세 페이지의 `<head>`가 파비콘 파일들을 가리킵니다.
 
 ## 폴더 구조
 
