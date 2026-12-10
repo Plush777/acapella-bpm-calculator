@@ -9,7 +9,7 @@ import { createConsole, meterLevel } from './console.js';
 import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
 import {
-  barsBeats, clamp, clipOf, clock, createClip, createProject, createTrack, formatDb, formatText, MAX_RATIO, MIN_DB, MIN_RATIO,
+  barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, formatDb, formatText, MAX_RATIO, MIN_DB, MIN_RATIO,
   newId, splitClip, stretchClip,
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
@@ -45,9 +45,10 @@ const library = createLibrary();
 let project = createProject(calculator.bpm.bi);
 const view = {
   pps: 60,              // 1초를 몇 픽셀로 그릴지
-  selected: null,       // 고른 클립
+  selection: [],        // 고른 클립들의 id. Ctrl이나 Shift를 누른 채 누르면 여러 개를 고른다.
+  selected: null,       // 그중 마지막에 고른 클립. 하나만 골랐을 때 인스펙터에 보인다.
   track: null,          // 고른 트랙. 붙여넣기는 이 트랙에 한다.
-  clipboard: null,      // 복사한 클립
+  clipboard: null,      // 복사한 클립들(배열)
   playhead: 0,          // 재생선 위치(초)
   playFrom: 0,          // 정지하면 돌아갈 위치
   recordTracks: null,   // 녹음 중인 트랙들
@@ -129,10 +130,34 @@ const replaceTrack = (id, change) => ({
   tracks: project.tracks.map((track) => (track.id === id ? { ...track, ...change(track) } : track)),
 });
 
-const replaceClip = (clip) => ({
-  ...project,
-  clips: project.clips.map((c) => (c.id === clip.id ? clip : c)),
-});
+const replaceClip = (clip) => replaceClips([clip]);
+
+/** 여러 클립을 한꺼번에 바꾼다. 함께 옮긴 클립들을 한 번의 실행 취소로 되돌리기 위해 쓴다. */
+const replaceClips = (clips) => {
+  const changed = new Map(clips.map((clip) => [clip.id, clip]));
+  return { ...project, clips: project.clips.map((c) => changed.get(c.id) || c) };
+};
+
+/* ---------- 고른 클립들 ---------- */
+//
+// view.selection에 고른 클립이 모두 들어 있고, view.selected는 그중 마지막에 고른 클립이다.
+// 하나만 골랐을 때는 둘이 같은 클립을 가리킨다. 아무것도 고르지 않았으면 []와 null이다.
+
+const setSelection = (ids, primary = ids[ids.length - 1] ?? null) => {
+  view.selection = ids;
+  view.selected = ids.includes(primary) ? primary : ids[ids.length - 1] ?? null;
+};
+
+const isSelected = (id) => view.selection.includes(id);
+
+/** 고른 클립들을 시간 순서로 */
+const selectedClips = () => view.selection
+  .map((id) => clipOf(project, id))
+  .filter(Boolean)
+  .sort((a, b) => a.start - b.start);
+
+/** 실행 취소나 트랙 지우기로 없어진 클립을 고른 목록에서 뺀다. */
+const pruneSelection = () => setSelection(view.selection.filter((id) => clipOf(project, id)), view.selected);
 
 const undo = () => {
   if (!history.past.length) return;
@@ -150,7 +175,7 @@ const redo = () => {
 
 const afterHistory = () => {
   markDirty();
-  if (view.selected && !clipOf(project, view.selected)) view.selected = null;
+  pruneSelection();
   engine.syncMix();
   engine.refresh();
   renderAll();
@@ -321,23 +346,35 @@ const seek = (time) => {
 const TOGGLES = new Set(['mute', 'solo', 'arm', 'phase']);
 
 const actions = {
+  /** 클립 하나만 고른다. null이면 모두 놓는다. */
   select: (id) => {
-    view.selected = id;
-    arranger.render();
-    renderInspector();
+    setSelection(id ? [id] : []);
+    renderSelection();
   },
+  /** Ctrl이나 Shift를 누른 채 누른 클립. 고른 목록에 없으면 더하고, 있으면 뺀다. */
+  toggleSelect: (id) => {
+    setSelection(isSelected(id) ? view.selection.filter((c) => c !== id) : [...view.selection, id], id);
+    renderSelection();
+  },
+  isSelected,
+  /** 끌기를 시작할 때 함께 움직일 클립들. 누른 클립이 고른 목록에 있으면 고른 클립 모두, 아니면 그 클립만. */
+  dragGroup: (id) => (isSelected(id) && view.selection.length > 1 ? selectedClips() : [clipOf(project, id)]),
   seek,
   setLoop: (loop) => commit({ ...project, loop }, { clips: true }),
   updateClip: (clip, stretched) => {
     if (stretched) library.prepare(clip);
     commit(replaceClip(clip), { clips: true });
   },
+  /** 함께 끌어 옮긴 클립들. 한 번에 바꿔서 실행 취소도 한 번에 된다. */
+  updateClips: (clips) => commit(replaceClips(clips), { clips: true }),
   /** 클립을 time 위치에서 둘로 자른다. 고른 클립을 잘랐으면 뒤 조각을 고른 채로 둔다. */
   splitClip: (id, time) => {
     const clip = clipOf(project, id);
     const pieces = clip && splitClip(clip, time);
     if (!pieces) return;
-    if (view.selected === id) view.selected = pieces[1].id;
+    if (isSelected(id)) {
+      setSelection(view.selection.map((c) => (c === id ? pieces[1].id : c)), view.selected === id ? pieces[1].id : view.selected);
+    }
     commit({
       ...project,
       clips: project.clips.flatMap((c) => (c.id === id ? pieces : [c])),
@@ -347,7 +384,7 @@ const actions = {
   removeTrack: (id) => {
     const track = project.tracks.find((t) => t.id === id);
     if (!track) return;
-    if (view.selected && clipOf(project, view.selected)?.trackId === id) view.selected = null;
+    setSelection(view.selection.filter((c) => clipOf(project, c)?.trackId !== id), view.selected);
     if (view.track === id) view.track = null;
     commit({
       ...project,
@@ -437,45 +474,129 @@ const mixer = createConsole({ root: byId('strips'), getProject, actions });
 
 /* ---------- 고른 클립 ---------- */
 
-const selectedClip = () => (view.selected ? clipOf(project, view.selected) : null);
+/** 클립 하나만 골랐을 때 그 클립. 여러 개를 골랐거나 고르지 않았으면 null */
+const selectedClip = () => (view.selection.length === 1 ? clipOf(project, view.selected) : null);
 
-const deleteSelected = () => {
-  const clip = selectedClip();
-  if (!clip) return;
-  view.selected = null;
-  commit({ ...project, clips: project.clips.filter((c) => c.id !== clip.id) }, { clips: true });
+/** 고른 것이 바뀌었을 때 트랙 화면과 인스펙터를 다시 그린다. */
+const renderSelection = () => {
+  arranger.render();
+  renderInspector();
 };
 
-/** 고른 클립을 복사해 둔다. 붙여넣기 전에 원본 클립을 바꾸거나 지워도 복사한 내용은 그대로다. */
+/** 모든 클립을 고른다(Ctrl+A). */
+const selectAll = () => {
+  setSelection(project.clips.map((clip) => clip.id), view.selected);
+  renderSelection();
+};
+
+const deleteSelected = () => {
+  const ids = new Set(selectedClips().map((clip) => clip.id));
+  if (!ids.size) return;
+  setSelection([]);
+  commit({ ...project, clips: project.clips.filter((c) => !ids.has(c.id)) }, { clips: true });
+};
+
+/** 고른 클립들을 복사해 둔다. 붙여넣기 전에 원본 클립을 바꾸거나 지워도 복사한 내용은 그대로다. */
 const copySelected = () => {
-  const clip = selectedClip();
-  if (!clip) {
+  const clips = selectedClips();
+  if (!clips.length) {
     toast('복사할 클립을 클릭해 먼저 골라 주세요.');
     return;
   }
-  view.clipboard = { ...clip };
-  toast(`'${clip.name}' 클립을 복사했습니다. 붙여넣을 트랙을 누르고 Ctrl+V를 누르세요.`);
+  view.clipboard = clips.map((clip) => ({ ...clip }));
+  const what = clips.length === 1 ? `'${clips[0].name}' 클립을` : `클립 ${clips.length}개를`;
+  toast(`${what} 복사했습니다. 붙여넣을 트랙을 누르고 Ctrl+V를 누르세요.`);
 };
 
-/** 복사한 클립을 고른 트랙의 재생선 위치에 놓는다. 고른 트랙이 없으면 원래 트랙에 놓는다. */
+/**
+ * 복사한 클립들을 고른 트랙의 재생선 위치에 놓는다. 고른 트랙이 없으면 원래 트랙에 놓는다.
+ * 여러 개를 복사했으면 서로의 간격과 트랙 차이를 그대로 지킨다. 맨 앞 클립이 재생선에,
+ * 가장 위 트랙의 클립이 고른 트랙에 온다. 트랙이 모자라면 새로 만든다.
+ */
 const pasteClip = () => {
-  const copied = view.clipboard;
-  if (!copied || !library.get(copied.sourceId)) {
+  const copied = (view.clipboard || []).filter((clip) => library.get(clip.sourceId));
+  if (!copied.length) {
     toast('붙여넣을 클립이 없습니다. 클립을 고르고 Ctrl+C로 먼저 복사해 주세요.');
     return;
   }
   let next = project;
-  let track = next.tracks.find((t) => t.id === view.track) || next.tracks.find((t) => t.id === copied.trackId);
-  if (!track) {
-    track = createTrack(next.tracks.length);
-    next = { ...next, tracks: [...next.tracks, track] };
-  }
-  const clip = { ...copied, id: newId('c'), trackId: track.id, start: view.playhead };
-  view.selected = clip.id;
+  // 복사한 트랙이 이 프로젝트에 없으면(다른 탭에서 복사) 모두 같은 트랙에 놓는다.
+  const indexOf = (trackId) => Math.max(0, next.tracks.findIndex((t) => t.id === trackId));
+  const top = Math.min(...copied.map((clip) => indexOf(clip.trackId)));
+  const target = next.tracks.findIndex((t) => t.id === view.track);
+  const base = target >= 0 ? target : top;
+  const first = Math.min(...copied.map((clip) => clip.start));
+  const trackAt = (index) => {
+    while (next.tracks.length <= index) next = { ...next, tracks: [...next.tracks, createTrack(next.tracks.length)] };
+    return next.tracks[index];
+  };
+  const clips = copied.map((clip) => ({
+    ...clip,
+    id: newId('c'),
+    trackId: trackAt(base + indexOf(clip.trackId) - top).id,
+    start: view.playhead + clip.start - first,
+  }));
+  const track = trackAt(base);
+  setSelection(clips.map((clip) => clip.id));
   view.track = track.id;
-  library.prepare(clip);
-  commit({ ...next, clips: [...next.clips, clip] }, { clips: true });
-  toast(`'${track.name}' 트랙 ${clock(clip.start)} 위치에 붙여넣었습니다.`);
+  clips.forEach((clip) => library.prepare(clip));
+  commit({ ...next, clips: [...next.clips, ...clips] }, { clips: true });
+  const what = clips.length === 1 ? '' : `클립 ${clips.length}개를 `;
+  toast(`'${track.name}' 트랙 ${clock(view.playhead)} 위치에 ${what}붙여넣었습니다.`);
+};
+
+/* ---------- 클립 합치기 ---------- */
+
+const SAME = 1e-3;   // 이보다 작은 차이는 같은 위치로 본다(초).
+
+/**
+ * 고른 클립들을 하나로 합칠 수 있는지 보고, 합친 클립을 만든다.
+ * 한 클립을 잘라 만든 조각들이 원래 자리 관계를 지키고 있어야 합친다. 그대로 두었거나
+ * 함께 옮겼으면 된다. 원본 소리 안의 위치와 트랙 위 위치가 맞아야(start - offset이 같아야) 하고,
+ * 같은 트랙, 같은 늘이기 비율이어야 한다. 사이에 빈 곳이 있으면 원래 소리로 채워진다(gap).
+ * 합칠 수 없으면 { reason }을 돌려준다.
+ */
+const mergePlan = (clips) => {
+  if (clips.length < 2) return { reason: 'Ctrl이나 Shift를 누른 채 클립을 두 개 이상 골라 주세요.' };
+  const [first] = clips;
+  if (clips.some((clip) => clip.sourceId !== first.sourceId)) return { reason: '같은 소리에서 자른 클립만 합칠 수 있습니다.' };
+  if (clips.some((clip) => clip.trackId !== first.trackId)) return { reason: '같은 트랙에 있는 클립만 합칠 수 있습니다.' };
+  if (clips.some((clip) => Math.abs(clip.ratio - first.ratio) > 1e-6)) return { reason: '늘이기 비율이 같은 클립만 합칠 수 있습니다.' };
+  const anchor = first.start - first.offset;
+  if (clips.some((clip) => Math.abs(clip.start - clip.offset - anchor) > SAME)) {
+    return { reason: '자른 뒤 따로 옮긴 클립은 합칠 수 없습니다. 자른 그대로 있거나 함께 옮긴 클립만 합칠 수 있습니다.' };
+  }
+  // clips는 시간 순서다. 앞 클립들의 끝보다 다음 클립이 늦게 시작하면 사이가 빈다.
+  let end = clipEnd(first);
+  let gap = false;
+  clips.slice(1).forEach((clip) => {
+    if (clip.start > end + SAME) gap = true;
+    end = Math.max(end, clipEnd(clip));
+  });
+  return { merged: { ...first, length: end - first.start }, gap };
+};
+
+/** 고른 클립들을 하나로 합친다(Ctrl+J). 맨 앞 클립의 이름과 id를 이어 쓴다. */
+const mergeSelected = async () => {
+  const clips = selectedClips();
+  const plan = mergePlan(clips);
+  if (plan.reason) {
+    toast(plan.reason, 4000);
+    return;
+  }
+  if (plan.gap && !(await confirmAsk('클립 합치기', '클립 사이의 빈 곳에는 잘라 내기 전의 소리가 다시 들어갑니다. 합칠까요?', { ok: '합치기' }))) return;
+  const ids = new Set(clips.map((clip) => clip.id));
+  const { merged } = plan;
+  setSelection([merged.id]);
+  library.prepare(merged);
+  commit({
+    ...project,
+    clips: project.clips.flatMap((c) => {
+      if (c.id === merged.id) return [merged];
+      return ids.has(c.id) ? [] : [c];
+    }),
+  }, { clips: true });
+  toast(`클립 ${clips.length}개를 하나로 합쳤습니다. Ctrl+Z로 되돌릴 수 있습니다.`);
 };
 
 const setRatio = (ratio) => {
@@ -484,11 +605,29 @@ const setRatio = (ratio) => {
   actions.updateClip(stretchClip(clip, ratio), true);
 };
 
+/** 여러 클립을 골랐을 때 인스펙터: 개수, 처음부터 끝까지의 범위, 합치기 */
+const renderMultiInspector = (clips) => {
+  const start = clips[0].start;
+  const end = Math.max(...clips.map(clipEnd));
+  byId('ins-multi-name').textContent = `클립 ${clips.length}개`;
+  byId('ins-multi-start').textContent = `${barsBeats(project, start).split('.').join(' ')}\n${clock(start)}`;
+  byId('ins-multi-length').textContent = `${(end - start).toFixed(3)}초`;
+  const plan = mergePlan(clips);
+  byId('ins-merge').disabled = Boolean(plan.reason);
+  const note = byId('ins-multi-note');
+  note.textContent = plan.reason || (plan.gap ? '사이의 빈 곳은 잘라 내기 전의 소리로 채워집니다.' : '');
+  note.hidden = !note.textContent;
+  byId('ins-multi-delete-label').textContent = `클립 ${clips.length}개 지우기`;
+};
+
 const renderInspector = () => {
   const clip = selectedClip();
+  const many = view.selection.length > 1 ? selectedClips() : [];
   // 고르기 전과 후의 높이가 같아서, 고를 때 트랙 화면이 밀리지 않는다.
-  byId('ins-empty').hidden = Boolean(clip);
+  byId('ins-empty').hidden = Boolean(clip || many.length);
   byId('ins-body').hidden = !clip;
+  byId('ins-multi').hidden = !many.length;
+  if (many.length) renderMultiInspector(many);
   if (!clip) return;
   byId('ins-name').textContent = clip.name;
   byId('ins-start').textContent = `${barsBeats(project, clip.start).split('.').join(' ')}\n${clock(clip.start)}`;
@@ -962,13 +1101,13 @@ const saves = createSaves(byId('saves'), {
 // 그래서 한 탭에서 복사한 클립을 다른 탭에 붙여넣을 수 있다.
 
 const TABS_KEY = 'acapella-playground-tabs';   // 다음에 다시 열 탭들 (저장 목록 칸 id)
-const TAB_FIELDS = ['selected', 'track', 'playhead', 'playFrom', 'dirty', 'saveId', 'takes', 'pps'];
+const TAB_FIELDS = ['selection', 'selected', 'track', 'playhead', 'playFrom', 'dirty', 'saveId', 'takes', 'pps'];
 
 const makeTab = (tabProject = createProject(calculator.bpm.bi)) => ({
   id: newId('tab'),
   project: tabProject,
   history: { past: [], future: [] },
-  state: { selected: null, track: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, takes: 0, pps: view.pps, scroll: [0, 0] },
+  state: { selection: [], selected: null, track: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, takes: 0, pps: view.pps, scroll: [0, 0] },
 });
 
 // 처음에는 열린 탭이 없는 빈 화면으로 시작한다. 지난번에 열어 둔 탭이 있으면 아래 시작 부분에서 다시 연다.
@@ -1100,7 +1239,7 @@ const addTab = async (tabProject = createProject(calculator.bpm.bi)) => {
 
 /** 모든 탭(실행 취소 기록 포함)과 복사한 클립이 쓰지 않는 소리를 지운다. */
 const pruneLibrary = () => {
-  const clips = view.clipboard ? [view.clipboard] : [];
+  const clips = [...(view.clipboard || [])];
   tabs.forEach((tab) => {
     const current = tab === activeTab;
     const tabHistory = current ? history : tab.history;
@@ -1175,7 +1314,7 @@ const loadProject = async (blob) => {
   project = { ...loaded, clips: loaded.clips.filter((clip) => ids.has(clip.sourceId)) };
   history.past = [];
   history.future = [];
-  Object.assign(view, { selected: null, track: null, playhead: 0, playFrom: 0, dirty: false });
+  Object.assign(view, { selection: [], selected: null, track: null, playhead: 0, playFrom: 0, dirty: false });
   view.takes = sources.filter((s) => s.name.startsWith('녹음 ')).length;
   project.clips.forEach((clip) => library.prepare(clip));
   engine.syncMix();
@@ -1396,6 +1535,8 @@ const bindMenubar = () => {
     delete: deleteSelected,
     copy: copySelected,
     paste: pasteClip,
+    'select-all': selectAll,
+    merge: mergeSelected,
     deselect: () => actions.select(null),
     snap: () => byId('snap').click(),
     inspector: () => byId('show-inspector').click(),
@@ -1428,10 +1569,12 @@ const bindMenubar = () => {
         ...(tabs.length ? [] : Object.keys(commands).filter((act) => !withoutTabs.has(act))),
         !history.past.length && 'undo',
         !history.future.length && 'redo',
-        !view.selected && 'delete',
-        !view.selected && 'copy',
-        !view.clipboard && 'paste',
-        !view.selected && 'deselect',
+        !view.selection.length && 'delete',
+        !view.selection.length && 'copy',
+        !view.clipboard?.length && 'paste',
+        !project.clips.length && 'select-all',
+        Boolean(mergePlan(selectedClips()).reason) && 'merge',
+        !view.selection.length && 'deselect',
         (!project.clips.length || view.exporting) && 'export',
         (!project.clips.length || view.exporting) && 'export-stems',
         view.pps >= MAX_PPS && 'zoom-in',
@@ -1798,6 +1941,8 @@ const bindInspector = () => {
   });
   on('ins-reset', 'click', () => setRatio(1));
   on('ins-delete', 'click', deleteSelected);
+  on('ins-merge', 'click', mergeSelected);
+  on('ins-multi-delete', 'click', deleteSelected);
 };
 
 const isTyping = (target) =>
@@ -1831,6 +1976,12 @@ const bindKeys = () => {
       event.preventDefault();
       if (key === 'c') copySelected();
       else pasteClip();
+      return;
+    }
+    if (mod && !event.shiftKey && (key === 'a' || key === 'j')) {
+      event.preventDefault();
+      if (key === 'a') selectAll();
+      else mergeSelected();
       return;
     }
     if (mod && (key === 'z' || key === 'y')) {

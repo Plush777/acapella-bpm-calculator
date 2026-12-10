@@ -809,6 +809,9 @@ select.lcd-input option { color: #000; }
 
 .insp-actions { display: grid; gap: 5px; }
 
+/* 여러 클립을 골랐을 때 합치기 단추 밑에 합칠 수 없는 까닭이나 주의할 점을 적는다. */
+.ins-multi-note { margin: 0 0 4px; font-size: 11px; line-height: 1.4; color: var(--tx-3); }
+
 .insp-tips { margin: 0; padding: 10px 12px 12px 26px; color: var(--tx-3); display: grid; gap: 6px; }
 
 .insp-tips b { color: var(--tx-2); font-weight: 600; }
