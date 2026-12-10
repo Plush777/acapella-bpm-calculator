@@ -1657,10 +1657,10 @@ select.lcd-input option { color: #000; }
   border-bottom: 1px solid rgb(0 0 0 / 0.18);
 }
 
-/* 늘인 비율과 지금 템포 */
+/* 조옮김, 늘인 비율, 지금 템포 */
 .clip-tags { right: 3px; top: 18px; display: flex; gap: 3px; height: auto; }
 
-.clip-ratio, .clip-bpm {
+.clip-pitch, .clip-ratio, .clip-bpm {
   padding: 0 4px;
   font-family: var(--num);
   font-size: 10px;
@@ -1670,6 +1670,8 @@ select.lcd-input option { color: #000; }
 }
 
 .clip-ratio { color: var(--cycle); }
+
+.clip-pitch { color: #c9a2ff; }
 
 .clip-tags [hidden] { display: none; }
 
@@ -2569,6 +2571,12 @@ select.np-input { width: 132px; }
 }
 
 .ibtn:disabled { opacity: 0.55; cursor: default; }
+
+/* ---------- 대화상자: 조옮김 창 (새 프로젝트 창의 칸 모양을 같이 쓴다) ---------- */
+
+.win-dialog.tp { width: min(340px, calc(100vw - 24px)); }
+
+.tp-value { font-family: var(--num); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--tx-1); }
 
 /* ---------- 좁은 화면 ---------- */
 

@@ -31,8 +31,8 @@
 //   그래프 오른쪽 클릭           점 더하기, 값 입력, 점 초기화, 점 지우기, 구간 모양, 모든 점 지우기 메뉴
 
 import {
-  barSeconds, beatSeconds, clamp, clipEnd, clipOf, formatDb, formatPan, isAudible, MIN_CLIP, MIN_DB, projectEnd, snapTime, stretchClip,
-  trimEnd, trimStart,
+  barSeconds, beatSeconds, clamp, clipEnd, clipOf, formatDb, formatPan, isAudible, MIN_CLIP, MIN_DB, pitchOf, pitchText, projectEnd,
+  snapTime, stretchClip, trimEnd, trimStart,
 } from './project.js';
 import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
 import { drawWaveform } from './waveform.js';
@@ -126,11 +126,16 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     </div>`;
   };
 
-  /** 늘인 비율과 지금 템포 표시. 템포가 프로젝트 템포와 같으면 초록, 다르면 주황 */
+  /** 조옮김, 늘인 비율, 지금 템포 표시. 템포가 프로젝트 템포와 같으면 초록, 다르면 주황 */
   const fillTags = (tags, clip) => {
     const project = getProject();
+    const pitch = tags.querySelector('.clip-pitch');
     const ratio = tags.querySelector('.clip-ratio');
     const bpm = tags.querySelector('.clip-bpm');
+    const semitones = pitchOf(clip);
+    pitch.hidden = !semitones;
+    pitch.textContent = `${pitchText(semitones)}반음`;
+    pitch.title = `조옮김 ${pitchText(semitones)}반음. 길이는 그대로 두고 음높이만 바꿨습니다.`;
     ratio.hidden = Math.abs(clip.ratio - 1) < 1e-6;
     ratio.textContent = percentText(clip.ratio);
     const tempo = clipTempo(project, clip, library.get(clip.sourceId));
@@ -153,8 +158,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       <canvas aria-hidden="true"></canvas>
       <svg class="gain-env" aria-hidden="true"></svg>
       <span class="clip-name">${escape(clip.name)}</span>
-      <span class="clip-tags"><span class="clip-ratio" hidden></span><span class="clip-bpm" hidden></span></span>
-      <span class="clip-busy">늘이는 중…</span>
+      <span class="clip-tags"><span class="clip-pitch" hidden></span><span class="clip-ratio" hidden></span><span class="clip-bpm" hidden></span></span>
+      <span class="clip-busy">${Math.abs(clip.ratio - 1) < 1e-6 ? '조옮김하는 중…' : '늘이는 중…'}</span>
       <span class="edge l" data-edge="l"></span><span class="edge r" data-edge="r"></span>
     </div>`;
   };
