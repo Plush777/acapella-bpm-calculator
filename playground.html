@@ -324,8 +324,16 @@
             <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
           </button>
         </div>
-        <ul class="sb-list" id="sb-list" role="listbox" aria-label="받은 샘플"></ul>
-        <p class="sb-empty" id="sb-empty">아직 받은 샘플이 없습니다. 사이트에서 샘플을 <b>다운로드</b>하면 여기에 올라오고, 트랙으로 끌어 놓을 수 있습니다.
+        <!-- 받은 곳(사이트)별 탭. '기타'는 연결한 폴더에서 어느 사이트에서 받았는지 모르는 파일이 있을 때만 보인다. -->
+        <div class="sb-tabs" id="sb-tabs" role="tablist" aria-label="받은 곳">
+          <span class="seg-group">
+            <button type="button" class="cbtn sb-tab" role="tab" id="sb-tab-splice" data-tab="splice" aria-controls="sb-list" aria-selected="true">Splice<span class="sb-tab-count"></span></button>
+            <button type="button" class="cbtn sb-tab" role="tab" id="sb-tab-samplefocus" data-tab="samplefocus" aria-controls="sb-list" aria-selected="false" tabindex="-1">SampleFocus<span class="sb-tab-count"></span></button>
+            <button type="button" class="cbtn sb-tab" role="tab" id="sb-tab-other" data-tab="other" aria-controls="sb-list" aria-selected="false" tabindex="-1" title="연결한 폴더에 있던 파일 가운데 어느 사이트에서 받았는지 모르는 것" hidden>기타<span class="sb-tab-count"></span></button>
+          </span>
+        </div>
+        <ul class="sb-list" id="sb-list" role="listbox" aria-labelledby="sb-tab-splice"></ul>
+        <p class="sb-empty" id="sb-empty">아직 <span id="sb-empty-site">Splice</span>에서 받은 샘플이 없습니다. 사이트에서 샘플을 <b>다운로드</b>하면 여기에 올라오고, 트랙으로 끌어 놓을 수 있습니다.
           <!-- 웹: 사이트가 옆 창으로 열리므로 받은 파일이 목록에 오르는 길을 알린다. 폴더 연결을 못 하는 브라우저는 끌어 놓기를 알린다. -->
           <span class="sb-empty-web" id="sb-empty-web" hidden></span></p>
         </div>
