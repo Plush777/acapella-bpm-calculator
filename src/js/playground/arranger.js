@@ -155,14 +155,14 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     <div class="msr-row">
       <button type="button" class="msr m" data-act="mute" ${pressed(track.mute)} title="뮤트">M</button>
       <button type="button" class="msr s" data-act="solo" ${pressed(track.solo)} title="솔로">S</button>
+      <button type="button" class="msr auto-read" data-act="auto-read-all" ${pressed(readPressed(track))}
+        aria-label="트랙 ${i + 1} 오토메이션 읽기(모든 항목)"
+        title="오토메이션 읽기: 이 트랙의 모든 항목을 한 번에 켜고 끕니다. 항목별로는 레인의 R을 누릅니다.">R</button>
     </div>
     <div class="tauto-row">
       <button type="button" class="tauto${track.automation?.volume?.length ? ' has-auto' : ''}" data-act="lanes"
         ${pressed(lanesOpen(track))} aria-label="트랙 ${i + 1} 오토메이션"
         title="오토메이션: 트랙 아래에 볼륨 그래프와 페이더를 펼칩니다.">${icon('envelope')}</button>
-      <button type="button" class="msr auto-read" data-act="auto-read-all" ${pressed(readPressed(track))}
-        aria-label="트랙 ${i + 1} 오토메이션 읽기(모든 항목)"
-        title="오토메이션 읽기: 이 트랙의 모든 항목을 한 번에 켜고 끕니다. 항목별로는 레인의 R을 누릅니다.">R</button>
       <select class="tedit${gainEdit(track.id) ? ' gain' : ''}" data-act="clip-edit" aria-label="트랙 ${i + 1} 클립 편집 대상"
         title="클립에서 고칠 것. Gain을 고르면 클립마다 게인 그래프가 보입니다.">
         <option value="clips">Clip</option>

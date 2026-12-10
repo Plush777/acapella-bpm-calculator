@@ -1211,7 +1211,7 @@ select.lcd-input option { color: #000; }
 
 .msr-row { grid-column: 3 / 5; display: flex; gap: 3px; padding-left: 4px; }
 
-/* M S 버튼 */
+/* M S R 버튼. 트랙 헤더의 R은 오토메이션 읽기(모든 항목)다. */
 .msr {
   min-width: 22px;
   height: 17px;
@@ -1233,10 +1233,8 @@ select.lcd-input option { color: #000; }
 
 .msr.phase[aria-pressed="true"] { color: #1e0f3b; background: linear-gradient(#c6a8ff, #9c6ade); }
 
-/* 트랙 헤더 셋째 줄: 오토메이션 단추(트랙 아이콘 아래), R(모든 항목 오토메이션 읽기), 클립 편집 대상 */
+/* 트랙 헤더 셋째 줄: 오토메이션 단추(트랙 아이콘 아래)와 클립 편집 대상 */
 .tauto-row { grid-column: 2 / 5; display: flex; align-items: center; gap: 6px; }
-
-.tauto-row .msr { flex: none; height: 18px; }
 
 /* 오토메이션 단추. 레인을 펼치면 노랗고, 접혀 있어도 그래프가 있으면 그림이 노랗다. */
 .tauto {
