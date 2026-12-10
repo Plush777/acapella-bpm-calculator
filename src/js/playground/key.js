@@ -1,7 +1,9 @@
 // 오디오 클립의 음악 키와 카멜롯 휠. 피치 조절 창과 인스펙터가 쓴다.
 //
 //   키는 { tonic: 0(C)~11(B), mode: 'major' | 'minor' } 로 다룬다.
-//   원본 키는 1) 사용자가 피치 조절 창에서 고른 값 2) 파일 이름의 "Am", "F#min" 3) 소리를 분석한 추정값 순으로 쓴다.
+//   원본 키는 1) 사용자가 피치 조절 창에서 고른 값 2) 파일 태그에 적힌 키(key-tag.js. 만든 사람이나 DJ 프로그램이 적어 둔 값)
+//   3) 파일 이름의 "Am", "F#min" 4) 소리를 분석한 추정값 순으로 쓴다. 소리 자체에는 키가 담겨 있지 않아서
+//   1~3처럼 누군가 적어 둔 값이 없으면 어림할 수밖에 없다.
 //
 //   카멜롯 휠은 12키를 시계처럼 놓은 것이다(major는 B, minor는 A). 한 칸 옮기면 5도(+7반음) 관계라
 //   이웃한 키끼리 잘 어울린다. 피치 조절의 '한 키'는 휠 한 칸이고, 소리로는 +7반음과 같은 키인 -5반음으로 옮긴다
@@ -79,6 +81,28 @@ export const keyFromName = (name) => {
   const accidental = { '#': 1, '♯': 1, b: -1, '♭': -1 }[match[2]] || 0;
   const mode = /^maj/i.test(match[3]) ? 'major' : 'minor';
   return { tonic: mod12(NOTE[match[1]] + accidental), mode };
+};
+
+/**
+ * 파일 태그에 적힌 키 글자를 읽는다(key-tag.js). 태그는 키만 담는 칸이라 이름보다 너그럽게 읽는다.
+ *   'Am', 'A minor', 'F#m', 'Ebmin', 'C'(장조), '8A'(카멜롯), '1m', '1d'(Traktor의 Open Key. 1d가 C major)
+ * 'o'(키 없음)나 읽을 수 없는 값이면 null
+ */
+export const parseKeyText = (text) => {
+  const value = String(text).replace(/\0/g, '').trim();
+  const camelot = /^(1[0-2]|[1-9])\s*([AB])$/i.exec(value);
+  if (camelot) return ALL_KEYS[(Number(camelot[1]) - 1) * 2 + (camelot[2].toUpperCase() === 'B' ? 1 : 0)];
+  const open = /^(1[0-2]|[1-9])\s*([dm])$/i.exec(value);
+  if (open) {
+    // Open Key 1은 카멜롯 8이고, 번호가 같은 방향으로 한 칸씩 간다.
+    const number = ((Number(open[1]) + 6) % 12) + 1;
+    return ALL_KEYS[(number - 1) * 2 + (open[2].toLowerCase() === 'd' ? 1 : 0)];
+  }
+  const note = /^([A-Ga-g])\s*(#|♯|b|♭)?\s*(major|maj|dur|minor|min|moll|m)?$/.exec(value);
+  if (!note) return null;
+  const accidental = { '#': 1, '♯': 1, b: -1, '♭': -1 }[note[2]] || 0;
+  const mode = !note[3] || /^(maj|dur)/i.test(note[3]) ? 'major' : 'minor';
+  return { tonic: mod12(NOTE[note[1].toUpperCase()] + accidental), mode };
 };
 
 // Krumhansl-Kessler 음 분포. 그 키의 곡에서 12음이 얼마나 자주 들리는지를 나타낸다.
@@ -201,7 +225,7 @@ export const estimateKey = (buffer) => {
   return best;
 };
 
-export const KEY_FROM = { user: '직접 고름', name: '파일 이름', detect: '추정값' };
+export const KEY_FROM = { user: '직접 고름', tag: '파일 태그', name: '파일 이름', detect: '추정값' };
 
 /**
  * 클립의 원본 키와 피치를 조절한 뒤의 키.

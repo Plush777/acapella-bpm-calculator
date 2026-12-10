@@ -3,6 +3,7 @@
 import { newId, pitchOf } from './project.js';
 import { bpmFromName, estimateBpm } from './tempo.js';
 import { estimateKey, keyFromName } from './key.js';
+import { keyFromTag } from './key-tag.js';
 
 const PEAK_SAMPLES = 256;   // 파형 요약 한 칸에 담는 샘플 수
 
@@ -84,10 +85,11 @@ export const createLibrary = () => {
     const named = bpmFromName(name);
     source.bpm = named ?? estimateBpm(source.peaks, source.perPeak);
     source.bpmFrom = named ? 'name' : 'detect';
-    // 원본 키: 파일 이름에 있으면 그 값을, 없으면 소리를 분석해 어림한다(피치 조절 창에 보인다).
-    const namedKey = keyFromName(name);
-    source.key = namedKey ?? estimateKey(buffer);
-    source.keyFrom = namedKey ? 'name' : 'detect';
+    // 원본 키: 파일 태그에 적힌 값, 파일 이름의 값 순으로 쓰고, 둘 다 없으면 소리를 분석해 어림한다(피치 조절 창에 보인다).
+    const taggedKey = keyFromTag(bytes);
+    const namedKey = taggedKey ? null : keyFromName(name);
+    source.key = taggedKey ?? namedKey ?? estimateKey(buffer);
+    source.keyFrom = (taggedKey && 'tag') || (namedKey && 'name') || 'detect';
     sources.set(id, source);
     return source;
   };

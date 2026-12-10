@@ -509,29 +509,37 @@
       </button>
     </div>
     <form class="tp-form" id="tp-form" novalidate>
-      <div class="tp-panel">
-        <div class="tp-main">
-          <div class="tp-head">
-            <label class="tp-label" for="tp-range">피치</label>
-            <output class="tp-amount" id="tp-amount" for="tp-range"></output>
-          </div>
-          <input class="tp-range" id="tp-range" type="range" min="-6" max="6" step="1" aria-describedby="tp-detail">
-          <div class="tp-scale" aria-hidden="true"><span>-6</span><span>0</span><span>+6</span></div>
-          <p class="tp-detail" id="tp-detail"></p>
+      <!-- 원본 키와 바꾼 키를 나란히(before → after). 화살표 아래에 옮기는 양 -->
+      <div class="tp-compare" aria-live="polite">
+        <div class="tp-card">
+          <span class="tp-label">원본 키</span>
+          <strong class="tp-key-code" id="tp-before-code"></strong>
+          <span class="tp-key-name" id="tp-before-name"></span>
+          <small class="tp-from" id="tp-from"></small>
         </div>
-        <div class="tp-side">
-          <div class="tp-key" aria-live="polite">
-            <span class="tp-label">음악 키</span>
-            <strong class="tp-key-code" id="tp-key-code"></strong>
-            <span class="tp-key-name" id="tp-key-name"></span>
-          </div>
-          <label class="tp-check"><input type="checkbox" id="tp-semitone"><span>반음</span></label>
+        <div class="tp-change">
+          <svg class="tp-arrow" viewBox="0 0 32 12" aria-hidden="true"><path d="M1 6h28M24 1l5 5-5 5"/></svg>
+          <span id="tp-change"></span>
+        </div>
+        <div class="tp-card after" id="tp-after">
+          <span class="tp-label">바꾼 키</span>
+          <strong class="tp-key-code" id="tp-key-code"></strong>
+          <span class="tp-key-name" id="tp-key-name"></span>
+          <small class="tp-from">&nbsp;</small>
         </div>
       </div>
+      <div class="tp-panel">
+        <div class="tp-head">
+          <label class="tp-label" for="tp-range">피치</label>
+          <label class="tp-check"><input type="checkbox" id="tp-semitone"><span>반음</span></label>
+          <output class="tp-amount" id="tp-amount" for="tp-range"></output>
+        </div>
+        <input class="tp-range" id="tp-range" type="range" min="-6" max="6" step="1" aria-describedby="tp-change">
+        <div class="tp-scale" aria-hidden="true"><span>-6</span><span>0</span><span>+6</span></div>
+      </div>
       <div class="tp-origin">
-        <label class="tp-label" for="tp-source">원본 키</label>
+        <label class="tp-label" for="tp-source">원본 키가 다르면</label>
         <select class="np-input" id="tp-source"></select>
-        <small class="tp-from" id="tp-from"></small>
       </div>
       <p class="tp-note" id="tp-note"></p>
     </form>
