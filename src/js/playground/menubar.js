@@ -5,6 +5,18 @@
 //   F10을 누르면 메뉴 줄로 들어간다.
 
 /**
+ * 지금 상태에 맞게 메뉴 항목을 끄고(disabled) 체크 표시를 한다.
+ * 메뉴 줄과 오른쪽 클릭 메뉴(context-menu.js)가 함께 쓴다.
+ */
+export const applyMenuState = (menu, { disabled, checked }) => {
+  menu.querySelectorAll('[data-act]').forEach((item) => {
+    const { act } = item.dataset;
+    item.disabled = disabled.has(act);
+    if (item.getAttribute('role') === 'menuitemcheckbox') item.setAttribute('aria-checked', String(Boolean(checked[act])));
+  });
+};
+
+/**
  * @param {HTMLElement} root  role="menubar"
  * @param {object} options
  * @param {(act: string) => void} options.onAction
@@ -19,14 +31,7 @@ export const createMenubar = (root, { onAction, getState }) => {
   const itemsOf = (menu) => [...menu.querySelectorAll('[role^="menuitem"]:not([disabled]):not([hidden])')];
 
   /** 지금 상태에 맞게 항목을 끄고 체크 표시를 한다. */
-  const refresh = (menu) => {
-    const { disabled, checked } = getState();
-    menu.querySelectorAll('[data-act]').forEach((item) => {
-      const { act } = item.dataset;
-      item.disabled = disabled.has(act);
-      if (item.getAttribute('role') === 'menuitemcheckbox') item.setAttribute('aria-checked', String(Boolean(checked[act])));
-    });
-  };
+  const refresh = (menu) => applyMenuState(menu, getState());
 
   const close = ({ focusTop = false } = {}) => {
     if (current < 0) return;
