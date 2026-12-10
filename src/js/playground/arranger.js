@@ -2,6 +2,7 @@
 //
 // 클립 조작
 //   누르기                       클립 고르기 (끌어서 옮기거나 끝을 자른 클립도 골라진다)
+//   더블클릭                     그 클립만 고르고, 인스펙터를 열어 클립 내용을 보인다.
 //   Ctrl이나 Shift + 누르기      여러 클립 고르기. 고른 클립을 다시 누르면 뺀다.
 //   끌기                         위치 옮기기 (위아래로 끌면 다른 트랙으로). 여러 개를 골랐으면 함께 옮긴다.
 //   양쪽 끝 끌기                 앞뒤 자르기
@@ -494,8 +495,11 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     // Ctrl이나 Shift를 누른 채 빠르게 두 번 눌러 여러 개를 고를 때도 고른 것을 그대로 둔다.
     if (event.altKey || multiKey(event)) return;
     const el = event.target.closest('.clip');
-    if (el) actions.select(el.dataset.clip);
-    else if (event.target.closest('.lane')) actions.select(null);
+    if (el) {
+      // 클립 하나만 고르고, 인스펙터를 열어 그 클립의 위치, 길이, 늘이기를 보인다.
+      actions.select(el.dataset.clip);
+      actions.openClipInspector();
+    } else if (event.target.closest('.lane')) actions.select(null);
   });
 
   sheet.addEventListener('click', (event) => {
