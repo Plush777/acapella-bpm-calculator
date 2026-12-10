@@ -1,10 +1,13 @@
 // 그래프(엔벨로프)로 소리 크기를 시간에 따라 바꾼다. 트랙 볼륨 오토메이션과 클립 게인이 함께 쓴다.
 //
-// 점은 { t: 시간(초), db } 이고 시간 순서로 둔다.
+// 점은 { t: 시간(초), db, shape? } 이고 시간 순서로 둔다.
 //   - 점이 없으면 0dB로 평평하다. 점이 하나면 그 값으로 평평하다.
 //   - 첫 점 앞과 마지막 점 뒤는 그 점의 값 그대로다.
-//   - 점 사이는 '높이'(콘솔 페이더와 같은 곡선 위의 자리, 0~1)를 기준으로 곧게 잇는다.
-//     그래서 화면에 그린 직선과 실제로 들리는 소리가 같다.
+//   - 점 사이는 '높이'(콘솔 페이더와 같은 곡선 위의 자리, 0~1)를 기준으로 잇는다.
+//     잇는 모양은 앞 점의 shape다(Cakewalk의 구간 모양). 없으면 직선이다.
+//       jump 점프: 다음 점까지 앞 점 값을 그대로 두다가 다음 점에서 바로 바뀐다.
+//       linear 직선, fast 빠른 곡선(처음에 많이 바뀐다), slow 느린 곡선(끝에 많이 바뀐다)
+//     화면에 그린 선과 실제로 들리는 소리가 같다.
 // 트랙 오토메이션의 t는 프로젝트 시간, 클립 게인의 t는 클립 소리 안의 시간(clip.offset과 같은 기준)이다.
 
 import { clamp, MAX_DB, MIN_DB } from './project.js';
@@ -32,6 +35,26 @@ export const CLIP_GAIN = createScale(12);    // 클립 게인: 작게 녹음된 
 
 export const SAME_TIME = 0.001;   // 두 점이 이보다 가까우면 같은 자리로 본다(초).
 
+/** 구간 모양과 메뉴에 보일 이름 */
+export const SHAPES = { jump: '점프', linear: '직선', fast: '빠른 곡선', slow: '느린 곡선' };
+
+/** 구간 안의 진행(0~1)을 모양에 따라 바꾼다. */
+const ease = (shape, u) => {
+  if (shape === 'jump') return 0;
+  if (shape === 'fast') return 1 - (1 - u) ** 2;
+  if (shape === 'slow') return u * u;
+  return u;
+};
+
+/** t가 든 구간을 시작하는 점의 번호. 첫 점 앞이나 마지막 점 뒤면 -1 */
+export const segmentAt = (points, t) => {
+  if (!points?.length || t < points[0].t || t >= points[points.length - 1].t) return -1;
+  return points.findIndex((p) => p.t > t) - 1;
+};
+
+/** t가 든 구간의 모양 */
+const shapeAt = (points, t) => points?.[segmentAt(points, t)]?.shape || 'linear';
+
 /** t 위치의 높이(0~1) */
 export const levelAt = (points, t, scale) => {
   if (!points?.length) return scale.toLevel(0);
@@ -43,7 +66,18 @@ export const levelAt = (points, t, scale) => {
   const a = points[i - 1];
   const b = points[i];
   const from = scale.toLevel(a.db);
-  return from + ((scale.toLevel(b.db) - from) * (t - a.t)) / (b.t - a.t);
+  return from + (scale.toLevel(b.db) - from) * ease(a.shape, (t - a.t) / (b.t - a.t));
+};
+
+/** 트랙 오토메이션을 읽는 중이면 볼륨 그래프의 점, 끄면 빈 목록(0dB) */
+export const readVolume = (track) => (track.automation?.read === false ? [] : track.automation?.volume);
+
+/** 사람이 적은 dB 글을 숫자로. '-inf', '-∞'는 소리 없음. 읽을 수 없으면 null */
+export const parseDb = (text) => {
+  const value = String(text).trim().replace(/\s*db$/i, '').replace(',', '.');
+  if (/^-\s*(inf|∞)$/i.test(value)) return MIN_DB;
+  const db = Number(value);
+  return value !== '' && Number.isFinite(db) ? db : null;
 };
 
 /** t 위치의 dB */
@@ -80,6 +114,11 @@ export const scheduleEnvelope = (param, points, scale, { at, from, to }) => {
   for (let i = 1; i < marks.length; i += 1) {
     const a = marks[i - 1];
     const b = marks[i];
+    // 점프 구간은 앞 점 값을 그대로 두다가 다음 점에서 바로 바꾼다.
+    if (shapeAt(points, (a + b) / 2) === 'jump') {
+      param.setValueAtTime(gainAt(b), at + (b - from));
+      continue;
+    }
     // 양 끝 높이가 같으면 곧은 선이라 한 번이면 되고, 다르면 페이더 곡선을 따라 잘게 나눈다.
     const flat = Math.abs(levelAt(points, a, scale) - levelAt(points, b, scale)) < 1e-6;
     const steps = flat ? 1 : clamp(Math.ceil((b - a) / STEP), 1, MAX_STEPS);
@@ -96,12 +135,24 @@ export const scheduleEnvelope = (param, points, scale, { at, from, to }) => {
  */
 export const envelopeSvg = ({ points, scale, toX, toT, width, height, pad, nodes = true }) => {
   const yOf = (level) => pad + (1 - level) * (height - 2 * pad);
+  const yAt = (x) => yOf(levelAt(points, toT(x), scale));
   const inside = (points || []).map((p, i) => ({ ...p, i, x: toX(p.t) })).filter((p) => p.x >= 0 && p.x <= width);
-  const line = [
-    [0, yOf(levelAt(points, toT(0), scale))],
-    ...inside.map((p) => [p.x, yOf(scale.toLevel(p.db))]),
-    [width, yOf(levelAt(points, toT(width), scale))],
-  ].map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  // 점과 양 끝 사이를 구간마다 모양대로 잇는다. 곡선은 3px마다 나눠 그리고, 점프는 계단으로 그린다.
+  const ends = [
+    { x: 0, y: yAt(0) },
+    ...inside.map((p) => ({ x: p.x, y: yOf(scale.toLevel(p.db)) })),
+    { x: width, y: yAt(width) },
+  ];
+  const coords = [[ends[0].x, ends[0].y]];
+  for (let k = 1; k < ends.length; k += 1) {
+    const a = ends[k - 1];
+    const b = ends[k];
+    const shape = b.x > a.x ? shapeAt(points, toT((a.x + b.x) / 2)) : 'linear';
+    if (shape === 'jump') coords.push([b.x, a.y]);
+    else if (shape !== 'linear') for (let x = a.x + 3; x < b.x; x += 3) coords.push([x, yAt(x)]);
+    coords.push([b.x, b.y]);
+  }
+  const line = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const zero = yOf(scale.toLevel(0)).toFixed(1);
   return `<line class="env-zero" x1="0" x2="${width}" y1="${zero}" y2="${zero}"/>
     <polygon class="env-fill" points="0,${height} ${line} ${width},${height}"/>

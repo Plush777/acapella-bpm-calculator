@@ -48,7 +48,8 @@ const view = {
   selection: [],        // 고른 클립들의 id. Ctrl이나 Shift를 누른 채 누르면 여러 개를 고른다.
   selected: null,       // 그중 마지막에 고른 클립. 하나만 골랐을 때 인스펙터에 보인다.
   track: null,          // 고른 트랙. 붙여넣기는 이 트랙에 한다.
-  lanes: [],            // 오토메이션 레인을 펼친 트랙 id들(트랙 헤더의 A 단추)
+  lanes: [],            // 오토메이션 레인을 펼친 트랙 id들(트랙 헤더의 오토메이션 단추)
+  gainEdit: [],         // 클립 편집 대상을 '게인'으로 고른 트랙 id들. 이 트랙의 클립에만 게인 그래프가 보인다.
   clipboard: null,      // 복사한 클립들(배열)
   playhead: 0,          // 재생선 위치(초)
   playFrom: 0,          // 정지하면 돌아갈 위치
@@ -362,6 +363,8 @@ const actions = {
   openClipInspector: () => showClipInspector(),
   /** 트랙 화면의 오른쪽 클릭. 클립 칸은 편집 메뉴, 트랙 칸은 트랙 메뉴 */
   contextMenu: (kind, x, y) => openContextMenu(kind, x, y),
+  /** 메뉴 줄에 없는 오른쪽 클릭 메뉴(그래프 점 메뉴). html은 메뉴 항목들, onPick(act)는 고른 항목 */
+  customMenu: (html, x, y, label, onPick) => openCustomMenu(html, x, y, label, onPick),
   /** 끌기를 시작할 때 함께 움직일 클립들. 누른 클립이 고른 목록에 있으면 고른 클립 모두, 아니면 그 클립만. */
   dragGroup: (id) => (isSelected(id) && view.selection.length > 1 ? selectedClips() : [clipOf(project, id)]),
   seek,
@@ -385,6 +388,17 @@ const actions = {
   /** 트랙 아래의 오토메이션 레인을 펼치거나 접는다. 화면 상태라 실행 취소 기록에 남기지 않는다. */
   toggleLanes: (trackId) => {
     view.lanes = view.lanes.includes(trackId) ? view.lanes.filter((id) => id !== trackId) : [...view.lanes, trackId];
+    arranger.render();
+  },
+  /** 오토메이션 읽기(레인의 R)를 켜고 끈다. 끄면 그래프는 남아 있지만 소리는 페이더 값 그대로다. */
+  toggleAutoRead: (trackId) => commit(
+    replaceTrack(trackId, (track) => ({ automation: { ...track.automation, read: track.automation?.read === false } })),
+    { clips: true },
+  ),
+  /** 트랙 헤더의 클립 편집 대상. 'gain'이면 그 트랙 클립에 게인 그래프를 보이고 고칠 수 있다. 화면 상태다. */
+  setClipEdit: (trackId, target) => {
+    const others = view.gainEdit.filter((id) => id !== trackId);
+    view.gainEdit = target === 'gain' ? [...others, trackId] : others;
     arranger.render();
   },
   /** 클립을 time 위치에서 둘로 자른다. 고른 클립을 잘랐으면 뒤 조각을 고른 채로 둔다. */
@@ -1141,13 +1155,13 @@ const saves = createSaves(byId('saves'), {
 // 그래서 한 탭에서 복사한 클립을 다른 탭에 붙여넣을 수 있다.
 
 const TABS_KEY = 'acapella-playground-tabs';   // 다음에 다시 열 탭들 (저장 목록 칸 id)
-const TAB_FIELDS = ['selection', 'selected', 'lanes', 'track', 'playhead', 'playFrom', 'dirty', 'saveId', 'takes', 'pps'];
+const TAB_FIELDS = ['selection', 'selected', 'lanes', 'gainEdit', 'track', 'playhead', 'playFrom', 'dirty', 'saveId', 'takes', 'pps'];
 
 const makeTab = (tabProject = createProject(calculator.bpm.bi)) => ({
   id: newId('tab'),
   project: tabProject,
   history: { past: [], future: [] },
-  state: { selection: [], selected: null, lanes: [], track: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, takes: 0, pps: view.pps, scroll: [0, 0] },
+  state: { selection: [], selected: null, lanes: [], gainEdit: [], track: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, takes: 0, pps: view.pps, scroll: [0, 0] },
 });
 
 // 처음에는 열린 탭이 없는 빈 화면으로 시작한다. 지난번에 열어 둔 탭이 있으면 아래 시작 부분에서 다시 연다.
@@ -1354,7 +1368,7 @@ const loadProject = async (blob) => {
   project = { ...loaded, clips: loaded.clips.filter((clip) => ids.has(clip.sourceId)) };
   history.past = [];
   history.future = [];
-  Object.assign(view, { selection: [], selected: null, track: null, playhead: 0, playFrom: 0, dirty: false });
+  Object.assign(view, { selection: [], selected: null, track: null, playhead: 0, playFrom: 0, dirty: false, gainEdit: [] });
   // 오토메이션 그래프가 있는 트랙은 레인을 펼쳐서 연다. 그래프가 있는 것을 바로 알 수 있게
   view.lanes = project.tracks.filter((track) => track.automation?.volume?.length).map((track) => track.id);
   view.takes = sources.filter((s) => s.name.startsWith('녹음 ')).length;
@@ -1560,6 +1574,7 @@ const samples = createSamples({
 
 // 오른쪽 클릭 메뉴를 연다(kind: 'edit' | 'track'). 실제 내용은 bindMenubar에서 채운다.
 let openContextMenu = () => {};
+let openCustomMenu = () => {};
 
 const bindMenubar = () => {
   const zoomBy = (factor) => actions.zoom(factor, null);
@@ -1654,6 +1669,7 @@ const bindMenubar = () => {
     const top = sources[kind];
     if (top) contextMenu.open(top.nextElementSibling, x, y, `${top.textContent} 메뉴`);
   };
+  openCustomMenu = (html, x, y, label, onPick) => contextMenu.open(html, x, y, label, onPick);
 };
 
 /* ---------- 패널 크기 ---------- */
