@@ -1,7 +1,9 @@
-// 그래프(엔벨로프)로 소리 크기를 시간에 따라 바꾼다. 트랙 볼륨 오토메이션과 클립 게인이 함께 쓴다.
+// 그래프(엔벨로프)로 소리를 시간에 따라 바꾼다. 트랙 오토메이션(볼륨, 팬)과 클립 게인이 함께 쓴다.
 //
 // 점은 { t: 시간(초), db, shape? } 이고 시간 순서로 둔다.
-//   - 점이 없으면 0dB로 평평하다. 점이 하나면 그 값으로 평평하다.
+//   - db는 점의 값이다. 볼륨과 클립 게인은 dB, 팬은 -100(L100)~100(R100)이다(예전 파일과 맞추려고 이름은 db로 둔다).
+//     값의 범위, 글, 소리로 바꾸는 법은 그래프마다 다른 '눈금'(VOLUME, CLIP_GAIN, PAN)이 정한다.
+//   - 점이 없으면 0(0dB, 팬은 C)으로 평평하다. 점이 하나면 그 값으로 평평하다.
 //   - 첫 점 앞과 마지막 점 뒤는 그 점의 값 그대로다.
 //   - 점 사이는 '높이'(콘솔 페이더와 같은 곡선 위의 자리, 0~1)를 기준으로 잇는다.
 //     잇는 모양은 앞 점의 shape다(Cakewalk의 구간 모양). 없으면 직선이다.
@@ -10,28 +12,86 @@
 //     화면에 그린 선과 실제로 들리는 소리가 같다.
 // 트랙 오토메이션의 t는 프로젝트 시간, 클립 게인의 t는 클립 소리 안의 시간(clip.offset과 같은 기준)이다.
 
-import { clamp, MAX_DB, MIN_DB } from './project.js';
+import { clamp, formatPan, MAX_DB, MIN_DB } from './project.js';
+
+/** dB 글. 소리 없음은 -∞ */
+export const dbText = (db) => (db <= MIN_DB ? '-∞ dB' : `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`);
+
+/** 사람이 적은 dB 글을 숫자로. '-inf', '-∞'는 소리 없음. 읽을 수 없으면 null */
+export const parseDb = (text) => {
+  const value = String(text).trim().replace(/\s*db$/i, '').replace(',', '.');
+  if (/^-\s*(inf|∞)$/i.test(value)) return MIN_DB;
+  const db = Number(value);
+  return value !== '' && Number.isFinite(db) ? db : null;
+};
+
+/** 사람이 적은 팬 글을 -100~100으로. 'L30', 'R30', 'C', '-30', '30'을 읽는다. 읽을 수 없으면 null */
+export const parsePan = (text) => {
+  const value = String(text).trim().toUpperCase();
+  if (value === 'C') return 0;
+  const side = /^([LR])\s*(\d+(?:\.\d+)?)$/.exec(value);
+  if (side) return (side[1] === 'L' ? -1 : 1) * Number(side[2]);
+  const n = Number(value.replace(',', '.'));
+  return value !== '' && Number.isFinite(n) ? n : null;
+};
+
+/*
+ * 눈금: 그래프 한 가지의 값과 높이(0~1), 소리를 잇는다.
+ *   unit      값의 종류. 'db'끼리는 서로 붙여 넣을 수 있고, 'pan'은 팬 그래프끼리만
+ *   min, max  값의 범위
+ *   toLevel(값) / toValue(높이)   값과 그래프 높이. toValue는 값을 반올림한다.
+ *   toParam(높이)  소리에 넣을 값(볼륨은 배율, 팬은 -1~1). 반올림하지 않는다.
+ *   fit(값)    범위 안으로 넣고 반올림한다(글로 넣거나 다른 그래프에서 붙일 때).
+ *   text(값)   툴팁에 보일 글, editText(값) 입력칸에 넣어 둘 글, parse(글) 사람이 적은 글을 값으로(못 읽으면 null)
+ *   hint      입력칸 설명, zeroText  0일 때의 글(점 초기화 메뉴)
+ */
 
 /**
- * dB와 높이(0~1)를 오가는 곡선. 콘솔 페이더와 같게, 소리 크기(배율)의 네제곱근을 써서 0dB 근처를 넓게 쓴다.
+ * dB 눈금. 콘솔 페이더와 같게, 소리 크기(배율)의 네제곱근을 써서 0dB 근처를 넓게 쓴다.
  * 맨 아래(0)는 소리 없음(-∞), 맨 위(1)는 maxDb다.
  */
 export const createScale = (maxDb) => {
   const maxGain = 10 ** (maxDb / 20);
   const floor = (10 ** (MIN_DB / 20) / maxGain) ** 0.25;
-  /** 높이를 소리 배율로. 소리를 낼 때 쓰므로 반올림하지 않는다. */
-  const toGain = (level) => (level <= 0 ? 0 : maxGain * (level * (1 - floor) + floor) ** 4);
+  const toParam = (level) => (level <= 0 ? 0 : maxGain * (level * (1 - floor) + floor) ** 4);
   return {
-    maxDb,
-    toGain,
+    unit: 'db',
+    min: MIN_DB,
+    max: maxDb,
+    toParam,
     toLevel: (db) => (db > MIN_DB ? clamp(((10 ** (db / 20) / maxGain) ** 0.25 - floor) / (1 - floor), 0, 1) : 0),
     /** 높이를 dB로. 0.1dB 단위로 맞춘다. */
-    toDb: (level) => (level <= 0 ? MIN_DB : clamp(Math.round(200 * Math.log10(toGain(level))) / 10, MIN_DB, maxDb)),
+    toValue: (level) => (level <= 0 ? MIN_DB : clamp(Math.round(200 * Math.log10(toParam(level))) / 10, MIN_DB, maxDb)),
+    fit: (db) => Math.round(clamp(db, MIN_DB, maxDb) * 10) / 10,
+    text: dbText,
+    editText: (db) => (db <= MIN_DB ? '-inf' : db.toFixed(1)),
+    parse: parseDb,
+    hint: `dB 값을 넣고 Enter. -inf는 소리 없음, ${MIN_DB}부터 +${maxDb}까지`,
+    zeroText: '0 dB',
   };
 };
 
 export const VOLUME = createScale(MAX_DB);   // 트랙 볼륨 오토메이션: -∞ ~ +6dB (페이더와 같다)
 export const CLIP_GAIN = createScale(12);    // 클립 게인: 작게 녹음된 소리를 키울 수 있게 +12dB까지
+
+/**
+ * 팬 눈금. 아래가 L100, 가운데가 C, 위가 R100이고 곧게 나눈다.
+ * 팬 그래프 값은 팬 노브 값에 더해진다(볼륨 그래프가 페이더에 곱해지는 것처럼). 노브가 C면 그래프 값이 곧 좌우 위치다.
+ */
+export const PAN = {
+  unit: 'pan',
+  min: -100,
+  max: 100,
+  toParam: (level) => clamp(level, 0, 1) * 2 - 1,
+  toLevel: (value) => clamp((value + 100) / 200, 0, 1),
+  toValue: (level) => Math.round(clamp(level, 0, 1) * 200 - 100),
+  fit: (value) => Math.round(clamp(value, -100, 100)),
+  text: (value) => formatPan(value / 100),
+  editText: (value) => formatPan(value / 100),
+  parse: parsePan,
+  hint: '팬 값을 넣고 Enter. L100(왼쪽)부터 C(가운데), R100(오른쪽)까지. -100~100 숫자도 됩니다.',
+  zeroText: 'C',
+};
 
 export const SAME_TIME = 0.001;   // 두 점이 이보다 가까우면 같은 자리로 본다(초).
 
@@ -69,8 +129,30 @@ export const levelAt = (points, t, scale) => {
   return from + (scale.toLevel(b.db) - from) * ease(a.shape, (t - a.t) / (b.t - a.t));
 };
 
-/** 트랙 오토메이션 항목. 레인 왼쪽의 항목 셀렉트에 보이는 이름은 영어로 둔다. */
-export const AUTO_PARAMS = [{ key: 'volume', label: 'Volume' }];
+/**
+ * 트랙 오토메이션 항목. 레인 왼쪽의 항목 셀렉트에 보이는 이름은 영어로 둔다.
+ * 트랙마다 이 가운데 몇 개를 레인으로 두고(automation.lanes), 같은 항목을 두 번 두지 않는다.
+ */
+export const AUTO_PARAMS = [
+  { key: 'volume', label: 'Volume', name: '볼륨', scale: VOLUME },
+  { key: 'pan', label: 'Pan', name: '팬', scale: PAN },
+];
+
+/** 항목 이름(key)으로 항목 정보 */
+export const paramOf = (key) => AUTO_PARAMS.find((param) => param.key === key) || AUTO_PARAMS[0];
+
+/**
+ * 트랙에 둔 오토메이션 레인의 항목들(위에서부터). 레인 목록이 없던 예전 파일은 볼륨 하나다.
+ * 레인이 있는 항목만 소리에 쓴다(레인을 빼면 그 그래프도 지운다).
+ */
+export const lanesOf = (track) => {
+  const lanes = (track.automation?.lanes || ['volume']).filter((key, i, all) => (
+    AUTO_PARAMS.some((param) => param.key === key) && all.indexOf(key) === i));
+  return lanes.length ? lanes : ['volume'];
+};
+
+/** 트랙의 한 항목 그래프 점 */
+export const pointsOf = (track, key) => track.automation?.[key] || [];
 
 /**
  * 항목 하나의 오토메이션 읽기(레인의 R)가 켜져 있는지.
@@ -83,27 +165,20 @@ export const isReading = (track, key) => {
 
 /** 트랙의 모든 항목 읽기 상태. 'on'은 모두 켜짐, 'off'는 모두 꺼짐, 'mixed'는 일부만 켜짐(트랙 헤더의 R) */
 export const readState = (track) => {
-  const on = AUTO_PARAMS.filter(({ key }) => isReading(track, key)).length;
-  if (on === AUTO_PARAMS.length) return 'on';
+  const lanes = lanesOf(track);
+  const on = lanes.filter((key) => isReading(track, key)).length;
+  if (on === lanes.length) return 'on';
   return on ? 'mixed' : 'off';
 };
 
 /** 항목별 읽기 상태를 { volume: true } 모양으로. 하나를 바꿀 때 예전 true/false도 이 모양으로 바꿔 둔다. */
 export const readMap = (track) => Object.fromEntries(AUTO_PARAMS.map(({ key }) => [key, isReading(track, key)]));
 
-/** 트랙 볼륨 오토메이션을 읽는 중이면 볼륨 그래프의 점, 끄면 빈 목록(0dB) */
-export const readVolume = (track) => (isReading(track, 'volume') ? track.automation?.volume : []);
+/** 그 항목의 레인이 있고 오토메이션을 읽는 중이면 그래프의 점, 아니면 빈 목록(볼륨은 0dB, 팬은 노브 그대로) */
+export const readPoints = (track, key) => (lanesOf(track).includes(key) && isReading(track, key) ? pointsOf(track, key) : []);
 
-/** 사람이 적은 dB 글을 숫자로. '-inf', '-∞'는 소리 없음. 읽을 수 없으면 null */
-export const parseDb = (text) => {
-  const value = String(text).trim().replace(/\s*db$/i, '').replace(',', '.');
-  if (/^-\s*(inf|∞)$/i.test(value)) return MIN_DB;
-  const db = Number(value);
-  return value !== '' && Number.isFinite(db) ? db : null;
-};
-
-/** t 위치의 dB */
-export const dbAt = (points, t, scale) => scale.toDb(levelAt(points, t, scale));
+/** t 위치의 값(볼륨은 dB, 팬은 -100~100) */
+export const dbAt = (points, t, scale) => scale.toValue(levelAt(points, t, scale));
 
 /** 0dB에서 벗어난 점이 있는지. 없으면 소리에 아무 영향이 없다. */
 export const isFlat = (points) => !points?.length || points.every((p) => Math.abs(p.db) < 0.05);
@@ -138,13 +213,14 @@ const pointAt = (points, t, scale) => {
 
 /**
  * 그래프의 from~to 구간을 복사한다(Cakewalk의 구간 복사). 양 끝 값도 점으로 넣어 붙여 넣었을 때 모양이 같다.
- * 돌려주는 점의 t는 구간 처음부터 잰 시간이다. 볼륨 오토메이션과 클립 게인 어느 쪽에도 붙여 넣을 수 있다.
+ * 돌려주는 점의 t는 구간 처음부터 잰 시간이다. dB 그래프(볼륨, 클립 게인)는 서로, 팬 그래프는 팬끼리 붙여 넣는다.
  */
 export const copyRange = (points, from, to, scale) => {
   const list = points || [];
   const inner = list.filter((p) => p.t > from + SAME_TIME && p.t < to - SAME_TIME);
   const { shape, ...last } = pointAt(list, to, scale);   // 마지막 점 뒤 구간은 붙일 곳의 것을 쓴다.
   return {
+    unit: scale.unit,   // dB 그래프끼리, 팬 그래프끼리만 붙여 넣는다.
     length: to - from,
     points: [pointAt(list, from, scale), ...inner, last].map((p) => ({ ...p, t: p.t - from })),
   };
@@ -160,8 +236,7 @@ const KEEP = SAME_TIME * 2;   // 붙여 넣은 구간 바로 밖에 원래 값�
 export const pasteRange = (points, copied, at, scale, min = 0) => {
   const list = points || [];
   const end = at + copied.length;
-  const fit = (db) => Math.round(clamp(db, MIN_DB, scale.maxDb) * 10) / 10;
-  const pasted = copied.points.map((p) => ({ ...p, t: at + p.t, db: fit(p.db) })).filter((p) => p.t >= min);
+  const pasted = copied.points.map((p) => ({ ...p, t: at + p.t, db: scale.fit(p.db) })).filter((p) => p.t >= min);
   if (!pasted.length) return list;
   const before = list.filter((p) => p.t < at - KEEP - SAME_TIME);
   const after = list.filter((p) => p.t > end + KEEP + SAME_TIME);
@@ -183,11 +258,11 @@ const STEP = 0.02;        // 점 사이를 이만큼(초)마다 나눠 예약한
 const MAX_STEPS = 400;    // 한 구간을 이보다 잘게 나누지는 않는다.
 
 /**
- * AudioParam(게인)에 그래프를 예약한다. 프로젝트 시간 from~to 구간을 오디오 시각 at부터 낸다.
+ * AudioParam(볼륨은 게인, 팬은 팬에 더할 값)에 그래프를 예약한다. 프로젝트 시간 from~to 구간을 오디오 시각 at부터 낸다.
  * to가 Infinity면 마지막 점까지 예약하고 그 뒤는 그 값을 유지한다. points의 t는 프로젝트 시간이다.
  */
 export const scheduleEnvelope = (param, points, scale, { at, from, to }) => {
-  const gainAt = (t) => scale.toGain(levelAt(points, t, scale));
+  const gainAt = (t) => scale.toParam(levelAt(points, t, scale));
   param.setValueAtTime(gainAt(from), at);
   if (!points?.length) return;
   const end = Math.min(to, points[points.length - 1].t);
@@ -249,5 +324,3 @@ export const envelopeSvg = ({ points, scale, toX, toT, width, height, pad, nodes
 /** 화면 y(그래프 상자 안의 px)를 높이(0~1)로 */
 export const levelOfY = (y, height, pad) => clamp(1 - (y - pad) / (height - 2 * pad), 0, 1);
 
-/** dB 글. 소리 없음은 -∞ */
-export const dbText = (db) => (db <= MIN_DB ? '-∞ dB' : `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`);

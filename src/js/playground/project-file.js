@@ -40,7 +40,8 @@ const normalize = (project) => ({
     ...createTrack(i),
     ...track,
     eq: { low: 0, mid: 0, high: 0, ...track.eq },
-    automation: { volume: [], read: { volume: true }, ...track.automation },   // 오토메이션이 없던 예전 파일
+    // 오토메이션이 없던 예전 파일, 팬 그래프와 레인 목록이 없던 예전 파일
+    automation: { volume: [], pan: [], lanes: ['volume'], read: { volume: true }, ...track.automation },
   })),
 });
 
