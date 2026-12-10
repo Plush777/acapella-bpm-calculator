@@ -20,8 +20,12 @@
 // 소리 크기 (Cakewalk 참고)
 //   트랙 헤더의 오토메이션 단추  트랙 아래에 볼륨 오토메이션 레인을 펼친다. 레인 왼쪽에 R(읽기), 항목, 페이더가 있다.
 //   레인의 페이더                콘솔 페이더와 같은 값. 더블클릭하면 0dB
-//   레인 누르기                  그 자리에 점을 만들고 끈다. 점을 끌면 옮기고, 더블클릭하면 지운다.
-//   트랙 헤더의 클립 편집 대상   '게인'을 고르면 그 트랙 클립마다 빨간 게인 그래프가 보이고, 다루는 법은 레인과 같다.
+//   그래프를 켤 때               레인을 펼치거나 Gain을 고를 때 그래프가 비어 있으면 양 끝에 0dB 점 한 쌍을 넣는다.
+//   레인의 선 누르기             그 자리에 점을 하나 만들고 끈다. 점을 끌면 옮기고, 더블클릭하면 지운다.
+//   레인의 빈 곳                 누르면 그 자리에 점을 하나 만들고, 좌우로 끌면 시간 구간을 고른다.
+//   트랙 헤더의 클립 편집 대상   'Gain'을 고르면 그 트랙 클립마다 빨간 게인 그래프가 보이고, 다루는 법은 레인과 같다.
+//                                이때 클립은 이름 줄을 끌어 옮기고, 파형 칸의 빈 곳을 끌면 게인 구간을 고른다.
+//   고른 구간                    Ctrl+C 복사, Ctrl+V는 고른 트랙(또는 클립)의 재생선 자리에 붙여넣기, Delete는 구간의 점 지우기
 //   그래프 위에 마우스           그 자리의 dB를 작은 표로 보인다.
 //   그래프 오른쪽 클릭           점 더하기, 값 입력, 점 초기화, 점 지우기, 구간 모양, 모든 점 지우기 메뉴
 
@@ -33,8 +37,8 @@ import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
 import { drawWaveform } from './waveform.js';
 import { SAMPLE_TYPE } from './samples.js';
 import {
-  AUTO_PARAMS, CLIP_GAIN, dbAt, dbText, envelopeSvg, isFlat, isReading, levelAt, levelOfY, parseDb, readState, SAME_TIME,
-  segmentAt, SHAPES, VOLUME,
+  AUTO_PARAMS, CLIP_GAIN, dbAt, dbText, envelopeSvg, isDefault, isFlat, isReading, levelAt, levelOfY, parseDb, readState,
+  SAME_TIME, segmentAt, SHAPES, VOLUME,
 } from './envelope.js';
 
 const WAVE_COLOR = 'rgba(12, 14, 18, 0.62)';
@@ -160,7 +164,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
         title="오토메이션 읽기: 이 트랙의 모든 항목을 한 번에 켜고 끕니다. 항목별로는 레인의 R을 누릅니다.">R</button>
     </div>
     <div class="tauto-row">
-      <button type="button" class="tauto${track.automation?.volume?.length ? ' has-auto' : ''}" data-act="lanes"
+      <button type="button" class="tauto${isDefault(track.automation?.volume) ? '' : ' has-auto'}" data-act="lanes"
         ${pressed(lanesOpen(track))} aria-label="트랙 ${i + 1} 오토메이션"
         title="오토메이션: 트랙 아래에 볼륨 그래프와 페이더를 펼칩니다.">${icon('envelope')}</button>
       <select class="tedit${gainEdit(track.id) ? ' gain' : ''}" data-act="clip-edit" aria-label="트랙 ${i + 1} 클립 편집 대상"
@@ -185,8 +189,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
           title="오토메이션 읽기(이 항목만). 끄면 그래프는 두고 소리는 페이더 값 그대로 냅니다.">R</button>
         <select class="auto-param" aria-label="오토메이션 항목">${
           AUTO_PARAMS.map(({ key, label }) => `<option value="${key}">${label}</option>`).join('')}</select>
-        <button type="button" class="auto-clear" data-act="auto-clear" ${track.automation?.volume?.length ? '' : 'disabled'}
-          title="그래프의 점을 모두 지우고 0dB로 되돌립니다.">초기화</button>
+        <button type="button" class="auto-clear" data-act="auto-clear" ${isDefault(track.automation?.volume) ? 'disabled' : ''}
+          title="그래프를 처음 켰을 때처럼 양 끝의 0dB 점 한 쌍으로 되돌립니다.">초기화</button>
       </div>
       <div class="auto-fader">
         <input class="tvol" type="range" min="0" max="${VOL_STEPS}" step="1" value="${volumeValue(track.volume)}"
@@ -255,6 +259,29 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   const autoPoints = (trackId) => getProject().tracks.find((track) => track.id === trackId)?.automation?.volume || [];
 
+  // 끌어서 고르는 중인 구간. 손을 떼면 view.envSel이 된다.
+  let draftSel = null;
+  /** 이 그래프(kind, id)에서 고른 구간 [처음, 끝]. 없으면 null */
+  const selOf = (kind, id) => {
+    const sel = draftSel || view.envSel;
+    return sel && sel.kind === kind && sel.id === id ? [sel.from, sel.to] : null;
+  };
+
+  /** 다시 그리지 않고 그래프만 새로 그린다(누르는 순간 고른 구간을 풀 때. 다시 그리면 누른 요소가 사라진다). */
+  const redrawGraphs = () => {
+    sheet.querySelectorAll('.auto-lane').forEach((lane) => drawAuto(lane));
+    sheet.querySelectorAll('.clip').forEach((el) => {
+      const clip = clipOf(getProject(), el.dataset.clip);
+      if (clip) drawGain(el, clip);
+    });
+  };
+
+  const clearEnvSel = () => {
+    if (!view.envSel) return;
+    view.envSel = null;
+    redrawGraphs();
+  };
+
   /** 오토메이션 레인의 그래프를 그린다. points를 주면(끄는 중) 그 점으로 그린다. */
   const drawAuto = (lane, points = autoPoints(lane.dataset.track)) => {
     const svg = lane.querySelector('.env');
@@ -263,7 +290,9 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.setAttribute('width', String(width));
     svg.setAttribute('height', String(height));
-    svg.innerHTML = envelopeSvg({ points, scale: VOLUME, toX: px, toT: (x) => x / view.pps, width, height, pad: AUTO_PAD });
+    svg.innerHTML = envelopeSvg({
+      points, scale: VOLUME, toX: px, toT: (x) => x / view.pps, width, height, pad: AUTO_PAD, sel: selOf('auto', lane.dataset.track),
+    });
   };
 
   /**
@@ -287,6 +316,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       width,
       height,
       pad: GAIN_PAD,
+      sel: selOf('gain', clip.id),
     });
   };
 
@@ -404,12 +434,74 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   const freeKey = (ev) => ev.altKey || held.alt;
 
-  /** 오토메이션 레인을 눌렀다. 점이면 끌고, 빈 곳이면 새 점을 만든다. */
+  /**
+   * 그래프 위를 좌우로 끌어 시간 구간을 고른다(Cakewalk의 구간 고르기). 끌지 않고 떼면 onClick을 부른다.
+   * spec: { holder(누른 요소), ref: { kind, id }, toT(clientX), range: [처음, 끝], snapT(t, event), redraw(), onClick() }
+   */
+  const dragRange = (event, spec) => {
+    const { holder } = spec;
+    const startX = event.clientX;
+    const pick = (ev) => clamp(spec.snapT(spec.toT(ev.clientX), ev), spec.range[0], spec.range[1]);
+    const from = pick(event);
+    holder.setPointerCapture(event.pointerId);
+    dragging = true;
+    hideTip();
+
+    const onMove = (ev) => {
+      if (!draftSel && Math.abs(ev.clientX - startX) < DRAG_START) return;
+      const to = pick(ev);
+      draftSel = { ...spec.ref, from: Math.min(from, to), to: Math.max(from, to) };
+      spec.redraw();
+    };
+
+    const onUp = () => {
+      holder.removeEventListener('pointermove', onMove);
+      holder.removeEventListener('pointerup', onUp);
+      holder.removeEventListener('pointercancel', onUp);
+      dragging = false;
+      const sel = draftSel;
+      draftSel = null;
+      if (sel && sel.to - sel.from > SAME_TIME) actions.setEnvSelection(sel);
+      else if (sel) {
+        spec.redraw();
+        if (deferred) render();
+      } else spec.onClick();
+    };
+
+    holder.addEventListener('pointermove', onMove);
+    holder.addEventListener('pointerup', onUp);
+    holder.addEventListener('pointercancel', onUp);
+  };
+
+  /**
+   * 오토메이션 레인을 눌렀다. 점이면 끌고, 선 가까이면 새 점을 하나 만들어 끈다.
+   * 선에서 먼 빈 곳은 좌우로 끌면 구간을 고르고, 끌지 않고 떼면 그 자리에 점을 하나 만든다.
+   */
   const editAutomation = (event, lane) => {
     const trackId = lane.dataset.track;
     const svg = lane.querySelector('.env');
     const points = autoPoints(trackId);
-    const index = nodeAt(points, VOLUME, svg.getBoundingClientRect(), AUTO_PAD, px, event.clientX, event.clientY);
+    const rect = svg.getBoundingClientRect();
+    const index = nodeAt(points, VOLUME, rect, AUTO_PAD, px, event.clientX, event.clientY);
+    const snapT = (t, ev) => (freeKey(ev) ? t : snapTime(getProject(), t));
+    const lineY = rect.top + yOfLevel(levelAt(points, Math.max(0, timeAt(event.clientX)), VOLUME), rect.height, AUTO_PAD);
+    if (index < 0 && Math.abs(lineY - event.clientY) > TIP_HIT) {
+      const t = Math.max(0, snapT(timeAt(event.clientX), event));
+      const db = VOLUME.toDb(levelOfY(event.clientY - rect.top, rect.height, AUTO_PAD));
+      dragRange(event, {
+        holder: lane,
+        ref: { kind: 'auto', id: trackId },
+        toT: (clientX) => timeAt(clientX),
+        range: [0, Infinity],
+        snapT,
+        redraw: () => drawAuto(lane),
+        onClick: () => {
+          if (points.some((p) => Math.abs(p.t - t) < SAME_TIME)) return;
+          actions.setAutomation(trackId, [...points, { t, db }].sort((a, b) => a.t - b.t));
+        },
+      });
+      return;
+    }
     dragPoint(event, {
       points,
       scale: VOLUME,
@@ -418,7 +510,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       holder: lane,
       toT: (clientX) => timeAt(clientX),
       range: [0, Infinity],
-      snapT: (t, ev) => (freeKey(ev) ? t : snapTime(getProject(), t)),
+      snapT,
       draw: (next) => drawAuto(lane, next),
       save: (next) => actions.setAutomation(trackId, next),
     }, index >= 0 ? index : null);
@@ -442,6 +534,33 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       draw: (next) => drawClip(el, { ...clip, gain: next }),   // 끄는 동안 파형도 함께 바뀐다
       save: (next) => actions.setClipGain(clip.id, next),
     }, index);
+  };
+
+  /**
+   * 게인 그래프를 켠 클립의 파형 칸(이름 줄 아래)에서 선과 점이 아닌 곳을 눌렀다.
+   * 좌우로 끌면 게인 구간을 고르고, 끌지 않고 떼면 클립을 고른다. 클립을 옮기려면 이름 줄을 끈다.
+   */
+  const selectGainRange = (event, el) => {
+    const clip = clipOf(getProject(), el.dataset.clip);
+    const toClip = (time) => time - clip.start + clip.offset;
+    dragRange(event, {
+      holder: el,
+      ref: { kind: 'gain', id: clip.id },
+      toT: (clientX) => toClip(timeAt(clientX)),
+      range: [clip.offset, clip.offset + clip.length],
+      snapT: (t, ev) => (freeKey(ev) ? t : toClip(snapTime(getProject(), t + clip.start - clip.offset))),
+      redraw: () => drawGain(el, clip),
+      onClick: () => {
+        if (view.selected !== clip.id || view.selection.length !== 1) actions.select(clip.id);
+        else if (deferred) render();
+      },
+    });
+  };
+
+  /** 게인 그래프를 켠 클립에서 이름 줄 아래(파형 칸)를 눌렀는지 */
+  const onGainBody = (el, clientY) => {
+    const clip = clipOf(getProject(), el.dataset.clip);
+    return Boolean(clip && gainEdit(clip.trackId) && clientY >= el.querySelector('.gain-env').getBoundingClientRect().top);
   };
 
   /** 그래프 점을 더블클릭하면 지운다. 지웠으면 true */
@@ -481,15 +600,16 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   /**
    * (clientX, clientY)에 있는 그래프. 오토메이션 레인은 어디든, 클립은 게인 선이나 점 위일 때만.
-   * { points, scale, index(점 번호, 점이 아니면 -1), t(그 자리의 그래프 시간), rect, pad, toX, gain, save(points) }
+   * { ref: { kind, id }, points, scale, index(점 번호, 점이 아니면 -1), t(그 자리의 그래프 시간), rect, pad, toX, gain, save(points) }
    */
-  const envTarget = (target, clientX, clientY) => {
+  const envTarget = (target, clientX, clientY, { body = false } = {}) => {
     const lane = target.closest('.auto-lane');
     if (lane) {
       const trackId = lane.dataset.track;
       const points = autoPoints(trackId);
       const rect = lane.querySelector('.env').getBoundingClientRect();
       return {
+        ref: { kind: 'auto', id: trackId },
         points, scale: VOLUME, rect, pad: AUTO_PAD, toX: px, gain: false,
         index: nodeAt(points, VOLUME, rect, AUTO_PAD, px, clientX, clientY),
         t: Math.max(0, timeAt(clientX)),
@@ -497,12 +617,18 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       };
     }
     const el = target.closest('.clip');
-    const hit = el && !target.closest('.edge') && gainHit(el, clientX, clientY);
+    // body: 게인 그래프를 켠 클립이면 선 밖의 파형 칸도 그래프로 본다(오른쪽 클릭 메뉴).
+    // 끝 자르기 손잡이 위에서는 점(처음 한 쌍이 클립 양 끝에 있다)만 그래프로 본다.
+    const found = el && gainHit(el, clientX, clientY);
+    const hit = target.closest('.edge')
+      ? (found?.index != null ? found : null)
+      : found || (el && body && onGainBody(el, clientY) && { index: null });
     if (!hit) return null;
     const clip = clipOf(getProject(), el.dataset.clip);
     const rect = el.querySelector('.gain-env').getBoundingClientRect();
     const toX = (t) => (t - clip.offset) * view.pps;
     return {
+      ref: { kind: 'gain', id: clip.id },
       points: clip.gain, scale: CLIP_GAIN, rect, pad: GAIN_PAD, toX, gain: true,
       index: hit.index ?? -1,
       t: clip.offset + (clientX - rect.left) / view.pps,
@@ -523,7 +649,13 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     // 구간 모양을 바꿀 구간: 점 위면 그 점에서 다음 점까지, 선 위면 그 자리가 든 구간
     const seg = onNode ? (index < points.length - 1 ? index : -1) : segmentAt(points, env.t);
     const shapeTitle = seg < 0 ? '점 두 개 사이에서 고를 수 있습니다.' : '이 구간(앞 점에서 다음 점까지)을 잇는 모양';
+    // 이 그래프에서 끌어 고른 구간이 있으면 복사와 지우기를, 복사한 그래프가 있으면 이 자리에 붙여넣기를 쓸 수 있다.
+    const picked = Boolean(selOf(env.ref.kind, env.ref.id));
     const html = [
+      menuItem('copy', '고른 구간 복사', { disabled: !picked, title: picked ? '' : '그래프의 빈 곳을 좌우로 끌어 구간을 먼저 고르세요.' }),
+      menuItem('paste', '여기에 붙여넣기', { disabled: !view.envClipboard, title: view.envClipboard ? '' : '그래프 구간을 먼저 복사하세요.' }),
+      menuItem('delete-range', '고른 구간의 점 지우기', { disabled: !picked }),
+      '<hr role="separator">',
       onNode ? '' : menuItem('add', '여기에 점 더하기'),
       onNode ? menuItem('value', '값 입력…') : '',
       onNode ? menuItem('reset', '점 초기화 (0 dB)') : '',
@@ -539,7 +671,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     ].join('');
     const change = (fn) => env.save(points.map((p, i) => (i === (onNode ? index : seg) ? fn({ ...p }) : p)));
     actions.customMenu(html, x, y, env.gain ? '클립 게인 그래프 메뉴' : '볼륨 오토메이션 메뉴', (act) => {
-      if (act === 'add') {
+      if (act === 'copy') actions.copyEnvelope();
+      else if (act === 'paste') actions.pasteEnvelope(env.ref, Math.max(0, env.t));
+      else if (act === 'delete-range') actions.deleteEnvSelection();
+      else if (act === 'add') {
         if (points.some((p) => Math.abs(p.t - env.t) < SAME_TIME)) return;
         const point = { t: env.t, db: dbAt(points, env.t, env.scale) };
         env.save([...points, point].sort((a, b) => a.t - b.t));
@@ -864,9 +999,12 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     if (event.target.closest('button, input, select')) return;
     const ruler = event.target.closest('.ruler');
     if (ruler) {
+      // 눈금자로 재생선을 옮겨도 그래프에서 고른 구간은 그대로 둔다(복사한 뒤 붙일 자리를 정할 때).
       dragRuler(event, ruler);
       return;
     }
+    // 그 밖을 누르면 그래프에서 고른 구간을 푼다. 새로 끌면 다시 고른다.
+    clearEnvSel();
     const autoLane = event.target.closest('.auto-lane');
     if (autoLane) {
       event.preventDefault();
@@ -882,13 +1020,18 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
         actions.splitClip(el.dataset.clip, cutTimeAt(el, event.clientX));
         return;
       }
-      if (edge === 'r' && stretchKeys(event) && selected) dragClip(event, el, 'stretch');
+      // 게인 그래프의 처음 한 쌍은 클립 양 끝에 있어 끝 자르기 손잡이와 겹친다. 점을 바로 누르면 점을 끈다.
+      const node = edge && !multiKey(event) && !stretchKeys(event) ? gainHit(el, event.clientX, event.clientY) : null;
+      if (node && node.index !== null) editGain(event, el, node.index);
+      else if (edge === 'r' && stretchKeys(event) && selected) dragClip(event, el, 'stretch');
       else if (multiKey(event)) actions.toggleSelect(el.dataset.clip);
       else if (edge) dragClip(event, el, edge === 'l' ? 'trim-start' : 'trim-end');
       else {
-        // 고른 클립의 게인 선이나 점을 누르면 그래프를 고치고, 그 밖은 클립을 옮긴다.
+        // 게인 그래프를 켠 클립: 선이나 점을 누르면 그래프를 고치고, 파형 칸의 빈 곳은 구간 고르기,
+        // 이름 줄은 클립 옮기기. 게인 그래프가 꺼진 클립은 어디를 끌어도 옮긴다.
         const hit = gainHit(el, event.clientX, event.clientY);
         if (hit) editGain(event, el, hit.index);
+        else if (onGainBody(el, event.clientY)) selectGainRange(event, el);
         else dragClip(event, el, 'move');
       }
       return;
@@ -939,7 +1082,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       || (!target.closest('.lane, .ruler, .auto-lane') && timeAt(x) < 0);
     selectTrack(target.closest('[data-track]')?.dataset.track);
     // 그래프(오토메이션 레인, 클립 게인 선과 점) 위면 그래프 메뉴를 띄운다.
-    const env = !trackSide && envTarget(target, x, y);
+    const env = !trackSide && envTarget(target, x, y, { body: true });
     if (env) {
       hideTip();
       openEnvMenu(env, x, y);
@@ -978,7 +1121,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     if (act === 'add') actions.addTrack();
     else if (act === 'remove') actions.removeTrack(trackId);
     else if (act === 'lanes') actions.toggleLanes(trackId);
-    else if (act === 'auto-clear') actions.setAutomation(trackId, []);
+    else if (act === 'auto-clear') actions.resetAutomation(trackId);
     else if (act === 'auto-read') actions.toggleAutoRead(trackId, button.dataset.param);
     else if (act === 'auto-read-all') actions.toggleAllAutoRead(trackId);
     else actions.toggleTrack(trackId, act);
@@ -1111,5 +1254,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     root.scrollLeft = Math.max(0, time * view.pps - offset);
   };
 
-  return { render, movePlayhead, follow, extend, zoomAround, showVolume };
+  /** 화면 오른쪽 끝의 시간(초). 볼륨 그래프를 켤 때 처음 점 한 쌍의 끝을 정한다. */
+  const visibleEnd = () => (root.scrollLeft + root.clientWidth - head()) / view.pps;
+
+  return { render, movePlayhead, follow, extend, zoomAround, showVolume, visibleEnd };
 };

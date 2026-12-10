@@ -113,6 +113,66 @@ export const mergePoints = (lists) => [...lists.flat()]
   .sort((a, b) => a.t - b.t)
   .filter((p, i, all) => i === 0 || p.t - all[i - 1].t > SAME_TIME);
 
+/**
+ * 그래프를 켤 때 넣는 처음 점 한 쌍(Cakewalk처럼 양 끝에 0dB 점 두 개). from~to는 그래프 시간이다.
+ * 점은 이 한 쌍으로 시작할 뿐이고, 그 뒤에는 하나씩 더하고 지운다.
+ */
+export const defaultPair = (from, to) => [{ t: from, db: 0 }, { t: Math.max(to, from + 0.1), db: 0 }];
+
+/** 처음 한 쌍 그대로(점이 둘 이하이고 모두 0dB)인지. 초기화 단추를 끄고, 오토메이션 표시를 하지 않을 때 쓴다. */
+export const isDefault = (points) => !points?.length || (points.length <= 2 && isFlat(points));
+
+/** from~to 구간에 든 점을 지운다(선택 구간 지우기). */
+export const removeRange = (points, from, to) => (points || []).filter((p) => p.t < from - SAME_TIME || p.t > to + SAME_TIME);
+
+/** t가 든 구간의 모양 이름(없으면 undefined, 곧 직선) */
+const shapeOf = (points, t) => points?.[segmentAt(points, t)]?.shape;
+
+/** t 자리의 점. 그 자리에 점이 있으면 그 점을, 없으면 선 위의 값으로 새 점을 만든다(구간 모양은 이어받는다). */
+const pointAt = (points, t, scale) => {
+  const near = points.find((p) => Math.abs(p.t - t) < SAME_TIME);
+  if (near) return { ...near, t };
+  const shape = shapeOf(points, t);
+  return { t, db: dbAt(points, t, scale), ...(shape ? { shape } : {}) };
+};
+
+/**
+ * 그래프의 from~to 구간을 복사한다(Cakewalk의 구간 복사). 양 끝 값도 점으로 넣어 붙여 넣었을 때 모양이 같다.
+ * 돌려주는 점의 t는 구간 처음부터 잰 시간이다. 볼륨 오토메이션과 클립 게인 어느 쪽에도 붙여 넣을 수 있다.
+ */
+export const copyRange = (points, from, to, scale) => {
+  const list = points || [];
+  const inner = list.filter((p) => p.t > from + SAME_TIME && p.t < to - SAME_TIME);
+  const { shape, ...last } = pointAt(list, to, scale);   // 마지막 점 뒤 구간은 붙일 곳의 것을 쓴다.
+  return {
+    length: to - from,
+    points: [pointAt(list, from, scale), ...inner, last].map((p) => ({ ...p, t: p.t - from })),
+  };
+};
+
+const KEEP = SAME_TIME * 2;   // 붙여 넣은 구간 바로 밖에 원래 값을 지키려고 두는 점의 거리(초)
+
+/**
+ * 복사한 구간(copyRange의 값)을 그래프의 at 자리에 붙여 넣는다. 그 구간에 있던 점은 바뀌고,
+ * 구간 밖의 선 모양이 그대로 남도록 양 끝 바로 바깥에 원래 값의 점을 둔다. min보다 앞에는 점을 두지 않는다.
+ * 값은 붙일 그래프의 범위(scale)에 맞춘다(클립 게인 +12dB를 볼륨에 붙이면 +6dB).
+ */
+export const pasteRange = (points, copied, at, scale, min = 0) => {
+  const list = points || [];
+  const end = at + copied.length;
+  const fit = (db) => Math.round(clamp(db, MIN_DB, scale.maxDb) * 10) / 10;
+  const pasted = copied.points.map((p) => ({ ...p, t: at + p.t, db: fit(p.db) })).filter((p) => p.t >= min);
+  if (!pasted.length) return list;
+  const before = list.filter((p) => p.t < at - KEEP - SAME_TIME);
+  const after = list.filter((p) => p.t > end + KEEP + SAME_TIME);
+  const keep = [];
+  const left = at - KEEP;
+  if (left >= min && Math.abs(dbAt(list, left, scale) - pasted[0].db) > 0.05) keep.push({ t: left, db: dbAt(list, left, scale) });
+  const right = end + KEEP;
+  if (Math.abs(dbAt(list, right, scale) - pasted[pasted.length - 1].db) > 0.05) keep.push(pointAt(list, right, scale));
+  return [...before, ...keep, ...pasted, ...after].sort((a, b) => a.t - b.t);
+};
+
 /** 점의 시간을 늘이거나 줄인다(클립을 타임 스트레치할 때). */
 export const scalePoints = (points, scale) => points?.map((p) => ({ ...p, t: p.t * scale }));
 
@@ -154,11 +214,14 @@ export const scheduleEnvelope = (param, points, scale, { at, from, to }) => {
 /**
  * 그래프를 SVG 안쪽 내용으로 만든다. 선(아래를 옅게 채운 면 포함)과 점(circle, data-i는 points의 번호).
  * toX: 시간을 x(px)로, toT: x를 시간으로. 폭 width, 높이 height, 위아래 여백 pad.
+ * sel: 고른 구간 [처음, 끝](그래프 시간). 주면 그 구간을 옅게 칠하고, 구간 안의 점을 고른 점(.sel)으로 그린다.
  */
-export const envelopeSvg = ({ points, scale, toX, toT, width, height, pad, nodes = true }) => {
+export const envelopeSvg = ({ points, scale, toX, toT, width, height, pad, nodes = true, sel = null }) => {
+  const picked = (t) => sel && t >= sel[0] - SAME_TIME && t <= sel[1] + SAME_TIME;
   const yOf = (level) => pad + (1 - level) * (height - 2 * pad);
   const yAt = (x) => yOf(levelAt(points, toT(x), scale));
-  const inside = (points || []).map((p, i) => ({ ...p, i, x: toX(p.t) })).filter((p) => p.x >= 0 && p.x <= width);
+  // 양 끝에 딱 붙은 점(클립 게인의 처음 한 쌍)도 보이게 넉넉히 본다. 클립 테두리만큼 그래프 상자가 좁다.
+  const inside = (points || []).map((p, i) => ({ ...p, i, x: toX(p.t) })).filter((p) => p.x >= -4 && p.x <= width + 4);
   // 점과 양 끝 사이를 구간마다 모양대로 잇는다. 곡선은 3px마다 나눠 그리고, 점프는 계단으로 그린다.
   const ends = [
     { x: 0, y: yAt(0) },
@@ -176,10 +239,11 @@ export const envelopeSvg = ({ points, scale, toX, toT, width, height, pad, nodes
   }
   const line = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const zero = yOf(scale.toLevel(0)).toFixed(1);
-  return `<line class="env-zero" x1="0" x2="${width}" y1="${zero}" y2="${zero}"/>
+  const band = sel ? `<rect class="env-sel" x="${toX(sel[0]).toFixed(1)}" y="0" width="${Math.max(1, toX(sel[1]) - toX(sel[0])).toFixed(1)}" height="${height}"/>` : '';
+  return `${band}<line class="env-zero" x1="0" x2="${width}" y1="${zero}" y2="${zero}"/>
     <polygon class="env-fill" points="0,${height} ${line} ${width},${height}"/>
     <polyline class="env-line" points="${line}"/>
-    ${nodes ? inside.map((p) => `<circle class="env-node" data-i="${p.i}" cx="${p.x.toFixed(1)}" cy="${yOf(scale.toLevel(p.db)).toFixed(1)}" r="3.5"/>`).join('') : ''}`;
+    ${nodes ? inside.map((p) => `<circle class="env-node${picked(p.t) ? ' sel' : ''}" data-i="${p.i}" cx="${p.x.toFixed(1)}" cy="${yOf(scale.toLevel(p.db)).toFixed(1)}" r="3.5"/>`).join('') : ''}`;
 };
 
 /** 화면 y(그래프 상자 안의 px)를 높이(0~1)로 */
