@@ -4,11 +4,11 @@ import { hydrate } from '../core/state.js';
 import { load } from '../features/storage.js';
 import { byId, on } from '../views/dom.js';
 import { createArranger, percentText } from './arranger.js';
-import { createConsole, meterLevel } from './console.js';
+import { createConsole, drawLevelBar } from './console.js';
 import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
 import {
-  barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, formatDb, formatText, MAX_RATIO, MIN_DB, MIN_RATIO,
+  barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, formatDb, formatText, MAX_RATIO, MIN_RATIO,
   newId, splitClip, stretchClip,
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
@@ -348,6 +348,8 @@ const actions = {
     }),
     { clips: true },
   ),
+  // 트랙 헤더의 미터 피크를 누르면 지운다. 값은 콘솔이 갖고 있어 콘솔 숫자도 함께 지워진다.
+  clearPeak: (trackId) => mixer.clearPeak(trackId),
   /** 트랙 헤더의 클립 편집 대상. 'gain'이면 그 트랙 클립에 게인 그래프를 보이고 고칠 수 있다. 화면 상태다. */
   setClipEdit: (trackId, target) => {
     const others = view.gainEdit.filter((id) => id !== trackId);
@@ -697,22 +699,9 @@ const renderLcd = (time) => {
 
 /** 맨 위의 가로 마스터 미터 */
 const drawMasterBar = () => {
-  const canvas = byId('master-meter');
-  const state = mixer.masterState();
-  const ctx = canvas.getContext('2d');
-  const { width, height } = canvas;
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.fillRect(0, 0, width, height);
+  const state = mixer.levelOf('master');
+  drawLevelBar(byId('master-meter'), state);
   if (!state) return;
-  const row = (height - 1) / 2;
-  state.shown.forEach((db, c) => {
-    const level = meterLevel(db);
-    ctx.fillStyle = db > 0 ? '#e0604f' : db > -6 ? '#e6c84f' : '#2fbf71';
-    ctx.fillRect(0, c * (row + 1), level * width, row);
-  });
-  ctx.fillStyle = state.peak > 0 ? '#ff5a4f' : '#f2f2f2';
-  if (state.peak > MIN_DB) ctx.fillRect(meterLevel(state.peak) * width - 1, 0, 2, height);
   const text = formatDb(state.peak);
   const out = byId('master-db');
   if (out.textContent !== text) out.textContent = text;
@@ -2091,6 +2080,7 @@ const frame = () => {
   renderLcd(view.playhead);
   mixer.drawMeters(engine.levels());
   drawMasterBar();
+  arranger.drawMeters(mixer.levelOf);
   requestAnimationFrame(frame);
 };
 
