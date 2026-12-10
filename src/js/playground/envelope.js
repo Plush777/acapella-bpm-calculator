@@ -69,8 +69,30 @@ export const levelAt = (points, t, scale) => {
   return from + (scale.toLevel(b.db) - from) * ease(a.shape, (t - a.t) / (b.t - a.t));
 };
 
-/** 트랙 오토메이션을 읽는 중이면 볼륨 그래프의 점, 끄면 빈 목록(0dB) */
-export const readVolume = (track) => (track.automation?.read === false ? [] : track.automation?.volume);
+/** 트랙 오토메이션 항목. 레인 왼쪽의 항목 셀렉트에 보이는 이름은 영어로 둔다. */
+export const AUTO_PARAMS = [{ key: 'volume', label: 'Volume' }];
+
+/**
+ * 항목 하나의 오토메이션 읽기(레인의 R)가 켜져 있는지.
+ * read는 항목별 { volume: true } 이고, 항목별로 나누기 전의 예전 파일은 트랙에 true/false 하나다.
+ */
+export const isReading = (track, key) => {
+  const read = track.automation?.read;
+  return read && typeof read === 'object' ? read[key] !== false : read !== false;
+};
+
+/** 트랙의 모든 항목 읽기 상태. 'on'은 모두 켜짐, 'off'는 모두 꺼짐, 'mixed'는 일부만 켜짐(트랙 헤더의 R) */
+export const readState = (track) => {
+  const on = AUTO_PARAMS.filter(({ key }) => isReading(track, key)).length;
+  if (on === AUTO_PARAMS.length) return 'on';
+  return on ? 'mixed' : 'off';
+};
+
+/** 항목별 읽기 상태를 { volume: true } 모양으로. 하나를 바꿀 때 예전 true/false도 이 모양으로 바꿔 둔다. */
+export const readMap = (track) => Object.fromEntries(AUTO_PARAMS.map(({ key }) => [key, isReading(track, key)]));
+
+/** 트랙 볼륨 오토메이션을 읽는 중이면 볼륨 그래프의 점, 끄면 빈 목록(0dB) */
+export const readVolume = (track) => (isReading(track, 'volume') ? track.automation?.volume : []);
 
 /** 사람이 적은 dB 글을 숫자로. '-inf', '-∞'는 소리 없음. 읽을 수 없으면 null */
 export const parseDb = (text) => {

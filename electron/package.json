@@ -45,10 +45,7 @@
     "mac": {
       "target": ["dmg"],
       "icon": "build/icon.png",
-      "category": "public.app-category.music",
-      "extendInfo": {
-        "NSMicrophoneUsageDescription": "플레이그라운드에서 녹음할 때 마이크 소리를 트랙에 담으려고 씁니다."
-      }
+      "category": "public.app-category.music"
     }
   }
 }

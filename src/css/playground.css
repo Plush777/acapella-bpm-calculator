@@ -175,17 +175,7 @@
 
 .transport .icon { width: 15px; height: 15px; }
 
-.transport .cbtn.rec { color: var(--rec); }
-
-.cbtn.rec[aria-pressed="true"] {
-  color: #fff;
-  background: linear-gradient(#f0554a, #c92f26);
-  animation: blink 1s steps(2) infinite;
-}
-
 .cbtn.cycle[aria-pressed="true"] { color: #2b2306; background: linear-gradient(#f3d562, #d9b437); }
-
-@keyframes blink { 50% { opacity: 0.65; } }
 
 /* LCD */
 .lcd {
@@ -1221,7 +1211,7 @@ select.lcd-input option { color: #000; }
 
 .msr-row { grid-column: 3 / 5; display: flex; gap: 3px; padding-left: 4px; }
 
-/* M S R 버튼 */
+/* M S 버튼 */
 .msr {
   min-width: 22px;
   height: 17px;
@@ -1241,12 +1231,12 @@ select.lcd-input option { color: #000; }
 
 .msr.s[aria-pressed="true"], .msr.solo[aria-pressed="true"] { color: #06290f; background: linear-gradient(#86ec9a, var(--solo)); }
 
-.msr.r[aria-pressed="true"], .msr.arm[aria-pressed="true"] { color: #fff; background: linear-gradient(#ff6a5f, var(--rec)); }
-
 .msr.phase[aria-pressed="true"] { color: #1e0f3b; background: linear-gradient(#c6a8ff, #9c6ade); }
 
-/* 트랙 헤더 셋째 줄: 오토메이션 단추(트랙 아이콘 아래)와 클립 편집 대상 */
+/* 트랙 헤더 셋째 줄: 오토메이션 단추(트랙 아이콘 아래), R(모든 항목 오토메이션 읽기), 클립 편집 대상 */
 .tauto-row { grid-column: 2 / 5; display: flex; align-items: center; gap: 6px; }
+
+.tauto-row .msr { flex: none; height: 18px; }
 
 /* 오토메이션 단추. 레인을 펼치면 노랗고, 접혀 있어도 그래프가 있으면 그림이 노랗다. */
 .tauto {
@@ -1271,7 +1261,7 @@ select.lcd-input option { color: #000; }
 
 .tauto.has-auto:not([aria-pressed="true"]) { color: var(--env); }
 
-/* 클립 편집 대상(클립 / 클립 오토메이션 > 게인)과 레인의 오토메이션 항목. 작은 어두운 고르기 칸 */
+/* 클립 편집 대상(Clip / Clip Automation > Gain)과 레인의 오토메이션 항목(Volume). 작은 어두운 고르기 칸 */
 .tedit, .auto-param {
   flex: 1;
   min-width: 0;
@@ -1344,8 +1334,10 @@ select.lcd-input option { color: #000; }
 
 .auto-top, .auto-fader { display: flex; align-items: center; gap: 6px; }
 
-/* R: 오토메이션 읽기. 켜면 노랗다. */
+/* R: 오토메이션 읽기. 켜면 노랗다. 트랙 헤더의 R은 일부 항목만 켜져 있으면 글자만 노랗다. */
 .msr.auto-read[aria-pressed="true"] { color: #2a2005; background: linear-gradient(#ffe08a, var(--env)); }
+
+.msr.auto-read[aria-pressed="mixed"] { color: var(--env); }
 
 .auto-clear {
   height: 18px;
@@ -1639,16 +1631,6 @@ select.lcd-input option { color: #000; }
   z-index: 1;
 }
 
-.take {
-  position: absolute;
-  top: 2px;
-  bottom: 2px;
-  background: repeating-linear-gradient(135deg, rgb(236 61 50 / 0.55) 0 6px, rgb(236 61 50 / 0.4) 6px 12px);
-  border: 1px solid #ff7a70;
-  border-radius: 4px;
-  pointer-events: none;
-}
-
 /* 재생선: 눈금자 위의 삼각형과 흰 선 */
 .playhead {
   position: absolute;
@@ -1670,10 +1652,6 @@ select.lcd-input option { color: #000; }
   border-top: 9px solid #f4f4f6;
   border-bottom: 0;
 }
-
-.is-recording .playhead { background: var(--rec); }
-
-.is-recording .playhead::before { border-top-color: var(--rec); }
 
 /* ---------- 패널 경계 손잡이 ---------- */
 
@@ -1979,7 +1957,7 @@ select.lcd-input option { color: #000; }
   outline: 1px solid #3a3a3e;   /* 캡처처럼 미터를 회색 테두리로 감싼다. 높이는 바꾸지 않는다 */
 }
 
-.strip-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; width: 100%; }
+.strip-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; width: 100%; }
 
 .strip-btns .msr { min-width: 0; padding: 0; }
 

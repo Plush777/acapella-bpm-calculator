@@ -1,4 +1,4 @@
-// 소리 엔진. 트랙마다 EQ, 팬, 볼륨을 거쳐 마스터로 모으고, 재생, 반복 구간, 메트로놈, 녹음, 내보내기를 맡는다.
+// 소리 엔진. 트랙마다 EQ, 팬, 볼륨을 거쳐 마스터로 모으고, 재생, 반복 구간, 메트로놈, 내보내기를 맡는다.
 // 볼륨 오토메이션은 페이더 뒤의 게인에, 클립 게인은 클립마다 붙인 게인에 그래프대로 예약한다(envelope.js).
 // 메트로놈은 마스터를 거치지 않고 자기 채널(콘솔의 메트로놈 칸)로 바로 나간다. 그래서 내보내기에는 들어가지 않는다.
 
@@ -141,7 +141,6 @@ export const createEngine = ({ getProject, library }) => {
   let metronome = null;   // 메트로놈 채널
   const channels = new Map();
   let transport = null;   // 재생 중일 때만 있다.
-  let recording = null;
 
   const ensureContext = () => {
     if (!context) {
@@ -150,7 +149,7 @@ export const createEngine = ({ getProject, library }) => {
       master = createChannel(context, context.destination, true);
       metronome = createChannel(context, context.destination, true);
       // 아이폰 무음 스위치가 켜져 있어도 들리게 한다.
-      if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
     }
     if (context.state === 'suspended') context.resume();
     return context;
@@ -223,7 +222,7 @@ export const createEngine = ({ getProject, library }) => {
 
   const loopRange = (project, from) => {
     const { loop } = project;
-    const usable = loop.on && !recording && loop.end - loop.start > 0.05 && from < loop.end;
+    const usable = loop.on && loop.end - loop.start > 0.05 && from < loop.end;
     return usable ? loop.end : Infinity;
   };
 
@@ -264,7 +263,7 @@ export const createEngine = ({ getProject, library }) => {
 
     if (Number.isFinite(last.to) && now > lastEnd - 0.5) {
       const { loop } = project;
-      const again = loop.on && !recording && loop.end - loop.start > 0.05;
+      const again = loop.on && loop.end - loop.start > 0.05;
       const next = again
         ? { at: lastEnd, from: loop.start, to: loop.end }
         : { at: lastEnd, from: last.to, to: Infinity };
@@ -279,52 +278,8 @@ export const createEngine = ({ getProject, library }) => {
 
   /** 편집한 내용이 바로 들리도록 지금 위치에서 다시 예약한다. */
   const refresh = () => {
-    if (transport && !recording) play(position());
+    if (transport) play(position());
   };
-
-  /* ----- 녹음 ----- */
-
-  const startRecording = async (from) => {
-    ensureContext();
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-      throw new Error('이 브라우저에서는 녹음할 수 없습니다.');
-    }
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-    });
-    const recorder = new MediaRecorder(stream);
-    const chunks = [];
-    recording = { recorder, stream, chunks, from, startedAt: null };
-    recorder.ondataavailable = ({ data }) => { if (data.size) chunks.push(data); };
-    play(from);
-    const pass = transport.passes[0];
-    recorder.onstart = () => {
-      // 녹음이 시작된 오디오 시각을 프로젝트 위치로 바꿔 둔다.
-      recording.startedAt = pass.from + (context.currentTime - pass.at);
-    };
-    recorder.start();
-  };
-
-  /** 녹음을 끝내고 녹음된 파일과 놓을 위치를 돌려준다. */
-  const finishRecording = () => {
-    if (!recording) return Promise.resolve(null);
-    const { recorder, stream, chunks } = recording;
-    const current = recording;
-    // 들리는 소리와 들어오는 소리의 지연만큼 앞으로 당긴다.
-    const latency = (context.outputLatency || 0) + (context.baseLatency || 0);
-    return new Promise((resolve) => {
-      recorder.onstop = () => {
-        stream.getTracks().forEach((track) => track.stop());
-        recording = null;
-        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-        const start = (current.startedAt ?? current.from) - latency;
-        resolve(blob.size ? { blob, start } : null);
-      };
-      recorder.stop();
-    });
-  };
-
-  const isRecording = () => Boolean(recording);
 
   /* ----- 소리 크기 ----- */
 
@@ -380,9 +335,6 @@ export const createEngine = ({ getProject, library }) => {
     refresh,
     position,
     isPlaying: () => Boolean(transport),
-    startRecording,
-    finishRecording,
-    isRecording,
     levels,
     renderMix,
   };

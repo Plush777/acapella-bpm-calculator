@@ -70,6 +70,7 @@ export const estimateBpm = (peaks, perPeak) => {
 export const sourceTempo = (project, source) => {
   if (!source) return null;
   // project.tempos[원본 id] = { bpm, from }. 직접 넣은 값과 녹음 템포는 프로젝트 파일에 남는다.
+  // 녹음 기능은 지금 빠져 있지만, 녹음해 둔 예전 프로젝트의 from: 'record'는 그대로 읽는다.
   const set = project.tempos?.[source.id];
   if (set?.bpm) return { bpm: set.bpm, from: set.from || 'user' };
   if (source.bpm) return { bpm: source.bpm, from: source.bpmFrom };
