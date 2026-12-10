@@ -140,7 +140,7 @@ const stripHtml = (track, i) => {
     ${faderHtml(name, track.volume)}
     <div class="strip-btns">
       ${button('mute', 'M', track.mute, '뮤트')}${button('solo', 'S', track.solo, '솔로')}
-      ${button('arm', 'R', track.arm, '녹음 대기')}${button('phase', 'Ø', track.phase, '위상 반전')}
+      ${button('phase', 'Ø', track.phase, '위상 반전')}
     </div>
     <div class="strip-name" title="${name}"><span class="strip-num">${i + 1}</span>${name}</div>
   </div>`;

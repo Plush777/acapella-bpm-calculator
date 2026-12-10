@@ -33,7 +33,8 @@ import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
 import { drawWaveform } from './waveform.js';
 import { SAMPLE_TYPE } from './samples.js';
 import {
-  CLIP_GAIN, dbAt, dbText, envelopeSvg, isFlat, levelAt, levelOfY, parseDb, SAME_TIME, segmentAt, SHAPES, VOLUME,
+  AUTO_PARAMS, CLIP_GAIN, dbAt, dbText, envelopeSvg, isFlat, isReading, levelAt, levelOfY, parseDb, readState, SAME_TIME,
+  segmentAt, SHAPES, VOLUME,
 } from './envelope.js';
 
 const WAVE_COLOR = 'rgba(12, 14, 18, 0.62)';
@@ -154,32 +155,36 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     <div class="msr-row">
       <button type="button" class="msr m" data-act="mute" ${pressed(track.mute)} title="뮤트">M</button>
       <button type="button" class="msr s" data-act="solo" ${pressed(track.solo)} title="솔로">S</button>
-      <button type="button" class="msr r" data-act="arm" ${pressed(track.arm)} title="녹음 대기">R</button>
     </div>
     <div class="tauto-row">
       <button type="button" class="tauto${track.automation?.volume?.length ? ' has-auto' : ''}" data-act="lanes"
         ${pressed(lanesOpen(track))} aria-label="트랙 ${i + 1} 오토메이션"
         title="오토메이션: 트랙 아래에 볼륨 그래프와 페이더를 펼칩니다.">${icon('envelope')}</button>
+      <button type="button" class="msr auto-read" data-act="auto-read-all" ${pressed(readPressed(track))}
+        aria-label="트랙 ${i + 1} 오토메이션 읽기(모든 항목)"
+        title="오토메이션 읽기: 이 트랙의 모든 항목을 한 번에 켜고 끕니다. 항목별로는 레인의 R을 누릅니다.">R</button>
       <select class="tedit${gainEdit(track.id) ? ' gain' : ''}" data-act="clip-edit" aria-label="트랙 ${i + 1} 클립 편집 대상"
-        title="클립에서 고칠 것. 게인을 고르면 클립마다 게인 그래프가 보입니다.">
-        <option value="clips">클립</option>
-        <optgroup label="클립 오토메이션"><option value="gain"${gainEdit(track.id) ? ' selected' : ''}>게인</option></optgroup>
+        title="클립에서 고칠 것. Gain을 고르면 클립마다 게인 그래프가 보입니다.">
+        <option value="clips">Clip</option>
+        <optgroup label="Clip Automation"><option value="gain"${gainEdit(track.id) ? ' selected' : ''}>Gain</option></optgroup>
       </select>
     </div>
   </div>`;
 
   const lanesOpen = (track) => view.lanes.includes(track.id);
   const gainEdit = (trackId) => view.gainEdit.includes(trackId);
-  const autoRead = (track) => track.automation?.read !== false;
+  // 트랙 헤더의 R: 모두 켜짐 true, 일부만 켜짐 mixed, 모두 꺼짐 false
+  const readPressed = (track) => ({ on: 'true', mixed: 'mixed', off: 'false' })[readState(track)];
 
   /**
-   * 트랙 아래 볼륨 오토메이션 레인. 왼쪽 칸: R(오토메이션 읽기), 항목(볼륨), 초기화, 볼륨 페이더. 오른쪽 칸: 그래프
+   * 트랙 아래 볼륨 오토메이션 레인. 왼쪽 칸: R(이 항목의 오토메이션 읽기), 항목(Volume), 초기화, 볼륨 페이더. 오른쪽 칸: 그래프
    */
   const autoHtml = (track) => `<div class="auto-head" data-track="${track.id}" style="--c:${track.color}">
       <div class="auto-top">
-        <button type="button" class="msr auto-read" data-act="auto-read" ${pressed(autoRead(track))}
-          title="오토메이션 읽기. 끄면 그래프는 두고 소리는 페이더 값 그대로 냅니다.">R</button>
-        <select class="auto-param" aria-label="오토메이션 항목"><option>볼륨</option></select>
+        <button type="button" class="msr auto-read" data-act="auto-read" data-param="volume" ${pressed(isReading(track, 'volume'))}
+          title="오토메이션 읽기(이 항목만). 끄면 그래프는 두고 소리는 페이더 값 그대로 냅니다.">R</button>
+        <select class="auto-param" aria-label="오토메이션 항목">${
+          AUTO_PARAMS.map(({ key, label }) => `<option value="${key}">${label}</option>`).join('')}</select>
         <button type="button" class="auto-clear" data-act="auto-clear" ${track.automation?.volume?.length ? '' : 'disabled'}
           title="그래프의 점을 모두 지우고 0dB로 되돌립니다.">초기화</button>
       </div>
@@ -189,7 +194,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
         <output class="tvol-db">${formatDb(track.volume)}</output>
       </div>
     </div>
-    <div class="auto-lane${autoRead(track) ? '' : ' off'}" data-track="${track.id}" style="--c:${track.color}"><svg class="env" aria-hidden="true"></svg></div>`;
+    <div class="auto-lane${isReading(track, 'volume') ? '' : ' off'}" data-track="${track.id}" style="--c:${track.color}"><svg class="env" aria-hidden="true"></svg></div>`;
 
   const render = () => {
     if (dragging) {
@@ -606,31 +611,16 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     if (head) head.style.transform = `translateX(${px(time)}px)`;
   };
 
-  /** 재생 중에 재생선이 화면 밖으로 나가면 따라간다. */
-  /** 녹음이 길어져 화면 끝에 다가가면 오른쪽을 넓힌다. */
+  /** 재생선이 화면 끝에 다가가면 오른쪽을 넓힌다. */
   const extend = (time) => {
     if (px(time) > parseFloat(sheet.style.getPropertyValue('--lane')) - 200) render();
   };
 
+  /** 재생선이 화면 밖으로 나가면 따라간다. */
   const follow = (time) => {
     const x = px(time);
     const visible = root.clientWidth - head();
     if (x < root.scrollLeft || x > root.scrollLeft + visible - 40) root.scrollLeft = Math.max(0, x - 40);
-  };
-
-  /** 녹음하는 동안 녹음 대기 트랙에 빨간 띠를 그린다. */
-  const showTakes = (trackIds, from, to) => {
-    sheet.querySelectorAll('.take').forEach((el) => el.remove());
-    if (!trackIds) return;
-    trackIds.forEach((id) => {
-      const lane = sheet.querySelector(`.lane[data-track="${id}"]`);
-      if (!lane) return;
-      const take = document.createElement('div');
-      take.className = 'take';
-      take.style.left = `${px(from)}px`;
-      take.style.width = `${px(Math.max(0, to - from))}px`;
-      lane.append(take);
-    });
   };
 
   /* ---------- 클립 끌기 ---------- */
@@ -989,7 +979,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     else if (act === 'remove') actions.removeTrack(trackId);
     else if (act === 'lanes') actions.toggleLanes(trackId);
     else if (act === 'auto-clear') actions.setAutomation(trackId, []);
-    else if (act === 'auto-read') actions.toggleAutoRead(trackId);
+    else if (act === 'auto-read') actions.toggleAutoRead(trackId, button.dataset.param);
+    else if (act === 'auto-read-all') actions.toggleAllAutoRead(trackId);
     else actions.toggleTrack(trackId, act);
   });
 
@@ -1120,5 +1111,5 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     root.scrollLeft = Math.max(0, time * view.pps - offset);
   };
 
-  return { render, movePlayhead, follow, extend, showTakes, zoomAround, showVolume };
+  return { render, movePlayhead, follow, extend, zoomAround, showVolume };
 };

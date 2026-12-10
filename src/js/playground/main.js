@@ -18,7 +18,7 @@ import {
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
 import { createContextMenu } from './context-menu.js';
-import { dbText, mergePoints } from './envelope.js';
+import { AUTO_PARAMS, dbText, mergePoints, readMap, readState } from './envelope.js';
 import { createSaves } from './saves.js';
 import { createTabs } from './tabs.js';
 import { createAsk } from './ask.js';
@@ -53,10 +53,8 @@ const view = {
   clipboard: null,      // 복사한 클립들(배열)
   playhead: 0,          // 재생선 위치(초)
   playFrom: 0,          // 정지하면 돌아갈 위치
-  recordTracks: null,   // 녹음 중인 트랙들
   dirty: false,
   saveId: null,         // 저장 목록에서 지금 프로젝트가 들어 있는 칸. 아직 저장하지 않았으면 null
-  takes: 0,
 };
 const history = { past: [], future: [] };
 let mixBase = null;     // 페이더를 끄는 동안 실행 취소용으로 붙잡아 둔 처음 상태
@@ -248,15 +246,12 @@ const warnNotDownloaded = () => {
   toast('받지 않은 샘플은 트랙에 놓을 수 없습니다. 사이트에서 먼저 다운로드하면 \'받은 샘플\' 목록에 올라옵니다.', 5000);
 };
 
-/* ---------- 재생과 녹음 ---------- */
+/* ---------- 재생 ---------- */
 
 const renderTransport = () => {
   const playing = engine.isPlaying();
-  const recording = engine.isRecording();
   byId('playicon').setAttribute('href', `img/icons.svg#${playing ? 'stop' : 'play'}`);
   byId('play').setAttribute('aria-label', playing ? '정지' : '재생');
-  byId('record').setAttribute('aria-pressed', String(recording));
-  document.body.classList.toggle('is-recording', recording);
 };
 
 const startPlay = () => {
@@ -265,44 +260,7 @@ const startPlay = () => {
   renderTransport();
 };
 
-/** 녹음한 소리를 녹음 대기였던 트랙마다 클립으로 놓는다. */
-const addTake = async ({ blob, start }, trackIds) => {
-  view.takes += 1;
-  const name = `녹음 ${view.takes}`;
-  let source;
-  try {
-    source = await library.add(engine.ensureContext(), { name, bytes: await blob.arrayBuffer(), type: blob.type });
-  } catch {
-    toast('녹음한 소리를 열지 못했습니다.');
-    return;
-  }
-  // 지연을 당기다가 0초보다 앞으로 가면 그만큼 앞을 잘라 낸다.
-  const cut = Math.max(0, -start);
-  const clips = trackIds
-    .filter((id) => project.tracks.some((track) => track.id === id))
-    .map((trackId) => {
-      const clip = createClip({ trackId, sourceId: source.id, name, start: Math.max(0, start), duration: source.duration });
-      return { ...clip, offset: cut, length: Math.max(0.05, clip.length - cut) };
-    });
-  // 메트로놈에 맞춰 녹음했으므로 원본 템포는 녹음할 때의 프로젝트 템포다.
-  const tempos = { ...project.tempos, [source.id]: { bpm: project.bpm, from: 'record' } };
-  commit({ ...project, tempos, clips: [...project.clips, ...clips] });
-  toast(`${name}을(를) 놓았습니다.`);
-};
-
 const stopTransport = async () => {
-  if (engine.isRecording()) {
-    const trackIds = view.recordTracks;
-    view.recordTracks = null;
-    const take = await engine.finishRecording();
-    engine.stop();
-    arranger.showTakes(null);
-    view.playhead = view.playFrom;
-    renderTransport();
-    arranger.movePlayhead(view.playhead);
-    if (take) await addTake(take, trackIds);
-    return;
-  }
   engine.stop();
   view.playhead = view.playFrom;
   renderTransport();
@@ -311,31 +269,8 @@ const stopTransport = async () => {
 
 const togglePlay = () => (engine.isPlaying() ? stopTransport() : startPlay());
 
-const toggleRecord = async () => {
-  if (engine.isRecording()) {
-    stopTransport();
-    return;
-  }
-  const armed = project.tracks.filter((track) => track.arm).map((track) => track.id);
-  if (!armed.length) {
-    toast('녹음할 트랙의 R 버튼을 먼저 눌러 주세요.');
-    return;
-  }
-  if (engine.isPlaying()) engine.stop();
-  view.playFrom = view.playhead;
-  try {
-    await engine.startRecording(view.playhead);
-    view.recordTracks = armed;
-  } catch (error) {
-    engine.stop();
-    toast(error?.name === 'NotAllowedError' ? '마이크 사용을 허락해 주세요.' : error?.message || '녹음을 시작하지 못했습니다.', 4000);
-  }
-  renderTransport();
-};
-
 const seek = (time) => {
   view.playhead = Math.max(0, time);
-  if (engine.isRecording()) return;
   if (engine.isPlaying()) {
     view.playFrom = view.playhead;
     engine.play(view.playhead);
@@ -343,9 +278,16 @@ const seek = (time) => {
   arranger.movePlayhead(view.playhead);
 };
 
+/** 재생선을 seconds초만큼 앞뒤로 옮긴다(컨트롤 바의 1초 이전, 1초 다음). 재생선이 화면 밖으로 나가면 따라간다. */
+const nudge = (seconds) => {
+  seek(view.playhead + seconds);
+  arranger.extend(view.playhead);
+  arranger.follow(view.playhead);
+};
+
 /* ---------- 트랙 화면과 콘솔에서 오는 조작 ---------- */
 
-const TOGGLES = new Set(['mute', 'solo', 'arm', 'phase']);
+const TOGGLES = new Set(['mute', 'solo', 'phase']);
 
 const actions = {
   /** 클립 하나만 고른다. null이면 모두 놓는다. */
@@ -390,9 +332,20 @@ const actions = {
     view.lanes = view.lanes.includes(trackId) ? view.lanes.filter((id) => id !== trackId) : [...view.lanes, trackId];
     arranger.render();
   },
-  /** 오토메이션 읽기(레인의 R)를 켜고 끈다. 끄면 그래프는 남아 있지만 소리는 페이더 값 그대로다. */
-  toggleAutoRead: (trackId) => commit(
-    replaceTrack(trackId, (track) => ({ automation: { ...track.automation, read: track.automation?.read === false } })),
+  /** 항목 하나의 오토메이션 읽기(레인의 R)를 켜고 끈다. 끄면 그래프는 남아 있지만 소리는 페이더 값 그대로다. */
+  toggleAutoRead: (trackId, key) => commit(
+    replaceTrack(trackId, (track) => {
+      const read = readMap(track);
+      return { automation: { ...track.automation, read: { ...read, [key]: !read[key] } } };
+    }),
+    { clips: true },
+  ),
+  /** 트랙 헤더의 R. 모든 항목의 읽기를 한 번에 바꾼다. 모두 켜져 있으면 모두 끄고, 하나라도 꺼져 있으면 모두 켠다. */
+  toggleAllAutoRead: (trackId) => commit(
+    replaceTrack(trackId, (track) => {
+      const on = readState(track) !== 'on';
+      return { automation: { ...track.automation, read: Object.fromEntries(AUTO_PARAMS.map(({ key }) => [key, on])) } };
+    }),
     { clips: true },
   ),
   /** 트랙 헤더의 클립 편집 대상. 'gain'이면 그 트랙 클립에 게인 그래프를 보이고 고칠 수 있다. 화면 상태다. */
@@ -1155,13 +1108,13 @@ const saves = createSaves(byId('saves'), {
 // 그래서 한 탭에서 복사한 클립을 다른 탭에 붙여넣을 수 있다.
 
 const TABS_KEY = 'acapella-playground-tabs';   // 다음에 다시 열 탭들 (저장 목록 칸 id)
-const TAB_FIELDS = ['selection', 'selected', 'lanes', 'gainEdit', 'track', 'playhead', 'playFrom', 'dirty', 'saveId', 'takes', 'pps'];
+const TAB_FIELDS = ['selection', 'selected', 'lanes', 'gainEdit', 'track', 'playhead', 'playFrom', 'dirty', 'saveId', 'pps'];
 
 const makeTab = (tabProject = createProject(calculator.bpm.bi)) => ({
   id: newId('tab'),
   project: tabProject,
   history: { past: [], future: [] },
-  state: { selection: [], selected: null, lanes: [], gainEdit: [], track: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, takes: 0, pps: view.pps, scroll: [0, 0] },
+  state: { selection: [], selected: null, lanes: [], gainEdit: [], track: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, pps: view.pps, scroll: [0, 0] },
 });
 
 // 처음에는 열린 탭이 없는 빈 화면으로 시작한다. 지난번에 열어 둔 탭이 있으면 아래 시작 부분에서 다시 연다.
@@ -1263,12 +1216,8 @@ const restore = (tab) => {
   persistTabs();
 };
 
-/** 녹음 중에는 탭을 바꾸거나 닫지 않는다. 재생 중이면 멈춘다. */
+/** 탭을 바꾸거나 닫기 전에 재생 중이면 멈춘다. */
 const leaveTab = async () => {
-  if (engine.isRecording()) {
-    toast('녹음 중에는 탭을 바꾸거나 닫을 수 없습니다. 녹음을 먼저 멈춰 주세요.');
-    return false;
-  }
   if (engine.isPlaying()) await stopTransport();
   return true;
 };
@@ -1374,7 +1323,6 @@ const loadProject = async (blob) => {
   Object.assign(view, { selection: [], selected: null, track: null, playhead: 0, playFrom: 0, dirty: false, gainEdit: [] });
   // 오토메이션 그래프가 있는 트랙은 레인을 펼쳐서 연다. 그래프가 있는 것을 바로 알 수 있게
   view.lanes = project.tracks.filter((track) => track.automation?.volume?.length).map((track) => track.id);
-  view.takes = sources.filter((s) => s.name.startsWith('녹음 ')).length;
   project.clips.forEach((clip) => library.prepare(clip));
   engine.syncMix();
   renderAll();
@@ -1520,8 +1468,9 @@ const openHelp = () => { if (!byId('help').open) byId('help').showModal(); };
 
 const bindBar = () => {
   on('play', 'click', togglePlay);
-  on('record', 'click', toggleRecord);
-  on('rewind', 'click', () => seek(0));
+  on('to-start', 'click', () => seek(0));
+  on('back', 'click', () => nudge(-1));
+  on('forward', 'click', () => nudge(1));
   on('loop', 'click', () => commit({ ...project, loop: { ...project.loop, on: !project.loop.on } }, { clips: true }));
   on('metro', 'click', () => commit({ ...project, metronome: !project.metronome }));
   on('snap', 'click', () => commit({ ...project, snap: !project.snap }));
@@ -1614,8 +1563,9 @@ const bindMenubar = () => {
     'remove-track': () => actions.removeTrack(view.track),
     'remove-all-tracks': actions.removeAllTracks,
     play: togglePlay,
-    record: toggleRecord,
     rewind: () => seek(0),
+    back: () => nudge(-1),
+    forward: () => nudge(1),
     loop: () => byId('loop').click(),
     metronome: () => byId('metro').click(),
     help: openHelp,
@@ -2089,7 +2039,6 @@ const bindKeys = () => {
 
     const handlers = {
       Space: togglePlay,
-      KeyR: toggleRecord,
       KeyL: () => byId('loop').click(),
       KeyM: () => byId('metro').click(),
       KeyI: () => byId('show-inspector').click(),
@@ -2138,10 +2087,6 @@ const frame = () => {
     view.playhead = position;
     arranger.movePlayhead(position);
     arranger.follow(position);
-    if (view.recordTracks) {
-      arranger.extend(position);
-      arranger.showTakes(view.recordTracks, view.playFrom, position);
-    }
   }
   renderLcd(view.playhead);
   mixer.drawMeters(engine.levels());
