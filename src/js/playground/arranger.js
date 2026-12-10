@@ -19,6 +19,7 @@
 //
 // 소리 크기 (Cakewalk 참고)
 //   트랙 헤더의 오토메이션 단추  트랙 아래에 오토메이션 레인(Volume, Pan)을 펼친다. 레인 왼쪽에 -/+, R(읽기), 초기화, 항목, 값 상자(보기만)가 있다.
+//   트랙 헤더 위아래로 끌기       트랙 순서 바꾸기(이름 칸과 단추 밖을 끈다). 트랙 번호는 위에서부터 1, 2, 3 그대로다.
 //   레인의 페이더                콘솔 페이더와 같은 값. 더블클릭하면 0dB
 //   그래프를 켤 때               레인을 펼치거나 Gain을 고를 때 그래프가 비어 있으면 양 끝에 0dB 점 한 쌍을 넣는다.
 //   레인의 선 누르기             그 자리에 점을 하나 만들고 끈다. 점을 끌면 옮기고, 더블클릭하면 지운다.
@@ -30,7 +31,7 @@
 //   그래프 오른쪽 클릭           점 더하기, 값 입력, 점 초기화, 점 지우기, 구간 모양, 모든 점 지우기 메뉴
 
 import {
-  barSeconds, beatSeconds, clamp, clipEnd, clipOf, formatDb, formatPan, isAudible, MIN_CLIP, projectEnd, snapTime, stretchClip,
+  barSeconds, beatSeconds, clamp, clipEnd, clipOf, formatDb, formatPan, isAudible, MIN_CLIP, MIN_DB, projectEnd, snapTime, stretchClip,
   trimEnd, trimStart,
 } from './project.js';
 import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
@@ -39,7 +40,7 @@ import { drawLevelBar, PEAK_TITLE } from './console.js';
 import { SAMPLE_TYPE } from './samples.js';
 import {
   AUTO_PARAMS, CLIP_GAIN, dbAt, envelopeSvg, isDefault, isFlat, isReading, lanesOf, levelAt, levelOfY, paramOf, pointsOf,
-  readState, SAME_TIME, segmentAt, SHAPES, VOLUME,
+  PAN, readPoints, readState, SAME_TIME, segmentAt, SHAPES, VOLUME,
 } from './envelope.js';
 
 const WAVE_COLOR = 'rgba(12, 14, 18, 0.62)';
@@ -52,12 +53,27 @@ const LINE_HIT = 4;        // 클립 게인 선을 누른 것으로 보는 거�
 const TIP_HIT = 6;         // 오토메이션 선 값을 툴팁으로 보이는 거리(px)
 
 /**
- * 오토메이션 레인 오른쪽 값 상자가 보여 주는 콘솔 값. 값을 높이(0~1)와 글로 바꾼다.
- * 볼륨은 콘솔 페이더와 같은 곡선(envelope.js의 VOLUME), 팬은 아래 L100, 가운데 C, 위 R100(팬 그래프와 같다).
+ * 오토메이션 레인 오른쪽 값 상자가 보여 주는 값. 재생선 자리에서 실제로 소리에 쓰이는 값이다.
+ *   at(track, time)  볼륨은 페이더 dB + 볼륨 그래프 dB(곱해지므로 dB로는 더한다), 팬은 노브 + 팬 그래프(-1~1에서 멈춘다).
+ *                    그 항목의 오토메이션 읽기를 끄면 그래프는 0이라 콘솔 값 그대로다.
+ *   toLevel(값)      막대 높이(0~1). 볼륨은 콘솔 페이더와 같은 곡선, 팬은 아래 L100, 가운데 C, 위 R100(팬 그래프와 같다).
  */
 const LANE_VALUES = {
-  volume: { get: (track) => track.volume, toLevel: (db) => VOLUME.toLevel(db), text: formatDb, name: '볼륨' },
-  pan: { get: (track) => track.pan ?? 0, toLevel: (pan) => clamp((pan + 1) / 2, 0, 1), text: formatPan, name: '팬' },
+  volume: {
+    at: (track, time) => {
+      const graph = dbAt(readPoints(track, 'volume'), time, VOLUME);
+      return track.volume <= MIN_DB || graph <= MIN_DB ? MIN_DB : track.volume + graph;
+    },
+    toLevel: (db) => VOLUME.toLevel(db),
+    text: formatDb,
+    name: '볼륨',
+  },
+  pan: {
+    at: (track, time) => clamp((track.pan ?? 0) + dbAt(readPoints(track, 'pan'), time, PAN) / 100, -1, 1),
+    toLevel: (pan) => clamp((pan + 1) / 2, 0, 1),
+    text: formatPan,
+    name: '팬',
+  },
 };
 
 /** 그래프 상자(높이 height, 여백 pad) 안에서 높이(0~1)의 y */
@@ -197,15 +213,16 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     : `bottom:0;height:${(level * 100).toFixed(1)}%`);
 
   /**
-   * 레인 왼쪽 칸 오른쪽의 값 상자(Cakewalk의 레인 값 표시). 그 항목의 콘솔 값(볼륨 페이더, 팬 노브)을 보여 주기만 한다.
-   * 값은 콘솔에서 바꾸고, 바꾸면 여기도 따라간다(showVolume, showPan).
+   * 레인 왼쪽 칸 오른쪽의 값 상자(Cakewalk의 레인 값 표시). 재생선 자리의 실제 값(콘솔 값 + 그래프)을 보여 주기만 한다.
+   * 재생하면 그래프를 따라 움직인다(매 화면 drawLaneValues).
    */
   const valueBoxHtml = (track, key) => {
     const spec = LANE_VALUES[key];
-    const value = spec.get(track);
+    const value = spec.at(track, view.playhead);
     return `<div class="auto-value" role="img" data-k="${key}" aria-label="${spec.name} ${spec.text(value)}"
-        title="${spec.name}: 콘솔 ${key === 'pan' ? '팬 노브' : '페이더'} 값입니다. 바꾸려면 콘솔에서 바꿉니다.${
-          key === 'pan' ? ' 팬 그래프는 이 값에 더해집니다.' : ' 볼륨 그래프는 이 값에 곱해집니다.'}">
+        title="${key === 'pan'
+          ? '재생선 자리의 실제 팬: 콘솔 팬 노브 값에 팬 그래프를 더한 값입니다.'
+          : '재생선 자리의 실제 볼륨: 콘솔 페이더 값에 볼륨 그래프를 곱한 값(dB로는 더한 값)입니다.'} 재생하면 그래프를 따라 움직입니다. 값은 콘솔과 그래프에서 바꿉니다.">
         ${icon('envelope')}
         <span class="auto-value-track"><span class="auto-value-bar" style="${valueBar(key, spec.toLevel(value))}"></span></span>
         <output class="auto-value-text">${spec.text(value)}</output>
@@ -235,7 +252,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
         <button type="button" class="msr auto-read" data-act="auto-read" data-param="${key}" ${pressed(isReading(track, key))}
           title="오토메이션 읽기(이 항목만). 끄면 그래프는 두고 소리는 ${key === 'pan' ? '팬 노브' : '페이더'} 값 그대로 냅니다.">R</button>
         <button type="button" class="auto-clear" data-act="auto-clear" data-param="${key}" ${isDefault(pointsOf(track, key)) ? 'disabled' : ''}
-          title="그래프를 처음 켰을 때처럼 양 끝의 ${scale.zeroText} 점 한 쌍으로 되돌립니다.">초기화</button>
+          aria-label="${label} 그래프 초기화"
+          title="초기화: 그래프를 처음 켰을 때처럼 양 끝의 ${scale.zeroText} 점 한 쌍으로 되돌립니다.">${icon('refresh')}</button>
       </div>
       <select class="auto-param" aria-label="오토메이션 항목" title="이 레인의 항목. 바꾸면 원래 항목의 그래프는 지워집니다.">${options}</select>
       ${valueBoxHtml(track, key)}
@@ -643,17 +661,85 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   /* ---------- 레인 값 상자 ---------- */
 
-  /** 콘솔에서 바꾼 값을 그 트랙 레인의 값 상자에 옮긴다(막대, 글, 화면 읽기 이름). */
-  const showLaneValue = (id, key, value) => {
-    const box = sheet.querySelector(`.auto-head[data-track="${id}"][data-param="${key}"] .auto-value`);
-    if (!box) return;
-    const spec = LANE_VALUES[key];
-    box.querySelector('.auto-value-bar').setAttribute('style', valueBar(key, spec.toLevel(value)));
-    box.querySelector('.auto-value-text').textContent = spec.text(value);
-    box.setAttribute('aria-label', `${spec.name} ${spec.text(value)}`);
+  /**
+   * 값 상자들에 time(재생선) 자리의 실제 값을 보인다(막대, 글, 화면 읽기 이름). 매 화면마다 부르고, 글이 바뀐 상자만 고친다.
+   * 콘솔 값을 바꾸거나 그래프를 고쳐도 다음 화면에 따라간다.
+   */
+  const drawLaneValues = (time) => {
+    const project = getProject();
+    sheet.querySelectorAll('.auto-head[data-track]').forEach((headEl) => {
+      const track = project.tracks.find((t) => t.id === headEl.dataset.track);
+      const box = headEl.querySelector('.auto-value');
+      if (!track || !box) return;
+      const spec = LANE_VALUES[box.dataset.k];
+      const value = spec.at(track, time);
+      const text = spec.text(value);
+      const out = box.querySelector('.auto-value-text');
+      if (out.textContent === text && box.dataset.level === String(spec.toLevel(value))) return;
+      box.dataset.level = String(spec.toLevel(value));
+      box.querySelector('.auto-value-bar').setAttribute('style', valueBar(box.dataset.k, spec.toLevel(value)));
+      out.textContent = text;
+      box.setAttribute('aria-label', `${spec.name} ${text}`);
+    });
   };
-  const showVolume = (id, db) => showLaneValue(id, 'volume', db);
-  const showPan = (id, pan) => showLaneValue(id, 'pan', pan);
+
+  /* ---------- 트랙 순서 바꾸기 ---------- */
+
+  /** 트랙마다 화면에서 차지한 위아래 범위(트랙 헤더 줄과 펼친 오토메이션 레인까지) */
+  const trackBlocks = () => getProject().tracks.map((track) => {
+    const rects = [...sheet.querySelectorAll(`.thead[data-track="${track.id}"], .auto-head[data-track="${track.id}"]`)]
+      .map((el) => el.getBoundingClientRect());
+    return { id: track.id, top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom)) };
+  });
+
+  /**
+   * 트랙 헤더를 위아래로 끌어 트랙 순서를 바꾼다. 끄는 동안 놓일 자리에 파란 선을 보이고, 손을 떼면 옮긴다(실행 취소 한 번).
+   * 트랙 번호는 자리 번호라 위에서부터 1, 2, 3 그대로이고, 이름, 색, 클립, 오토메이션, 콘솔 칸이 트랙과 함께 옮겨진다.
+   */
+  const dragTrack = (event, headEl) => {
+    const id = headEl.dataset.track;
+    const startY = event.clientY;
+    const from = getProject().tracks.findIndex((track) => track.id === id);
+    let marker = null;
+    let to = from;
+    headEl.setPointerCapture(event.pointerId);
+
+    const onMove = (ev) => {
+      if (!marker && Math.abs(ev.clientY - startY) < DRAG_START) return;
+      if (!marker) {
+        dragging = true;
+        marker = document.createElement('div');
+        marker.className = 'track-drop';
+        sheet.append(marker);
+        headEl.classList.add('track-dragging');
+        sheet.classList.add('track-moving');
+      }
+      const blocks = trackBlocks();
+      // 놓을 틈: 마우스보다 가운데가 위에 있는 트랙 수(0이면 맨 위, blocks.length면 맨 아래)
+      const gap = blocks.filter((b) => (b.top + b.bottom) / 2 < ev.clientY).length;
+      to = gap > from ? gap - 1 : gap;
+      const y = gap < blocks.length ? blocks[gap].top : blocks[blocks.length - 1].bottom;
+      marker.style.top = `${y - sheet.getBoundingClientRect().top - 1}px`;
+      marker.hidden = to === from;
+    };
+
+    const onUp = () => {
+      headEl.removeEventListener('pointermove', onMove);
+      headEl.removeEventListener('pointerup', onUp);
+      headEl.removeEventListener('pointercancel', onUp);
+      if (!marker) return;
+      dragging = false;
+      marker.remove();
+      headEl.classList.remove('track-dragging');
+      sheet.classList.remove('track-moving');
+      if (to !== from) actions.moveTrack(id, to);
+      else if (deferred) render();
+    };
+
+    headEl.addEventListener('pointermove', onMove);
+    headEl.addEventListener('pointerup', onUp);
+    headEl.addEventListener('pointercancel', onUp);
+  };
 
   /* ---------- 그래프 오른쪽 클릭 메뉴와 값 입력 ---------- */
 
@@ -1065,6 +1151,13 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     }
     // 그 밖을 누르면 그래프에서 고른 구간을 푼다. 새로 끌면 다시 고른다.
     clearEnvSel();
+    // 트랙 헤더의 빈 곳(번호, 아이콘, 사이)을 위아래로 끌면 트랙 순서를 바꾼다.
+    const trackHead = event.target.closest('.thead[data-track]');
+    if (trackHead) {
+      deselect();
+      dragTrack(event, trackHead);
+      return;
+    }
     const autoLane = event.target.closest('.auto-lane');
     if (autoLane) {
       event.preventDefault();
@@ -1325,5 +1418,5 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   /** 화면 오른쪽 끝의 시간(초). 트랙 오토메이션 그래프를 켤 때 처음 점 한 쌍의 끝을 정한다. */
   const visibleEnd = () => (root.scrollLeft + root.clientWidth - head()) / view.pps;
 
-  return { render, movePlayhead, follow, extend, zoomAround, showVolume, showPan, visibleEnd, drawMeters };
+  return { render, movePlayhead, follow, extend, zoomAround, visibleEnd, drawMeters, drawLaneValues };
 };

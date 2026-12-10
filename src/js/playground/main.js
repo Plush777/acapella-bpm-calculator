@@ -464,6 +464,19 @@ const actions = {
     }, { clips: true });
   },
   addTrack: () => commit({ ...project, tracks: [...project.tracks, createTrack(project.tracks.length)] }),
+  /**
+   * 트랙을 to번째 자리(0부터)로 옮긴다(트랙 헤더 끌기, 트랙 메뉴의 위로/아래로 옮기기). 실행 취소할 수 있다.
+   * 트랙 번호는 자리 번호라 1, 2, 3 그대로이고, 트랙의 이름, 색, 클립, 오토메이션, 콘솔 칸이 함께 옮겨진다.
+   */
+  moveTrack: (id, to) => {
+    const from = project.tracks.findIndex((t) => t.id === id);
+    const target = clamp(to, 0, project.tracks.length - 1);
+    if (from < 0 || target === from) return;
+    const tracks = [...project.tracks];
+    const [track] = tracks.splice(from, 1);
+    tracks.splice(target, 0, track);
+    commit({ ...project, tracks }, { clips: true });
+  },
   removeTrack: (id) => {
     const track = project.tracks.find((t) => t.id === id);
     if (!track) return;
@@ -549,15 +562,6 @@ const actions = {
     }
     markDirty();
     engine.syncMix();
-    // 트랙 볼륨과 팬은 오토메이션 레인의 슬라이더와 콘솔 두 곳에 있다. 한쪽을 움직이면 다른 쪽도 따라간다.
-    if (key === 'volume') {
-      arranger.showVolume(id, value);
-      mixer.showVolume(id, value);
-    }
-    if (key === 'pan') {
-      arranger.showPan(id, value);
-      mixer.showPan(id, value);
-    }
     if (final) {
       remember(mixBase);
       mixBase = null;
@@ -1765,6 +1769,8 @@ const bindMenubar = () => {
     'zoom-out': () => zoomBy(0.8),
     'add-track': actions.addTrack,
     'remove-track': () => actions.removeTrack(view.track),
+    'move-track-up': () => actions.moveTrack(view.track, trackIndex() - 1),
+    'move-track-down': () => actions.moveTrack(view.track, trackIndex() + 1),
     'remove-all-tracks': actions.removeAllTracks,
     play: togglePlay,
     rewind: () => seek(0),
@@ -1786,9 +1792,12 @@ const bindMenubar = () => {
   // 메뉴를 열 때마다 지금 할 수 없는 항목은 끄고, 켜져 있는 기능에는 체크 표시를 한다.
   // 트랙 지우기는 고른 트랙(트랙 헤더나 트랙 줄을 누르거나 오른쪽 클릭한 트랙)을 지운다. 어느 트랙인지 이름을 보여 준다.
   const pickedTrack = () => project.tracks.find((track) => track.id === view.track);
+  const trackIndex = () => project.tracks.findIndex((track) => track.id === view.track);
   const getState = () => ({
     labels: {
       'remove-track': pickedTrack() ? `'${pickedTrack().name}' 트랙 지우기` : '',
+      'move-track-up': pickedTrack() ? `'${pickedTrack().name}' 트랙 위로 옮기기` : '',
+      'move-track-down': pickedTrack() ? `'${pickedTrack().name}' 트랙 아래로 옮기기` : '',
       // 그래프 구간을 골랐거나 복사했으면 같은 명령이 그래프에 듣는다.
       delete: view.envSel ? '고른 그래프 점 지우기' : '',
       copy: view.envSel ? '그래프 구간 복사' : '',
@@ -1809,6 +1818,8 @@ const bindMenubar = () => {
       view.pps >= MAX_PPS && 'zoom-in',
       view.pps <= MIN_PPS && 'zoom-out',
       !pickedTrack() && 'remove-track',
+      trackIndex() <= 0 && 'move-track-up',
+      (trackIndex() < 0 || trackIndex() >= project.tracks.length - 1) && 'move-track-down',
       !project.tracks.length && 'remove-all-tracks',
     ].filter(Boolean)),
     checked: {
@@ -2300,6 +2311,7 @@ const frame = () => {
   mixer.drawMeters(engine.levels());
   drawMasterBar();
   arranger.drawMeters(mixer.levelOf);
+  arranger.drawLaneValues(view.playhead);   // 레인 값 상자: 재생선 자리의 실제 값(재생하면 그래프를 따라간다)
   requestAnimationFrame(frame);
 };
 
