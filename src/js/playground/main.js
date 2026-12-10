@@ -2395,9 +2395,11 @@ const frame = () => {
 /* ---------- 시작 ---------- */
 
 // 늘이기 계산이 시작되거나 끝나면 클립 표시를 바꾸고, 재생 중이면 늘인 소리로 바꿔 들려준다.
+// 키 감지가 끝났을 때도 불리므로, 속성 칸의 키도 다시 그린다.
 library.subscribe(() => {
   arranger.render();
   engine.refresh();
+  renderInspector();
 });
 
 new ResizeObserver(() => arranger.render()).observe(byId('arranger'));
