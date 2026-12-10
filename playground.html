@@ -198,18 +198,26 @@
     </header>
 
     <div class="workspace">
-      <!-- 인스펙터: 고른 클립 -->
-      <!-- 인스펙터를 닫으면 왼쪽 끝에 이 좁은 띠만 남는다. 누르면 다시 연다. -->
-      <button type="button" class="insp-rail" id="open-inspector" title="인스펙터 열기 (I)" aria-label="인스펙터 열기" hidden>
-        <svg class="icon flip" aria-hidden="true"><use href="img/icons.svg#collapse"/></svg>
-      </button>
-      <aside class="inspector" id="inspector" aria-label="인스펙터">
-        <!-- 맨 위 줄에는 ◀◀ 닫기 단추만 둔다(샘플 브라우저의 .sb-top과 같은 줄). -->
-        <div class="insp-top">
-          <button type="button" class="insp-close" id="show-inspector" title="인스펙터 닫기 (I)" aria-label="인스펙터 닫기">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#collapse"/></svg>
+      <!-- 인스펙터 세로 단추 줄: 늘 왼쪽 끝에 있다. 맨 위는 인스펙터 열고 닫기(◀◀ / ▶▶), 그 아래 단추마다 인스펙터에 한 내용만 보인다. -->
+      <nav class="insp-bar" id="insp-bar" aria-label="인스펙터">
+        <button type="button" class="insp-bar-btn insp-toggle" id="show-inspector" title="인스펙터 닫기 (I)" aria-label="인스펙터 닫기" aria-expanded="true" aria-controls="inspector">
+          <svg class="icon" aria-hidden="true"><use href="img/icons.svg#collapse"/></svg>
+        </button>
+        <div class="insp-tabs" role="tablist" aria-orientation="vertical" aria-label="인스펙터 내용">
+          <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-clip" data-insp="clip" aria-controls="insp-clip" aria-selected="true" title="클립" aria-label="클립">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#wave"/></svg>
+          </button>
+          <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-ext" data-insp="ext" aria-controls="insp-ext" aria-selected="false" tabindex="-1" title="확장" aria-label="확장">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#extension"/></svg>
+          </button>
+          <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-tips" data-insp="tips" aria-controls="insp-tips" aria-selected="false" tabindex="-1" title="사용법" aria-label="사용법">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#info"/></svg>
           </button>
         </div>
+      </nav>
+      <aside class="inspector" id="inspector" aria-label="인스펙터">
+        <!-- 클립: 고른 클립의 위치, 길이, 늘이기 -->
+        <section class="insp-pane" id="insp-clip" role="tabpanel" aria-labelledby="insp-tab-clip">
         <h2 class="insp-head">클립</h2>
         <p class="ins-empty" id="ins-empty">클립을 <b>클릭</b>해 고르면 위치, 길이, 늘이기 비율을 보고 바꿀 수 있습니다.</p>
         <div class="ins-body" id="ins-body" hidden>
@@ -236,8 +244,10 @@
             </button>
           </div>
         </div>
+        </section>
 
         <!-- 확장: 샘플 사이트를 옆 패널에 연다(samples.js). 계정은 사용자 본인 것으로 로그인한다. -->
+        <section class="insp-pane" id="insp-ext" role="tabpanel" aria-labelledby="insp-tab-ext" hidden>
         <h2 class="insp-head">확장</h2>
         <div class="insp-ext">
           <p class="insp-ext-note">본인 계정으로 샘플을 찾아 받고, 받은 샘플을 트랙으로 끌어 놓습니다.</p>
@@ -246,7 +256,9 @@
             <button type="button" class="ibtn ext-brand ext-samplefocus" data-sample-site="samplefocus" aria-pressed="false">SampleFocus<svg class="icon ext-open" aria-hidden="true" hidden><use href="img/icons.svg#open-new"/></svg></button>
           </div>
         </div>
+        </section>
 
+        <section class="insp-pane" id="insp-tips" role="tabpanel" aria-labelledby="insp-tab-tips" hidden>
         <h2 class="insp-head">사용법</h2>
         <ul class="insp-tips">
           <li><b>파일</b>을 트랙으로 끌어 놓기</li>
@@ -257,6 +269,7 @@
           <li><kbd>Alt</kbd> + 클립 누르기: <b>클립 자르기</b></li>
           <li>눈금자 끌기: 반복 구간</li>
         </ul>
+        </section>
       </aside>
       <div class="splitter v" id="split-inspector"></div>
 
