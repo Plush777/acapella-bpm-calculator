@@ -353,5 +353,14 @@ export const createConsole = ({ root, getProject, actions }) => {
   /** 마스터의 지금 소리 크기. 컨트롤 바에 보여 준다. */
   const masterState = () => holds.get('master');
 
-  return { render, drawMeters, masterState };
+  /** 다른 곳(트랙 헤더의 볼륨 슬라이더)에서 바꾼 볼륨을 페이더와 dB 표시에 옮긴다. 끌고 있는 페이더는 건드리지 않는다. */
+  const showVolume = (id, db) => {
+    const strip = root.querySelector(`.strip[data-id="${id}"]`);
+    const fader = strip?.querySelector('.fader');
+    if (!fader || fader === document.activeElement) return;
+    fader.value = faderValue(db);
+    showValue(strip, 'volume', db);
+  };
+
+  return { render, drawMeters, masterState, showVolume };
 };

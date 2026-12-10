@@ -36,7 +36,12 @@ const normalize = (project) => ({
   metronomeBus: { volume: 0, pan: 0, solo: false, ...project.metronomeBus },
   tempos: { ...project.tempos },
   exportFormat: normalizeFormat(project.exportFormat),   // 이 값이 없는 예전 파일은 44.1kHz · 16비트
-  tracks: project.tracks.map((track, i) => ({ ...createTrack(i), ...track, eq: { low: 0, mid: 0, high: 0, ...track.eq } })),
+  tracks: project.tracks.map((track, i) => ({
+    ...createTrack(i),
+    ...track,
+    eq: { low: 0, mid: 0, high: 0, ...track.eq },
+    automation: { volume: [], ...track.automation },   // 오토메이션이 없던 예전 파일
+  })),
 });
 
 /** @returns {Promise<{ project, sources: { id, name, type, bytes }[] }>} */

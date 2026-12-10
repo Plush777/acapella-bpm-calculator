@@ -230,6 +230,7 @@
           <dl class="insp-rows">
             <div><dt>위치</dt><dd id="ins-start"></dd></div>
             <div><dt>길이</dt><dd id="ins-length"></dd></div>
+            <div><dt>게인</dt><dd id="ins-gain" title="고른 클립 위의 노란 선을 끌어 게인을 그립니다."></dd></div>
             <div>
               <dt><label for="ins-ratio">늘이기</label></dt>
               <dd class="insp-ratio"><input id="ins-ratio" type="number" inputmode="decimal" min="25" max="400" step="0.01"><span>%</span></dd>
@@ -243,6 +244,7 @@
           <div class="insp-actions">
             <button type="button" class="ibtn accent" id="ins-fit" hidden></button>
             <button type="button" class="ibtn" id="ins-reset">100%로 되돌리기</button>
+            <button type="button" class="ibtn" id="ins-gain-reset" hidden>게인 초기화 (0dB)</button>
             <button type="button" class="ibtn danger" id="ins-delete">
               <svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg>클립 지우기
             </button>
@@ -289,6 +291,8 @@
           <li><kbd>Ctrl</kbd><kbd>C</kbd> 복사, 트랙을 누르고 <kbd>Ctrl</kbd><kbd>V</kbd> 붙여넣기</li>
           <li><kbd>Alt</kbd> + 클립 누르기: <b>클립 자르기</b></li>
           <li>눈금자 끌기: 반복 구간</li>
+          <li>트랙의 <b>A</b>: 볼륨 오토메이션 레인</li>
+          <li>고른 클립의 노란 선: <b>클립 게인</b></li>
         </ul>
         </section>
       </aside>
@@ -601,6 +605,9 @@
       <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> + 오른쪽 끝 끌기</dt><dd>고른 클립을 타임 스트레치 (음높이는 그대로, 길이만 바뀝니다)</dd></div>
       <div><dt>스냅 버튼</dt><dd>켜면 클립 옮기기·자르기, 재생 위치, 반복 구간이 박에 맞춰집니다. 끄면 박과 상관없이 자유롭게 놓입니다.</dd></div>
       <div><dt><kbd>Alt</kbd> + 끌기</dt><dd>스냅이 켜져 있어도 잠시 끄고 자유롭게 옮기기 (클립은 이미 끄는 중일 때 <kbd>Alt</kbd>를 누릅니다)</dd></div>
+      <div><dt>트랙 헤더 볼륨</dt><dd>콘솔 페이더와 같은 값입니다. 더블클릭하면 0dB로 돌아갑니다.</dd></div>
+      <div><dt>트랙 헤더 <b>A</b></dt><dd>트랙 아래에 볼륨 오토메이션 레인을 펼칩니다. 레인을 누르면 점이 생기고, 점을 끌어 옮기고, 더블클릭하면 지웁니다.</dd></div>
+      <div><dt>고른 클립의 노란 선</dt><dd>클립 게인 그래프입니다. 선을 누르면 점이 생기고, 다루는 법은 오토메이션 레인과 같습니다.</dd></div>
       <div><dt><kbd>Alt</kbd> + 클립 누르기</dt><dd>누른 자리에서 클립을 둘로 자르기. <kbd>Alt</kbd>를 누르면 커서가 가위로 바뀝니다.</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>→</kbd> / <kbd>Ctrl</kbd> <kbd>←</kbd></dt><dd>확대 / 축소 (<kbd>Ctrl</kbd> + 휠도 됩니다)</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>실행 취소 (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd> 다시 실행)</dd></div>
