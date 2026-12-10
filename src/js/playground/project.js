@@ -56,6 +56,8 @@ export const createTrack = (index, name) => ({
   arm: false,
   phase: false,                     // 위상 반전
   eq: { low: 0, mid: 0, high: 0 },  // 각 대역 ±12dB
+  // 오토메이션 그래프. volume: [{ t: 프로젝트 시간(초), db }]. 페이더 뒤에서 한 번 더 곱해진다(envelope.js).
+  automation: { volume: [] },
 });
 
 export const createProject = (bpm = 120) => ({
@@ -144,13 +146,15 @@ export const createClip = ({ trackId, sourceId, name, start, duration }) => ({
   offset: 0,            // 늘인 소리에서 클립이 시작하는 위치
   length: duration,     // 클립 길이 (늘인 뒤 기준)
   ratio: 1,             // 늘인 비율. 1.1이면 원본보다 10% 길다.
+  gain: [],             // 클립 게인 그래프 [{ t: 늘인 소리 안의 시간(offset과 같은 기준), db }]. 비면 0dB
 });
 
-/** 클립을 늘이거나 줄인다. 잘라 낸 위치와 길이도 같은 비율로 바뀐다. */
+/** 클립을 늘이거나 줄인다. 잘라 낸 위치와 길이, 클립 게인 그래프의 점도 같은 비율로 바뀐다. */
 export const stretchClip = (clip, ratio) => {
   const next = clamp(ratio, MIN_RATIO, MAX_RATIO);
   const scale = next / clip.ratio;
-  return { ...clip, ratio: next, offset: clip.offset * scale, length: clip.length * scale };
+  const gain = clip.gain?.map((p) => ({ ...p, t: p.t * scale }));
+  return { ...clip, ratio: next, offset: clip.offset * scale, length: clip.length * scale, ...(gain && { gain }) };
 };
 
 /** 오른쪽 끝을 끌어 길이를 바꾼다. 소리가 있는 곳까지만 늘어난다. */
@@ -169,6 +173,7 @@ export const trimStart = (clip, start) => {
 
 /**
  * time 위치에서 클립을 둘로 나눈다. 앞 조각은 원래 id를 그대로 쓰고, 뒤 조각은 새 id를 받는다.
+ * 클립 게인 그래프는 두 조각이 같은 것을 나눠 가진다(점의 시간이 소리 기준이라 자른 자리에서 이어진다).
  * 어느 한쪽이 너무 짧아지면 나누지 않고 null을 돌려준다.
  */
 export const splitClip = (clip, time) => {

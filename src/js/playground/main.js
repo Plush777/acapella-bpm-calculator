@@ -18,6 +18,7 @@ import {
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
 import { createContextMenu } from './context-menu.js';
+import { dbText, mergePoints } from './envelope.js';
 import { createSaves } from './saves.js';
 import { createTabs } from './tabs.js';
 import { createAsk } from './ask.js';
@@ -47,6 +48,7 @@ const view = {
   selection: [],        // 고른 클립들의 id. Ctrl이나 Shift를 누른 채 누르면 여러 개를 고른다.
   selected: null,       // 그중 마지막에 고른 클립. 하나만 골랐을 때 인스펙터에 보인다.
   track: null,          // 고른 트랙. 붙여넣기는 이 트랙에 한다.
+  lanes: [],            // 오토메이션 레인을 펼친 트랙 id들(트랙 헤더의 A 단추)
   clipboard: null,      // 복사한 클립들(배열)
   playhead: 0,          // 재생선 위치(초)
   playFrom: 0,          // 정지하면 돌아갈 위치
@@ -370,6 +372,21 @@ const actions = {
   },
   /** 함께 끌어 옮긴 클립들. 한 번에 바꿔서 실행 취소도 한 번에 된다. */
   updateClips: (clips) => commit(replaceClips(clips), { clips: true }),
+  /** 트랙의 볼륨 오토메이션 그래프를 바꾼다. 재생 중이면 바로 들리게 다시 예약한다. */
+  setAutomation: (trackId, points) => commit(
+    replaceTrack(trackId, (track) => ({ automation: { ...track.automation, volume: points } })),
+    { clips: true },
+  ),
+  /** 클립 게인 그래프를 바꾼다. */
+  setClipGain: (clipId, points) => {
+    const clip = clipOf(project, clipId);
+    if (clip) commit(replaceClip({ ...clip, gain: points }), { clips: true });
+  },
+  /** 트랙 아래의 오토메이션 레인을 펼치거나 접는다. 화면 상태라 실행 취소 기록에 남기지 않는다. */
+  toggleLanes: (trackId) => {
+    view.lanes = view.lanes.includes(trackId) ? view.lanes.filter((id) => id !== trackId) : [...view.lanes, trackId];
+    arranger.render();
+  },
   /** 클립을 time 위치에서 둘로 자른다. 고른 클립을 잘랐으면 뒤 조각을 고른 채로 둔다. */
   splitClip: (id, time) => {
     const clip = clipOf(project, id);
@@ -469,6 +486,11 @@ const actions = {
     }
     markDirty();
     engine.syncMix();
+    // 트랙 볼륨은 트랙 헤더의 슬라이더와 콘솔 페이더 두 곳에 있다. 한쪽을 움직이면 다른 쪽도 따라간다.
+    if (key === 'volume') {
+      arranger.showVolume(id, value);
+      mixer.showVolume(id, value);
+    }
     if (final) {
       remember(mixBase);
       mixBase = null;
@@ -588,7 +610,9 @@ const mergePlan = (clips) => {
     if (clip.start > end + SAME) gap = true;
     end = Math.max(end, clipEnd(clip));
   });
-  return { merged: { ...first, length: end - first.start }, gap };
+  // 클립 게인 그래프는 조각마다 가진 점을 모은다. 시간 기준이 같아서(자른 자리 관계를 지켰으므로) 그대로 합쳐진다.
+  const gain = mergePoints(clips.map((clip) => clip.gain || []));
+  return { merged: { ...first, length: end - first.start, gain }, gap };
 };
 
 /** 고른 클립들을 하나로 합친다(Ctrl+J). 맨 앞 클립의 이름과 id를 이어 쓴다. */
@@ -647,6 +671,12 @@ const renderInspector = () => {
   byId('ins-name').textContent = clip.name;
   byId('ins-start').textContent = `${barsBeats(project, clip.start).split('.').join(' ')}\n${clock(clip.start)}`;
   byId('ins-length').textContent = `${clip.length.toFixed(3)}초`;
+  const gain = clip.gain || [];
+  const dbs = gain.map((p) => p.db);
+  byId('ins-gain').textContent = gain.length < 2
+    ? dbText(dbs[0] ?? 0)
+    : `그래프 점 ${gain.length}개\n${dbText(Math.min(...dbs))} ~ ${dbText(Math.max(...dbs))}`;
+  byId('ins-gain-reset').hidden = !gain.length;
   const input = byId('ins-ratio');
   if (document.activeElement !== input) input.value = (clip.ratio * 100).toFixed(2);
 
@@ -1111,13 +1141,13 @@ const saves = createSaves(byId('saves'), {
 // 그래서 한 탭에서 복사한 클립을 다른 탭에 붙여넣을 수 있다.
 
 const TABS_KEY = 'acapella-playground-tabs';   // 다음에 다시 열 탭들 (저장 목록 칸 id)
-const TAB_FIELDS = ['selection', 'selected', 'track', 'playhead', 'playFrom', 'dirty', 'saveId', 'takes', 'pps'];
+const TAB_FIELDS = ['selection', 'selected', 'lanes', 'track', 'playhead', 'playFrom', 'dirty', 'saveId', 'takes', 'pps'];
 
 const makeTab = (tabProject = createProject(calculator.bpm.bi)) => ({
   id: newId('tab'),
   project: tabProject,
   history: { past: [], future: [] },
-  state: { selection: [], selected: null, track: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, takes: 0, pps: view.pps, scroll: [0, 0] },
+  state: { selection: [], selected: null, lanes: [], track: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, takes: 0, pps: view.pps, scroll: [0, 0] },
 });
 
 // 처음에는 열린 탭이 없는 빈 화면으로 시작한다. 지난번에 열어 둔 탭이 있으면 아래 시작 부분에서 다시 연다.
@@ -1325,6 +1355,8 @@ const loadProject = async (blob) => {
   history.past = [];
   history.future = [];
   Object.assign(view, { selection: [], selected: null, track: null, playhead: 0, playFrom: 0, dirty: false });
+  // 오토메이션 그래프가 있는 트랙은 레인을 펼쳐서 연다. 그래프가 있는 것을 바로 알 수 있게
+  view.lanes = project.tracks.filter((track) => track.automation?.volume?.length).map((track) => track.id);
   view.takes = sources.filter((s) => s.name.startsWith('녹음 ')).length;
   project.clips.forEach((clip) => library.prepare(clip));
   engine.syncMix();
@@ -1974,6 +2006,10 @@ const bindInspector = () => {
     if (event.key === 'Enter') event.target.blur();
   });
   on('ins-reset', 'click', () => setRatio(1));
+  on('ins-gain-reset', 'click', () => {
+    const clip = selectedClip();
+    if (clip) actions.setClipGain(clip.id, []);
+  });
   on('ins-delete', 'click', deleteSelected);
   on('ins-merge', 'click', mergeSelected);
   on('ins-multi-delete', 'click', deleteSelected);

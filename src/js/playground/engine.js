@@ -1,7 +1,9 @@
 // 소리 엔진. 트랙마다 EQ, 팬, 볼륨을 거쳐 마스터로 모으고, 재생, 반복 구간, 메트로놈, 녹음, 내보내기를 맡는다.
+// 볼륨 오토메이션은 페이더 뒤의 게인에, 클립 게인은 클립마다 붙인 게인에 그래프대로 예약한다(envelope.js).
 // 메트로놈은 마스터를 거치지 않고 자기 채널(콘솔의 메트로놈 칸)로 바로 나간다. 그래서 내보내기에는 들어가지 않는다.
 
 import { beatSeconds, dbToGain, busAudible, isAudible, projectEnd } from './project.js';
+import { CLIP_GAIN, isFlat, scheduleEnvelope, shiftPoints, VOLUME } from './envelope.js';
 
 const START_DELAY = 0.06;   // 재생 버튼을 누르고 실제로 소리가 나기까지 둘 여유
 const LOOKAHEAD = 0.3;      // 메트로놈은 이만큼 앞까지 미리 예약한다.
@@ -38,7 +40,7 @@ const createMeter = (context, node) => {
   return { read };
 };
 
-/** 트랙 하나의 경로: 위상 → EQ 3대역 → 팬 → 볼륨 */
+/** 트랙 하나의 경로: 위상 → EQ 3대역 → 팬 → 볼륨(페이더) → 볼륨 오토메이션 */
 const createChannel = (context, destination, withMeter) => {
   const input = context.createGain();
   const bands = Object.fromEntries(Object.entries(EQ_BANDS).map(([key, spec]) => {
@@ -50,9 +52,11 @@ const createChannel = (context, destination, withMeter) => {
   }));
   const panner = context.createStereoPanner();
   const fader = context.createGain();
+  // 오토메이션 그래프를 예약하는 곳. 그래프가 없으면 1(그대로)이다. 페이더와 곱해진다.
+  const auto = context.createGain();
 
-  input.connect(bands.low).connect(bands.mid).connect(bands.high).connect(panner).connect(fader).connect(destination);
-  const meter = withMeter ? createMeter(context, fader) : null;
+  input.connect(bands.low).connect(bands.mid).connect(bands.high).connect(panner).connect(fader).connect(auto).connect(destination);
+  const meter = withMeter ? createMeter(context, auto) : null;
 
   /** audible이 false면 뮤트나 다른 트랙의 솔로 때문에 소리를 끈다. */
   const apply = (track, audible = true) => {
@@ -65,9 +69,10 @@ const createChannel = (context, destination, withMeter) => {
   const dispose = () => {
     input.disconnect();
     fader.disconnect();
+    auto.disconnect();
   };
 
-  return { input, apply, dispose, meter };
+  return { input, auto, apply, dispose, meter };
 };
 
 /* ---------- 클립 예약 ---------- */
@@ -100,7 +105,16 @@ const scheduleClip = (context, { clip, buffer, ready }, destination, pass) => {
   envelope.gain.setValueAtTime(1, when + duration - fade);
   envelope.gain.linearRampToValueAtTime(0, when + duration);
 
-  source.connect(envelope).connect(destination);
+  // 클립 게인 그래프. 점의 시간은 클립 소리 기준이라 프로젝트 시간으로 옮겨서 예약한다.
+  let out = envelope;
+  if (!isFlat(clip.gain)) {
+    const gain = context.createGain();
+    scheduleEnvelope(gain.gain, shiftPoints(clip.gain, clip.start - clip.offset), CLIP_GAIN, { at: when, from: s, to: e });
+    out = envelope.connect(gain);
+  }
+
+  source.connect(envelope);
+  out.connect(destination);
   source.start(when, offset);
   source.stop(when + duration);
   return source;
@@ -163,8 +177,26 @@ export const createEngine = ({ getProject, library }) => {
 
   /* ----- 재생 ----- */
 
+  /** 트랙마다 볼륨 오토메이션 그래프를 이 재생 구간에 예약한다. */
+  const scheduleAutomation = (project, pass) => {
+    project.tracks.forEach((track) => {
+      const channel = channels.get(track.id);
+      if (channel) scheduleEnvelope(channel.auto.gain, track.automation?.volume, VOLUME, pass);
+    });
+  };
+
+  /** 예약해 둔 오토메이션을 모두 지운다. 다른 위치에서 다시 재생하거나 멈출 때 */
+  const clearAutomation = () => {
+    if (!context) return;
+    channels.forEach((channel) => {
+      channel.auto.gain.cancelScheduledValues(0);
+      channel.auto.gain.setValueAtTime(1, context.currentTime);
+    });
+  };
+
   const schedulePass = (pass) => {
     const project = getProject();
+    scheduleAutomation(project, pass);
     project.clips.forEach((clip) => {
       const channel = channels.get(clip.trackId);
       const audio = library.bufferFor(clip);
@@ -196,6 +228,7 @@ export const createEngine = ({ getProject, library }) => {
   };
 
   const stopSources = () => {
+    clearAutomation();
     if (!transport) return;
     transport.sources.forEach((source) => {
       try { source.stop(); } catch { /* 이미 멈췄다. */ }
@@ -326,6 +359,7 @@ export const createEngine = ({ getProject, library }) => {
     project.tracks.filter((track) => !onlyTrack || track.id === onlyTrack).forEach((track) => {
       const channel = createChannel(offline, out.input, false);
       channel.apply(track, onlyTrack ? true : isAudible(project, track));
+      scheduleEnvelope(channel.auto.gain, track.automation?.volume, VOLUME, pass);
       project.clips
         .filter((clip) => clip.trackId === track.id)
         .forEach((clip) => {

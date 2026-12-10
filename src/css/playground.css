@@ -29,6 +29,8 @@
   --head: 232px;   /* arranger.js의 HEAD와 같아야 한다 */
   --ruler: 30px;
   --row: 76px;
+  --auto-row: 64px;   /* 오토메이션 레인 높이 */
+  --env: #f2c94c;     /* 그래프(볼륨 오토메이션, 클립 게인) 선 */
 
   color-scheme: dark;
   height: 100dvh;
@@ -1154,10 +1156,10 @@ select.lcd-input option { color: #000; }
   z-index: 6;   /* 재생선(5)보다 위: 가로로 스크롤하면 재생선이 헤더 뒤로 숨는다. */
   display: grid;
   grid-template-columns: 18px 28px minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
+  grid-template-rows: auto auto auto;
   align-content: center;
   column-gap: 6px;
-  row-gap: 6px;
+  row-gap: 4px;
   padding: 0 6px 0 4px;
   background: linear-gradient(#333336, #2c2c2f);
   border-right: 1px solid var(--line);
@@ -1165,7 +1167,7 @@ select.lcd-input option { color: #000; }
   box-shadow: inset 0 1px 0 var(--edge-hi), inset 3px 0 0 var(--c, transparent);
 }
 
-.tnum { grid-row: 1 / 3; align-self: center; text-align: right; font-size: 10px; color: var(--tx-3); }
+.tnum { grid-row: 1 / 4; align-self: center; text-align: right; font-size: 10px; color: var(--tx-3); }
 
 .ticon {
   grid-row: 1 / 3;
@@ -1241,6 +1243,132 @@ select.lcd-input option { color: #000; }
 .msr.r[aria-pressed="true"], .msr.arm[aria-pressed="true"] { color: #fff; background: linear-gradient(#ff6a5f, var(--rec)); }
 
 .msr.phase[aria-pressed="true"] { color: #1e0f3b; background: linear-gradient(#c6a8ff, #9c6ade); }
+
+/* A: 오토메이션 레인. 펼치면 노랗고, 접혀 있어도 그래프가 있으면 글자가 노랗다. */
+.msr.a[aria-pressed="true"] { color: #2a2005; background: linear-gradient(#ffe08a, var(--env)); }
+
+.msr.a.has-auto:not([aria-pressed="true"]) { color: var(--env); }
+
+/* 트랙 헤더의 볼륨 슬라이더. 콘솔 페이더와 같은 값이다. */
+.tvol-row { grid-column: 2 / 5; display: flex; align-items: center; gap: 6px; padding-left: 2px; }
+
+.tvol { flex: 1; min-width: 0; height: 14px; margin: 0; background: transparent; appearance: none; cursor: pointer; }
+
+.tvol::-webkit-slider-runnable-track {
+  height: 4px;
+  background: #17181a;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.6), 0 1px 0 var(--edge-hi);
+}
+
+.tvol::-webkit-slider-thumb {
+  width: 10px;
+  height: 14px;
+  margin-top: -5px;
+  background: linear-gradient(#ececee, #a9a9ae);
+  border: 1px solid #1d1d1f;
+  border-radius: 3px;
+  appearance: none;
+}
+
+.tvol::-moz-range-track { height: 4px; background: #17181a; border-radius: 2px; }
+
+.tvol::-moz-range-thumb { width: 8px; height: 12px; background: linear-gradient(#ececee, #a9a9ae); border: 1px solid #1d1d1f; border-radius: 3px; }
+
+.tvol:focus-visible { outline: none; }
+
+.tvol:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--blue); }
+
+.tvol-db { width: 32px; font: 500 10.5px var(--num); font-variant-numeric: tabular-nums; color: var(--tx-2); text-align: right; }
+
+/* 볼륨 오토메이션 레인: 트랙 바로 아래에 펼친다. 왼쪽 이름 칸은 트랙 헤더처럼 가로로 스크롤해도 남는다. */
+.auto-head {
+  position: sticky;
+  left: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 52px;
+  font-size: 11px;
+  color: var(--tx-2);
+  background: linear-gradient(#2b2b2e, #262628);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--c, transparent), transparent 50%);
+}
+
+.auto-name { flex: 1; font-weight: 600; color: var(--env); }
+
+.auto-clear {
+  height: 18px;
+  padding: 0 7px;
+  font: 500 10.5px var(--pg-font);
+  color: var(--tx-2);
+  background: linear-gradient(#4a4a4e, #3e3e42);
+  border: 1px solid #1d1d1f;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.auto-clear:hover:not(:disabled) { color: #fff; background: linear-gradient(#55555a, #48484c); }
+
+.auto-clear:disabled { opacity: 0.45; cursor: default; }
+
+.auto-lane {
+  position: relative;
+  background:
+    repeating-linear-gradient(to right, rgb(0 0 0 / 0.25) 0 1px, transparent 1px var(--bar)),
+    #2f2f32;
+  border-bottom: 1px solid rgb(0 0 0 / 0.35);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.auto-lane.node-hot { cursor: move; }
+
+/* 그래프 모양: 노란 선, 그 아래 옅은 면, 흰 테두리 점. 0dB 자리에 점선 */
+.env, .gain-env { position: absolute; left: 0; pointer-events: none; overflow: visible; }
+
+.env { top: 0; width: 100%; height: 100%; }
+
+.env-zero { stroke: rgb(255 255 255 / 0.14); stroke-dasharray: 3 3; }
+
+.env-line { fill: none; stroke: var(--env); stroke-width: 1.5; stroke-linejoin: round; }
+
+.env-fill { fill: color-mix(in srgb, var(--env), transparent 90%); }
+
+.env-node { fill: #1c1c1e; stroke: var(--env); stroke-width: 1.5; }
+
+/* 클립 게인: 클립의 파형 자리(이름 줄 아래)에 같은 모양으로 그린다. 고르지 않은 클립은 흐리게 */
+.gain-env { top: 15px; width: 100%; height: calc(100% - 15px); }
+
+.gain-env .env-zero, .gain-env .env-fill { display: none; }
+
+.gain-env .env-line { filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.9)); }
+
+.clip:not(.sel) .gain-env { opacity: 0.6; }
+
+.clip.gain-hot { cursor: copy; }
+
+.clip.node-hot { cursor: move; }
+
+/* 점을 끄는 동안 마우스 옆에 보이는 값 */
+.env-tip {
+  position: fixed;
+  z-index: 60;
+  padding: 2px 6px;
+  font: 600 11px var(--num);
+  font-variant-numeric: tabular-nums;
+  color: #231b02;
+  white-space: nowrap;
+  background: var(--env);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+
+.env-tip[hidden] { display: none; }
 
 .add-row {
   display: flex;
