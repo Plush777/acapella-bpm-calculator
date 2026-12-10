@@ -18,6 +18,7 @@ import {
   safeName, setCurrentSave, unpackProject,
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
+import { createContextMenu } from './context-menu.js';
 import { createSaves } from './saves.js';
 import { createTabs } from './tabs.js';
 import { createAsk } from './ask.js';
@@ -357,6 +358,8 @@ const actions = {
     renderSelection();
   },
   isSelected,
+  /** 트랙 화면의 오른쪽 클릭. 클립 칸은 편집 메뉴, 트랙 칸은 트랙 메뉴 */
+  contextMenu: (kind, x, y) => openContextMenu(kind, x, y),
   /** 끌기를 시작할 때 함께 움직일 클립들. 누른 클립이 고른 목록에 있으면 고른 클립 모두, 아니면 그 클립만. */
   dragGroup: (id) => (isSelected(id) && view.selection.length > 1 ? selectedClips() : [clipOf(project, id)]),
   seek,
@@ -1513,6 +1516,9 @@ const samples = createSamples({
 
 /* ---------- 메뉴 줄 ---------- */
 
+// 오른쪽 클릭 메뉴를 연다(kind: 'edit' | 'track'). 실제 내용은 bindMenubar에서 채운다.
+let openContextMenu = () => {};
+
 const bindMenubar = () => {
   const zoomBy = (factor) => actions.zoom(factor, null);
   const commands = {
@@ -1561,35 +1567,42 @@ const bindMenubar = () => {
     if (button) commands[button.dataset.act]?.();
   });
 
-  createMenubar(byId('menubar'), {
-    onAction: (act) => commands[act]?.(),
-    // 메뉴를 열 때마다 지금 할 수 없는 항목은 끄고, 켜져 있는 기능에는 체크 표시를 한다.
-    getState: () => ({
-      disabled: new Set([
-        ...(tabs.length ? [] : Object.keys(commands).filter((act) => !withoutTabs.has(act))),
-        !history.past.length && 'undo',
-        !history.future.length && 'redo',
-        !view.selection.length && 'delete',
-        !view.selection.length && 'copy',
-        !view.clipboard?.length && 'paste',
-        !project.clips.length && 'select-all',
-        Boolean(mergePlan(selectedClips()).reason) && 'merge',
-        !view.selection.length && 'deselect',
-        (!project.clips.length || view.exporting) && 'export',
-        (!project.clips.length || view.exporting) && 'export-stems',
-        view.pps >= MAX_PPS && 'zoom-in',
-        view.pps <= MIN_PPS && 'zoom-out',
-      ].filter(Boolean)),
-      checked: {
-        snap: project.snap,
-        inspector: !byId('inspector').hidden,
-        console: !byId('console').hidden,
-        samples: samples.isOpen(),
-        loop: project.loop.on,
-        metronome: project.metronome,
-      },
-    }),
+  // 메뉴를 열 때마다 지금 할 수 없는 항목은 끄고, 켜져 있는 기능에는 체크 표시를 한다.
+  const getState = () => ({
+    disabled: new Set([
+      ...(tabs.length ? [] : Object.keys(commands).filter((act) => !withoutTabs.has(act))),
+      !history.past.length && 'undo',
+      !history.future.length && 'redo',
+      !view.selection.length && 'delete',
+      !view.selection.length && 'copy',
+      !view.clipboard?.length && 'paste',
+      !project.clips.length && 'select-all',
+      Boolean(mergePlan(selectedClips()).reason) && 'merge',
+      !view.selection.length && 'deselect',
+      (!project.clips.length || view.exporting) && 'export',
+      (!project.clips.length || view.exporting) && 'export-stems',
+      view.pps >= MAX_PPS && 'zoom-in',
+      view.pps <= MIN_PPS && 'zoom-out',
+    ].filter(Boolean)),
+    checked: {
+      snap: project.snap,
+      inspector: !byId('inspector').hidden,
+      console: !byId('console').hidden,
+      samples: samples.isOpen(),
+      loop: project.loop.on,
+      metronome: project.metronome,
+    },
   });
+  const onAction = (act) => commands[act]?.();
+  createMenubar(byId('menubar'), { onAction, getState });
+
+  // 오른쪽 클릭 메뉴: 메뉴 줄의 편집, 트랙 메뉴를 그대로 띄운다(트랙 화면에서 부른다).
+  const contextMenu = createContextMenu(document.body, { onAction, getState });
+  const sources = { edit: byId('mb-edit'), track: byId('mb-track') };
+  openContextMenu = (kind, x, y) => {
+    const top = sources[kind];
+    if (top) contextMenu.open(top.nextElementSibling, x, y, `${top.textContent} 메뉴`);
+  };
 };
 
 /* ---------- 패널 크기 ---------- */

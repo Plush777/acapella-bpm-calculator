@@ -638,6 +638,12 @@ select.lcd-input option { color: #000; }
 
 .mb-menu hr { margin: 4px 8px; border: 0; border-top: 1px solid rgb(255 255 255 / 0.1); }
 
+/* 오른쪽 클릭 메뉴(context-menu.js). 메뉴 줄 메뉴와 모양이 같고, 마우스 자리에 고정해 띄운다.
+   메뉴 자체에 포커스를 두므로 파란 포커스 테두리는 끈다(항목에는 그대로 보인다). */
+.mb-menu.cm-menu { position: fixed; z-index: 60; }
+
+.mb-menu.cm-menu:focus-visible { outline: none; }
+
 /* ---------- 작업 영역 ---------- */
 
 .pg-app > .workspace { flex: 1 1 0; min-height: 120px; display: flex; }

@@ -12,6 +12,9 @@
 // 끄면 박과 상관없이 마우스가 가리킨 자리 그대로 쓴다. 켜져 있어도 Alt를 누른 채 끌면 잠시 끈다.
 //
 // 트랙 헤더나 트랙 줄을 누르면 그 트랙을 고른다. 붙여넣기는 고른 트랙에 한다.
+//
+// 오른쪽 클릭하면 오른쪽 클립 칸에서는 편집 메뉴, 왼쪽 트랙 칸에서는 트랙 메뉴가 그 자리에 뜬다.
+// 고르지 않은 클립을 오른쪽 클릭하면 그 클립 하나를 먼저 고른다(고른 클립이면 고른 것을 그대로 둔다).
 
 import {
   barSeconds, beatSeconds, clamp, clipEnd, clipOf, isAudible, MIN_CLIP, projectEnd, snapTime, stretchClip, trimEnd, trimStart,
@@ -455,9 +458,35 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     actions.seek(seekTimeAt(event.clientX, event.altKey));
   });
 
-  // 맥에서 Ctrl을 누른 채 누르면 뜨는 메뉴가 스트레치를 가리지 않게 한다.
-  sheet.addEventListener('contextmenu', (event) => {
-    if (event.target.closest('.clip')) event.preventDefault();
+  /* ---------- 오른쪽 클릭 메뉴 ---------- */
+
+  // 맥에서는 Ctrl을 누른 채 누르기(여러 개 고르기, 스트레치)도 오른쪽 클릭으로 들어온다.
+  // 바로 앞에 Ctrl+누르기가 있었으면 메뉴를 띄우지 않는다.
+  let ctrlPressAt = -Infinity;
+  root.addEventListener('pointerdown', (event) => {
+    if (event.button === 0 && event.ctrlKey) ctrlPressAt = event.timeStamp;
+  }, true);
+  const ctrlPress = (event) => event.ctrlKey && (event.button === 0 || event.timeStamp - ctrlPressAt < 500);
+
+  root.addEventListener('contextmenu', (event) => {
+    const { target } = event;
+    // 트랙 이름을 고치는 중이면 글자 복사, 붙여넣기를 쓸 수 있게 브라우저 메뉴를 둔다.
+    if (target.matches('input') && target === document.activeElement) return;
+    event.preventDefault();
+    if (ctrlPress(event)) return;
+    // 키보드(Shift+F10, 메뉴 키)로 열면 마우스 자리가 없으니 누른 요소 아래에 띄운다.
+    let { clientX: x, clientY: y } = event;
+    if (!x && !y) {
+      const rect = target.getBoundingClientRect();
+      x = rect.left;
+      y = rect.bottom;
+    }
+    const trackSide = target.closest('.thead, .corner')
+      || (!target.closest('.lane, .ruler') && timeAt(x) < 0);
+    selectTrack(target.closest('.thead[data-track], .lane[data-track]')?.dataset.track);
+    const clip = target.closest('.clip');
+    if (clip && !actions.isSelected(clip.dataset.clip)) actions.select(clip.dataset.clip);
+    actions.contextMenu(trackSide ? 'track' : 'edit', x, y);
   });
 
   sheet.addEventListener('dblclick', (event) => {
