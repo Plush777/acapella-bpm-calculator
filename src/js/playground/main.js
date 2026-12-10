@@ -8,8 +8,8 @@ import { createConsole, drawLevelBar } from './console.js';
 import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
 import {
-  barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, formatDb, formatText, MAX_RATIO, MIN_RATIO,
-  newId, projectEnd, splitClip, stretchClip,
+  barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, formatDb, formatText, MAX_PITCH, MAX_RATIO,
+  MIN_PITCH, MIN_RATIO, newId, pitchOf, pitchText, projectEnd, splitClip, stretchClip, transposeClip,
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
 import {
@@ -26,6 +26,7 @@ import { createSaves } from './saves.js';
 import { createTabs } from './tabs.js';
 import { createAsk } from './ask.js';
 import { createNewProject } from './new-project.js';
+import { createTranspose } from './transpose.js';
 import {
   cloudEnabled, cloudMessage, deleteCloud, downloadCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
 } from './cloud.js';
@@ -78,6 +79,9 @@ const confirmAsk = asker.confirm;
 
 // 새 프로젝트 창(new-project.js)
 const newProjectDialog = createNewProject(byId('new-project'));
+
+// 조옮김 창(transpose.js)
+const transposeDialog = createTranspose(byId('transpose'));
 
 let toastTimer = 0;
 const toast = (message, ms = 2600) => {
@@ -784,6 +788,7 @@ const mergePlan = (clips) => {
   if (clips.some((clip) => clip.sourceId !== first.sourceId)) return { reason: '같은 소리에서 자른 클립만 합칠 수 있습니다.' };
   if (clips.some((clip) => clip.trackId !== first.trackId)) return { reason: '같은 트랙에 있는 클립만 합칠 수 있습니다.' };
   if (clips.some((clip) => Math.abs(clip.ratio - first.ratio) > 1e-6)) return { reason: '늘이기 비율이 같은 클립만 합칠 수 있습니다.' };
+  if (clips.some((clip) => pitchOf(clip) !== pitchOf(first))) return { reason: '조옮김이 같은 클립만 합칠 수 있습니다.' };
   const anchor = first.start - first.offset;
   if (clips.some((clip) => Math.abs(clip.start - clip.offset - anchor) > SAME)) {
     return { reason: '자른 뒤 따로 옮긴 클립은 합칠 수 없습니다. 자른 그대로 있거나 함께 옮긴 클립만 합칠 수 있습니다.' };
@@ -829,6 +834,38 @@ const setRatio = (ratio) => {
   actions.updateClip(stretchClip(clip, ratio), true);
 };
 
+/** 고른 클립 하나의 조옮김을 semitones(반음)로 정한다(인스펙터의 조옮김 칸). */
+const setPitch = (semitones) => {
+  const clip = selectedClip();
+  if (!clip || pitchOf(clip) === semitones) return;
+  actions.updateClip(transposeClip(clip, semitones), true);
+};
+
+/**
+ * 조옮김 창을 열고, 넣은 양(반음)을 고른 클립 모두의 지금 음높이에 더한다(편집 메뉴, 오른쪽 클릭 메뉴).
+ * 실행 취소 한 번으로 모두 되돌아간다. 범위(-24 ~ +24반음) 밖으로 나가는 클립은 끝 값에서 멈춘다.
+ */
+const transposeSelected = async () => {
+  const clips = selectedClips();
+  if (!clips.length) return;
+  const amount = await transposeDialog.open({ pitches: clips.map(pitchOf) });
+  if (!amount) return;
+  // 창이 열린 사이 프로젝트가 바뀌었을 수도 있으니 같은 클립을 다시 찾아 지금 값에 더한다.
+  const current = clips.map((clip) => clipOf(project, clip.id)).filter(Boolean);
+  const next = current.map((clip) => transposeClip(clip, pitchOf(clip) + amount));
+  const changed = next.filter((clip, i) => pitchOf(clip) !== pitchOf(current[i]));
+  if (!changed.length) {
+    toast(`조옮김은 ${MIN_PITCH}부터 +${MAX_PITCH}반음까지라 더 옮길 수 없습니다.`);
+    return;
+  }
+  const limited = next.some((clip, i) => pitchOf(clip) !== pitchOf(current[i]) + amount);
+  changed.forEach((clip) => library.prepare(clip));
+  actions.updateClips(changed);
+  toast(limited
+    ? `조옮김했습니다. 일부 클립은 ${MIN_PITCH} ~ +${MAX_PITCH}반음 끝에서 멈췄습니다. Ctrl+Z로 되돌릴 수 있습니다.`
+    : `${current.length > 1 ? `클립 ${current.length}개를 ` : ''}${pitchText(amount)}반음 조옮김했습니다. Ctrl+Z로 되돌릴 수 있습니다.`);
+};
+
 /** 여러 클립을 골랐을 때 인스펙터: 개수, 처음부터 끝까지의 범위, 합치기 */
 const renderMultiInspector = (clips) => {
   const start = clips[0].start;
@@ -864,6 +901,9 @@ const renderInspector = () => {
   byId('ins-gain-reset').hidden = isDefault(gain);
   const input = byId('ins-ratio');
   if (document.activeElement !== input) input.value = (clip.ratio * 100).toFixed(2);
+  const pitchInput = byId('ins-pitch');
+  if (document.activeElement !== pitchInput) pitchInput.value = String(pitchOf(clip));
+  byId('ins-pitch-reset').hidden = !pitchOf(clip);
 
   // 템포: 원본 템포와 늘인 뒤의 템포, 프로젝트 템포와 같은지
   const tempo = clipTempo(project, clip, library.get(clip.sourceId));
@@ -1760,6 +1800,7 @@ const bindMenubar = () => {
     paste: pasteClip,
     'select-all': selectAll,
     merge: mergeSelected,
+    transpose: transposeSelected,
     deselect: () => actions.select(null),
     snap: () => byId('snap').click(),
     inspector: () => byId('show-inspector').click(),
@@ -1812,6 +1853,7 @@ const bindMenubar = () => {
       !(view.copied === 'env' ? view.envClipboard : view.clipboard?.length) && 'paste',
       !project.clips.length && 'select-all',
       Boolean(mergePlan(selectedClips()).reason) && 'merge',
+      !view.selection.length && 'transpose',
       !view.selection.length && !view.envSel && 'deselect',
       (!project.clips.length || view.exporting) && 'export',
       (!project.clips.length || view.exporting) && 'export-stems',
@@ -2193,6 +2235,18 @@ const bindInspector = () => {
   on('ins-bpm', 'keydown', (event) => {
     if (event.key === 'Enter') event.target.blur();
   });
+  // 조옮김(반음). 범위 밖이나 소수는 알리고 되돌린다.
+  on('ins-pitch', 'change', ({ target }) => {
+    const value = Number(target.value);
+    if (target.value.trim() !== '' && Number.isInteger(value) && value >= MIN_PITCH && value <= MAX_PITCH) setPitch(value);
+    else toast(`조옮김은 ${MIN_PITCH}부터 +${MAX_PITCH}까지 정수(반음)로 넣을 수 있습니다.`);
+    renderInspector();
+  });
+  on('ins-pitch', 'keydown', (event) => {
+    if (event.key === 'Enter') event.target.blur();
+  });
+  on('ins-pitch-reset', 'click', () => setPitch(0));
+  on('ins-multi-transpose', 'click', transposeSelected);
   on('ins-reset', 'click', () => setRatio(1));
   on('ins-gain-reset', 'click', () => {
     const clip = selectedClip();
@@ -2227,7 +2281,8 @@ const bindKeys = () => {
       openHelp();
       return;
     }
-    if (isTyping(event.target) || byId('help').open || saves.isOpen() || asker.isOpen() || newProjectDialog.isOpen()) return;
+    if (isTyping(event.target) || byId('help').open || saves.isOpen() || asker.isOpen() || newProjectDialog.isOpen()
+      || transposeDialog.isOpen()) return;
     if (!tabs.length) return;   // 빈 화면에서는 재생, 편집 단축키를 받지 않는다.
 
     if (mod && !event.shiftKey && (key === 'c' || key === 'v')) {

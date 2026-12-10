@@ -1,6 +1,6 @@
-// 불러온 소리를 모아 둔다. 원본 파일, 풀어 놓은 소리, 파형 요약, 늘인 소리를 함께 보관한다.
+// 불러온 소리를 모아 둔다. 원본 파일, 풀어 놓은 소리, 파형 요약, 늘이거나 조옮김한 소리를 함께 보관한다.
 
-import { newId } from './project.js';
+import { newId, pitchOf } from './project.js';
 import { bpmFromName, estimateBpm } from './tempo.js';
 
 const PEAK_SAMPLES = 256;   // 파형 요약 한 칸에 담는 샘플 수
@@ -24,7 +24,11 @@ const computePeaks = (buffer) => {
   return { peaks, perPeak: PEAK_SAMPLES / buffer.sampleRate };
 };
 
-const ratioKey = (ratio) => ratio.toFixed(5);
+// 늘인 비율과 조옮김이 같은 클립은 만든 소리를 함께 쓴다.
+const renderKey = (clip) => `${clip.ratio.toFixed(5)}|${pitchOf(clip)}`;
+
+/** 원본 소리를 그대로 쓰는 클립인지(늘이지도 조옮김하지도 않았는지) */
+const isPlain = (clip) => Math.abs(clip.ratio - 1) < 1e-6 && !pitchOf(clip);
 
 export const createLibrary = () => {
   const sources = new Map();
@@ -47,14 +51,14 @@ export const createLibrary = () => {
     return worker;
   };
 
-  const runStretch = (buffer, ratio) => {
+  const runStretch = (buffer, ratio, pitch) => {
     jobCounter += 1;
     const id = jobCounter;
     const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).slice());
     return new Promise((resolve) => {
       jobs.set(id, { resolve });
       getWorker().postMessage(
-        { id, channels, ratio, sampleRate: buffer.sampleRate },
+        { id, channels, ratio, pitch, sampleRate: buffer.sampleRate },
         channels.map((channel) => channel.buffer),
       );
     }).then((result) => {
@@ -86,30 +90,30 @@ export const createLibrary = () => {
   const get = (id) => sources.get(id);
 
   /**
-   * 클립에서 쓸 소리. 늘인 소리가 아직 준비되지 않았으면 원본을 돌려주고, 계산을 시작한다.
+   * 클립에서 쓸 소리. 늘이거나 조옮김한 소리가 아직 준비되지 않았으면 원본을 돌려주고, 계산을 시작한다.
    * @returns {{ buffer: AudioBuffer, ready: boolean }}
    */
   const bufferFor = (clip) => {
     const source = sources.get(clip.sourceId);
     if (!source) return null;
-    if (Math.abs(clip.ratio - 1) < 1e-6) return { buffer: source.buffer, ready: true };
+    if (isPlain(clip)) return { buffer: source.buffer, ready: true };
 
-    const entry = source.stretched.get(ratioKey(clip.ratio));
+    const entry = source.stretched.get(renderKey(clip));
     if (entry?.buffer) return { buffer: entry.buffer, ready: true };
     if (!entry) prepare(clip);
     return { buffer: source.buffer, ready: false };
   };
 
-  /** 늘인 소리를 미리 계산한다. 끝나면 구독자에게 알린다. */
+  /** 늘이거나 조옮김한 소리를 미리 계산한다. 끝나면 구독자에게 알린다. */
   const prepare = (clip) => {
     const source = sources.get(clip.sourceId);
-    if (!source || Math.abs(clip.ratio - 1) < 1e-6) return Promise.resolve();
-    const key = ratioKey(clip.ratio);
+    if (!source || isPlain(clip)) return Promise.resolve();
+    const key = renderKey(clip);
     const existing = source.stretched.get(key);
     if (existing) return existing.promise;
 
     const entry = { buffer: null, promise: null };
-    entry.promise = runStretch(source.buffer, clip.ratio).then((buffer) => {
+    entry.promise = runStretch(source.buffer, clip.ratio, pitchOf(clip)).then((buffer) => {
       entry.buffer = buffer;
       notify();
     });
@@ -119,16 +123,16 @@ export const createLibrary = () => {
   };
 
   const isPending = (clip) => {
-    const entry = sources.get(clip.sourceId)?.stretched.get(ratioKey(clip.ratio));
+    const entry = sources.get(clip.sourceId)?.stretched.get(renderKey(clip));
     return Boolean(entry && !entry.buffer);
   };
 
-  /** 쓰지 않는 소리와 늘인 소리를 지운다. */
+  /** 쓰지 않는 소리와, 늘이거나 조옮김한 소리를 지운다. */
   const prune = (clips) => {
     const used = new Map();
     clips.forEach((clip) => {
       if (!used.has(clip.sourceId)) used.set(clip.sourceId, new Set());
-      used.get(clip.sourceId).add(ratioKey(clip.ratio));
+      used.get(clip.sourceId).add(renderKey(clip));
     });
     [...sources.keys()].forEach((id) => {
       if (!used.has(id)) {
