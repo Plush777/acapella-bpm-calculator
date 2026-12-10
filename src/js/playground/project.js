@@ -7,8 +7,8 @@ export const MAX_DB = 6;
 export const MIN_RATIO = 0.25;      // 클립을 1/4까지 줄이거나
 export const MAX_RATIO = 4;         // 4배까지 늘릴 수 있다.
 export const MIN_CLIP = 0.05;
-export const MIN_PITCH = -24;       // 조옮김은 두 옥타브 아래부터
-export const MAX_PITCH = 24;        // 두 옥타브 위까지, 반음 단위로 한다.
+export const MIN_PITCH = -6;        // 조옮김은 카멜롯 휠 한 바퀴(12키) 안에서 한다(key.js).
+export const MAX_PITCH = 6;         // 반음으로 -6부터 +6까지다.
 
 let counter = 0;
 export const newId = (prefix) => `${prefix}${Date.now().toString(36)}${(counter += 1).toString(36)}`;
@@ -74,6 +74,7 @@ export const createProject = (bpm = 120) => ({
   master: { volume: 0, pan: 0, mute: false, solo: false },
   metronomeBus: { volume: 0, pan: 0, solo: false },   // 콘솔의 메트로놈 칸. 켜고 끄기(M)는 metronome이 맡는다.
   tempos: {},   // 원본 소리마다 사용자가 정한 템포 { [원본 id]: { bpm, from } }
+  keys: {},     // 원본 소리마다 사용자가 고른 음악 키 { [원본 id]: { tonic: 0(C)~11, mode: 'major' | 'minor', from } }
   exportFormat: { ...DEFAULT_FORMAT },   // WAV·스템 내보내기의 샘플레이트와 비트 깊이
   tracks: [createTrack(0)],
   clips: [],
@@ -162,8 +163,8 @@ export const stretchClip = (clip, ratio) => {
   return { ...clip, ratio: next, offset: clip.offset * scale, length: clip.length * scale, ...(gain && { gain }) };
 };
 
-/** 클립의 조옮김(반음). 예전 파일처럼 값이 없으면 0 */
-export const pitchOf = (clip) => clip.pitch || 0;
+/** 클립의 조옮김(반음). 예전 파일처럼 값이 없으면 0이고, 범위 밖 값은 끝 값으로 맞춘다. */
+export const pitchOf = (clip) => clamp(Math.round(clip.pitch) || 0, MIN_PITCH, MAX_PITCH);
 
 /** 조옮김을 semitones(반음)로 정한다. 정수로 맞추고, 범위 밖이면 끝 값으로 맞춘다. */
 export const transposeClip = (clip, semitones) => ({

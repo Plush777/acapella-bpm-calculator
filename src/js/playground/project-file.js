@@ -35,6 +35,7 @@ const normalize = (project) => ({
   master: { volume: 0, pan: 0, mute: false, solo: false, ...project.master },
   metronomeBus: { volume: 0, pan: 0, solo: false, ...project.metronomeBus },
   tempos: { ...project.tempos },
+  keys: { ...project.keys },   // 원본 키를 고르는 기능 전에 만든 파일에는 없다.
   exportFormat: normalizeFormat(project.exportFormat),   // 이 값이 없는 예전 파일은 44.1kHz · 16비트
   tracks: project.tracks.map((track, i) => ({
     ...createTrack(i),
