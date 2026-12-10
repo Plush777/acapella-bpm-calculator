@@ -1671,7 +1671,7 @@ select.lcd-input option { color: #000; }
 
 .clip-ratio { color: var(--cycle); }
 
-/* 키는 흰 글자, 조옮김했으면 보라 */
+/* 키는 흰 글자, 피치를 조절했으면 보라 */
 .clip-key { color: var(--tx-1); }
 
 .clip-key.shifted { color: #c9a2ff; }
@@ -2575,7 +2575,7 @@ select.np-input { width: 132px; }
 
 .ibtn:disabled { opacity: 0.55; cursor: default; }
 
-/* ---------- 대화상자: 조옮김 창 ---------- */
+/* ---------- 대화상자: 피치 조절 창 ---------- */
 /* 어두운 판 안에 왼쪽 피치 막대, 오른쪽 음악 키 칸과 '반음' 칸. 막대는 가운데(0)에서 손잡이까지 보라로 채운다. */
 
 .win-dialog.tp { width: min(480px, calc(100vw - 24px)); }

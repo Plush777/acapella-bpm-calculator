@@ -66,7 +66,7 @@
           <button type="button" role="menuitem" data-act="paste"><span>붙여넣기</span><kbd>Ctrl+V</kbd></button>
           <button type="button" role="menuitem" data-act="delete"><span>클립 지우기</span><kbd>Delete</kbd></button>
           <button type="button" role="menuitem" data-act="merge"><span>클립 합치기</span><kbd>Ctrl+J</kbd></button>
-          <button type="button" role="menuitem" data-act="transpose"><span>조옮김…</span></button>
+          <button type="button" role="menuitem" data-act="transpose"><span>피치 조절…</span></button>
           <button type="button" role="menuitem" data-act="select-all"><span>모든 클립 고르기</span><kbd>Ctrl+A</kbd></button>
           <button type="button" role="menuitem" data-act="deselect"><span>선택 해제</span><kbd>Esc</kbd></button>
           <hr role="separator">
@@ -236,7 +236,7 @@
         <!-- 클립: 고른 클립의 위치, 길이, 늘이기 -->
         <section class="insp-pane" id="insp-clip" role="tabpanel" aria-labelledby="insp-tab-clip">
         <h2 class="insp-head">클립</h2>
-        <p class="ins-empty" id="ins-empty">클립을 <b>클릭</b>해 고르면 위치, 길이, 늘이기 비율, 조옮김을 보고 바꿀 수 있습니다. <kbd>Ctrl</kbd>이나 <kbd>Shift</kbd>를 누른 채 누르면 여러 개를 고릅니다.</p>
+        <p class="ins-empty" id="ins-empty">클립을 <b>클릭</b>해 고르면 위치, 길이, 늘이기 비율, 피치를 보고 바꿀 수 있습니다. <kbd>Ctrl</kbd>이나 <kbd>Shift</kbd>를 누른 채 누르면 여러 개를 고릅니다.</p>
         <div class="ins-body" id="ins-body" hidden>
           <strong class="clip-title" id="ins-name"></strong>
           <dl class="insp-rows">
@@ -253,15 +253,15 @@
             </div>
             <div><dt>템포</dt><dd class="insp-tempo" id="ins-tempo"></dd></div>
             <div>
-              <dt><label for="ins-pitch">조옮김</label></dt>
-              <dd class="insp-ratio"><input id="ins-pitch" type="number" inputmode="numeric" min="-6" max="6" step="1" title="길이는 그대로 두고 키만 반음 단위로 바꿉니다(-6 ~ +6). 카멜롯 휠 칸으로 옮기려면 오른쪽 클릭, 조옮김…을 고릅니다."><span>반음</span></dd>
+              <dt><label for="ins-pitch">피치</label></dt>
+              <dd class="insp-ratio"><input id="ins-pitch" type="number" inputmode="numeric" min="-6" max="6" step="1" title="길이는 그대로 두고 키만 반음 단위로 바꿉니다(-6 ~ +6). 카멜롯 휠 칸으로 옮기려면 오른쪽 클릭, 피치 조절…을 고릅니다."><span>반음</span></dd>
             </div>
             <div><dt>키</dt><dd class="insp-key" id="ins-key"></dd></div>
           </dl>
           <div class="insp-actions">
             <button type="button" class="ibtn accent" id="ins-fit" hidden></button>
             <button type="button" class="ibtn" id="ins-reset">100%로 되돌리기</button>
-            <button type="button" class="ibtn" id="ins-pitch-reset" hidden>조옮김 되돌리기 (0반음)</button>
+            <button type="button" class="ibtn" id="ins-pitch-reset" hidden>피치 되돌리기 (0반음)</button>
             <button type="button" class="ibtn" id="ins-gain-reset" hidden>게인 초기화 (0dB)</button>
             <button type="button" class="ibtn danger" id="ins-delete">
               <svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg>클립 지우기
@@ -278,7 +278,7 @@
           <div class="insp-actions">
             <button type="button" class="ibtn accent" id="ins-merge">클립 합치기</button>
             <p class="ins-multi-note" id="ins-multi-note" hidden></p>
-            <button type="button" class="ibtn" id="ins-multi-transpose">조옮김…</button>
+            <button type="button" class="ibtn" id="ins-multi-transpose">피치 조절…</button>
             <button type="button" class="ibtn danger" id="ins-multi-delete">
               <svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg><span id="ins-multi-delete-label">클립 지우기</span>
             </button>
@@ -306,7 +306,7 @@
           <li><kbd>Ctrl</kbd>/<kbd>Shift</kbd> + 클릭: <b>여러 개 고르기</b>, 끌면 함께 옮기기</li>
           <li><kbd>Ctrl</kbd><kbd>J</kbd>: 자른 클립 <b>합치기</b></li>
           <li><kbd>Ctrl</kbd><kbd>Shift</kbd> + 오른쪽 끝 끌기: <b>타임 스트레치</b></li>
-          <li>클립 오른쪽 클릭, <b>조옮김…</b>: 길이는 두고 키만 카멜롯 휠 칸(또는 반음)으로 옮기기</li>
+          <li>클립 오른쪽 클릭, <b>피치 조절…</b>: 길이는 두고 키만 카멜롯 휠 칸(또는 반음)으로 옮기기</li>
           <li>끝 끌기: 자르기</li>
           <li><kbd>Ctrl</kbd><kbd>C</kbd> 복사, 트랙을 누르고 <kbd>Ctrl</kbd><kbd>V</kbd> 붙여넣기</li>
           <li><kbd>Alt</kbd> + 클립 누르기: <b>클립 자르기</b></li>
@@ -500,10 +500,10 @@
     </div>
   </dialog>
 
-  <!-- 조옮김 창 (transpose.js). 피치 막대로 클립의 키를 카멜롯 휠 칸(또는 반음) 단위로 옮긴다. 길이는 그대로다 -->
+  <!-- 피치 조절 창 (transpose.js). 피치 막대로 클립의 키를 카멜롯 휠 칸(또는 반음) 단위로 옮긴다. 길이는 그대로다 -->
   <dialog class="win-dialog tp" id="transpose" aria-labelledby="tp-title">
     <div class="win-titlebar">
-      <h2 id="tp-title">조옮김</h2>
+      <h2 id="tp-title">피치 조절</h2>
       <button type="button" class="win-close" data-act="close" title="취소 (Esc)" aria-label="취소">
         <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
       </button>
