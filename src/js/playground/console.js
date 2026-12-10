@@ -387,23 +387,5 @@ export const createConsole = ({ root, getProject, actions }) => {
   /** 칸 하나(트랙 id, 'master', 'metronome')의 지금 소리 크기와 미터 피크. 컨트롤 바와 트랙 헤더 미터가 쓴다. */
   const levelOf = (id) => holds.get(id);
 
-  /** 다른 곳(트랙 헤더의 볼륨 슬라이더)에서 바꾼 볼륨을 페이더와 dB 표시에 옮긴다. 끌고 있는 페이더는 건드리지 않는다. */
-  const showVolume = (id, db) => {
-    const strip = root.querySelector(`.strip[data-id="${id}"]`);
-    const fader = strip?.querySelector('.fader');
-    if (!fader || fader === document.activeElement) return;
-    fader.value = faderValue(db);
-    showValue(strip, 'volume', db);
-  };
-
-  /** 다른 곳(팬 레인의 슬라이더)에서 바꾼 팬(-1~1)을 팬 노브와 글에 옮긴다. 돌리고 있는 노브는 건드리지 않는다. */
-  const showPan = (id, pan) => {
-    const strip = root.querySelector(`.strip[data-id="${id}"]`);
-    const knob = strip?.querySelector('.knob[data-k="pan"]');
-    if (!knob || knob.classList.contains('turning')) return;
-    setKnob(knob, toUi('pan', pan));
-    showValue(strip, 'pan', toUi('pan', pan));
-  };
-
-  return { render, drawMeters, levelOf, clearPeak, showVolume, showPan };
+  return { render, drawMeters, levelOf, clearPeak };
 };
