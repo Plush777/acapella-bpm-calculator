@@ -2,7 +2,7 @@
 
 import { newId, pitchOf } from './project.js';
 import { bpmFromName, estimateBpm } from './tempo.js';
-import { estimateKey, keyFromName } from './key.js';
+import { keyFromName } from './key.js';
 import { keyFromTag } from './key-tag.js';
 
 const PEAK_SAMPLES = 256;   // 파형 요약 한 칸에 담는 샘플 수
@@ -74,6 +74,28 @@ export const createLibrary = () => {
     });
   };
 
+  // 키 감지 워커(key-worker.js). 늘이기 워커와 따로 두어 서로 기다리지 않게 한다.
+  let keyWorker = null;
+  const keyJobs = new Map();
+
+  /** 소리의 키를 워커에서 감지한다. 감지하지 못하면 null로 끝난다. */
+  const runDetectKey = (buffer) => {
+    if (!keyWorker) {
+      keyWorker = new Worker(new URL('./key-worker.js', import.meta.url), { type: 'module' });
+      keyWorker.onmessage = ({ data }) => {
+        keyJobs.get(data.id)?.(data.key);
+        keyJobs.delete(data.id);
+      };
+    }
+    jobCounter += 1;
+    const id = jobCounter;
+    const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).slice());
+    return new Promise((resolve) => {
+      keyJobs.set(id, resolve);
+      keyWorker.postMessage({ id, channels, sampleRate: buffer.sampleRate }, channels.map((channel) => channel.buffer));
+    });
+  };
+
   /**
    * 파일 내용을 풀어 소리로 보관한다.
    * @param {ArrayBuffer} bytes 원본 파일 그대로. 프로젝트를 저장할 때 다시 쓴다.
@@ -85,12 +107,19 @@ export const createLibrary = () => {
     const named = bpmFromName(name);
     source.bpm = named ?? estimateBpm(source.peaks, source.perPeak);
     source.bpmFrom = named ? 'name' : 'detect';
-    // 원본 키: 파일 태그에 적힌 값, 파일 이름의 값 순으로 쓰고, 둘 다 없으면 소리를 분석해 어림한다(피치 조절 창에 보인다).
+    // 원본 키: 파일 태그에 적힌 값, 파일 이름의 값 순으로 쓰고, 둘 다 없으면 소리를 분석해 자동으로 감지한다.
+    // 감지는 워커에서 하고, 끝나면 화면을 다시 그린다(그동안은 키를 모르는 것으로 보인다).
     const taggedKey = keyFromTag(bytes);
     const namedKey = taggedKey ? null : keyFromName(name);
-    source.key = taggedKey ?? namedKey ?? estimateKey(buffer);
+    source.key = taggedKey ?? namedKey;
     source.keyFrom = (taggedKey && 'tag') || (namedKey && 'name') || 'detect';
     sources.set(id, source);
+    if (!source.key) {
+      runDetectKey(buffer).then((key) => {
+        source.key = key;
+        notify();
+      });
+    }
     return source;
   };
 
