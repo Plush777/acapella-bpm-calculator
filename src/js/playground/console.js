@@ -396,5 +396,14 @@ export const createConsole = ({ root, getProject, actions }) => {
     showValue(strip, 'volume', db);
   };
 
-  return { render, drawMeters, levelOf, clearPeak, showVolume };
+  /** 다른 곳(팬 레인의 슬라이더)에서 바꾼 팬(-1~1)을 팬 노브와 글에 옮긴다. 돌리고 있는 노브는 건드리지 않는다. */
+  const showPan = (id, pan) => {
+    const strip = root.querySelector(`.strip[data-id="${id}"]`);
+    const knob = strip?.querySelector('.knob[data-k="pan"]');
+    if (!knob || knob.classList.contains('turning')) return;
+    setKnob(knob, toUi('pan', pan));
+    showValue(strip, 'pan', toUi('pan', pan));
+  };
+
+  return { render, drawMeters, levelOf, clearPeak, showVolume, showPan };
 };

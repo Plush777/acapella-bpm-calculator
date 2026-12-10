@@ -56,8 +56,10 @@ export const createTrack = (index, name) => ({
   phase: false,                     // 위상 반전
   eq: { low: 0, mid: 0, high: 0 },  // 각 대역 ±12dB
   // 오토메이션 그래프. volume: [{ t: 프로젝트 시간(초), db }]. 페이더 뒤에서 한 번 더 곱해진다(envelope.js).
+  // pan: 같은 모양이고 db 칸에 -100(L)~100(R)을 담는다. 팬 노브 값에 더해진다.
+  // lanes: 레인으로 둔 항목(위에서부터). 레인이 있는 항목의 그래프만 소리에 쓴다. 없던 예전 파일은 볼륨 하나다.
   // read: 항목별 오토메이션 읽기(끄면 그 그래프를 소리에 쓰지 않는다). 예전 파일은 true/false 하나다(envelope.js의 isReading).
-  automation: { volume: [], read: { volume: true } },
+  automation: { volume: [], pan: [], lanes: ['volume'], read: { volume: true, pan: true } },
 });
 
 export const createProject = (bpm = 120) => ({

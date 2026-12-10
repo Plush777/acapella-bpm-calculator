@@ -1,9 +1,9 @@
 // 소리 엔진. 트랙마다 EQ, 팬, 볼륨을 거쳐 마스터로 모으고, 재생, 반복 구간, 메트로놈, 내보내기를 맡는다.
-// 볼륨 오토메이션은 페이더 뒤의 게인에, 클립 게인은 클립마다 붙인 게인에 그래프대로 예약한다(envelope.js).
+// 볼륨 오토메이션은 페이더 뒤의 게인에, 팬 오토메이션은 팬 노브에 더하는 값에, 클립 게인은 클립마다 붙인 게인에 그래프대로 예약한다(envelope.js).
 // 메트로놈은 마스터를 거치지 않고 자기 채널(콘솔의 메트로놈 칸)로 바로 나간다. 그래서 내보내기에는 들어가지 않는다.
 
 import { beatSeconds, dbToGain, busAudible, isAudible, projectEnd } from './project.js';
-import { CLIP_GAIN, isFlat, readVolume, scheduleEnvelope, shiftPoints, VOLUME } from './envelope.js';
+import { CLIP_GAIN, isFlat, PAN, readPoints, scheduleEnvelope, shiftPoints, VOLUME } from './envelope.js';
 
 const START_DELAY = 0.06;   // 재생 버튼을 누르고 실제로 소리가 나기까지 둘 여유
 const LOOKAHEAD = 0.3;      // 메트로놈은 이만큼 앞까지 미리 예약한다.
@@ -40,7 +40,7 @@ const createMeter = (context, node) => {
   return { read };
 };
 
-/** 트랙 하나의 경로: 위상 → EQ 3대역 → 팬 → 볼륨(페이더) → 볼륨 오토메이션 */
+/** 트랙 하나의 경로: 위상 → EQ 3대역 → 팬(노브 + 팬 오토메이션) → 볼륨(페이더) → 볼륨 오토메이션 */
 const createChannel = (context, destination, withMeter) => {
   const input = context.createGain();
   const bands = Object.fromEntries(Object.entries(EQ_BANDS).map(([key, spec]) => {
@@ -54,6 +54,12 @@ const createChannel = (context, destination, withMeter) => {
   const fader = context.createGain();
   // 오토메이션 그래프를 예약하는 곳. 그래프가 없으면 1(그대로)이다. 페이더와 곱해진다.
   const auto = context.createGain();
+  // 팬 오토메이션을 예약하는 곳. 이 값(-1~1)이 노브 값(panner.pan)에 더해지고, 합이 -1~1을 넘으면 끝에서 멈춘다.
+  // 노브와 따로 두어 재생 중에 노브를 돌려도 예약한 그래프가 지워지지 않는다.
+  const panAuto = context.createConstantSource();
+  panAuto.offset.value = 0;
+  panAuto.connect(panner.pan);
+  panAuto.start();
 
   input.connect(bands.low).connect(bands.mid).connect(bands.high).connect(panner).connect(fader).connect(auto).connect(destination);
   const meter = withMeter ? createMeter(context, auto) : null;
@@ -70,9 +76,11 @@ const createChannel = (context, destination, withMeter) => {
     input.disconnect();
     fader.disconnect();
     auto.disconnect();
+    panAuto.stop();
+    panAuto.disconnect();
   };
 
-  return { input, auto, apply, dispose, meter };
+  return { input, auto, panAuto, apply, dispose, meter };
 };
 
 /* ---------- 클립 예약 ---------- */
@@ -176,11 +184,17 @@ export const createEngine = ({ getProject, library }) => {
 
   /* ----- 재생 ----- */
 
-  /** 트랙마다 볼륨 오토메이션 그래프를 이 재생 구간에 예약한다. */
+  /** 트랙 하나의 오토메이션 그래프(볼륨, 팬)를 예약한다. */
+  const scheduleTrack = (channel, track, pass) => {
+    scheduleEnvelope(channel.auto.gain, readPoints(track, 'volume'), VOLUME, pass);
+    scheduleEnvelope(channel.panAuto.offset, readPoints(track, 'pan'), PAN, pass);
+  };
+
+  /** 트랙마다 오토메이션 그래프를 이 재생 구간에 예약한다. */
   const scheduleAutomation = (project, pass) => {
     project.tracks.forEach((track) => {
       const channel = channels.get(track.id);
-      if (channel) scheduleEnvelope(channel.auto.gain, readVolume(track), VOLUME, pass);
+      if (channel) scheduleTrack(channel, track, pass);
     });
   };
 
@@ -190,6 +204,8 @@ export const createEngine = ({ getProject, library }) => {
     channels.forEach((channel) => {
       channel.auto.gain.cancelScheduledValues(0);
       channel.auto.gain.setValueAtTime(1, context.currentTime);
+      channel.panAuto.offset.cancelScheduledValues(0);
+      channel.panAuto.offset.setValueAtTime(0, context.currentTime);
     });
   };
 
@@ -314,7 +330,7 @@ export const createEngine = ({ getProject, library }) => {
     project.tracks.filter((track) => !onlyTrack || track.id === onlyTrack).forEach((track) => {
       const channel = createChannel(offline, out.input, false);
       channel.apply(track, onlyTrack ? true : isAudible(project, track));
-      scheduleEnvelope(channel.auto.gain, readVolume(track), VOLUME, pass);
+      scheduleTrack(channel, track, pass);
       project.clips
         .filter((clip) => clip.trackId === track.id)
         .forEach((clip) => {

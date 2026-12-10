@@ -19,7 +19,8 @@ import {
 import { createMenubar } from './menubar.js';
 import { createContextMenu } from './context-menu.js';
 import {
-  AUTO_PARAMS, CLIP_GAIN, copyRange, dbText, defaultPair, isDefault, mergePoints, pasteRange, readMap, readState, removeRange, VOLUME,
+  AUTO_PARAMS, CLIP_GAIN, copyRange, dbText, defaultPair, isDefault, lanesOf, mergePoints, paramOf, pasteRange, pointsOf, readMap,
+  readState, removeRange,
 } from './envelope.js';
 import { createSaves } from './saves.js';
 import { createTabs } from './tabs.js';
@@ -53,7 +54,7 @@ const view = {
   lanes: [],            // 오토메이션 레인을 펼친 트랙 id들(트랙 헤더의 오토메이션 단추)
   gainEdit: [],         // 클립 편집 대상을 '게인'으로 고른 트랙 id들. 이 트랙의 클립에만 게인 그래프가 보인다.
   clipboard: null,      // 복사한 클립들(배열)
-  envSel: null,         // 그래프에서 끌어 고른 구간 { kind: 'auto'(트랙 볼륨) | 'gain'(클립 게인), id: 트랙이나 클립 id, from, to }
+  envSel: null,         // 그래프에서 끌어 고른 구간 { kind: 'auto'(트랙 오토메이션) | 'gain'(클립 게인), id: 트랙이나 클립 id, param?: 'volume' | 'pan'(auto일 때, 없으면 volume), from, to }
   envClipboard: null,   // 복사한 그래프 구간(envelope.js의 copyRange 값). 다른 트랙, 다른 탭에도 붙여 넣는다.
   copied: null,         // 마지막에 복사한 것: 'clips' 또는 'env'. Ctrl+V는 이것을 붙여 넣는다.
   playhead: 0,          // 재생선 위치(초)
@@ -324,9 +325,15 @@ const actions = {
   },
   /** 함께 끌어 옮긴 클립들. 한 번에 바꿔서 실행 취소도 한 번에 된다. */
   updateClips: (clips) => commit(replaceClips(clips), { clips: true }),
-  /** 트랙의 볼륨 오토메이션 그래프를 바꾼다. 재생 중이면 바로 들리게 다시 예약한다. */
-  setAutomation: (trackId, points) => commit(
-    replaceTrack(trackId, (track) => ({ automation: { ...track.automation, volume: points } })),
+  /**
+   * 트랙의 오토메이션 그래프 하나(key: 'volume', 'pan')를 바꾼다. 재생 중이면 바로 들리게 다시 예약한다.
+   * 그 항목의 레인이 없으면(다른 트랙에서 붙여 넣을 때) 레인도 더한다.
+   */
+  setAutomation: (trackId, points, key = 'volume') => commit(
+    replaceTrack(trackId, (track) => {
+      const lanes = lanesOf(track);
+      return { automation: { ...track.automation, [key]: points, lanes: lanes.includes(key) ? lanes : [...lanes, key] } };
+    }),
     { clips: true },
   ),
   /** 클립 게인 그래프를 바꾼다. */
@@ -335,18 +342,76 @@ const actions = {
     if (clip) commit(replaceClip({ ...clip, gain: points }), { clips: true });
   },
   /**
-   * 트랙 아래의 오토메이션 레인을 펼치거나 접는다. 펼친 상태는 화면 상태라 실행 취소 기록에 남기지 않는다.
-   * 그래프가 비어 있으면 Cakewalk처럼 양 끝에 0dB 점 한 쌍을 넣어 켠다(이것은 실행 취소할 수 있다).
+   * 트랙 아래의 오토메이션 레인들을 펼치거나 접는다. 펼친 상태는 화면 상태라 실행 취소 기록에 남기지 않는다.
+   * 비어 있는 그래프는 Cakewalk처럼 양 끝에 0 점 한 쌍(볼륨 0dB, 팬 C)을 넣어 켠다(이것은 실행 취소할 수 있다).
    */
   toggleLanes: (trackId) => {
     const open = view.lanes.includes(trackId);
     view.lanes = open ? view.lanes.filter((id) => id !== trackId) : [...view.lanes, trackId];
     const track = project.tracks.find((t) => t.id === trackId);
-    if (!open && track && !track.automation?.volume?.length) actions.setAutomation(trackId, autoPair());
-    else arranger.render();
+    const empty = open || !track ? [] : lanesOf(track).filter((key) => !pointsOf(track, key).length);
+    if (!empty.length) {
+      arranger.render();
+      return;
+    }
+    commit(replaceTrack(trackId, (t) => ({
+      automation: { ...t.automation, ...Object.fromEntries(empty.map((key) => [key, autoPair()])) },
+    })), { clips: true });
   },
-  /** 레인의 초기화 단추. 그래프를 처음 켰을 때처럼 0dB 점 한 쌍으로 되돌린다. */
-  resetAutomation: (trackId) => actions.setAutomation(trackId, autoPair()),
+  /** 레인의 초기화 단추. 그래프를 처음 켰을 때처럼 0 점 한 쌍으로 되돌린다. */
+  resetAutomation: (trackId, key = 'volume') => actions.setAutomation(trackId, autoPair(), key),
+  /**
+   * 레인의 + 단추. 아직 레인이 없는 첫 항목(Volume, Pan 순서)의 레인을 그 레인 바로 아래에 더한다.
+   * 같은 항목은 두 번 두지 않는다. 새 그래프는 0 점 한 쌍이라 소리는 바뀌지 않는다.
+   */
+  addLane: (trackId, afterKey) => {
+    const track = project.tracks.find((t) => t.id === trackId);
+    const lanes = track ? lanesOf(track) : [];
+    const next = AUTO_PARAMS.find(({ key }) => !lanes.includes(key));
+    if (!next) return;
+    const at = lanes.indexOf(afterKey) + 1 || lanes.length;
+    commit(replaceTrack(trackId, (t) => ({
+      automation: {
+        ...t.automation,
+        [next.key]: pointsOf(t, next.key).length ? pointsOf(t, next.key) : autoPair(),
+        lanes: [...lanes.slice(0, at), next.key, ...lanes.slice(at)],
+      },
+    })), { clips: true });
+  },
+  /**
+   * 레인의 - 단추. 그 레인과 그래프를 지운다(그 항목은 다시 노브나 페이더 값 그대로). 실행 취소할 수 있다.
+   * 레인은 적어도 하나 남긴다.
+   */
+  removeLane: (trackId, key) => {
+    const track = project.tracks.find((t) => t.id === trackId);
+    const lanes = track ? lanesOf(track) : [];
+    if (lanes.length < 2 || !lanes.includes(key)) return;
+    if (view.envSel?.kind === 'auto' && view.envSel.id === trackId && (view.envSel.param || 'volume') === key) view.envSel = null;
+    commit(replaceTrack(trackId, (t) => ({
+      automation: { ...t.automation, [key]: [], lanes: lanes.filter((k) => k !== key) },
+    })), { clips: true });
+  },
+  /**
+   * 레인의 항목 셀렉트를 바꿨다. 그 레인을 다른 항목의 레인으로 바꾼다. 원래 항목의 그래프는 지우고(- 단추와 같다),
+   * 새 항목은 0 점 한 쌍으로 시작한다. 이미 다른 레인에 있는 항목으로는 바꾸지 않는다(셀렉트에서도 고를 수 없다).
+   */
+  changeLaneParam: (trackId, from, to) => {
+    const track = project.tracks.find((t) => t.id === trackId);
+    const lanes = track ? lanesOf(track) : [];
+    if (from === to || !lanes.includes(from) || lanes.includes(to)) {
+      arranger.render();
+      return;
+    }
+    if (view.envSel?.kind === 'auto' && view.envSel.id === trackId && (view.envSel.param || 'volume') === from) view.envSel = null;
+    commit(replaceTrack(trackId, (t) => ({
+      automation: {
+        ...t.automation,
+        [from]: [],
+        [to]: pointsOf(t, to).length ? pointsOf(t, to) : autoPair(),
+        lanes: lanes.map((k) => (k === from ? to : k)),
+      },
+    })), { clips: true });
+  },
   /** 그래프에서 끌어 고른 구간. null이면 푼다. 고른 클립은 놓는다. */
   setEnvSelection: (sel) => {
     if (view.selection.length) setSelection([]);
@@ -484,10 +549,14 @@ const actions = {
     }
     markDirty();
     engine.syncMix();
-    // 트랙 볼륨은 트랙 헤더의 슬라이더와 콘솔 페이더 두 곳에 있다. 한쪽을 움직이면 다른 쪽도 따라간다.
+    // 트랙 볼륨과 팬은 오토메이션 레인의 슬라이더와 콘솔 두 곳에 있다. 한쪽을 움직이면 다른 쪽도 따라간다.
     if (key === 'volume') {
       arranger.showVolume(id, value);
       mixer.showVolume(id, value);
+    }
+    if (key === 'pan') {
+      arranger.showPan(id, value);
+      mixer.showPan(id, value);
     }
     if (final) {
       remember(mixBase);
@@ -595,11 +664,12 @@ const pasteClip = () => {
 
 /* ---------- 그래프 구간: 처음 점 한 쌍, 고르기, 복사, 붙여넣기 (Cakewalk 참고) ---------- */
 //
-// 볼륨 오토메이션 레인의 빈 곳이나 게인 그래프를 켠 클립의 파형 칸을 끌면 시간 구간을 고른다(view.envSel).
+// 오토메이션 레인의 빈 곳이나 게인 그래프를 켠 클립의 파형 칸을 끌면 시간 구간을 고른다(view.envSel).
 // Ctrl+C로 그 구간의 그래프를 복사하고, Ctrl+V로 다른 곳(같은 그래프, 다른 트랙, 다른 클립)에 붙여 넣는다.
 // 볼륨에서 복사한 것을 클립 게인에, 클립 게인에서 복사한 것을 볼륨에 붙여 넣을 수도 있다.
+// 팬 그래프는 값의 뜻이 달라 팬 그래프끼리만 붙여 넣는다.
 
-/** 볼륨 그래프를 켤 때 넣는 점 한 쌍. 0초와 마지막 클립 끝(화면에 보이는 끝이 더 멀면 그곳) */
+/** 트랙 오토메이션 그래프를 켤 때 넣는 점 한 쌍. 0초와 마지막 클립 끝(화면에 보이는 끝이 더 멀면 그곳) */
 const autoPair = () => defaultPair(0, Math.max(projectEnd(project), arranger.visibleEnd()));
 
 /** 클립 게인 그래프를 켤 때 넣는 점 한 쌍. 클립 처음과 끝(클립 게인 시간은 offset 기준) */
@@ -609,10 +679,11 @@ const gainPair = (clip) => defaultPair(clip.offset, clip.offset + clip.length);
 const graphOf = (ref) => {
   if (ref?.kind === 'auto') {
     const track = project.tracks.find((t) => t.id === ref.id);
+    const param = paramOf(ref.param || 'volume');
     return track && {
-      points: track.automation?.volume || [], scale: VOLUME, name: `'${track.name}' 트랙 볼륨`,
+      points: pointsOf(track, param.key), scale: param.scale, name: `'${track.name}' 트랙 ${param.name}`,
       toProject: (t) => t,
-      save: (points) => actions.setAutomation(track.id, points),
+      save: (points) => actions.setAutomation(track.id, points, param.key),
     };
   }
   const clip = ref?.kind === 'gain' && clipOf(project, ref.id);
@@ -644,7 +715,7 @@ const deleteEnvSelection = () => {
  * 1. 게인 그래프를 켠 트랙의 클립 하나를 골랐으면 그 클립의 게인
  * 2. 고른 트랙(트랙 헤더나 트랙 줄을 누른 트랙)이 게인 그래프를 켰고 재생선 아래에 클립이 있으면 그 클립의 게인,
  *    재생선 아래에 클립이 없지만 그 트랙 클립의 게인 구간을 고르고 있으면 그 클립의 게인
- * 3. 그 밖에는 고른 트랙의 볼륨 오토메이션
+ * 3. 그 밖에는 고른 트랙의 오토메이션(팬 그래프를 복사했으면 Pan, 아니면 Volume)
  * 클립 게인에 붙일 때 재생선이 클립 밖이면 클립 처음에 붙인다.
  */
 const pasteTarget = () => {
@@ -663,7 +734,9 @@ const pasteTarget = () => {
     if (under) return gainOf(under);
     if (selClip?.trackId === trackId) return gainOf(selClip);
   }
-  return { ref: { kind: 'auto', id: trackId }, at: view.playhead };
+  // 트랙 오토메이션은 복사한 그래프와 같은 종류의 항목에 붙인다(팬은 팬, 볼륨과 클립 게인은 볼륨).
+  const param = view.envClipboard?.unit === 'pan' ? 'pan' : 'volume';
+  return { ref: { kind: 'auto', id: trackId, param }, at: view.playhead };
 };
 
 /** 복사한 그래프 구간을 붙여 넣는다. 붙여 넣은 구간을 고른 채로 두어 바로 지우거나 다시 복사할 수 있다. */
@@ -673,6 +746,13 @@ const pasteEnvelope = (target = pasteTarget()) => {
   const graph = target && graphOf(target.ref);
   if (!graph) {
     toast('붙여넣을 트랙을 먼저 눌러 고르세요. 클립 게인에 붙이려면 그 트랙의 클립 편집 대상을 Gain으로 고르세요.', 4500);
+    return;
+  }
+  // 팬 그래프와 dB 그래프(볼륨, 클립 게인)는 값의 뜻이 달라 서로 붙이지 않는다. 예전에 복사한 것은 dB다.
+  if ((copied.unit || 'db') !== graph.scale.unit) {
+    toast(copied.unit === 'pan'
+      ? '팬 그래프는 팬 레인에만 붙여넣을 수 있습니다.'
+      : '볼륨이나 클립 게인 그래프는 팬 레인에 붙여넣을 수 없습니다.', 4000);
     return;
   }
   const { ref, at } = target;
@@ -1443,8 +1523,10 @@ const loadProject = async (blob) => {
   history.future = [];
   Object.assign(view, { selection: [], selected: null, track: null, playhead: 0, playFrom: 0, dirty: false, gainEdit: [], envSel: null });
   // 오토메이션 그래프가 있는 트랙은 레인을 펼쳐서 연다. 그래프가 있는 것을 바로 알 수 있게
-  // 처음 한 쌍 그대로(0dB)인 그래프는 그래프가 없는 것으로 본다.
-  view.lanes = project.tracks.filter((track) => !isDefault(track.automation?.volume)).map((track) => track.id);
+  // 처음 한 쌍 그대로(0dB, 팬은 C)인 그래프는 그래프가 없는 것으로 본다.
+  view.lanes = project.tracks
+    .filter((track) => lanesOf(track).some((key) => !isDefault(pointsOf(track, key))))
+    .map((track) => track.id);
   project.clips.forEach((clip) => library.prepare(clip));
   engine.syncMix();
   renderAll();

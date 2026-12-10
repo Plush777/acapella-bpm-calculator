@@ -1318,16 +1318,16 @@ select.lcd-input option { color: #000; }
 
 .auto-param { color: var(--env); }
 
-.tvol { flex: 1; min-width: 0; height: 14px; margin: 0; background: transparent; appearance: none; cursor: pointer; }
+:is(.tvol, .tpan) { flex: 1; min-width: 0; height: 14px; margin: 0; background: transparent; appearance: none; cursor: pointer; }
 
-.tvol::-webkit-slider-runnable-track {
+:is(.tvol, .tpan)::-webkit-slider-runnable-track {
   height: 4px;
   background: #17181a;
   border-radius: 2px;
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.6), 0 1px 0 var(--edge-hi);
 }
 
-.tvol::-webkit-slider-thumb {
+:is(.tvol, .tpan)::-webkit-slider-thumb {
   width: 10px;
   height: 14px;
   margin-top: -5px;
@@ -1337,18 +1337,18 @@ select.lcd-input option { color: #000; }
   appearance: none;
 }
 
-.tvol::-moz-range-track { height: 4px; background: #17181a; border-radius: 2px; }
+:is(.tvol, .tpan)::-moz-range-track { height: 4px; background: #17181a; border-radius: 2px; }
 
-.tvol::-moz-range-thumb { width: 8px; height: 12px; background: linear-gradient(#ececee, #a9a9ae); border: 1px solid #1d1d1f; border-radius: 3px; }
+:is(.tvol, .tpan)::-moz-range-thumb { width: 8px; height: 12px; background: linear-gradient(#ececee, #a9a9ae); border: 1px solid #1d1d1f; border-radius: 3px; }
 
-.tvol:focus-visible { outline: none; }
+:is(.tvol, .tpan):focus-visible { outline: none; }
 
-.tvol:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--blue); }
+:is(.tvol, .tpan):focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--blue); }
 
 .tvol-db { width: 32px; font: 500 10.5px var(--num); font-variant-numeric: tabular-nums; color: var(--tx-2); text-align: right; }
 
-/* 볼륨 오토메이션 레인: 트랙 바로 아래에 펼친다. 왼쪽 칸은 트랙 헤더처럼 가로로 스크롤해도 남는다.
-   윗줄: R(오토메이션 읽기), 항목, 초기화. 아랫줄: 볼륨 페이더(콘솔 페이더와 같은 값) */
+/* 오토메이션 레인(항목마다 하나): 트랙 바로 아래에 펼친다. 왼쪽 칸은 트랙 헤더처럼 가로로 스크롤해도 남는다.
+   윗줄: R(오토메이션 읽기), 항목, 초기화, -/+. 아랫줄: 그 항목의 콘솔 값(볼륨 페이더나 팬 노브)과 같은 슬라이더 */
 .auto-head {
   position: sticky;
   left: 0;
@@ -1387,6 +1387,31 @@ select.lcd-input option { color: #000; }
 .auto-clear:hover:not(:disabled) { color: #fff; background: linear-gradient(#55555a, #48484c); }
 
 .auto-clear:disabled { opacity: 0.45; cursor: default; }
+
+/* 레인 빼기(-), 더하기(+). 윗줄 오른쪽 끝에 붙여 둔다. 같은 항목의 레인은 두 개 둘 수 없어, 다 있으면 +가 꺼진다. */
+.auto-pm { display: flex; flex: none; }
+
+.auto-pm button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  color: var(--tx-2);
+  background: linear-gradient(#4a4a4e, #3e3e42);
+  border: 1px solid #1d1d1f;
+  cursor: pointer;
+}
+
+.auto-pm button:first-child { border-radius: 4px 0 0 4px; }
+
+.auto-pm button:last-child { margin-left: -1px; border-radius: 0 4px 4px 0; }
+
+.auto-pm button:hover:not(:disabled) { color: #fff; background: linear-gradient(#55555a, #48484c); }
+
+.auto-pm button:disabled { opacity: 0.45; cursor: default; }
+
+.auto-pm .icon { width: 11px; height: 11px; }
 
 .auto-lane {
   position: relative;
