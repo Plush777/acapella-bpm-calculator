@@ -1,4 +1,4 @@
-// 불러온 소리를 모아 둔다. 원본 파일, 풀어 놓은 소리, 파형 요약, 늘이거나 조옮김한 소리를 함께 보관한다.
+// 불러온 소리를 모아 둔다. 원본 파일, 풀어 놓은 소리, 파형 요약, 늘이거나 피치를 조절한 소리를 함께 보관한다.
 
 import { newId, pitchOf } from './project.js';
 import { bpmFromName, estimateBpm } from './tempo.js';
@@ -25,10 +25,10 @@ const computePeaks = (buffer) => {
   return { peaks, perPeak: PEAK_SAMPLES / buffer.sampleRate };
 };
 
-// 늘인 비율과 조옮김이 같은 클립은 만든 소리를 함께 쓴다.
+// 늘인 비율과 피치가 같은 클립은 만든 소리를 함께 쓴다.
 const renderKey = (clip) => `${clip.ratio.toFixed(5)}|${pitchOf(clip)}`;
 
-/** 원본 소리를 그대로 쓰는 클립인지(늘이지도 조옮김하지도 않았는지) */
+/** 원본 소리를 그대로 쓰는 클립인지(늘이지도 피치를 조절하지도 않았는지) */
 const isPlain = (clip) => Math.abs(clip.ratio - 1) < 1e-6 && !pitchOf(clip);
 
 export const createLibrary = () => {
@@ -84,7 +84,7 @@ export const createLibrary = () => {
     const named = bpmFromName(name);
     source.bpm = named ?? estimateBpm(source.peaks, source.perPeak);
     source.bpmFrom = named ? 'name' : 'detect';
-    // 원본 키: 파일 이름에 있으면 그 값을, 없으면 소리를 분석해 어림한다(조옮김 창에 보인다).
+    // 원본 키: 파일 이름에 있으면 그 값을, 없으면 소리를 분석해 어림한다(피치 조절 창에 보인다).
     const namedKey = keyFromName(name);
     source.key = namedKey ?? estimateKey(buffer);
     source.keyFrom = namedKey ? 'name' : 'detect';
@@ -95,7 +95,7 @@ export const createLibrary = () => {
   const get = (id) => sources.get(id);
 
   /**
-   * 클립에서 쓸 소리. 늘이거나 조옮김한 소리가 아직 준비되지 않았으면 원본을 돌려주고, 계산을 시작한다.
+   * 클립에서 쓸 소리. 늘이거나 피치를 조절한 소리가 아직 준비되지 않았으면 원본을 돌려주고, 계산을 시작한다.
    * @returns {{ buffer: AudioBuffer, ready: boolean }}
    */
   const bufferFor = (clip) => {
@@ -109,7 +109,7 @@ export const createLibrary = () => {
     return { buffer: source.buffer, ready: false };
   };
 
-  /** 늘이거나 조옮김한 소리를 미리 계산한다. 끝나면 구독자에게 알린다. */
+  /** 늘이거나 피치를 조절한 소리를 미리 계산한다. 끝나면 구독자에게 알린다. */
   const prepare = (clip) => {
     const source = sources.get(clip.sourceId);
     if (!source || isPlain(clip)) return Promise.resolve();
@@ -132,7 +132,7 @@ export const createLibrary = () => {
     return Boolean(entry && !entry.buffer);
   };
 
-  /** 쓰지 않는 소리와, 늘이거나 조옮김한 소리를 지운다. */
+  /** 쓰지 않는 소리와, 늘이거나 피치를 조절한 소리를 지운다. */
   const prune = (clips) => {
     const used = new Map();
     clips.forEach((clip) => {

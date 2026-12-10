@@ -128,8 +128,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   };
 
   /**
-   * 키 표시. BPM처럼 늘 지금 키(조옮김했으면 옮긴 뒤의 키)를 '8B C major'로 보인다. 조옮김한 클립은 보라(.shifted).
-   * 키를 모르면 숨기고, 모르는데 조옮김했으면 '-5반음'처럼 반음만 보인다.
+   * 키 표시. BPM처럼 늘 지금 키(피치를 조절했으면 옮긴 뒤의 키)를 '8B C major'로 보인다. 피치를 조절한 클립은 보라(.shifted).
+   * 키를 모르면 숨기고, 모르는데 피치를 조절했으면 '-5반음'처럼 반음만 보인다.
    */
   const fillKey = (el, clip) => {
     const semitones = pitchOf(clip);
@@ -139,11 +139,11 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     el.textContent = key ? `${camelotOf(key.key)} ${keyName(key.key)}` : `${pitchText(semitones)}반음`;
     const from = key ? `원본 ${camelotOf(key.source)} ${keyName(key.source)}(${KEY_FROM[key.from]})` : '원본 키 모름';
     el.title = semitones
-      ? `${from}에서 ${pitchText(semitones)}반음 조옮김했습니다. 길이는 그대로입니다.`
-      : `${from}. 오른쪽 클릭, 조옮김…에서 키를 옮기거나 원본 키를 고칠 수 있습니다.`;
+      ? `${from}에서 피치를 ${pitchText(semitones)}반음 조절했습니다. 길이는 그대로입니다.`
+      : `${from}. 오른쪽 클릭, 피치 조절…에서 키를 옮기거나 원본 키를 고칠 수 있습니다.`;
   };
 
-  /** 늘인 비율, 지금 템포, 지금 키 표시. 템포가 프로젝트 템포와 같으면 초록, 다르면 주황. 조옮김한 키는 보라 */
+  /** 늘인 비율, 지금 템포, 지금 키 표시. 템포가 프로젝트 템포와 같으면 초록, 다르면 주황. 피치를 조절한 키는 보라 */
   const fillTags = (tags, clip) => {
     const project = getProject();
     const ratio = tags.querySelector('.clip-ratio');
@@ -172,7 +172,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       <svg class="gain-env" aria-hidden="true"></svg>
       <span class="clip-name">${escape(clip.name)}</span>
       <span class="clip-tags"><span class="clip-ratio" hidden></span><span class="clip-bpm" hidden></span><span class="clip-key" hidden></span></span>
-      <span class="clip-busy">${Math.abs(clip.ratio - 1) < 1e-6 ? '조옮김하는 중…' : '늘이는 중…'}</span>
+      <span class="clip-busy">${Math.abs(clip.ratio - 1) < 1e-6 ? '피치 조절하는 중…' : '늘이는 중…'}</span>
       <span class="edge l" data-edge="l"></span><span class="edge r" data-edge="r"></span>
     </div>`;
   };

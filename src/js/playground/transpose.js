@@ -1,12 +1,12 @@
-// 조옮김 창. 고른 클립의 키를 피치 막대(슬라이더)로 올리거나 내린다. 길이는 그대로다.
+// 피치 조절 창. 고른 클립의 키를 피치 막대(슬라이더)로 올리거나 내린다. 길이는 그대로다.
 //
 //   기본 단위는 카멜롯 휠 한 칸('한 키')이고, '반음'을 켜면 반음 단위로 움직인다. 범위는 휠 한 바퀴(-6 ~ +6)다.
 //   막대 값은 원본에서 얼마나 옮겼는지(절댓값)이고, 창을 열면 지금 값에서 한 키 올린 자리에 놓인다.
 //   오른쪽 '음악 키' 칸에 옮긴 뒤의 키(카멜롯 이름과 키 이름)가 보인다.
 //
 //   const result = await dialog.open({ pitch, key, keyFrom, count })
-//     pitch: 지금 조옮김(반음), key: 원본 키(모르면 null), keyFrom: 원본 키를 어디서 얻었는지, count: 고른 클립 수
-//   result: { pitch: 바꿀 조옮김(반음), key: 고른 원본 키(모름이면 null), keyChanged } 또는 취소하면 null
+//     pitch: 지금 피치(반음), key: 원본 키(모르면 null), keyFrom: 원본 키를 어디서 얻었는지, count: 고른 클립 수
+//   result: { pitch: 바꿀 피치(반음), key: 고른 원본 키(모름이면 null), keyChanged } 또는 취소하면 null
 
 import {
   ALL_KEYS, camelotOf, KEY_FROM, keyLabel, keyName, keyValue, MAX_STEPS, parseKeyValue, semitonesToSteps, shiftKey,

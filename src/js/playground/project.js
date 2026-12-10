@@ -7,7 +7,7 @@ export const MAX_DB = 6;
 export const MIN_RATIO = 0.25;      // 클립을 1/4까지 줄이거나
 export const MAX_RATIO = 4;         // 4배까지 늘릴 수 있다.
 export const MIN_CLIP = 0.05;
-export const MIN_PITCH = -6;        // 조옮김은 카멜롯 휠 한 바퀴(12키) 안에서 한다(key.js).
+export const MIN_PITCH = -6;        // 피치 조절은 카멜롯 휠 한 바퀴(12키) 안에서 한다(key.js).
 export const MAX_PITCH = 6;         // 반음으로 -6부터 +6까지다.
 
 let counter = 0;
@@ -151,7 +151,7 @@ export const createClip = ({ trackId, sourceId, name, start, duration }) => ({
   offset: 0,            // 늘인 소리에서 클립이 시작하는 위치
   length: duration,     // 클립 길이 (늘인 뒤 기준)
   ratio: 1,             // 늘인 비율. 1.1이면 원본보다 10% 길다.
-  pitch: 0,             // 조옮김(반음). 길이는 그대로 두고 음높이만 바꾼다. 이 값이 없는 예전 파일은 0이다.
+  pitch: 0,             // 피치(반음). 길이는 그대로 두고 음높이만 바꾼다. 이 값이 없는 예전 파일은 0이다.
   gain: [],             // 클립 게인 그래프 [{ t: 늘인 소리 안의 시간(offset과 같은 기준), db }]. 비면 0dB
 });
 
@@ -163,10 +163,10 @@ export const stretchClip = (clip, ratio) => {
   return { ...clip, ratio: next, offset: clip.offset * scale, length: clip.length * scale, ...(gain && { gain }) };
 };
 
-/** 클립의 조옮김(반음). 예전 파일처럼 값이 없으면 0이고, 범위 밖 값은 끝 값으로 맞춘다. */
+/** 클립의 피치(반음). 예전 파일처럼 값이 없으면 0이고, 범위 밖 값은 끝 값으로 맞춘다. */
 export const pitchOf = (clip) => clamp(Math.round(clip.pitch) || 0, MIN_PITCH, MAX_PITCH);
 
-/** 조옮김을 semitones(반음)로 정한다. 정수로 맞추고, 범위 밖이면 끝 값으로 맞춘다. */
+/** 피치를 semitones(반음)로 정한다. 정수로 맞추고, 범위 밖이면 끝 값으로 맞춘다. */
 export const transposeClip = (clip, semitones) => ({
   ...clip, pitch: clamp(Math.round(semitones) || 0, MIN_PITCH, MAX_PITCH),
 });

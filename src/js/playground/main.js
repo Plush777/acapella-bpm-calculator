@@ -81,7 +81,7 @@ const confirmAsk = asker.confirm;
 // 새 프로젝트 창(new-project.js)
 const newProjectDialog = createNewProject(byId('new-project'));
 
-// 조옮김 창(transpose.js)
+// 피치 조절 창(transpose.js)
 const transposeDialog = createTranspose(byId('transpose'));
 
 let toastTimer = 0;
@@ -789,7 +789,7 @@ const mergePlan = (clips) => {
   if (clips.some((clip) => clip.sourceId !== first.sourceId)) return { reason: '같은 소리에서 자른 클립만 합칠 수 있습니다.' };
   if (clips.some((clip) => clip.trackId !== first.trackId)) return { reason: '같은 트랙에 있는 클립만 합칠 수 있습니다.' };
   if (clips.some((clip) => Math.abs(clip.ratio - first.ratio) > 1e-6)) return { reason: '늘이기 비율이 같은 클립만 합칠 수 있습니다.' };
-  if (clips.some((clip) => pitchOf(clip) !== pitchOf(first))) return { reason: '조옮김이 같은 클립만 합칠 수 있습니다.' };
+  if (clips.some((clip) => pitchOf(clip) !== pitchOf(first))) return { reason: '피치가 같은 클립만 합칠 수 있습니다.' };
   const anchor = first.start - first.offset;
   if (clips.some((clip) => Math.abs(clip.start - clip.offset - anchor) > SAME)) {
     return { reason: '자른 뒤 따로 옮긴 클립은 합칠 수 없습니다. 자른 그대로 있거나 함께 옮긴 클립만 합칠 수 있습니다.' };
@@ -835,20 +835,20 @@ const setRatio = (ratio) => {
   actions.updateClip(stretchClip(clip, ratio), true);
 };
 
-/** 고른 클립 하나의 조옮김을 semitones(반음)로 정한다(인스펙터의 조옮김 칸). */
+/** 고른 클립 하나의 피치를 semitones(반음)로 정한다(인스펙터의 피치 칸). */
 const setPitch = (semitones) => {
   const clip = selectedClip();
   if (!clip || pitchOf(clip) === semitones) return;
   actions.updateClip(transposeClip(clip, semitones), true);
 };
 
-/** 클립의 원본 키와 조옮김한 뒤의 키(key.js). 모르면 null */
+/** 클립의 원본 키와 피치를 조절한 뒤의 키(key.js). 모르면 null */
 const keyOfClip = (clip) => clipKey(project, clip, library.get(clip.sourceId), pitchOf(clip));
 
 /**
- * 조옮김 창을 열고(편집 메뉴, 오른쪽 클릭 메뉴, 여러 개를 골랐을 때 인스펙터 단추), 고른 클립 모두를 막대 값으로 맞춘다.
+ * 피치 조절 창을 열고(편집 메뉴, 오른쪽 클릭 메뉴, 여러 개를 골랐을 때 인스펙터 단추), 고른 클립 모두를 막대 값으로 맞춘다.
  * 창은 마지막에 고른 클립의 지금 값과 키로 열린다. 원본 키를 고쳤으면 그 클립 소리의 원본 키로 함께 남긴다.
- * 조옮김과 원본 키가 한 번에 바뀌어서 실행 취소도 한 번에 된다.
+ * 피치와 원본 키가 한 번에 바뀌어서 실행 취소도 한 번에 된다.
  */
 const transposeSelected = async () => {
   const clips = selectedClips();
@@ -877,7 +877,7 @@ const transposeSelected = async () => {
   const after = keyOfClip(clipOf(project, primary.id) || primary);
   const keyText = after ? `, ${camelotOf(after.key)} ${keyName(after.key)}` : '';
   toast(changed.length
-    ? `${clips.length > 1 ? `클립 ${clips.length}개를 ` : ''}${pitchText(result.pitch)}반음으로 조옮김했습니다${keyText}. Ctrl+Z로 되돌릴 수 있습니다.`
+    ? `${clips.length > 1 ? `클립 ${clips.length}개의 ` : ''}피치를 ${pitchText(result.pitch)}반음으로 조절했습니다${keyText}. Ctrl+Z로 되돌릴 수 있습니다.`
     : '원본 키를 바꿨습니다.');
 };
 
@@ -919,13 +919,13 @@ const renderInspector = () => {
   const pitchInput = byId('ins-pitch');
   if (document.activeElement !== pitchInput) pitchInput.value = String(pitchOf(clip));
   byId('ins-pitch-reset').hidden = !pitchOf(clip);
-  // 키: 조옮김한 뒤의 키(카멜롯 이름과 키 이름). 조옮김했으면 원본 키도 함께 보인다.
+  // 키: 피치를 조절한 뒤의 키(카멜롯 이름과 키 이름). 피치를 조절했으면 원본 키도 함께 보인다.
   const key = keyOfClip(clip);
   const keyEl = byId('ins-key');
   keyEl.textContent = key
     ? `${camelotOf(key.key)} ${keyName(key.key)}${pitchOf(clip) ? `\n원본 ${camelotOf(key.source)} ${keyName(key.source)}` : ''}`
     : '모름';
-  keyEl.title = key ? `원본 키: ${KEY_FROM[key.from]}. 조옮김 창에서 고칠 수 있습니다.` : '조옮김 창에서 원본 키를 고르면 보입니다.';
+  keyEl.title = key ? `원본 키: ${KEY_FROM[key.from]}. 피치 조절 창에서 고칠 수 있습니다.` : '피치 조절 창에서 원본 키를 고르면 보입니다.';
 
   // 템포: 원본 템포와 늘인 뒤의 템포, 프로젝트 템포와 같은지
   const tempo = clipTempo(project, clip, library.get(clip.sourceId));
@@ -2257,11 +2257,11 @@ const bindInspector = () => {
   on('ins-bpm', 'keydown', (event) => {
     if (event.key === 'Enter') event.target.blur();
   });
-  // 조옮김(반음). 범위 밖이나 소수는 알리고 되돌린다.
+  // 피치(반음). 범위 밖이나 소수는 알리고 되돌린다.
   on('ins-pitch', 'change', ({ target }) => {
     const value = Number(target.value);
     if (target.value.trim() !== '' && Number.isInteger(value) && value >= MIN_PITCH && value <= MAX_PITCH) setPitch(value);
-    else toast(`조옮김은 카멜롯 휠 한 바퀴인 ${MIN_PITCH}부터 +${MAX_PITCH}까지 정수(반음)로 넣을 수 있습니다.`);
+    else toast(`피치 조절은 카멜롯 휠 한 바퀴인 ${MIN_PITCH}부터 +${MAX_PITCH}까지 정수(반음)로 넣을 수 있습니다.`);
     renderInspector();
   });
   on('ins-pitch', 'keydown', (event) => {
