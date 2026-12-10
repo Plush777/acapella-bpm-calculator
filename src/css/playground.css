@@ -1931,6 +1931,13 @@ select.lcd-input option { color: #000; }
 
 .pan-out { font: 500 10px var(--num); color: var(--tx-2); }
 
+/*
+ * 마스터, 메트로놈 칸의 팬 아래 빈 자리. 트랙 칸의 EQ 이름표(19.5px) + EQ 노브 칸(38.5px) + 줄 사이 5px 두 번에서
+ * 이 칸 자신이 만드는 줄 사이 5px를 뺀 높이라, 페이더 길이와 높이가 트랙 칸과 같아진다.
+ * EQ 이름표나 노브 크기를 바꾸면 이 값도 맞춘다.
+ */
+.bus-gap { flex: none; height: 63px; }
+
 .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 100%; }
 
 /* 페이더 아래 값: 상자 없이 글자만. 볼륨은 크게, 최대 레벨은 작고 흐리게 */
