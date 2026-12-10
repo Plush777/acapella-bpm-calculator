@@ -57,7 +57,7 @@ export const createTrack = (index, name) => ({
   phase: false,                     // 위상 반전
   eq: { low: 0, mid: 0, high: 0 },  // 각 대역 ±12dB
   // 오토메이션 그래프. volume: [{ t: 프로젝트 시간(초), db }]. 페이더 뒤에서 한 번 더 곱해진다(envelope.js).
-  automation: { volume: [] },
+  automation: { volume: [], read: true },   // read: 오토메이션 읽기(끄면 그래프를 소리에 쓰지 않는다)
 });
 
 export const createProject = (bpm = 120) => ({

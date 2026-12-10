@@ -3,7 +3,7 @@
 // 메트로놈은 마스터를 거치지 않고 자기 채널(콘솔의 메트로놈 칸)로 바로 나간다. 그래서 내보내기에는 들어가지 않는다.
 
 import { beatSeconds, dbToGain, busAudible, isAudible, projectEnd } from './project.js';
-import { CLIP_GAIN, isFlat, scheduleEnvelope, shiftPoints, VOLUME } from './envelope.js';
+import { CLIP_GAIN, isFlat, readVolume, scheduleEnvelope, shiftPoints, VOLUME } from './envelope.js';
 
 const START_DELAY = 0.06;   // 재생 버튼을 누르고 실제로 소리가 나기까지 둘 여유
 const LOOKAHEAD = 0.3;      // 메트로놈은 이만큼 앞까지 미리 예약한다.
@@ -181,7 +181,7 @@ export const createEngine = ({ getProject, library }) => {
   const scheduleAutomation = (project, pass) => {
     project.tracks.forEach((track) => {
       const channel = channels.get(track.id);
-      if (channel) scheduleEnvelope(channel.auto.gain, track.automation?.volume, VOLUME, pass);
+      if (channel) scheduleEnvelope(channel.auto.gain, readVolume(track), VOLUME, pass);
     });
   };
 
@@ -359,7 +359,7 @@ export const createEngine = ({ getProject, library }) => {
     project.tracks.filter((track) => !onlyTrack || track.id === onlyTrack).forEach((track) => {
       const channel = createChannel(offline, out.input, false);
       channel.apply(track, onlyTrack ? true : isAudible(project, track));
-      scheduleEnvelope(channel.auto.gain, track.automation?.volume, VOLUME, pass);
+      scheduleEnvelope(channel.auto.gain, readVolume(track), VOLUME, pass);
       project.clips
         .filter((clip) => clip.trackId === track.id)
         .forEach((clip) => {

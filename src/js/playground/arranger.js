@@ -17,21 +17,23 @@
 // 오른쪽 클릭하면 오른쪽 클립 칸에서는 편집 메뉴, 왼쪽 트랙 칸에서는 트랙 메뉴가 그 자리에 뜬다.
 // 고르지 않은 클립을 오른쪽 클릭하면 그 클립 하나를 먼저 고른다(고른 클립이면 고른 것을 그대로 둔다).
 //
-// 소리 크기
-//   트랙 헤더의 볼륨 슬라이더    콘솔 페이더와 같은 값. 더블클릭하면 0dB
-//   트랙 헤더의 A 단추           트랙 아래에 볼륨 오토메이션 레인을 펼친다.
+// 소리 크기 (Cakewalk 참고)
+//   트랙 헤더의 오토메이션 단추  트랙 아래에 볼륨 오토메이션 레인을 펼친다. 레인 왼쪽에 R(읽기), 항목, 페이더가 있다.
+//   레인의 페이더                콘솔 페이더와 같은 값. 더블클릭하면 0dB
 //   레인 누르기                  그 자리에 점을 만들고 끈다. 점을 끌면 옮기고, 더블클릭하면 지운다.
-//   고른 클립 위의 노란 선       클립 게인 그래프. 선을 누르면 점이 생기고, 점 다루기는 레인과 같다.
+//   트랙 헤더의 클립 편집 대상   '게인'을 고르면 그 트랙 클립마다 빨간 게인 그래프가 보이고, 다루는 법은 레인과 같다.
+//   그래프 위에 마우스           그 자리의 dB를 작은 표로 보인다.
+//   그래프 오른쪽 클릭           점 더하기, 값 입력, 점 초기화, 점 지우기, 구간 모양, 모든 점 지우기 메뉴
 
 import {
-  barSeconds, beatSeconds, clamp, clipEnd, clipOf, formatDb, isAudible, MIN_CLIP, projectEnd, snapTime, stretchClip,
+  barSeconds, beatSeconds, clamp, clipEnd, clipOf, formatDb, isAudible, MIN_CLIP, MIN_DB, projectEnd, snapTime, stretchClip,
   trimEnd, trimStart,
 } from './project.js';
 import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
 import { drawWaveform } from './waveform.js';
 import { SAMPLE_TYPE } from './samples.js';
 import {
-  CLIP_GAIN, dbText, envelopeSvg, isFlat, levelAt, levelOfY, SAME_TIME, VOLUME,
+  CLIP_GAIN, dbAt, dbText, envelopeSvg, isFlat, levelAt, levelOfY, parseDb, SAME_TIME, segmentAt, SHAPES, VOLUME,
 } from './envelope.js';
 
 const WAVE_COLOR = 'rgba(12, 14, 18, 0.62)';
@@ -41,8 +43,9 @@ const AUTO_PAD = 6;        // 오토메이션 레인 그래프의 위아래 여�
 const GAIN_PAD = 3;        // 클립 게인 그래프의 위아래 여백(px)
 const NODE_HIT = 7;        // 그래프 점을 누른 것으로 보는 거리(px)
 const LINE_HIT = 4;        // 클립 게인 선을 누른 것으로 보는 거리(px)
+const TIP_HIT = 6;         // 오토메이션 선 값을 툴팁으로 보이는 거리(px)
 
-// 트랙 헤더의 볼륨 슬라이더. 콘솔 페이더와 같은 곡선(envelope.js의 VOLUME)을 1000칸으로 나눈다.
+// 오토메이션 레인의 볼륨 페이더. 콘솔 페이더와 같은 곡선(envelope.js의 VOLUME)을 1000칸으로 나눈다.
 const VOL_STEPS = 1000;
 const volumeValue = (db) => String(Math.round(VOLUME.toLevel(db) * VOL_STEPS));
 const volumeDb = (input) => VOLUME.toDb(Number(input.value) / VOL_STEPS);
@@ -152,25 +155,41 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       <button type="button" class="msr m" data-act="mute" ${pressed(track.mute)} title="뮤트">M</button>
       <button type="button" class="msr s" data-act="solo" ${pressed(track.solo)} title="솔로">S</button>
       <button type="button" class="msr r" data-act="arm" ${pressed(track.arm)} title="녹음 대기">R</button>
-      <button type="button" class="msr a${track.automation?.volume?.length ? ' has-auto' : ''}" data-act="lanes"
-        ${pressed(lanesOpen(track))} title="오토메이션 레인 (볼륨 그래프)">A</button>
     </div>
-    <div class="tvol-row">
-      <input class="tvol" type="range" min="0" max="${VOL_STEPS}" step="1" value="${volumeValue(track.volume)}"
-        aria-label="트랙 ${i + 1} 볼륨" title="볼륨. 더블클릭하면 0dB로 돌아갑니다.">
-      <output class="tvol-db">${formatDb(track.volume)}</output>
+    <div class="tauto-row">
+      <button type="button" class="tauto${track.automation?.volume?.length ? ' has-auto' : ''}" data-act="lanes"
+        ${pressed(lanesOpen(track))} aria-label="트랙 ${i + 1} 오토메이션"
+        title="오토메이션: 트랙 아래에 볼륨 그래프와 페이더를 펼칩니다.">${icon('envelope')}</button>
+      <select class="tedit${gainEdit(track.id) ? ' gain' : ''}" data-act="clip-edit" aria-label="트랙 ${i + 1} 클립 편집 대상"
+        title="클립에서 고칠 것. 게인을 고르면 클립마다 게인 그래프가 보입니다.">
+        <option value="clips">클립</option>
+        <optgroup label="클립 오토메이션"><option value="gain"${gainEdit(track.id) ? ' selected' : ''}>게인</option></optgroup>
+      </select>
     </div>
   </div>`;
 
   const lanesOpen = (track) => view.lanes.includes(track.id);
+  const gainEdit = (trackId) => view.gainEdit.includes(trackId);
+  const autoRead = (track) => track.automation?.read !== false;
 
-  /** 트랙 아래 볼륨 오토메이션 레인: 왼쪽 이름 칸과 오른쪽 그래프 칸 */
+  /**
+   * 트랙 아래 볼륨 오토메이션 레인. 왼쪽 칸: R(오토메이션 읽기), 항목(볼륨), 초기화, 볼륨 페이더. 오른쪽 칸: 그래프
+   */
   const autoHtml = (track) => `<div class="auto-head" data-track="${track.id}" style="--c:${track.color}">
-      <span class="auto-name">볼륨</span>
-      <button type="button" class="auto-clear" data-act="auto-clear" ${track.automation?.volume?.length ? '' : 'disabled'}
-        title="그래프의 점을 모두 지우고 0dB로 되돌립니다.">초기화</button>
+      <div class="auto-top">
+        <button type="button" class="msr auto-read" data-act="auto-read" ${pressed(autoRead(track))}
+          title="오토메이션 읽기. 끄면 그래프는 두고 소리는 페이더 값 그대로 냅니다.">R</button>
+        <select class="auto-param" aria-label="오토메이션 항목"><option>볼륨</option></select>
+        <button type="button" class="auto-clear" data-act="auto-clear" ${track.automation?.volume?.length ? '' : 'disabled'}
+          title="그래프의 점을 모두 지우고 0dB로 되돌립니다.">초기화</button>
+      </div>
+      <div class="auto-fader">
+        <input class="tvol" type="range" min="0" max="${VOL_STEPS}" step="1" value="${volumeValue(track.volume)}"
+          aria-label="볼륨" title="볼륨 페이더. 콘솔 페이더와 같은 값이고, 더블클릭하면 0dB로 돌아갑니다.">
+        <output class="tvol-db">${formatDb(track.volume)}</output>
+      </div>
     </div>
-    <div class="auto-lane" data-track="${track.id}" style="--c:${track.color}"><svg class="env" aria-hidden="true"></svg></div>`;
+    <div class="auto-lane${autoRead(track) ? '' : ' off'}" data-track="${track.id}" style="--c:${track.color}"><svg class="env" aria-hidden="true"></svg></div>`;
 
   const render = () => {
     if (dragging) {
@@ -243,15 +262,13 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   };
 
   /**
-   * 클립 게인 그래프를 클립 위에 그린다. 고른 클립은 점까지 보이고 끌 수 있다.
-   * 고르지 않은 클립은 0dB가 아닐 때만 선을 흐리게 보인다.
+   * 클립 게인 그래프를 클립 위에 그린다. 트랙 헤더의 클립 편집 대상이 '게인'인 트랙만 보이고, 그 밖은 숨긴다.
+   * (게인은 숨겨도 파형 높이에는 늘 들어가 있다.)
    */
   const drawGain = (el, clip) => {
     const svg = el.querySelector('.gain-env');
-    const flat = isFlat(clip.gain);
-    const selected = actions.isSelected(clip.id);
-    el.classList.toggle('has-gain', !flat);
-    if (flat && !selected) {
+    el.classList.toggle('has-gain', !isFlat(clip.gain));
+    if (!gainEdit(clip.trackId)) {
       svg.innerHTML = '';
       return;
     }
@@ -265,7 +282,6 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       width,
       height,
       pad: GAIN_PAD,
-      nodes: selected,
     });
   };
 
@@ -284,13 +300,14 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   };
 
   /**
-   * 고른 클립의 게인 그래프를 눌렀는지. 점을 눌렀으면 { index }, 선을 눌렀으면 { index: null }(새 점), 아니면 null
+   * 클립의 게인 그래프를 눌렀는지. 점을 눌렀으면 { index }, 선을 눌렀으면 { index: null }(새 점), 아니면 null.
+   * 클립 편집 대상이 '게인'인 트랙의 클립만 본다.
    */
   const gainHit = (el, clientX, clientY) => {
-    if (!actions.isSelected(el.dataset.clip)) return null;
     const clip = clipOf(getProject(), el.dataset.clip);
+    if (!clip || !gainEdit(clip.trackId)) return null;
     const rect = el.querySelector('.gain-env').getBoundingClientRect();
-    if (!clip || clientY < rect.top || clientY > rect.bottom) return null;
+    if (clientY < rect.top || clientY > rect.bottom) return null;
     const toX = (t) => (t - clip.offset) * view.pps;
     const index = nodeAt(clip.gain, CLIP_GAIN, rect, GAIN_PAD, toX, clientX, clientY);
     if (index >= 0) return { index };
@@ -298,15 +315,17 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     return Math.abs(rect.top + yOfLevel(level, rect.height, GAIN_PAD) - clientY) <= LINE_HIT ? { index: null } : null;
   };
 
-  // 끄는 동안 점의 값을 보여 주는 작은 표
+  // 그래프 위에 있거나 점을 끄는 동안 그 값을 보여 주는 작은 표. 클립 게인은 빨강(gain), 볼륨은 노랑
   let tip = null;
-  const showTip = (clientX, clientY, text) => {
+  const showTip = (clientX, clientY, text, gain = false) => {
     if (!tip) {
       tip = document.createElement('div');
       tip.className = 'env-tip';
+      tip.setAttribute('role', 'tooltip');
       document.body.append(tip);
     }
     tip.hidden = false;
+    tip.classList.toggle('gain', gain);
     tip.textContent = text;
     tip.style.left = `${clientX + 12}px`;
     tip.style.top = `${clientY - 26}px`;
@@ -338,7 +357,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       const next = points[i + 1];
       const lo = prev ? prev.t + SAME_TIME : -Infinity;
       const hi = next ? next.t - SAME_TIME : Infinity;
-      points[i] = { t: clamp(timeOf(ev), lo, hi), db: dbOf(ev.clientY) };
+      points[i] = { ...points[i], t: clamp(timeOf(ev), lo, hi), db: dbOf(ev.clientY) };   // 구간 모양은 그대로
     };
 
     if (added) {
@@ -352,14 +371,15 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
     holder.setPointerCapture(event.pointerId);
     dragging = true;
-    showTip(event.clientX, event.clientY, dbText(points[i].db));
+    const gain = scale === CLIP_GAIN;
+    showTip(event.clientX, event.clientY, dbText(points[i].db), gain);
 
     const onMove = (ev) => {
       if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_START) return;
       moved = true;
       place(ev);
       spec.draw(points);
-      showTip(ev.clientX, ev.clientY, dbText(points[i].db));
+      showTip(ev.clientX, ev.clientY, dbText(points[i].db), gain);
     };
 
     const onUp = () => {
@@ -436,19 +456,149 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     return true;
   };
 
-  /** 콘솔 페이더에서 바꾼 볼륨을 트랙 헤더의 슬라이더에 옮긴다. 끌고 있는 슬라이더는 건드리지 않는다. */
+  /** 콘솔 페이더에서 바꾼 볼륨을 오토메이션 레인의 페이더에 옮긴다. 끌고 있는 페이더는 건드리지 않는다. */
   const showVolume = (id, db) => {
-    const headEl = sheet.querySelector(`.thead[data-track="${id}"]`);
+    const headEl = sheet.querySelector(`.auto-head[data-track="${id}"]`);
     const input = headEl?.querySelector('.tvol');
     if (!input) return;
     if (input !== document.activeElement) input.value = volumeValue(db);
     headEl.querySelector('.tvol-db').textContent = formatDb(db);
   };
 
-  /** 트랙 헤더의 볼륨 슬라이더를 움직였다. final이면 손을 뗀 것(실행 취소 기록에 남긴다). */
+  /** 오토메이션 레인의 볼륨 페이더를 움직였다. final이면 손을 뗀 것(실행 취소 기록에 남긴다). */
   const changeVolume = (input, final, db = volumeDb(input)) => {
-    input.closest('.thead').querySelector('.tvol-db').textContent = formatDb(db);
-    actions.mix(input.closest('.thead').dataset.track, 'volume', db, final);
+    const headEl = input.closest('[data-track]');
+    headEl.querySelector('.tvol-db').textContent = formatDb(db);
+    actions.mix(headEl.dataset.track, 'volume', db, final);
+  };
+
+  /* ---------- 그래프 오른쪽 클릭 메뉴와 값 입력 ---------- */
+
+  /**
+   * (clientX, clientY)에 있는 그래프. 오토메이션 레인은 어디든, 클립은 게인 선이나 점 위일 때만.
+   * { points, scale, index(점 번호, 점이 아니면 -1), t(그 자리의 그래프 시간), rect, pad, toX, gain, save(points) }
+   */
+  const envTarget = (target, clientX, clientY) => {
+    const lane = target.closest('.auto-lane');
+    if (lane) {
+      const trackId = lane.dataset.track;
+      const points = autoPoints(trackId);
+      const rect = lane.querySelector('.env').getBoundingClientRect();
+      return {
+        points, scale: VOLUME, rect, pad: AUTO_PAD, toX: px, gain: false,
+        index: nodeAt(points, VOLUME, rect, AUTO_PAD, px, clientX, clientY),
+        t: Math.max(0, timeAt(clientX)),
+        save: (next) => actions.setAutomation(trackId, next),
+      };
+    }
+    const el = target.closest('.clip');
+    const hit = el && !target.closest('.edge') && gainHit(el, clientX, clientY);
+    if (!hit) return null;
+    const clip = clipOf(getProject(), el.dataset.clip);
+    const rect = el.querySelector('.gain-env').getBoundingClientRect();
+    const toX = (t) => (t - clip.offset) * view.pps;
+    return {
+      points: clip.gain, scale: CLIP_GAIN, rect, pad: GAIN_PAD, toX, gain: true,
+      index: hit.index ?? -1,
+      t: clip.offset + (clientX - rect.left) / view.pps,
+      save: (next) => actions.setClipGain(clip.id, next),
+    };
+  };
+
+  const menuItem = (act, label, { disabled = false, checked, title } = {}) => {
+    const role = checked === undefined ? 'menuitem' : 'menuitemradio';
+    return `<button type="button" role="${role}" data-act="${act}"${checked === undefined ? '' : ` aria-checked="${checked}"`}${
+      disabled ? ' disabled' : ''}${title ? ` title="${title}"` : ''}><span>${label}</span></button>`;
+  };
+
+  /** 그래프를 오른쪽 클릭했을 때 띄우는 메뉴(Cakewalk의 엔벨로프 메뉴 참고) */
+  const openEnvMenu = (env, x, y) => {
+    const { points, index } = env;
+    const onNode = index >= 0;
+    // 구간 모양을 바꿀 구간: 점 위면 그 점에서 다음 점까지, 선 위면 그 자리가 든 구간
+    const seg = onNode ? (index < points.length - 1 ? index : -1) : segmentAt(points, env.t);
+    const shapeTitle = seg < 0 ? '점 두 개 사이에서 고를 수 있습니다.' : '이 구간(앞 점에서 다음 점까지)을 잇는 모양';
+    const html = [
+      onNode ? '' : menuItem('add', '여기에 점 더하기'),
+      onNode ? menuItem('value', '값 입력…') : '',
+      onNode ? menuItem('reset', '점 초기화 (0 dB)') : '',
+      onNode ? menuItem('delete', '점 지우기') : '',
+      '<hr role="separator">',
+      ...Object.entries(SHAPES).map(([key, name]) => menuItem(`shape-${key}`, name, {
+        checked: seg >= 0 && (points[seg].shape || 'linear') === key,
+        disabled: seg < 0,
+        title: shapeTitle,
+      })),
+      '<hr role="separator">',
+      menuItem('clear', '모든 점 지우기', { disabled: !points.length }),
+    ].join('');
+    const change = (fn) => env.save(points.map((p, i) => (i === (onNode ? index : seg) ? fn({ ...p }) : p)));
+    actions.customMenu(html, x, y, env.gain ? '클립 게인 그래프 메뉴' : '볼륨 오토메이션 메뉴', (act) => {
+      if (act === 'add') {
+        if (points.some((p) => Math.abs(p.t - env.t) < SAME_TIME)) return;
+        const point = { t: env.t, db: dbAt(points, env.t, env.scale) };
+        env.save([...points, point].sort((a, b) => a.t - b.t));
+      } else if (act === 'value') editValue(env);
+      else if (act === 'reset') change((p) => ({ ...p, db: 0 }));
+      else if (act === 'delete') env.save(points.filter((_, i) => i !== index));
+      else if (act === 'clear') env.save([]);
+      else if (act.startsWith('shape-')) {
+        const shape = act.slice(6);
+        change((p) => {
+          if (shape === 'linear') delete p.shape;
+          else p.shape = shape;
+          return p;
+        });
+      }
+    });
+  };
+
+  // 점 값을 글로 넣는 작은 입력칸. 점 옆에 띄우고 Enter나 다른 곳을 누르면 넣고, Esc는 그만둔다.
+  let valueInput = null;
+  const editValue = (env) => {
+    const { points, index, scale } = env;
+    const point = points[index];
+    valueInput?.remove();
+    const input = document.createElement('input');
+    valueInput = input;
+    input.type = 'text';
+    input.inputMode = 'decimal';
+    input.className = `env-input${env.gain ? ' gain' : ''}`;
+    input.setAttribute('aria-label', `점 값(dB). -inf는 소리 없음, 가장 큰 값 +${scale.maxDb} dB`);
+    input.title = `dB 값을 넣고 Enter. -inf는 소리 없음, ${MIN_DB}부터 +${scale.maxDb}까지`;
+    input.value = point.db <= MIN_DB ? '-inf' : point.db.toFixed(1);
+    const x = env.rect.left + env.toX(point.t);
+    const y = env.rect.top + yOfLevel(scale.toLevel(point.db), env.rect.height, env.pad);
+    input.style.left = `${Math.min(window.innerWidth - 90, x + 10)}px`;
+    input.style.top = `${Math.max(4, y - 12)}px`;
+    document.body.append(input);
+    hideTip();
+    let done = false;
+    const finish = (apply) => {
+      if (done) return;
+      const db = parseDb(input.value);
+      if (apply && db === null) {
+        input.setAttribute('aria-invalid', 'true');
+        input.select();
+        return;
+      }
+      done = true;
+      input.remove();
+      if (valueInput === input) valueInput = null;
+      if (!apply) return;
+      const value = Math.round(clamp(db, MIN_DB, scale.maxDb) * 10) / 10;
+      env.save(points.map((p, i) => (i === index ? { ...p, db: value } : p)));
+    };
+    input.addEventListener('keydown', (event) => {
+      event.stopPropagation();   // 재생(Space) 같은 전역 단축키로 가지 않게
+      if (event.key === 'Enter') finish(true);
+      else if (event.key === 'Escape') finish(false);
+    });
+    input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
+    // 다른 곳을 누르면 넣는다. 읽을 수 없는 글이면 그만둔다.
+    input.addEventListener('blur', () => finish(parseDb(input.value) !== null));
+    input.focus();
+    input.select();
   };
 
   const movePlayhead = (time) => {
@@ -674,25 +824,41 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       root.classList.add('cut-mode');
     }
     showCutLine();
-    showGainHover(event);
+    showEnvHover(event);
   });
 
-  /** 고른 클립의 게인 선이나 점, 오토메이션 점 위에 오면 커서를 바꿔 누를 수 있다는 것을 알린다. */
-  const showGainHover = (event) => {
+  /**
+   * 그래프 위에 오면 그 자리의 dB를 툴팁으로 보이고, 게인 선이나 점 위면 커서를 바꿔 누를 수 있다는 것을 알린다.
+   * 점 위면 그 점의 값, 선 위면 선의 값이다.
+   */
+  const showEnvHover = (event) => {
     sheet.querySelectorAll('.gain-hot, .node-hot').forEach((el) => el.classList.remove('gain-hot', 'node-hot'));
-    if (dragging || held.alt) return;
-    const el = event.target.closest('.clip');
-    const hit = el && !event.target.closest('.edge') && gainHit(el, event.clientX, event.clientY);
-    if (hit) el.classList.add(hit.index === null ? 'gain-hot' : 'node-hot');
-    const lane = event.target.closest('.auto-lane');
-    if (lane && nodeAt(autoPoints(lane.dataset.track), VOLUME, lane.querySelector('.env').getBoundingClientRect(), AUTO_PAD, px, event.clientX, event.clientY) >= 0) {
-      lane.classList.add('node-hot');
+    if (dragging) return;
+    const env = !held.alt && envTarget(event.target, event.clientX, event.clientY);
+    if (!env) {
+      hideTip();
+      return;
     }
+    const { points, scale, index } = env;
+    const onNode = index >= 0;
+    if (!onNode && !env.gain) {
+      // 오토메이션 레인은 어디를 눌러도 점이 생기므로, 툴팁은 선 가까이에서만 보인다.
+      const lineY = env.rect.top + yOfLevel(levelAt(points, env.t, scale), env.rect.height, env.pad);
+      if (Math.abs(lineY - event.clientY) > TIP_HIT) {
+        hideTip();
+        return;
+      }
+    }
+    const holder = env.gain ? event.target.closest('.clip') : event.target.closest('.auto-lane');
+    if (onNode) holder.classList.add('node-hot');
+    else if (env.gain) holder.classList.add('gain-hot');
+    showTip(event.clientX, event.clientY, dbText(onNode ? points[index].db : dbAt(points, env.t, scale)), env.gain);
   };
 
   sheet.addEventListener('pointerleave', () => {
     pointer = null;
     showCutLine();
+    hideTip();
   });
 
   /* ---------- 입력 연결 ---------- */
@@ -705,7 +871,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     if (event.button !== 0) return;
     // 트랙 헤더(버튼과 이름 칸 포함)나 트랙 줄, 클립을 누르면 그 트랙을 고른다.
     selectTrack(event.target.closest('[data-track]')?.dataset.track);
-    if (event.target.closest('button, input')) return;
+    if (event.target.closest('button, input, select')) return;
     const ruler = event.target.closest('.ruler');
     if (ruler) {
       dragRuler(event, ruler);
@@ -782,6 +948,13 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     const trackSide = target.closest('.thead, .corner, .auto-head')
       || (!target.closest('.lane, .ruler, .auto-lane') && timeAt(x) < 0);
     selectTrack(target.closest('[data-track]')?.dataset.track);
+    // 그래프(오토메이션 레인, 클립 게인 선과 점) 위면 그래프 메뉴를 띄운다.
+    const env = !trackSide && envTarget(target, x, y);
+    if (env) {
+      hideTip();
+      openEnvMenu(env, x, y);
+      return;
+    }
     const clip = target.closest('.clip');
     if (clip && !actions.isSelected(clip.dataset.clip)) actions.select(clip.dataset.clip);
     actions.contextMenu(trackSide ? 'track' : 'edit', x, y);
@@ -791,7 +964,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     // Alt를 누른 채 빠르게 두 번 자르면 더블클릭이 되는데, 이때 고른 클립이 바뀌지 않게 한다.
     // Ctrl이나 Shift를 누른 채 빠르게 두 번 눌러 여러 개를 고를 때도 고른 것을 그대로 둔다.
     if (event.altKey || multiKey(event)) return;
-    // 트랙 헤더의 볼륨 슬라이더는 0dB로 돌린다.
+    // 오토메이션 레인의 볼륨 페이더는 0dB로 돌린다.
     if (event.target.matches('.tvol')) {
       event.target.value = volumeValue(0);
       changeVolume(event.target, true, 0);
@@ -816,6 +989,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     else if (act === 'remove') actions.removeTrack(trackId);
     else if (act === 'lanes') actions.toggleLanes(trackId);
     else if (act === 'auto-clear') actions.setAutomation(trackId, []);
+    else if (act === 'auto-read') actions.toggleAutoRead(trackId);
     else actions.toggleTrack(trackId, act);
   });
 
@@ -825,6 +999,9 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   sheet.addEventListener('change', (event) => {
     if (event.target.matches('.tvol')) changeVolume(event.target, true);
+    if (event.target.dataset.act === 'clip-edit') {
+      actions.setClipEdit(event.target.closest('[data-track]').dataset.track, event.target.value);
+    }
     if (event.target.dataset.act === 'rename') {
       actions.renameTrack(event.target.closest('.thead').dataset.track, event.target.value);
     }

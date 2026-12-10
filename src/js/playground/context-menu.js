@@ -1,6 +1,7 @@
 // 오른쪽 클릭 메뉴. 메뉴 줄의 메뉴(편집, 트랙 …) 항목을 그대로 복사해 마우스 자리에 띄운다.
 // 항목을 따로 적지 않으므로, 메뉴 줄의 메뉴를 고치면 오른쪽 클릭 메뉴도 함께 바뀐다.
 // 모양은 메뉴 줄 메뉴(.mb-menu)와 같고, 자리만 마우스 위치에 고정(.cm-menu)한다.
+// 그래프 점 메뉴처럼 메뉴 줄에 없는 메뉴는 항목 HTML과 고를 때 부를 함수(onPick)를 따로 받아 띄운다.
 //
 //   ↑ ↓ Home End 로 항목을 옮기고, Enter로 고르고, Esc나 메뉴 밖을 누르면 닫는다.
 
@@ -32,20 +33,24 @@ export const createContextMenu = (host, { onAction, getState }) => {
 
   const isOpen = () => !menu.hidden;
 
+  let pick = null;   // 따로 받은 메뉴를 고를 때 부를 함수. 메뉴 줄 메뉴면 null
+
   const close = () => {
     if (!isOpen()) return;
     menu.hidden = true;
     menu.replaceChildren();
+    pick = null;
   };
 
   /**
-   * source(메뉴 줄의 .mb-menu) 항목으로 (x, y)에 메뉴를 연다. 오른쪽이나 아래로 넘치면 반대쪽으로 편다.
-   * label은 화면 읽기 프로그램이 읽을 메뉴 이름이다.
+   * source(메뉴 줄의 .mb-menu, 또는 항목 HTML 글) 항목으로 (x, y)에 메뉴를 연다. 오른쪽이나 아래로 넘치면 반대쪽으로 편다.
+   * label은 화면 읽기 프로그램이 읽을 메뉴 이름이다. onPick을 주면 항목을 고를 때 onAction 대신 부른다.
    */
-  const open = (source, x, y, label) => {
-    menu.innerHTML = source.innerHTML;
+  const open = (source, x, y, label, onPick = null) => {
+    menu.innerHTML = typeof source === 'string' ? source : source.innerHTML;
     menu.setAttribute('aria-label', label);
-    applyMenuState(menu, getState());
+    pick = onPick;
+    if (!onPick) applyMenuState(menu, getState());
     menu.style.left = '0px';
     menu.style.top = '0px';
     menu.hidden = false;
@@ -61,8 +66,9 @@ export const createContextMenu = (host, { onAction, getState }) => {
   menu.addEventListener('click', (event) => {
     const item = event.target.closest('[data-act]');
     if (!item || item.disabled) return;
+    const handler = pick || onAction;
     close();
-    onAction(item.dataset.act);
+    handler(item.dataset.act);
   });
 
   // 메뉴 위에서 다시 오른쪽 클릭해도 브라우저 메뉴가 뜨지 않게 한다.

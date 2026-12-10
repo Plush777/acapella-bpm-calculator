@@ -30,7 +30,8 @@
   --ruler: 30px;
   --row: 76px;
   --auto-row: 64px;   /* 오토메이션 레인 높이 */
-  --env: #f2c94c;     /* 그래프(볼륨 오토메이션, 클립 게인) 선 */
+  --env: #f2c94c;     /* 볼륨 오토메이션 그래프 */
+  --gain-env: #ff5d52;   /* 클립 게인 그래프 */
 
   color-scheme: dark;
   height: 100dvh;
@@ -1244,13 +1245,54 @@ select.lcd-input option { color: #000; }
 
 .msr.phase[aria-pressed="true"] { color: #1e0f3b; background: linear-gradient(#c6a8ff, #9c6ade); }
 
-/* A: 오토메이션 레인. 펼치면 노랗고, 접혀 있어도 그래프가 있으면 글자가 노랗다. */
-.msr.a[aria-pressed="true"] { color: #2a2005; background: linear-gradient(#ffe08a, var(--env)); }
+/* 트랙 헤더 셋째 줄: 오토메이션 단추(트랙 아이콘 아래)와 클립 편집 대상 */
+.tauto-row { grid-column: 2 / 5; display: flex; align-items: center; gap: 6px; }
 
-.msr.a.has-auto:not([aria-pressed="true"]) { color: var(--env); }
+/* 오토메이션 단추. 레인을 펼치면 노랗고, 접혀 있어도 그래프가 있으면 그림이 노랗다. */
+.tauto {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 18px;
+  padding: 0;
+  color: #cfcfd3;
+  background: linear-gradient(#5b5b5f, #4a4a4e);
+  border: 1px solid #1b1b1d;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  cursor: pointer;
+}
 
-/* 트랙 헤더의 볼륨 슬라이더. 콘솔 페이더와 같은 값이다. */
-.tvol-row { grid-column: 2 / 5; display: flex; align-items: center; gap: 6px; padding-left: 2px; }
+.tauto .icon { width: 15px; height: 15px; }
+
+.tauto:hover { background: linear-gradient(#66666b, #545459); }
+
+.tauto[aria-pressed="true"] { color: #2a2005; background: linear-gradient(#ffe08a, var(--env)); }
+
+.tauto.has-auto:not([aria-pressed="true"]) { color: var(--env); }
+
+/* 클립 편집 대상(클립 / 클립 오토메이션 > 게인)과 레인의 오토메이션 항목. 작은 어두운 고르기 칸 */
+.tedit, .auto-param {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+  padding: 0 4px;
+  font: 500 11px var(--pg-font);
+  color: var(--tx-1);
+  color-scheme: dark;
+  background: #1e1e20;
+  border: 1px solid #111;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4);
+  cursor: pointer;
+}
+
+.tedit:focus-visible, .auto-param:focus-visible { border-color: var(--blue); outline: none; }
+
+/* 게인을 고른 트랙은 글자를 게인 그래프 색으로 */
+.tedit.gain { color: var(--gain-env); }
+
+.auto-param { color: var(--env); }
 
 .tvol { flex: 1; min-width: 0; height: 14px; margin: 0; background: transparent; appearance: none; cursor: pointer; }
 
@@ -1281,15 +1323,17 @@ select.lcd-input option { color: #000; }
 
 .tvol-db { width: 32px; font: 500 10.5px var(--num); font-variant-numeric: tabular-nums; color: var(--tx-2); text-align: right; }
 
-/* 볼륨 오토메이션 레인: 트랙 바로 아래에 펼친다. 왼쪽 이름 칸은 트랙 헤더처럼 가로로 스크롤해도 남는다. */
+/* 볼륨 오토메이션 레인: 트랙 바로 아래에 펼친다. 왼쪽 칸은 트랙 헤더처럼 가로로 스크롤해도 남는다.
+   윗줄: R(오토메이션 읽기), 항목, 초기화. 아랫줄: 볼륨 페이더(콘솔 페이더와 같은 값) */
 .auto-head {
   position: sticky;
   left: 0;
   z-index: 6;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
   gap: 6px;
-  padding: 0 8px 0 52px;
+  padding: 0 6px 0 28px;
   font-size: 11px;
   color: var(--tx-2);
   background: linear-gradient(#2b2b2e, #262628);
@@ -1298,7 +1342,10 @@ select.lcd-input option { color: #000; }
   box-shadow: inset 3px 0 0 color-mix(in srgb, var(--c, transparent), transparent 50%);
 }
 
-.auto-name { flex: 1; font-weight: 600; color: var(--env); }
+.auto-top, .auto-fader { display: flex; align-items: center; gap: 6px; }
+
+/* R: 오토메이션 읽기. 켜면 노랗다. */
+.msr.auto-read[aria-pressed="true"] { color: #2a2005; background: linear-gradient(#ffe08a, var(--env)); }
 
 .auto-clear {
   height: 18px;
@@ -1327,6 +1374,9 @@ select.lcd-input option { color: #000; }
 
 .auto-lane.node-hot { cursor: move; }
 
+/* 오토메이션 읽기를 끈 레인: 그래프를 흐리게 */
+.auto-lane.off .env { opacity: 0.4; }
+
 /* 그래프 모양: 노란 선, 그 아래 옅은 면, 흰 테두리 점. 0dB 자리에 점선 */
 .env, .gain-env { position: absolute; left: 0; pointer-events: none; overflow: visible; }
 
@@ -1340,14 +1390,14 @@ select.lcd-input option { color: #000; }
 
 .env-node { fill: #1c1c1e; stroke: var(--env); stroke-width: 1.5; }
 
-/* 클립 게인: 클립의 파형 자리(이름 줄 아래)에 같은 모양으로 그린다. 고르지 않은 클립은 흐리게 */
+/* 클립 게인: 클립의 파형 자리(이름 줄 아래)에 같은 모양을 빨강으로 그린다. */
 .gain-env { top: 15px; width: 100%; height: calc(100% - 15px); }
 
 .gain-env .env-zero, .gain-env .env-fill { display: none; }
 
-.gain-env .env-line { filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.9)); }
+.gain-env .env-line { stroke: var(--gain-env); stroke-width: 1.75; filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.9)); }
 
-.clip:not(.sel) .gain-env { opacity: 0.6; }
+.gain-env .env-node { stroke: var(--gain-env); }
 
 .clip.gain-hot { cursor: copy; }
 
@@ -1369,6 +1419,29 @@ select.lcd-input option { color: #000; }
 }
 
 .env-tip[hidden] { display: none; }
+
+.env-tip.gain { color: #fff; background: var(--gain-env); }
+
+/* 그래프 점 메뉴의 '값 입력…': 점 옆에 뜨는 작은 dB 입력칸 */
+.env-input {
+  position: fixed;
+  z-index: 61;
+  width: 76px;
+  height: 22px;
+  padding: 0 6px;
+  font: 600 12px var(--num);
+  font-variant-numeric: tabular-nums;
+  color: var(--tx-1);
+  background: #1e1e20;
+  border: 1px solid var(--env);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.55);
+  outline: none;
+}
+
+.env-input.gain { border-color: var(--gain-env); }
+
+.env-input[aria-invalid="true"] { border-color: #ff8a80; box-shadow: 0 0 0 2px rgb(255 138 128 / 0.35); }
 
 .add-row {
   display: flex;
