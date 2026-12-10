@@ -1227,6 +1227,9 @@ const adoptTab = () => {
  * title은 다시 열 지금 탭의 문서 제목이다. playground.html이 스크립트를 받기 전에 미리 넣어 둔다.
  */
 const persistTabs = () => {
+  // 지난번 탭들을 다시 여는 동안에는 기억한 목록을 건드리지 않는다. 소리를 푸는 도중에는 탭이 덜 열렸거나
+  // 저장 칸 id가 아직 없어서, 이때 쓰면 목록이 비고 그 사이 새로고침하면 빈 화면으로 나가 버린다. 다 열고 나서 한 번 쓴다.
+  if (restoringTabs) return;
   try {
     const ids = tabs.map((tab) => tabInfo(tab).saveId).filter(Boolean);
     const title = view.saveId && ids.includes(view.saveId) ? `${project.name} - 플레이그라운드` : null;
@@ -2162,16 +2165,24 @@ bindLayout();
 bindKeys();
 renderAll();
 byId('boot').remove();
-document.documentElement.classList.remove('loading');
 requestAnimationFrame(frame);
 
 // 지난번에 열어 둔 탭들을 다시 연다(저장해 둔 프로젝트만). 예전 방식으로 하나만 저장해 둔 것이 있으면 먼저 목록으로 옮긴다.
+// 다 열 때까지 화면은 숨겨 둔다(html.loading). 먼저 보이면 빈 화면이나 빈 새 프로젝트가 잠깐 나왔다가 바뀐다.
 (async () => {
+  let restored = false;
   try {
     await restoreTabs();
+    restored = true;
   } finally {
     restoringTabs = false;
+    // 끝까지 열었을 때만 지금 탭들을 기억한다. 도중에 실패하면 지난번 목록을 그대로 두어 다음에 다시 열 수 있게 한다.
+    if (restored) {
+      persistTabs();
+      setCurrentSave(null);   // 탭 목록으로 옮겼으니 예전 '마지막 프로젝트' 기억은 지운다.
+    }
     renderTitle();
+    document.documentElement.classList.remove('loading');
   }
 })();
 
@@ -2190,11 +2201,11 @@ async function restoreTabs() {
     ids = [previous];
     active = previous;
   }
-  setCurrentSave(null);
   const migrated = await migrateLegacy(newId('p')).catch(() => null);
   if (migrated && !ids.length) {
     ids = [migrated];
     active = migrated;
+    setCurrentSave(migrated);   // 다 열기 전에 새로고침해도 옮긴 칸을 다시 열 수 있게
   }
 
   let opened = 0;
@@ -2219,7 +2230,6 @@ async function restoreTabs() {
   }
   const target = tabs.find((tab) => tabInfo(tab).saveId === active);
   if (target) await selectTab(target.id);
-  persistTabs();
   if (opened > 1) toast(`지난번에 열어 둔 프로젝트 ${opened}개를 탭으로 다시 엽니다.`);
   else if (opened === 1 && project.clips.length) toast(`저장해 둔 '${project.name}' 프로젝트를 이어서 엽니다.`);
 }
