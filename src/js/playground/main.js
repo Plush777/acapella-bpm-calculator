@@ -1648,7 +1648,7 @@ const bindLayout = () => {
   let shelfHeight = layout.sampleList;   // 지금 보이는 높이. 창이 낮아 줄어든 것은 기억하지 않는다.
   const shelfBar = () => listHead.offsetHeight;
   const shelfMax = () => {
-    const body = samplePanel.clientHeight - samplePanel.querySelector('.sb-head').offsetHeight;
+    const body = samplePanel.clientHeight - samplePanel.querySelector('.sb-top').offsetHeight - samplePanel.querySelector('.sb-head').offsetHeight;
     return Math.max(shelfBar(), Math.floor(body / 2));
   };
   const shelfSplitter = attachSplitter(byId('split-sample-list'), {
