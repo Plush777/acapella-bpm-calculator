@@ -18,6 +18,7 @@ const AUDIO_FILE = /\.(mp3|wav|wave|ogg|oga|opus|m4a|aac|flac|webm|aif|aiff)$/i;
 const MIME = { mp3: 'audio/mpeg', wav: 'audio/wav', wave: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', webm: 'audio/webm', aif: 'audio/aiff', aiff: 'audio/aiff' };
 
 const SITE_KEY = 'acapella-playground-sample-site';
+const TAB_KEY = 'acapella-playground-sample-tab';   // 받은 샘플 목록에서 마지막에 본 탭(splice, samplefocus, other)
 const SCAN_MS = 4000;      // 폴더를 살피는 간격
 const SCAN_DEPTH = 5;      // 하위 폴더를 이만큼 깊이까지 본다(Splice 폴더는 sounds/packs/팩/종류/파일)
 const SCAN_BUDGET = 8000;  // 한 번에 살피는 파일과 폴더 수. 아주 큰 폴더에서 멈추지 않게 한다.
@@ -46,6 +47,10 @@ const dbDo = async (mode, run) => {
 };
 const loadFolder = () => dbDo('readonly', (store) => store.get('folder')).catch(() => null);
 const saveFolder = (handle) => dbDo('readwrite', (store) => (handle ? store.put(handle, 'folder') : store.delete('folder'))).catch(() => {});
+// 연결한 폴더의 파일을 어느 사이트에서 받았는지(폴더 안 경로 -> splice, samplefocus). 파일 자체에는 받은 곳이 적혀 있지 않아서
+// 새 파일이 나타난 순간 열려 있던 사이트를 적어 둔다. 폴더를 바꾸거나 끊으면 비운다.
+const loadOrigins = () => dbDo('readonly', (store) => store.get('origins')).then((map) => map || {}).catch(() => ({}));
+const saveOrigins = (map) => dbDo('readwrite', (store) => store.put(map, 'origins')).catch(() => {});
 
 const typeOf = (name) => MIME[name.split('.').pop().toLowerCase()] || '';
 
@@ -93,6 +98,12 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
   }
 
   let site = SITES[localStorage.getItem(SITE_KEY)] ? localStorage.getItem(SITE_KEY) : 'splice';
+  const TABS = ['splice', 'samplefocus', 'other'];
+  let tab = TABS.includes(localStorage.getItem(TAB_KEY)) ? localStorage.getItem(TAB_KEY) : site;
+  let noticed = new Set();      // 탭에서 이미 본 '방금 받은' 샘플. 다른 탭에 새로 받은 것이 있을 때만 탭에 점을 찍는다.
+  let origins = {};             // 연결한 폴더 안 경로 -> 받은 사이트 (loadOrigins)
+  // 웹: 이번에 옆 창으로 연 사이트. 연 적이 없으면 폴더에 새로 생긴 파일의 받은 곳을 정하지 않는다('기타').
+  let poppedSite = null;
   const webviews = {};          // PC 앱에서 사이트마다 하나씩 만들어 두고 오갈 때 숨긴다(로그인과 보던 화면이 남는다).
   let appEntries = [];          // PC 앱 샘플 폴더의 파일
   let folderEntries = [];       // 연결한 폴더의 파일
@@ -114,7 +125,10 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
 
   /* ---------- 목록 ---------- */
 
-  const entries = () => [...appEntries, ...folderEntries].sort((a, b) => b.time - a.time).slice(0, LIST_MAX);
+  const entries = () => [...appEntries, ...folderEntries].sort((a, b) => b.time - a.time);
+
+  /** 샘플이 들어갈 탭. 받은 사이트를 모르면 '기타'. */
+  const tabOf = (entry) => (SITES[entry.site] ? entry.site : 'other');
 
   const entryOf = (id) => appEntries.find((e) => e.id === id) || folderEntries.find((e) => e.id === id) || null;
 
@@ -202,9 +216,39 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     return button;
   };
 
+  const tabButtons = [...document.querySelectorAll('#sb-tabs .sb-tab')];
+
+  /** 탭마다 개수와 '방금 받음' 점을 적고, 고른 탭을 표시한다. '기타'는 그런 파일이 있을 때만 보인다. */
+  const renderTabs = (all) => {
+    const counts = { splice: 0, samplefocus: 0, other: 0 };
+    const freshTabs = new Set();
+    all.forEach((entry) => {
+      const key = tabOf(entry);
+      counts[key] += 1;
+      if (fresh.has(entry.id) && !noticed.has(entry.id)) freshTabs.add(key);
+    });
+    // 보던 '기타' 탭이 비면 사이트 탭으로 돌아간다.
+    // 연결한 폴더를 아직 처음 살피는 중이면 기다린다.
+    if (tab === 'other' && !counts.other && !(folder && folderReady && !scannedOnce)) tab = site;
+    tabButtons.forEach((button) => {
+      const key = button.dataset.tab;
+      const selected = key === tab;
+      button.hidden = key === 'other' && !counts.other;
+      button.setAttribute('aria-selected', String(selected));
+      button.tabIndex = selected ? 0 : -1;
+      button.classList.toggle('fresh', !selected && freshTabs.has(key));
+      button.querySelector('.sb-tab-count').textContent = counts[key] ? String(counts[key]) : '';
+    });
+    listEl.setAttribute('aria-labelledby', `sb-tab-${tab}`);
+    byId('sb-empty-site').textContent = SITES[tab]?.name || '이 폴더';
+  };
+
   const renderList = () => {
-    const list = entries();
-    const key = [preview?.id, ...fresh, ...list.map((e) => `${e.id}:${e.time}:${e.size}`)].join('|');
+    const all = entries();
+    renderTabs(all);
+    const list = all.filter((entry) => tabOf(entry) === tab).slice(0, LIST_MAX);
+    list.forEach((entry) => { if (fresh.has(entry.id)) noticed.add(entry.id); });
+    const key = [tab, preview?.id, ...fresh, ...all.map((e) => `${e.id}:${e.time}:${e.size}`)].join('|');
     if (key === listKey) return;
     listKey = key;
     const focusedId = document.activeElement?.closest?.('.sb-item')?.dataset.id;
@@ -242,8 +286,35 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     if (focusedId && keep?.dataset.id === focusedId) keep.focus();
 
     emptyEl.hidden = list.length > 0;
-    countEl.textContent = list.length ? String(list.length) : '';
+    countEl.textContent = all.length ? String(all.length) : '';
   };
+
+  /** 받은 샘플 목록의 탭을 바꾼다. 미리 듣던 샘플은 그대로 둔다. */
+  const setTab = (key, { focus = false } = {}) => {
+    if (!TABS.includes(key)) return;
+    tab = key;
+    try { localStorage.setItem(TAB_KEY, key); } catch { /* 기억하지 못해도 괜찮다 */ }
+    renderList();
+    if (focus) tabButtons.find((button) => button.dataset.tab === tab)?.focus();
+  };
+
+  byId('sb-tabs').addEventListener('click', (event) => {
+    const button = event.target.closest('.sb-tab');
+    if (button) setTab(button.dataset.tab);
+  });
+  // 탭 사이는 왼쪽, 오른쪽 화살표와 Home, End로 옮긴다(옮기면 바로 그 탭을 보인다). 숨은 '기타'는 건너뛴다.
+  byId('sb-tabs').addEventListener('keydown', (event) => {
+    const shown = tabButtons.filter((button) => !button.hidden);
+    const at = shown.findIndex((button) => button.dataset.tab === tab);
+    const to = {
+      ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: shown.length - 1,
+    }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = shown[(to + shown.length) % shown.length];
+    setTab(next.dataset.tab, { focus: true });
+  });
 
   /* ---------- PC 앱 샘플 폴더 ---------- */
 
@@ -253,6 +324,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     name: item.name,
     size: item.size,
     time: item.time,
+    site: item.site,
     label: SITES[item.site]?.name || item.site,
   });
 
@@ -297,6 +369,8 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
       const entry = fromApp(item);
       appEntries = [entry, ...appEntries.filter((e) => e.id !== entry.id)];
       fresh.add(entry.id);
+      // 받은 샘플이 보이도록 그 사이트 탭으로 옮긴다.
+      if (SITES[entry.site]) setTab(entry.site);
       renderList();
       toast(`'${item.name}'을(를) 받았습니다. 아래 목록에서 트랙으로 끌어 놓으세요.`, 4000);
     });
@@ -337,6 +411,21 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     webFolderButton.title = connected ? `'${folder.name}' 폴더를 연결했습니다. 바꾸거나 끊으려면 아래 목록 머리의 단추를 쓰세요.` : '';
   };
 
+  /**
+   * 연결한 폴더의 파일을 어느 사이트에서 받았는지 정한다.
+   * 새 파일이 나타날 때 적어 둔 사이트가 먼저이고, 없으면 폴더나 경로 이름(Splice 데스크톱 앱 폴더 등)으로 짐작한다. 모르면 null('기타').
+   */
+  const originOf = (path) => {
+    if (SITES[origins[path]]) return origins[path];
+    const text = `${folder?.name || ''}/${path}`.toLowerCase();
+    if (text.includes('samplefocus')) return 'samplefocus';
+    if (text.includes('splice')) return 'splice';
+    return null;
+  };
+
+  /** 지금 사이트에서 받는 중이라고 볼 수 있는 사이트. PC 앱은 패널에 보이는 사이트, 웹은 이번에 옆 창으로 연 사이트. */
+  const downloadingSite = () => (desktop ? (panel.hidden ? null : site) : poppedSite);
+
   /** 폴더 안의 오디오 파일을 찾는다. 바뀌지 않은 파일은 지난번에 읽은 것을 쓴다. */
   const scanFolder = async () => {
     if (!folder || !folderReady || scanning) return;
@@ -344,6 +433,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     let budget = SCAN_BUDGET;
     const seen = new Set();
     const found = [];
+    let originsChanged = false;
     const walk = async (dir, prefix, depth) => {
       for await (const [name, handle] of dir.entries()) {
         if (--budget <= 0) return;
@@ -358,8 +448,15 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
         seen.add(path);
         const cached = fileCache.get(path);
         if (!cached || cached.time !== file.lastModified || cached.file.size !== file.size) {
-          // 연결한 뒤에 새로 생긴 파일만 '방금 받음'으로 표시한다.
-          if (scannedOnce && !cached) fresh.add(`folder:${path}`);
+          // 연결한 뒤에 새로 생긴 파일만 '방금 받음'으로 표시하고, 그때 열려 있던 사이트를 받은 곳으로 적는다.
+          if (scannedOnce && !cached) {
+            fresh.add(`folder:${path}`);
+            const from = originOf(path) || downloadingSite();
+            if (from && origins[path] !== from) {
+              origins[path] = from;
+              originsChanged = true;
+            }
+          }
           fileCache.set(path, { file, time: file.lastModified });
         }
         found.push(path);
@@ -369,9 +466,21 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
       await walk(folder, '', 1);
       scannedOnce = true;
       for (const path of fileCache.keys()) if (!seen.has(path)) fileCache.delete(path);
+      // 폴더를 끝까지 살폈을 때만 사라진 파일의 받은 곳 기록을 지운다(살필 수 있는 수를 넘겨 멈췄으면 못 본 파일도 있다).
+      if (budget > 0) {
+        Object.keys(origins).forEach((path) => {
+          if (!seen.has(path)) {
+            delete origins[path];
+            originsChanged = true;
+          }
+        });
+      }
+      if (originsChanged) saveOrigins(origins);
       folderEntries = found.map((path) => {
         const { file } = fileCache.get(path);
-        return { id: `folder:${path}`, file, name: file.name, size: file.size, time: file.lastModified, label: folder.name };
+        return {
+          id: `folder:${path}`, file, name: file.name, size: file.size, time: file.lastModified, site: originOf(path), label: folder.name,
+        };
       });
     } catch {
       // 폴더가 지워졌거나 허락이 풀렸다.
@@ -401,6 +510,8 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     folderEntries = [];
     fileCache.clear();
     scannedOnce = false;
+    origins = {};
+    saveOrigins(origins);
   };
 
   /** 폴더를 고른다. 이미 연결한 폴더가 있으면 고른 폴더로 바꾸고, 고르다 그만두면 원래 연결을 그대로 둔다. */
@@ -456,6 +567,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     const handle = await loadFolder();
     if (!handle) return;
     folder = handle;
+    origins = await loadOrigins();
     try {
       folderReady = (await handle.queryPermission({ mode: 'read' })) === 'granted';
     } catch {
@@ -574,6 +686,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     }
     // 사이트가 이 창을 다룰 수 없게 끊어 둔다.
     try { opened.opener = null; } catch { /* 이미 다른 출처 */ }
+    poppedSite = site;   // 이제부터 받는 폴더에 새로 생기는 파일은 이 사이트에서 받은 것으로 본다
   };
 
   byId('sb-web-open').addEventListener('click', () => {
@@ -613,9 +726,12 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
 
   const showSite = () => {
     panel.querySelectorAll('.sb-site').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.site === site)));
-    document.querySelectorAll('[data-sample-site]').forEach((button) => {
-      button.setAttribute('aria-pressed', String(!panel.hidden && button.dataset.sampleSite === site));
-    });
+    // 인스펙터의 사이트 단추는 PC 앱에서만 켜고 끄는 단추다. 웹은 누를 때마다 옆 창을 열 뿐이라 눌린 상태가 없다.
+    if (desktop) {
+      document.querySelectorAll('[data-sample-site]').forEach((button) => {
+        button.setAttribute('aria-pressed', String(!panel.hidden && button.dataset.sampleSite === site));
+      });
+    }
     if (desktop) {
       if (!usesBrowser()) webviewOf(site);
       Object.entries(webviews).forEach(([key, view]) => { view.hidden = key !== site || usesBrowser(); });
@@ -642,6 +758,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     if (!SITES[key]) return;
     site = key;
     try { localStorage.setItem(SITE_KEY, key); } catch { /* 기억하지 못해도 괜찮다 */ }
+    setTab(key);   // 받은 샘플 목록도 그 사이트 탭을 보인다
     showSite();
   };
 
@@ -707,6 +824,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
       stopPreview();
       clearInterval(scanTimer);
       fresh = new Set();
+      noticed = new Set();
     }
     onToggle(open);
     showSite();
@@ -741,6 +859,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     button.addEventListener('click', () => openSite(button.dataset.sampleSite));
     // PC 앱이 아니면 사이트가 새 창으로 열리므로, 누르기 전에 알 수 있게 단추 오른쪽에 새 창 아이콘을 보인다.
     if (!desktop) {
+      button.removeAttribute('aria-pressed');
       button.querySelector('.ext-open').removeAttribute('hidden');   // svg에는 .hidden 속성이 없어 속성을 직접 지운다
       button.title = `${SITES[button.dataset.sampleSite].name} 사이트를 새 창으로 엽니다`;
     }
