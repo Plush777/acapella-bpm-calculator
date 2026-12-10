@@ -1119,10 +1119,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   /** 트랙 헤더의 가로 미터와 미터 피크. 값은 콘솔이 모은 것(levelOf)을 그대로 쓴다. 매 화면마다 부른다. */
   const drawMeters = (levelOf) => {
-    sheet.querySelectorAll('.thead[data-track]').forEach((head) => {
-      const state = levelOf(head.dataset.track);
-      drawLevelBar(head.querySelector('.tmeter'), state);
-      const out = head.querySelector('.tpeak');
+    sheet.querySelectorAll('.thead[data-track]').forEach((row) => {
+      const state = levelOf(row.dataset.track);
+      drawLevelBar(row.querySelector('.tmeter'), state);
+      const out = row.querySelector('.tpeak');
       const text = formatDb(state ? state.max : -Infinity);
       if (out.textContent !== text) out.textContent = text;
       out.classList.toggle('over', Boolean(state?.over));
