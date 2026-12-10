@@ -2351,6 +2351,8 @@ select.lcd-input option { color: #000; }
   font: 400 11.5px/1.6 var(--pg-font);
   color: var(--tx-1);
   white-space: normal;
+  word-break: keep-all; /* 한국어가 낱말 가운데서 끊기지 않게 낱말 단위로 줄을 바꾼다. */
+  overflow-wrap: anywhere;
   pointer-events: none;
   background: #3a3a3e;
   border: 1px solid #111;
@@ -2362,6 +2364,11 @@ select.lcd-input option { color: #000; }
 }
 
 .win-tip-box b { font-weight: 600; color: #fff; }
+
+/* 설명 문단. 문단 사이를 조금 띄워 덩어리로 읽히게 한다. */
+.win-tip-p { display: block; }
+
+.win-tip-p + .win-tip-p { margin-top: 7px; }
 
 /* 창에 떠 있는 설명 상자(목록 열 이름 옆 ⓘ). 자리는 saves.js가 정하고 .show로 보인다. */
 .win-tip-box.floating { top: 0; right: auto; left: 0; width: 300px; z-index: 20; }
@@ -2712,7 +2719,7 @@ select.np-input { width: 132px; }
 /* 키 재설정 이름과 ⓘ. 이름이 창 왼쪽 끝이라 설명 상자는 ⓘ 위에 띄운다. */
 .tp-origin-name { display: inline-flex; align-items: center; gap: 2px; }
 
-.tp-origin .win-tip-box { top: auto; right: auto; bottom: calc(100% + 8px); left: -8px; width: 300px; }
+.tp-origin .win-tip-box { top: auto; right: auto; bottom: calc(100% + 8px); left: -8px; width: 290px; }
 
 .tp-origin select.np-input { width: 168px; font-family: var(--num); }
 
