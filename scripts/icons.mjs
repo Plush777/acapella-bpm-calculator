@@ -1,8 +1,8 @@
-// 앱 아이콘, 시작 화면, 화면 안 로고, 웹 파비콘을 만든다. 원본은 assets/logo.png다(scripts/logo.mjs).
+// 앱 아이콘, 시작 화면, 화면 안 로고, 웹 파비콘을 만든다. 원본은 웨이브폼 심볼(scripts/logo.mjs의 SOURCE)이다.
 //   npm run icons  ->  assets/*.png, electron/build/icon.png, electron/build/icon-mac.png, public/img/logo.png,
 //                      public/favicon.ico 등 파비콘을 만들고 안드로이드와 iOS 아이콘까지 생성한다.
-// 로고는 바탕이 투명한 파형 그림이다. 바탕을 투명하게 둘 수 있는 곳(웹, 화면 안 로고, 시작 화면, Windows 앱)은 파형만 쓰고,
-// 바탕이 있어야 하는 곳(iOS, 안드로이드, 아이폰 홈 화면, 맥 앱)에만 남색 바탕(TILE_BG)을 깐다.
+// 심볼은 바탕이 투명한 PNG다. 바탕을 투명하게 둘 수 있는 곳(웹, 화면 안 로고, 시작 화면, Windows 앱)은 심볼만 쓰고,
+// 바탕이 있어야 하는 곳(iOS, 안드로이드, 아이폰 홈 화면, 맥 앱)에만 Obsidian Navy 바탕(TILE_BG)을 깐다.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';

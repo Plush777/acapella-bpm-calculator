@@ -1,0 +1,345 @@
+/* .wavmix 브랜드 가이드 페이지(brand.html)의 모양.
+   브랜드 가이드의 색(Obsidian Navy 바탕, 시안과 마젠타 빛, 브러시드 실버)과 질감(반투명 유리)을 페이지에도 그대로 쓴다.
+   계산기(tokens.css 등)나 플레이그라운드(.pg)와 섞이지 않게 모든 규칙을 .wm(이 페이지의 body) 안에 둔다.
+   로고 그림은 상자나 테두리 없이 바탕 위에 바로 놓는다(브랜드 가이드: 파형 엠블럼을 상자에 가두지 않는다). */
+
+.wm {
+  /* 브랜드 색 네 가지 */
+  --wm-navy: #16192b;
+  --wm-cyan: #22d3ee;
+  --wm-magenta: #d946ef;
+  --wm-silver: #b8c0cc;
+  /* 글자 색. 남색 바탕에서 본문은 대비 14.7:1, 흐린 글자도 8:1이다. */
+  --wm-ink: #e8ecf3;
+  --wm-mute: #a9b1c0;
+  /* 유리 카드: 은빛 가는 테두리, 위에서 아래로 옅어지는 반투명 바탕, 윗변의 반사광 */
+  --wm-line: rgb(184 192 204 / 0.16);
+  --wm-glass: linear-gradient(160deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0.02) 55%);
+  --wm-glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 24px 48px -28px rgb(0 0 0 / 0.75);
+  /* 시안에서 마젠타로 이어지는 브랜드 그라데이션 */
+  --wm-neon: linear-gradient(90deg, var(--wm-cyan), var(--wm-magenta));
+  /* 제목은 Space Grotesk. 이 글꼴에는 한글이 없어서 한글은 Pretendard로 이어진다. */
+  --wm-heading: 'Space Grotesk', 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  --wm-body: 'Pretendard Variable', Pretendard, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --wm-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+
+  margin: 0;
+  min-height: 100vh;
+  background: var(--wm-navy);
+  color: var(--wm-ink);
+  font: 400 16px/1.7 var(--wm-body);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* 화면 가장자리의 은은한 시안, 마젠타 빛. 스크롤해도 제자리에 있도록 화면에 고정한다. */
+.wm::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(48rem 36rem at 0% 0%, rgb(34 211 238 / 0.13), transparent 70%),
+    radial-gradient(44rem 34rem at 100% 100%, rgb(217 70 239 / 0.11), transparent 70%);
+}
+
+/* 차례를 눌렀을 때 부드럽게 내려간다. 움직임 줄이기를 켠 사람에게는 바로 옮긴다. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(> body.wm) { scroll-behavior: smooth; }
+}
+
+.wm *,
+.wm *::before,
+.wm *::after { box-sizing: border-box; }
+
+.wm ::selection { background: rgb(217 70 239 / 0.35); }
+
+.wm a { color: var(--wm-cyan); text-underline-offset: 3px; }
+.wm a:hover { color: #67e8f9; }
+.wm :focus-visible { outline: 2px solid var(--wm-cyan); outline-offset: 3px; border-radius: 6px; }
+
+.wm img { max-width: 100%; height: auto; }
+
+.wm code {
+  padding: 0.15em 0.4em;
+  border-radius: 6px;
+  background: rgb(184 192 204 / 0.1);
+  color: var(--wm-silver);
+  font: 500 0.88em/1.4 var(--wm-mono);
+}
+
+.wm p { margin: 0 0 12px; }
+.wm h1, .wm h2, .wm h3 { font-family: var(--wm-heading); font-weight: 700; }
+.wm h3 { margin: 0 0 6px; font-size: 18px; line-height: 1.4; }
+
+/* ---------- 머리와 첫 화면 ---------- */
+
+.wm-top { max-width: 1080px; margin: 0 auto; padding: 20px 24px 0; }
+.wm .wm-back { color: var(--wm-mute); font-size: 14px; text-decoration: none; }
+.wm .wm-back:hover { color: var(--wm-ink); text-decoration: underline; }
+
+.wm-main { max-width: 1080px; margin: 0 auto; padding: 0 24px 96px; }
+
+.wm-hero { padding: 56px 0 40px; text-align: center; }
+.wm-hero-logo { display: block; width: min(100%, 520px); margin: 0 auto 36px; }
+.wm .wm-eyebrow {
+  margin: 0;
+  color: var(--wm-silver);
+  font: 700 13px/1.4 var(--wm-heading);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+.wm h1 { margin: 10px 0 16px; font-size: clamp(34px, 6vw, 56px); line-height: 1.15; letter-spacing: -0.02em; }
+.wm .wm-lead { max-width: 36em; margin: 0 auto; color: var(--wm-mute); font-size: 17px; }
+
+/* 차례: 화면 위에 붙어 따라오는 유리 막대 */
+.wm-toc {
+  position: sticky;
+  top: 12px;
+  z-index: 10;
+  display: flex;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 6px;
+  overflow-x: auto;
+  border: 1px solid var(--wm-line);
+  border-radius: 999px;
+  background: rgb(22 25 43 / 0.72);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 12px 32px -16px rgb(0 0 0 / 0.7);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  scrollbar-width: none;
+}
+.wm .wm-toc a {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  color: var(--wm-ink);
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.wm .wm-toc a:hover { background: rgb(255 255 255 / 0.07); }
+.wm-toc-num { color: var(--wm-silver); font: 700 11px/1 var(--wm-heading); }
+
+/* ---------- 마디 ---------- */
+
+.wm-sec { padding-top: 88px; }
+
+/* 마디 제목: 번호는 브랜드 그라데이션 글자, 아래 선은 시안에서 마젠타로 옅어진다. */
+.wm-sec-head { position: relative; display: flex; align-items: baseline; gap: 14px; margin-bottom: 16px; padding-bottom: 14px; }
+.wm-sec-head::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgb(34 211 238 / 0.55), rgb(217 70 239 / 0.35) 45%, rgb(184 192 204 / 0.12));
+}
+.wm-num {
+  background: var(--wm-neon);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font: 700 15px/1 var(--wm-heading);
+}
+.wm h2 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.2; letter-spacing: -0.01em; }
+.wm .wm-desc { max-width: 44em; margin: 0 0 32px; color: var(--wm-mute); }
+.wm .wm-sub { margin: 56px 0 8px; font-size: 20px; }
+.wm .wm-note, .wm .wm-file { color: var(--wm-mute); font-size: 14px; }
+/* 파일 이름은 하이픈에서 끊기지 않게 한 덩어리로 둔다. */
+.wm .wm-file code { white-space: nowrap; }
+.wm-en { margin-left: 4px; color: var(--wm-mute); font-size: 13px; font-weight: 700; letter-spacing: 0.02em; }
+
+.wm-glass {
+  border: 1px solid var(--wm-line);
+  border-radius: 18px;
+  background: var(--wm-glass);
+  box-shadow: var(--wm-glass-shadow);
+}
+
+/* ---------- 01 개요 ---------- */
+
+.wm-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; }
+.wm-fact { padding: 20px 22px; }
+.wm-fact dt { margin-bottom: 4px; color: var(--wm-silver); font-size: 13px; font-weight: 700; }
+.wm-fact dd { margin: 0; }
+
+/* 적용 범위 안내: 왼쪽에 시안에서 마젠타로 내려가는 띠 */
+.wm .wm-scope {
+  margin: 24px 0 0;
+  padding: 16px 20px 16px 22px;
+  border-radius: 12px;
+  background:
+    linear-gradient(var(--wm-cyan), var(--wm-magenta)) left / 3px 100% no-repeat,
+    rgb(255 255 255 / 0.04);
+}
+
+/* ---------- 02 색 ---------- */
+
+.wm-swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.wm-swatch { padding: 12px 12px 18px; }
+.wm-swatch > :not(.wm-chip) { padding: 0 8px; }
+.wm-swatch > p:last-child { margin: 0; font-size: 14px; }
+.wm-chip { display: block; height: 120px; margin-bottom: 16px; border-radius: 12px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.wm-chip-navy { background: var(--wm-navy); }
+/* 시안과 마젠타 칩은 네온처럼 둘레로 빛이 번진다. */
+.wm-chip-cyan { background: var(--wm-cyan); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2), 0 12px 36px -14px rgb(34 211 238 / 0.75); }
+.wm-chip-magenta { background: var(--wm-magenta); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2), 0 12px 36px -14px rgb(217 70 239 / 0.75); }
+.wm-chip-silver { background: var(--wm-silver); }
+.wm .wm-role { margin-bottom: 10px; color: var(--wm-mute); font-size: 13px; }
+.wm .wm-hex { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; color: var(--wm-mute); font: 500 12px/1.5 var(--wm-mono); }
+.wm .wm-hex code { padding: 0; background: none; color: var(--wm-ink); font-size: 15px; font-weight: 700; }
+
+.wm-blends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 24px; }
+.wm-blend { margin: 0; }
+.wm-bar { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 14px; border-radius: 14px; }
+.wm .wm-bar code { background: rgb(22 25 43 / 0.6); color: #fff; }
+.wm-bar-neon {
+  background: var(--wm-neon);
+  box-shadow: -12px 14px 36px -18px rgb(34 211 238 / 0.7), 12px 14px 36px -18px rgb(217 70 239 / 0.7);
+}
+/* 브러시드 실버: 위아래로 밝고 어두운 금속 띠에 가는 가로 결을 겹친다. */
+.wm-bar-metal {
+  justify-content: flex-end;
+  background:
+    repeating-linear-gradient(180deg, rgb(255 255 255 / 0.08) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #eef1f5 0%, #b8c0cc 38%, #8b94a3 52%, #c9d0da 72%, #a3acb9 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6);
+}
+.wm-blend figcaption { margin-top: 10px; color: var(--wm-mute); font-size: 14px; }
+.wm-blend figcaption strong { margin-right: 8px; color: var(--wm-ink); }
+
+/* ---------- 03 글자 ---------- */
+
+.wm-type { padding: 28px 32px; }
+.wm .wm-type-name {
+  margin: 0;
+  background: linear-gradient(180deg, #fff 30%, var(--wm-silver));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font: 700 clamp(44px, 9vw, 88px)/1.05 var(--wm-heading);
+  letter-spacing: -0.03em;
+}
+.wm .wm-type-meta { margin: 10px 0 20px; color: var(--wm-mute); font-size: 14px; }
+.wm .wm-type-sample { margin: 0; font: 700 clamp(18px, 2.6vw, 26px)/1.45 var(--wm-heading); overflow-wrap: anywhere; }
+
+/* 워드마크 설명용 글자. 실제 워드마크는 그림(풀 로고)이다. */
+.wm .wm-word { margin: 12px 0 20px; font: 700 clamp(56px, 12vw, 112px)/1.1 var(--wm-heading); letter-spacing: -0.03em; }
+.wm-word-wav {
+  background: linear-gradient(180deg, #f4f6f9 0%, #b8c0cc 45%, #7d8696 56%, #d5dbe3 80%, #9aa3b1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.wm-word-mix {
+  background: var(--wm-neon);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgb(217 70 239 / 0.35));
+}
+.wm-word-parts { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.wm-word-parts li { display: flex; align-items: baseline; gap: 12px; }
+.wm .wm-word-parts code { flex: none; min-width: 3.6em; text-align: center; }
+
+/* ---------- 04 로고 ---------- */
+
+.wm-logos { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 48px; }
+.wm-logo { margin: 0; }
+/* 그림 자리: 상자 없이 가운데에 놓고, 두 로고의 설명 첫 줄이 같은 높이에서 시작하게 높이를 맞춘다. */
+.wm-logo-art { display: grid; place-items: center; min-height: 220px; margin-bottom: 20px; }
+.wm-logo-full { width: min(100%, 560px); }
+.wm-logo-symbol { width: min(100%, 220px); }
+.wm-logo figcaption p { color: var(--wm-mute); }
+
+.wm-sizes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 40px; margin: 20px 0 0; padding: 0; list-style: none; }
+.wm-sizes li { display: grid; justify-items: center; gap: 10px; color: var(--wm-mute); font: 500 12px/1 var(--wm-mono); }
+
+.wm-apps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 20px 0 0; padding: 0; list-style: none; }
+.wm-apps li { display: grid; align-content: start; justify-items: start; gap: 4px; }
+.wm-app { display: grid; place-items: center; width: 96px; height: 96px; margin-bottom: 12px; }
+.wm .wm-app img { width: 100%; height: 100%; }
+/* iOS, 안드로이드처럼 운영체제가 모서리를 깎는 모습을 흉내 낸다. 그림 파일은 꽉 찬 정사각형이다. */
+.wm .wm-app-tile { border-radius: 22.5%; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 16px 32px -16px rgb(0 0 0 / 0.8); }
+/* 맥 아이콘(scripts/logo.mjs의 macTile): 한 변의 824/1024 크기 둥근 사각형에 심볼을 72%로 얹는다. */
+.wm-app-mac {
+  display: grid;
+  place-items: center;
+  width: 80.5%;
+  height: 80.5%;
+  border-radius: 22.5%;
+  background: var(--wm-navy);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 16px 32px -16px rgb(0 0 0 / 0.8);
+}
+.wm .wm-app-mac img { width: 72%; height: auto; }
+.wm-app-where { color: var(--wm-mute); font-size: 14px; }
+
+/* ---------- 05 시즌 에디션 ---------- */
+
+.wm-season { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); align-items: center; gap: 32px; padding: 40px 0; border-top: 1px solid var(--wm-line); }
+.wm-season:first-of-type { padding-top: 8px; border-top: 0; }
+.wm-season-text p { color: var(--wm-mute); }
+.wm-season-art { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr); align-items: center; gap: 28px; }
+.wm-season-symbol { justify-self: center; width: min(100%, 180px); }
+
+/* ---------- 06 지킬 것 ---------- */
+
+.wm-rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.wm-rule { padding: 24px 26px; }
+/* 윗변 반사광을 해도 되는 것은 시안, 하지 않을 것은 마젠타로 물들인다. */
+.wm-rule-do { box-shadow: inset 0 1px 0 rgb(34 211 238 / 0.45), 0 24px 48px -28px rgb(0 0 0 / 0.75); }
+.wm-rule-dont { box-shadow: inset 0 1px 0 rgb(217 70 239 / 0.45), 0 24px 48px -28px rgb(0 0 0 / 0.75); }
+.wm .wm-rule h3 { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.wm-icon { flex: none; width: 22px; height: 22px; }
+.wm-rule-do .wm-icon { color: var(--wm-cyan); }
+.wm-rule-dont .wm-icon { color: var(--wm-magenta); }
+.wm-rule ul { display: grid; gap: 10px; margin: 0; padding-left: 1.1em; }
+.wm-rule li::marker { color: var(--wm-silver); }
+
+/* ---------- 바닥 ---------- */
+
+.wm-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; padding: 32px 24px 48px; border-top: 1px solid var(--wm-line); font-size: 14px; }
+.wm .wm-foot a { color: var(--wm-mute); }
+.wm .wm-foot a:hover { color: var(--wm-ink); }
+
+/* ---------- 좁은 화면 ---------- */
+
+@media (max-width: 720px) {
+  .wm-top { padding: 16px 16px 0; }
+  .wm-main { padding: 0 16px 72px; }
+  .wm-hero { padding: 36px 0 28px; }
+  .wm-hero-logo { margin-bottom: 28px; }
+  /* 차례는 두 줄로 감싸서 다 보이게 하고, 좁은 화면을 가리지 않게 위에 붙이지 않는다. */
+  .wm-toc { position: static; flex-wrap: wrap; justify-content: center; border-radius: 16px; }
+  .wm-sec { padding-top: 64px; }
+  .wm-facts, .wm-blends, .wm-rules, .wm-logos { grid-template-columns: minmax(0, 1fr); }
+  .wm-logos { gap: 32px; }
+  .wm-logo-art { min-height: 0; }
+  .wm-swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wm-type { padding: 24px 22px; }
+  /* 앱 아이콘은 그림을 왼쪽에 두고 설명을 오른쪽에 둔다. */
+  .wm-apps { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .wm-apps li { grid-template-columns: 72px minmax(0, 1fr); column-gap: 16px; }
+  .wm-app { grid-row: span 2; width: 72px; height: 72px; margin: 0; }
+  .wm-season, .wm-season-art { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .wm-season { padding: 32px 0; }
+  .wm-season-symbol { width: min(100%, 160px); }
+}
+
+@media (max-width: 420px) {
+  .wm-swatches { grid-template-columns: minmax(0, 1fr); }
+  .wm-chip { height: 88px; }
+  .wm-sizes { gap: 28px; }
+}
