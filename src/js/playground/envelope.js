@@ -199,6 +199,7 @@ export const AUTO_PARAMS = [
   { key: 'echo', label: 'Echo', name: '에코', scale: AMOUNT, dj: true },
   { key: 'reverb', label: 'Reverb', name: '리버브', scale: AMOUNT, dj: true },
   { key: 'flanger', label: 'Flanger', name: '플랜저', scale: AMOUNT, dj: true },
+  { key: 'phaser', label: 'Phaser', name: '페이저', scale: AMOUNT, dj: true },
 ];
 
 /** 디제잉 효과 항목들(DJ 칸의 노브 순서) */

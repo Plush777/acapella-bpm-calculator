@@ -370,7 +370,7 @@ const actions = {
   /** 레인의 초기화 단추. 그래프를 처음 켰을 때처럼 0 점 한 쌍으로 되돌린다. */
   resetAutomation: (trackId, key = 'volume') => actions.setAutomation(trackId, autoPair(), key),
   /**
-   * 레인의 + 단추. 아직 레인이 없는 첫 항목(Volume, Pan, Filter, Echo, Reverb, Flanger 순서)의 레인을 그 레인 바로 아래에 더한다.
+   * 레인의 + 단추. 아직 레인이 없는 첫 항목(Volume, Pan, Filter, Echo, Reverb, Flanger, Phaser 순서)의 레인을 그 레인 바로 아래에 더한다.
    * 같은 항목은 두 번 두지 않는다. 새 그래프는 0 점 한 쌍이라 소리는 바뀌지 않는다.
    */
   addLane: (trackId, afterKey) => {

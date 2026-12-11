@@ -1,0 +1,473 @@
+// 디제잉 효과 처리기 모음(AudioWorklet). 소리를 한 샘플씩 직접 계산한다.
+// Web Audio 기본 노드로 만든 효과는 흔드는 빠르기가 곡 템포와 따로 놀거나(플랜저), 잡음으로 만든 울림이라
+// 거칠고 밝아서(리버브) rekordbox 같은 DJ 앱과 소리가 달랐다. 그래서 여기서 직접 만든다.
+// - dj-flanger, dj-phaser: 트랙마다 끼운다. 두 번째 입력이 노브 값(0~1)이다.
+//   템포(bpm)와 재생 위치 기준점(at: 오디오 시각, from: 그때의 재생 위치)에 맞춰 휩쓸어,
+//   마디 눈금의 0박에서 시작하고 반복할 때마다 같은 자리에서 같은 소리가 난다.
+// - dj-echo, dj-reverb: 모든 트랙이 함께 쓰는 리턴. 들어온 소리의 메아리와 울림만 낸다(원래 소리는 트랙이 그대로 낸다).
+// 귀로 맞추는 값은 dj-fx.js의 FX에 있고 processorOptions로 받는다.
+// 이 파일은 따로 불러오는 모듈이라(audioWorklet.addModule) 다른 파일을 import하지 않는다.
+
+/** 템포와 재생 위치 기준점. 한 덩어리(128 샘플) 동안 같은 값이다. */
+const SYNC_PARAMS = [
+  { name: 'bpm', defaultValue: 120, minValue: 1, maxValue: 1000, automationRate: 'k-rate' },
+  { name: 'at', defaultValue: 0, automationRate: 'k-rate' },
+  { name: 'from', defaultValue: 0, automationRate: 'k-rate' },
+];
+
+const QUIET = 1e-4;   // 노브 값이 이보다 작으면 꺼진 것으로 본다.
+
+/** 4점 에르미트 보간. 늦춘 소리를 샘플 사이에서 부드럽게 읽어 지지직 소리를 막는다. */
+const hermite = (y0, y1, y2, y3, f) => {
+  const c1 = 0.5 * (y2 - y0);
+  const c2 = y0 - 2.5 * y1 + 2 * y2 - 0.5 * y3;
+  const c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+  return ((c3 * f + c2) * f + c1) * f + y1;
+};
+
+let silence = new Float32Array(128);
+/** 입력의 왼쪽, 오른쪽. 한 채널이면 둘 다 그 채널이고, 이어진 소리가 없으면 무음이다. */
+const stereoOf = (input, frames) => {
+  if (silence.length !== frames) silence = new Float32Array(frames);
+  if (!input || input.length === 0) return [silence, silence];
+  return [input[0], input[1] ?? input[0]];
+};
+
+/** 이 덩어리 내내 노브가 꺼져 있는지 */
+const isOff = (control) => {
+  if (!control) return true;
+  for (let i = 0; i < control.length; i += 1) if (control[i] > QUIET) return false;
+  return true;
+};
+
+/** 2의 거듭제곱 크기. 고리 버퍼의 자리를 & 한 번으로 돌린다. */
+const ringSize = (length) => {
+  let size = 1;
+  while (size < length) size *= 2;
+  return size;
+};
+
+/** 한쪽으로 기우는 1차 필터의 계수. y = (1 - a) x + a y. 주파수(Hz) 위를 깎는다. */
+const onePole = (hz) => Math.exp((-2 * Math.PI * hz) / sampleRate);
+
+/**
+ * 끼우는 효과(플랜저, 페이저)의 바탕. 노브 값에서 섞는 양과 되먹임을 정하고, 템포와 재생 위치에서 휩쓸기 위상을 정한다.
+ * 노브를 mixFullAt까지 올리면 골(서로 지워지는 높이)이 가장 깊어지도록 섞고, 그 위로는 되먹임(울림)을 키운다.
+ */
+class InsertProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() { return SYNC_PARAMS; }
+
+  constructor(options) {
+    super();
+    this.o = options.processorOptions;
+    this.knob = NaN;   // mixOf가 마지막으로 계산한 노브 값. 같으면 다시 계산하지 않는다.
+    this.alive = true;
+    this.port.onmessage = ({ data }) => { if (data === 'dispose') this.alive = false; };
+  }
+
+  /** 노브 값이 바뀌었을 때만 섞는 양을 다시 정한다. */
+  mix(value) {
+    if (value === this.knob) return;
+    this.knob = value;
+    this.mixOf(value);
+  }
+
+  /** 이 덩어리 첫 샘플의 휩쓸기 위상(바퀴 수)과 샘플마다 늘어나는 양. cycleBeats 박에 한 바퀴 돈다. */
+  sweepStart(parameters) {
+    const perSecond = parameters.bpm[0] / 60 / this.o.cycleBeats;
+    const position = parameters.from[0] + (currentFrame / sampleRate - parameters.at[0]);
+    this.phase = position * perSecond;
+    this.step = perSecond / sampleRate;
+  }
+
+  /** 다음 샘플의 휩쓸기 값: 세모 모양으로 0 → 1 → 0. 0박에서 0이다. */
+  nextSweep() {
+    const p = this.phase - Math.floor(this.phase);
+    this.phase += this.step;
+    return 1 - Math.abs(2 * p - 1);
+  }
+
+  /**
+   * 노브 값으로 원래 소리 크기(dry), 효과음 크기(wet), 되먹임(feedback)을 정한다.
+   * 되먹임이 있으면 골 자리에서 효과음이 1 / (1 + feedback)로 작아지므로, 그만큼 키워 섞어야 골이 끝까지 지워진다.
+   * 되먹임이 키운 효과음의 평균 힘은 (1 + feedback) / (1 - feedback)배라, 전체 크기가 노브와 상관없이 같도록 dry를 줄인다.
+   */
+  mixOf(value) {
+    const { o } = this;
+    const amount = Math.min(1, Math.max(0, value));
+    const depth = Math.min(1, amount / o.mixFullAt);   // 1이면 골이 가장 깊다.
+    const feedback = o.feedbackMin + (o.feedbackMax - o.feedbackMin) * amount;
+    this.feedback = feedback;
+    this.dry = 1 / Math.sqrt(1 + depth * depth * ((1 + feedback) / (1 - feedback)));
+    this.wet = depth * this.dry * (1 + feedback);
+  }
+}
+
+/**
+ * 플랜저: 원래 소리에 아주 짧게 늦춘 소리를 섞고, 늦추는 시간을 박에 맞춰 천천히 오르내린다.
+ * 늦추는 시간을 로그 눈금으로 휩쓸어, 휘감기는 소리가 높은 쪽과 낮은 쪽을 고르게 지나가게 한다.
+ */
+class FlangerProcessor extends InsertProcessor {
+  constructor(options) {
+    super(options);
+    const size = ringSize(Math.ceil(this.o.maxDelay * sampleRate) + 8);
+    this.mask = size - 1;
+    this.lineL = new Float32Array(size);   // 왼쪽, 오른쪽 지연선
+    this.lineR = new Float32Array(size);
+    this.write = 0;
+  }
+
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0];
+    const frames = out[0].length;
+    const [inL, inR] = stereoOf(inputs[0], frames);
+    const control = inputs[1]?.[0];   // 노브 값. 예약한 그래프와 DJ 칸 노브가 여기로 들어온다.
+    const { mask, lineL, lineR, o } = this;
+    let w = this.write;
+
+    if (isOff(control)) {
+      // 꺼져 있으면 그대로 내보낸다. 켜는 순간 바로 휩쓸 수 있게 지연선에는 계속 적는다.
+      for (let i = 0; i < frames; i += 1) {
+        lineL[w] = inL[i];
+        lineR[w] = inR[i];
+        w = (w + 1) & mask;
+      }
+      out[0].set(inL);
+      out[1].set(inR);
+      this.write = w;
+      return true;
+    }
+
+    this.sweepStart(parameters);
+    const ratio = o.maxDelay / o.minDelay;
+    const shortest = o.minDelay * sampleRate;
+    for (let i = 0; i < frames; i += 1) {
+      const delay = shortest * ratio ** this.nextSweep();   // 샘플 수. 0박에서 가장 짧다.
+      const whole = Math.floor(delay);
+      const frac = delay - whole;
+      const r = w - whole;
+      this.mix(control[i]);
+      const { dry, wet, feedback } = this;
+
+      const xl = inL[i];
+      const dl = hermite(lineL[(r + 1) & mask], lineL[r & mask], lineL[(r - 1) & mask], lineL[(r - 2) & mask], frac);
+      lineL[w] = xl + dl * feedback;
+      out[0][i] = xl * dry + dl * wet;
+
+      const xr = inR[i];
+      const dr = hermite(lineR[(r + 1) & mask], lineR[r & mask], lineR[(r - 1) & mask], lineR[(r - 2) & mask], frac);
+      lineR[w] = xr + dr * feedback;
+      out[1][i] = xr * dry + dr * wet;
+
+      w = (w + 1) & mask;
+    }
+    this.write = w;
+    return true;
+  }
+}
+
+/**
+ * 페이저: 모든 높이의 소리를 그대로 통과시키되 늦추는 정도만 높이마다 다르게 하는 1차 올패스 필터를 여러 단 잇고,
+ * 그 소리를 원래 소리와 섞어 골(서로 지워지는 높이)을 만든다. 올패스의 높이를 박에 맞춰 오르내려 골이 물결치듯 움직인다.
+ * 단 둘마다 골이 하나 생긴다. 마지막 단의 소리를 앞으로 되먹여 골 사이를 더 솟게 한다.
+ * 되먹임은 한 샘플 늦추지 않고 같은 샘플 안에서 풀어(지연 없는 되먹임), 높은 쪽 골도 낮은 쪽처럼 깊게 지워진다.
+ */
+class PhaserProcessor extends InsertProcessor {
+  constructor(options) {
+    super(options);
+    this.stateL = new Float64Array(this.o.stages);   // 단마다 하나씩 기억하는 값
+    this.stateR = new Float64Array(this.o.stages);
+    this.on = false;
+  }
+
+  /**
+   * 페이저는 골이 몰린 구간 바깥(아주 낮은 소리와 아주 높은 소리)에서 효과음이 원래 소리와 같은 쪽으로 겹친다.
+   * 그 자리가 원래 크기(1)로 남도록 섞는다: dry + wet / (1 - feedback) = 1, 골에서는 dry = wet / (1 + feedback).
+   * 되먹임이 크면 골 사이가 뾰족해지며 골 구간이 조금 작아지므로 makeup만큼 키운다.
+   */
+  mixOf(value) {
+    const { o } = this;
+    const amount = Math.min(1, Math.max(0, value));
+    const depth = Math.min(1, amount / o.mixFullAt);
+    const feedback = o.feedbackMin + (o.feedbackMax - o.feedbackMin) * amount;
+    const dry = 1 / (1 + (depth * (1 + feedback)) / (1 - feedback));
+    const makeup = 1 + o.makeup * depth * feedback;
+    this.feedback = feedback;
+    this.dry = dry * makeup;
+    this.wet = depth * dry * (1 + feedback) * makeup;
+  }
+
+  /**
+   * 한 채널의 한 샘플. 올패스 단을 모두 거친 소리 y는 (지금 들어간 소리 v에 비례하는 부분 gain x v) + (기억한 값에서 오는 부분 rest)이고,
+   * v = x + feedback x y 이므로 y를 먼저 풀어 v를 정한 뒤 단을 거친다.
+   */
+  static step(state, stages, a, gain, feedback, x) {
+    let rest = 0;
+    for (let k = 0; k < stages; k += 1) rest = a * rest + state[k];
+    const y = (gain * x + rest) / (1 - feedback * gain);
+    let v = x + feedback * y;
+    for (let k = 0; k < stages; k += 1) {
+      const out = a * v + state[k];
+      state[k] = v - a * out;
+      v = out;
+    }
+    return v;
+  }
+
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0];
+    const frames = out[0].length;
+    const [inL, inR] = stereoOf(inputs[0], frames);
+    const control = inputs[1]?.[0];
+    const { o, stateL, stateR } = this;
+
+    if (isOff(control)) {
+      out[0].set(inL);
+      out[1].set(inR);
+      this.on = false;
+      return true;
+    }
+    if (!this.on) {
+      // 다시 켤 때 오래전 값이 섞이지 않게 비운다.
+      stateL.fill(0);
+      stateR.fill(0);
+      this.on = true;
+    }
+
+    this.sweepStart(parameters);
+    const ratio = o.maxHz / o.minHz;
+    const top = 0.45 * sampleRate;
+    const { stages } = o;
+    let a = 0;
+    let gain = 0;
+    for (let i = 0; i < frames; i += 1) {
+      const sweep = this.nextSweep();
+      // 높이는 천천히 움직이므로 계수는 8 샘플마다 구한다.
+      if ((i & 7) === 0) {
+        const hz = Math.min(top, o.minHz * ratio ** sweep);   // 0박에서 가장 낮다.
+        const t = Math.tan((Math.PI * hz) / sampleRate);
+        a = (t - 1) / (t + 1);   // 이 높이에서 90도 늦추는 1차 올패스 계수
+        gain = a ** stages;
+      }
+      this.mix(control[i]);
+      const { dry, wet, feedback } = this;
+      out[0][i] = inL[i] * dry + PhaserProcessor.step(stateL, stages, a, gain, feedback, inL[i]) * wet;
+      out[1][i] = inR[i] * dry + PhaserProcessor.step(stateR, stages, a, gain, feedback, inR[i]) * wet;
+    }
+    return true;
+  }
+}
+
+/**
+ * 에코(리턴): 템포에 맞춘 간격으로 메아리를 낸다. 메아리가 되풀이될 때마다 낮은 소리와 높은 소리를 조금씩 깎아
+ * 점점 가늘고 어두워지며 원래 소리 뒤로 물러난다. 템포가 바뀌면 간격을 천천히 옮겨 딱 끊기는 소리를 막는다.
+ */
+class EchoProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() { return [SYNC_PARAMS[0]]; }
+
+  constructor(options) {
+    super();
+    const o = options.processorOptions;
+    this.o = o;
+    const size = ringSize(Math.ceil(o.maxSeconds * sampleRate) + 8);
+    this.mask = size - 1;
+    this.lineL = new Float32Array(size);
+    this.lineR = new Float32Array(size);
+    this.write = 0;
+    this.delay = 0;   // 지금 늦추는 샘플 수. 0이면 아직 정하지 않았다.
+    this.glide = 1 - Math.exp(-1 / (o.glideSeconds * sampleRate));
+    this.lowA = onePole(o.lowCutHz);
+    this.highA = onePole(o.highCutHz);
+    this.lowL = 0;    // 깎아 낼 낮은 소리
+    this.lowR = 0;
+    this.highL = 0;   // 높은 소리를 깎은 소리
+    this.highR = 0;
+    this.alive = true;
+    this.port.onmessage = ({ data }) => { if (data === 'dispose') this.alive = false; };
+  }
+
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0];
+    const frames = out[0].length;
+    const [inL, inR] = stereoOf(inputs[0], frames);
+    const { o, mask, lineL, lineR, glide, lowA, highA } = this;
+    const seconds = Math.min(o.maxSeconds, Math.max(0.01, (60 / parameters.bpm[0]) * o.beats));
+    const target = seconds * sampleRate;
+    if (!this.delay) this.delay = target;
+    let { delay, write: w, lowL, lowR, highL, highR } = this;
+    const fb = o.feedback;
+
+    for (let i = 0; i < frames; i += 1) {
+      delay += (target - delay) * glide;
+      const whole = Math.floor(delay);
+      const frac = delay - whole;
+      const r = w - whole;
+
+      let d = hermite(lineL[(r + 1) & mask], lineL[r & mask], lineL[(r - 1) & mask], lineL[(r - 2) & mask], frac);
+      lowL += (1 - lowA) * (d - lowL);
+      d -= lowL;
+      highL += (1 - highA) * (d - highL);
+      lineL[w] = inL[i] + highL * fb;
+      out[0][i] = highL;
+
+      d = hermite(lineR[(r + 1) & mask], lineR[r & mask], lineR[(r - 1) & mask], lineR[(r - 2) & mask], frac);
+      lowR += (1 - lowA) * (d - lowR);
+      d -= lowR;
+      highR += (1 - highA) * (d - highR);
+      lineR[w] = inR[i] + highR * fb;
+      out[1][i] = highR;
+
+      w = (w + 1) & mask;
+    }
+    Object.assign(this, { delay, write: w, lowL, lowR, highL, highR });
+    return true;
+  }
+}
+
+/** 고리 버퍼. tap(n)은 n 샘플 전에 적은 값, write(v)는 이번 샘플 값을 적는다(tap 다음에 부른다). */
+class Ring {
+  constructor(length) {
+    const size = ringSize(Math.ceil(length) + 4);
+    this.buf = new Float32Array(size);
+    this.mask = size - 1;
+    this.w = 0;
+  }
+
+  tap(n) { return this.buf[(this.w - n) & this.mask]; }
+
+  /** 샘플 사이(n이 정수가 아닐 때)는 이웃한 두 값을 곧게 잇는다. */
+  tapFrac(n) {
+    const i = Math.floor(n);
+    const a = this.tap(i);
+    return a + (this.tap(i + 1) - a) * (n - i);
+  }
+
+  write(v) {
+    this.buf[this.w] = v;
+    this.w = (this.w + 1) & this.mask;
+  }
+}
+
+/** 올패스: 모든 높이의 소리를 같은 크기로 통과시키고, 늦추는 정도만 흩뜨린다(울림을 빽빽하게 만든다). */
+const allpass = (ring, n, g, x) => {
+  const d = ring.tap(n);
+  const v = x - g * d;
+  ring.write(v);
+  return g * v + d;
+};
+
+/** 늦추는 길이가 흔들리는 올패스. 울림 꼬리에 쇳소리 같은 줄무늬가 생기지 않게 한다. */
+const allpassMod = (ring, n, g, x) => {
+  const d = ring.tapFrac(n);
+  const v = x - g * d;
+  ring.write(v);
+  return g * v + d;
+};
+
+/**
+ * 리버브(리턴): Jon Dattorro의 플레이트 리버브(1997년 논문 'Effect Design Part 1'). 잡음으로 만든 울림 대신 지연선과 올패스를 고리로 이어
+ * 빽빽하고 매끄러운 울림을 만든다. 울림에 넣기 전에 낮은 소리를 깎아 먹먹해지지 않게 하고,
+ * 고리를 돌 때마다 높은 소리를 조금씩 줄여 꼬리가 점점 어두워지게 한다. 들어온 소리는 모노로 모으고, 울림은 좌우로 퍼진다.
+ * 길이와 탭 위치는 논문의 29761Hz 기준 값을 지금 샘플레이트에 맞춰 늘인다.
+ */
+class ReverbProcessor extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    const o = options.processorOptions;
+    const scale = sampleRate / 29761;
+    const n = (length) => Math.max(1, Math.round(length * scale));
+    this.gain = o.gain;
+    this.decay = o.decay;
+    this.diffuse2 = Math.min(0.5, Math.max(0.25, o.decay + 0.15));
+    this.preN = Math.max(1, Math.round(o.preDelay * sampleRate));
+    this.pre = new Ring(this.preN);
+    this.lowA = onePole(o.lowCutHz);
+    this.bandA = onePole(o.bandwidthHz);
+    this.dampA = onePole(o.dampingHz);
+    this.low = 0;
+    this.band = 0;
+    this.dampL = 0;
+    this.dampR = 0;
+
+    // 들어가는 소리를 흩뜨리는 올패스 넷
+    this.inN = [142, 107, 379, 277].map(n);
+    this.inRing = this.inN.map((length) => new Ring(length));
+    this.inG = [0.75, 0.75, 0.625, 0.625];
+
+    // 울림 고리. 왼쪽 절반: 흔들리는 올패스 → 지연 → 높은 소리 줄이기 → 올패스 → 지연, 오른쪽 절반도 같고 서로 엇갈려 이어진다.
+    this.excursion = 16 * scale;
+    this.nL = [n(672), n(4453), n(1800), n(3720)];
+    this.nR = [n(908), n(4217), n(2656), n(3163)];
+    this.ringL = this.nL.map((length, i) => new Ring(i === 0 ? length + this.excursion + 2 : length));
+    this.ringR = this.nR.map((length, i) => new Ring(i === 0 ? length + this.excursion + 2 : length));
+    // 왼쪽, 오른쪽으로 내보낼 소리를 고리 여러 곳에서 모은다.
+    this.tapL = [266, 2974, 1913, 1996, 1990, 187, 1066].map(n);
+    this.tapR = [353, 3627, 1228, 2673, 2111, 335, 121].map(n);
+    this.lfo = 0;
+    this.lfoStep = (2 * Math.PI * 1) / sampleRate;   // 1초에 한 번 흔든다.
+    this.alive = true;
+    this.port.onmessage = ({ data }) => { if (data === 'dispose') this.alive = false; };
+  }
+
+  process(inputs, outputs) {
+    if (!this.alive) return false;
+    const out = outputs[0];
+    const frames = out[0].length;
+    const [inL, inR] = stereoOf(inputs[0], frames);
+    const { pre, preN, inN, inRing, inG, nL, nR, ringL, ringR, tapL, tapR, decay, diffuse2, excursion } = this;
+    const [l1, l2, l3, l4] = ringL;
+    const [r1, r2, r3, r4] = ringR;
+    let { low, band, dampL, dampR, lfo } = this;
+
+    for (let i = 0; i < frames; i += 1) {
+      // 들어온 소리: 모노로 모아 조금 늦추고, 낮은 소리를 깎고, 높은 쪽 한계를 둔다.
+      pre.write((inL[i] + inR[i]) * 0.5);
+      let s = pre.tap(preN + 1);
+      low += (1 - this.lowA) * (s - low);
+      s -= low;
+      band += (1 - this.bandA) * (s - band);
+      s = band;
+      for (let k = 0; k < 4; k += 1) s = allpass(inRing[k], inN[k], inG[k], s);
+
+      // 고리: 한 바퀴 전에 두 절반 끝에서 나온 소리를 엇갈려 되먹인다.
+      const endL = l4.tap(nL[3]);
+      const endR = r4.tap(nR[3]);
+      lfo += this.lfoStep;
+      if (lfo > 2 * Math.PI) lfo -= 2 * Math.PI;
+
+      let l = s + endR * decay;
+      l = allpassMod(l1, nL[0] + excursion * Math.sin(lfo), -0.7, l);
+      const l2out = l2.tap(nL[1]);
+      l2.write(l);
+      dampL += (1 - this.dampA) * (l2out - dampL);
+      l = allpass(l3, nL[2], diffuse2, dampL * decay);
+      l4.write(l);   // 이 지연의 끝(endL)에서 decay를 한 번 더 곱해 오른쪽으로 넘긴다.
+
+      let r = s + endL * decay;
+      r = allpassMod(r1, nR[0] + excursion * Math.cos(lfo), -0.7, r);
+      const r2out = r2.tap(nR[1]);
+      r2.write(r);
+      dampR += (1 - this.dampA) * (r2out - dampR);
+      r = allpass(r3, nR[2], diffuse2, dampR * decay);
+      r4.write(r);
+
+      // 왼쪽은 주로 오른쪽 절반에서, 오른쪽은 왼쪽 절반에서 모은다.
+      const yl = r2.tap(tapL[0]) + r2.tap(tapL[1]) - r3.tap(tapL[2]) + r4.tap(tapL[3])
+        - l2.tap(tapL[4]) - l3.tap(tapL[5]) - l4.tap(tapL[6]);
+      const yr = l2.tap(tapR[0]) + l2.tap(tapR[1]) - l3.tap(tapR[2]) + l4.tap(tapR[3])
+        - r2.tap(tapR[4]) - r3.tap(tapR[5]) - r4.tap(tapR[6]);
+      out[0][i] = yl * this.gain;
+      out[1][i] = yr * this.gain;
+    }
+    Object.assign(this, { low, band, dampL, dampR, lfo });
+    return true;
+  }
+}
+
+registerProcessor('dj-flanger', FlangerProcessor);
+registerProcessor('dj-phaser', PhaserProcessor);
+registerProcessor('dj-echo', EchoProcessor);
+registerProcessor('dj-reverb', ReverbProcessor);
