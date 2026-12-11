@@ -184,15 +184,20 @@ npm run android          # Android Studio로 열기
 
 ### 로고와 앱 아이콘
 
-로고 원본은 `assets/logo.png`(1024 x 1024, 바깥이 투명한 둥근 사각형)입니다. 로고를 바꿀 때는 이 파일을 바꾼 뒤 아래를 실행합니다.
+로고 원본은 `assets/logo.png`(1024 x 1024, 바탕이 투명한 파형 그림)입니다. 로고를 바꿀 때는 이 파일을 바꾼 뒤 아래를 실행합니다.
+받은 로고 묶음 전체(철마다 바꿔 쓸 로고, 글자를 붙인 로고, 링크 미리보기 이미지)는 `assets/brand`에 있습니다([assets/brand/README.md](assets/brand/README.md)).
 
-- `npm run icons`: `scripts/icons.mjs`가 원본에서 둥근 사각형 로고를 잘라 `assets` 폴더의 아이콘과 시작 화면 이미지,
-  PC 앱 아이콘(`electron/build/icon.png`), 화면 안 로고(`public/img/logo.png`, 계산기 머리와 플레이그라운드 메뉴 줄),
+- `npm run icons`: `scripts/icons.mjs`가 원본에서 파형이 놓인 자리를 찾아 `assets` 폴더의 아이콘과 시작 화면 이미지,
+  PC 앱 아이콘(`electron/build/icon.png`, 맥은 `icon-mac.png`), 화면 안 로고(`public/img/logo.png`, 계산기 머리와 플레이그라운드 메뉴 줄),
   웹 파비콘(`public/favicon.ico`, `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png`, `android-chrome-*.png`)을 만들고,
-  그것으로 안드로이드, iOS 앱 아이콘과 시작 화면을 만듭니다. 자르는 자리는 `scripts/logo.mjs`에 있습니다.
+  그것으로 안드로이드, iOS 앱 아이콘과 시작 화면을 만듭니다.
+  바탕을 투명하게 둘 수 있는 곳(웹 파비콘, 화면 안 로고, 시작 화면, Windows 앱)은 파형만 쓰고,
+  바탕이 있어야 하는 곳(iOS, 안드로이드, 아이폰 홈 화면, 맥 앱, 스토어)은 링크 미리보기 이미지와 같은 남색(`#12182b`) 바탕에 얹습니다.
+  파형 크기와 바탕색은 `scripts/logo.mjs`에 있습니다.
 - `npm run store:graphics`: 플레이스토어 아이콘과 그래픽 이미지(`store/`)를 다시 만듭니다.
 
-`public/site.webmanifest`는 손으로 고칩니다. 세 페이지의 `<head>`가 파비콘 파일들을 가리킵니다.
+`public/site.webmanifest`는 손으로 고칩니다. 세 페이지의 `<head>`가 파비콘 파일들과 링크 미리보기 이미지(`public/og-image.png`)를 가리킵니다.
+메신저와 SNS는 링크 미리보기 이미지를 전체 주소로 적어야 읽으므로 `og:image`에는 배포 주소를 적습니다. 배포 주소가 바뀌면 함께 고칩니다.
 
 ## 폴더 구조
 
@@ -204,7 +209,7 @@ npm run android          # Android Studio로 열기
 | `capacitor.config.json` | 앱 이름과 ID 등 모바일 앱 설정 |
 | `android`, `ios` | 모바일 앱 프로젝트 (Capacitor가 만든 것) |
 | `electron` | PC 앱 (Electron). 샘플 브라우저의 사이트 창과 다운로드는 `samples.cjs`, `preload.cjs`, 브라우저 창으로 열기는 `external-browser.cjs` |
-| `assets`, `scripts/icons.mjs` | 앱 아이콘과 시작 화면 원본, 만드는 스크립트 |
+| `assets`, `scripts/icons.mjs` | 로고 원본, 앱 아이콘과 시작 화면 원본, 만드는 스크립트. 받은 로고 묶음은 `assets/brand` |
 | `store` | 플레이스토어 등록 자료 (설명 문구, 아이콘, 그래픽 이미지, 스크린샷) |
 | `scripts` | 아이콘, 스토어 이미지, 안드로이드 빌드용 스크립트 |
 | `src/css/fonts.css` | 프로젝트에 포함한 Pretendard 글꼴 |
