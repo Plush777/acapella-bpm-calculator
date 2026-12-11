@@ -91,36 +91,31 @@ class InsertProcessor extends AudioWorkletProcessor {
 
 /**
  * 플랜저: 원래 소리에 아주 짧게 늦춘 소리를 섞고, 늦추는 시간을 박에 맞춰 오르내린다.
- * DJ 웹앱 YOUDJ의 플랜저(패드 가운데)를 녹음해 잰 모양을 따른다. 늦추는 시간이 사인 모양으로(두 끝에서 천천히 돌아서며)
- * 0.15ms와 5.5ms 사이를 오가고, 노브 끝에서 원래 소리와 효과음을 1:1로 섞으며, 되먹임은 0.3으로 낮다. 저음까지 함께 휘감는다.
- * bassHz를 주면 그 아래 저음은 휘감지 않고 그대로 내보낸다. 1차 필터로 가르면 저음과 나머지를 그냥 더했을 때
- * 원래 소리와 똑같아서, 노브를 내리면 원래 소리로 이어진다.
+ * Virtual DJ Flanger(STR 가운데와 끝)를 녹음해 잰 모양을 따른다. 늦추는 시간은 사인 모양으로(두 끝에서 천천히 돌아서며)
+ * 약 0.06ms와 2.7ms 사이를 오간다. 늦춘 소리는 1차 저역 필터로 고음을 조금 깎은 뒤 원래 소리에 섞고, 지연선으로도 되먹인다.
+ * 되먹임이 약 0.6이라 늦춘 소리가 몇 번 더 돌며 쇳소리처럼 울린다. 저음까지 함께 휘감는다.
+ * 효과음은 원래 소리에 견주어 노브 값의 제곱근만큼 섞는다(50%에서 0.71배, 100%에서 1배). 둘을 더하면 소리가 커지므로
+ * 원래 소리를 노브 mixFullAt(50%)까지 dry배로 줄여 간다(그 위로는 효과음만 커진다).
  */
 class FlangerProcessor extends InsertProcessor {
   constructor(options) {
     super(options);
     const size = ringSize(Math.ceil(this.o.maxDelay * sampleRate) + 8);
     this.mask = size - 1;
-    this.lineL = new Float32Array(size);   // 왼쪽, 오른쪽 지연선(저음을 뺀 소리)
+    this.lineL = new Float32Array(size);   // 왼쪽, 오른쪽 지연선
     this.lineR = new Float32Array(size);
     this.write = 0;
-    this.bass = 1 - onePole(this.o.bassHz || 0);   // 저음을 가르는 1차 필터가 한 샘플에 따라가는 몫. 0이면 가르지 않는다.
-    this.lowL = 0;    // 들어온 소리의 저음
-    this.lowR = 0;
-    this.backL = 0;   // 되먹이는 소리의 저음. 되먹임에서도 빼야 저음이 고리를 돌며 부풀지 않는다.
-    this.backR = 0;
+    this.tone = 1 - onePole(this.o.toneHz);   // 늦춘 소리의 고음을 깎는 1차 필터가 한 샘플에 따라가는 몫
+    this.softL = 0;   // 고음을 깎은 늦춘 소리
+    this.softR = 0;
   }
 
-  /**
-   * 노브 값으로 효과음을 원래 소리에 견준 크기(0에서 1, mixFullAt에서 1)를 정한다. 되먹임은 늘 feedback이다.
-   * 되먹임이 키운 효과음의 평균 힘은 1 / (1 - feedback²)배라, 전체 크기가 노브와 상관없이 같도록 둘을 함께 줄인다.
-   */
+  /** 노브 값으로 원래 소리(dry)와 효과음(wet)의 크기를 정한다. 되먹임은 늘 feedback이다. */
   mixOf(value) {
     const { o } = this;
-    const ratio = Math.min(1, Math.max(0, value) / o.mixFullAt);
-    this.feedback = o.feedback;
-    this.dry = 1 / Math.sqrt(1 + (ratio * ratio) / (1 - o.feedback * o.feedback));
-    this.wet = ratio * this.dry;
+    const amount = Math.min(1, Math.max(0, value));
+    this.dry = 1 - (1 - o.dry) * Math.min(1, amount / o.mixFullAt);
+    this.wet = this.dry * Math.sqrt(amount);
   }
 
   process(inputs, outputs, parameters) {
@@ -129,28 +124,27 @@ class FlangerProcessor extends InsertProcessor {
     const frames = out[0].length;
     const [inL, inR] = stereoOf(inputs[0], frames);
     const control = inputs[1]?.[0];   // 노브 값. 예약한 그래프와 DJ 칸 노브가 여기로 들어온다.
-    const { mask, lineL, lineR, o, bass } = this;
+    const { mask, lineL, lineR, o, tone } = this;
     let w = this.write;
-    let { lowL, lowR, backL, backR } = this;
+    let { softL, softR } = this;
 
     if (isOff(control)) {
       // 꺼져 있으면 그대로 내보낸다. 켜는 순간 바로 휩쓸 수 있게 지연선에는 계속 적는다.
       for (let i = 0; i < frames; i += 1) {
-        lowL += bass * (inL[i] - lowL);
-        lowR += bass * (inR[i] - lowR);
-        lineL[w] = inL[i] - lowL;
-        lineR[w] = inR[i] - lowR;
+        lineL[w] = inL[i];
+        lineR[w] = inR[i];
         w = (w + 1) & mask;
       }
       out[0].set(inL);
       out[1].set(inR);
-      Object.assign(this, { write: w, lowL, lowR, backL: 0, backR: 0 });
+      Object.assign(this, { write: w, softL: 0, softR: 0 });
       return true;
     }
 
     this.sweepStart(parameters);
     const shortest = Math.max(2, o.minDelay * sampleRate);   // 에르미트 보간은 2샘플보다 가까이 읽을 수 없다.
     const span = Math.max(shortest, o.maxDelay * sampleRate) - shortest;
+    const { feedback } = o;
     for (let i = 0; i < frames; i += 1) {
       // 세모 값(0 → 1 → 0)을 사인 모양으로 바꿔 두 끝에서 천천히 돌아서게 한다. 샘플 수이고, 0박에서 가장 짧다.
       const delay = shortest + span * (0.5 - 0.5 * Math.cos(Math.PI * this.nextSweep()));
@@ -158,27 +152,21 @@ class FlangerProcessor extends InsertProcessor {
       const frac = delay - whole;
       const r = w - whole;
       this.mix(control[i]);
-      const { dry, wet, feedback } = this;
+      const { dry, wet } = this;
 
       const xl = inL[i];
-      lowL += bass * (xl - lowL);
-      const hl = xl - lowL;   // 저음을 뺀 소리만 휘감는다.
-      const dl = hermite(lineL[(r + 1) & mask], lineL[r & mask], lineL[(r - 1) & mask], lineL[(r - 2) & mask], frac);
-      backL += bass * (dl - backL);
-      lineL[w] = hl + (dl - backL) * feedback;
-      out[0][i] = lowL + hl * dry + dl * wet;
+      softL += tone * (hermite(lineL[(r + 1) & mask], lineL[r & mask], lineL[(r - 1) & mask], lineL[(r - 2) & mask], frac) - softL);
+      lineL[w] = xl + softL * feedback;
+      out[0][i] = xl * dry + softL * wet;
 
       const xr = inR[i];
-      lowR += bass * (xr - lowR);
-      const hr = xr - lowR;
-      const dr = hermite(lineR[(r + 1) & mask], lineR[r & mask], lineR[(r - 1) & mask], lineR[(r - 2) & mask], frac);
-      backR += bass * (dr - backR);
-      lineR[w] = hr + (dr - backR) * feedback;
-      out[1][i] = lowR + hr * dry + dr * wet;
+      softR += tone * (hermite(lineR[(r + 1) & mask], lineR[r & mask], lineR[(r - 1) & mask], lineR[(r - 2) & mask], frac) - softR);
+      lineR[w] = xr + softR * feedback;
+      out[1][i] = xr * dry + softR * wet;
 
       w = (w + 1) & mask;
     }
-    Object.assign(this, { write: w, lowL, lowR, backL, backR });
+    Object.assign(this, { write: w, softL, softR });
     return true;
   }
 }
