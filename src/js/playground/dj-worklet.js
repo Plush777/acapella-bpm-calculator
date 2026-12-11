@@ -51,8 +51,8 @@ const ringSize = (length) => {
 const onePole = (hz) => Math.exp((-2 * Math.PI * hz) / sampleRate);
 
 /**
- * 끼우는 효과(플랜저, 페이저)의 바탕. 노브 값에서 섞는 양과 되먹임을 정하고, 템포와 재생 위치에서 휩쓸기 위상을 정한다.
- * 노브를 mixFullAt까지 올리면 골(서로 지워지는 높이)이 가장 깊어지도록 섞고, 그 위로는 되먹임(울림)을 키운다.
+ * 끼우는 효과(플랜저, 페이저)의 바탕. 템포와 재생 위치에서 휩쓸기 위상을 정하고, 노브 값이 바뀔 때만 섞는 양을 다시 정한다.
+ * 노브 값에서 원래 소리 크기(dry), 효과음 크기(wet), 되먹임(feedback)을 정하는 방법(mixOf)은 효과마다 따로 둔다.
  */
 class InsertProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() { return SYNC_PARAMS; }
@@ -86,29 +86,14 @@ class InsertProcessor extends AudioWorkletProcessor {
     this.phase += this.step;
     return 1 - Math.abs(2 * p - 1);
   }
-
-  /**
-   * 노브 값으로 원래 소리 크기(dry), 효과음 크기(wet), 되먹임(feedback)을 정한다.
-   * 되먹임이 있으면 골 자리에서 효과음이 1 / (1 + feedback)로 작아지므로, 그만큼 키워 섞어야 골이 끝까지 지워진다.
-   * 되먹임이 키운 효과음의 평균 힘은 (1 + feedback) / (1 - feedback)배라, 전체 크기가 노브와 상관없이 같도록 dry를 줄인다.
-   */
-  mixOf(value) {
-    const { o } = this;
-    const amount = Math.min(1, Math.max(0, value));
-    const depth = Math.min(1, amount / o.mixFullAt);   // 1이면 골이 가장 깊다.
-    const feedback = o.feedbackMin + (o.feedbackMax - o.feedbackMin) * amount;
-    this.feedback = feedback;
-    this.dry = 1 / Math.sqrt(1 + depth * depth * ((1 + feedback) / (1 - feedback)));
-    this.wet = depth * this.dry * (1 + feedback);
-  }
 }
 
 /**
- * 플랜저: 원래 소리에 아주 짧게 늦춘 소리를 섞고, 늦추는 시간을 박에 맞춰 천천히 오르내린다.
- * 늦추는 시간을 로그 눈금으로 휩쓸어, 휘감기는 소리가 높은 쪽과 낮은 쪽을 고르게 지나가게 한다.
- * 저음(bassHz 아래)은 휘감지 않고 그대로 내보낸다. 되먹임이 크면 저음이 휩쓸 때마다 크게 부풀었다 꺼져
- * (킥과 베이스가 커졌다 작아졌다 한다) 소리가 무겁고 낮게 들리기 때문이다. 1차 필터로 가르면
- * 저음과 나머지를 그냥 더했을 때 원래 소리와 똑같아서, 노브를 내리면 원래 소리로 이어진다.
+ * 플랜저: 원래 소리에 아주 짧게 늦춘 소리를 섞고, 늦추는 시간을 박에 맞춰 오르내린다.
+ * DJ 웹앱 YOUDJ의 플랜저(패드 가운데)를 녹음해 잰 모양을 따른다. 늦추는 시간이 사인 모양으로(두 끝에서 천천히 돌아서며)
+ * 0.15ms와 5.5ms 사이를 오가고, 노브 끝에서 원래 소리와 효과음을 1:1로 섞으며, 되먹임은 0.3으로 낮다. 저음까지 함께 휘감는다.
+ * bassHz를 주면 그 아래 저음은 휘감지 않고 그대로 내보낸다. 1차 필터로 가르면 저음과 나머지를 그냥 더했을 때
+ * 원래 소리와 똑같아서, 노브를 내리면 원래 소리로 이어진다.
  */
 class FlangerProcessor extends InsertProcessor {
   constructor(options) {
@@ -123,6 +108,18 @@ class FlangerProcessor extends InsertProcessor {
     this.lowR = 0;
     this.backL = 0;   // 되먹이는 소리의 저음. 되먹임에서도 빼야 저음이 고리를 돌며 부풀지 않는다.
     this.backR = 0;
+  }
+
+  /**
+   * 노브 값으로 효과음을 원래 소리에 견준 크기(0에서 1, mixFullAt에서 1)를 정한다. 되먹임은 늘 feedback이다.
+   * 되먹임이 키운 효과음의 평균 힘은 1 / (1 - feedback²)배라, 전체 크기가 노브와 상관없이 같도록 둘을 함께 줄인다.
+   */
+  mixOf(value) {
+    const { o } = this;
+    const ratio = Math.min(1, Math.max(0, value) / o.mixFullAt);
+    this.feedback = o.feedback;
+    this.dry = 1 / Math.sqrt(1 + (ratio * ratio) / (1 - o.feedback * o.feedback));
+    this.wet = ratio * this.dry;
   }
 
   process(inputs, outputs, parameters) {
@@ -152,9 +149,10 @@ class FlangerProcessor extends InsertProcessor {
 
     this.sweepStart(parameters);
     const shortest = Math.max(2, o.minDelay * sampleRate);   // 에르미트 보간은 2샘플보다 가까이 읽을 수 없다.
-    const ratio = Math.max(shortest, o.maxDelay * sampleRate) / shortest;
+    const span = Math.max(shortest, o.maxDelay * sampleRate) - shortest;
     for (let i = 0; i < frames; i += 1) {
-      const delay = shortest * ratio ** this.nextSweep();   // 샘플 수. 0박에서 가장 짧다.
+      // 세모 값(0 → 1 → 0)을 사인 모양으로 바꿔 두 끝에서 천천히 돌아서게 한다. 샘플 수이고, 0박에서 가장 짧다.
+      const delay = shortest + span * (0.5 - 0.5 * Math.cos(Math.PI * this.nextSweep()));
       const whole = Math.floor(delay);
       const frac = delay - whole;
       const r = w - whole;
