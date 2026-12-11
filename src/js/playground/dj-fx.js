@@ -1,0 +1,255 @@
+// 디제잉 효과 장치(플랜저, 페이저, 에코, 리버브). 소리는 AudioWorklet 처리기(dj-worklet.js)가 만든다.
+// 플랜저와 페이저는 트랙마다 끼워 원래 소리를 바꿔 내보내고, 에코와 리버브는 모든 트랙이 함께 쓰는 리턴이라 메아리와 울림만 낸다.
+// 처리기를 불러오는 동안(아주 잠깐)은 끼우는 효과는 소리를 그대로 통과시키고 리턴은 아무것도 내지 않다가, 다 불러오면 그 자리에 끼운다.
+// AudioWorklet을 쓸 수 없는 환경(오래된 브라우저, 보안 주소가 아닌 곳)에서는 Web Audio 기본 노드로 만든 효과를 대신 쓴다.
+// 노브 값(0~1)은 amount(AudioParam)로 받는다. 오토메이션 그래프와 DJ 칸 노브가 이 값을 예약하거나 바꾼다.
+
+import workletUrl from './dj-worklet.js?url';
+
+/** 귀로 맞추는 값. 처리기에 processorOptions로 넘긴다. */
+export const FX = {
+  flanger: {
+    cycleBeats: 16,      // 한 번 오르내리는 데 드는 박 수
+    minDelay: 0.0003,    // 가장 짧게 늦출 때(초)
+    maxDelay: 0.008,     // 가장 길게 늦출 때(초)
+    mixFullAt: 0.5,      // 노브가 이 값에 이르면 원래 소리와 효과음을 반씩 섞는다(골이 가장 깊다).
+    feedbackMin: 0.2,    // 노브를 조금 올렸을 때의 되먹임
+    feedbackMax: 0.8,    // 노브 끝의 되먹임. 1에 가까울수록 쇳소리처럼 울린다.
+  },
+  phaser: {
+    cycleBeats: 8,
+    stages: 6,           // 올패스 단 수. 단 둘마다 골이 하나 생긴다.
+    minHz: 180,          // 휩쓰는 높이의 아래 끝과
+    maxHz: 2800,         // 위 끝
+    mixFullAt: 0.5,
+    feedbackMin: 0,
+    feedbackMax: 0.6,
+    makeup: 0.8,         // 되먹임이 클 때 골 구간이 작아진 만큼 키우는 정도(음악에 가까운 잡음으로 크기가 거의 같도록 맞췄다)
+  },
+  echo: {
+    beats: 0.5,          // 메아리 간격(박)
+    feedback: 0.55,      // 메아리가 한 번 돌 때마다 남는 크기
+    lowCutHz: 150,       // 되풀이될 때마다 이 아래 낮은 소리를 깎는다(점점 가늘어진다).
+    highCutHz: 4500,     // 되풀이될 때마다 이 위 높은 소리를 깎는다(점점 어두워진다).
+    maxSeconds: 3,       // 가장 긴 간격(가장 느린 템포 20 BPM의 반 박은 1.5초)
+    glideSeconds: 0.15,  // 템포가 바뀌면 간격을 이만큼에 걸쳐 옮긴다.
+  },
+  reverb: {
+    decay: 0.68,         // 울림이 고리를 돌 때 남는 크기. 클수록 길다(0.68이면 약 3초).
+    preDelay: 0.02,      // 소리가 들어오고 울림이 시작하기까지(초)
+    lowCutHz: 200,       // 울림에 넣기 전에 이 아래 낮은 소리를 깎아 먹먹해지지 않게 한다.
+    bandwidthHz: 9000,   // 울림에 넣는 소리의 높은 쪽 한계
+    dampingHz: 6000,     // 울림이 고리를 돌 때마다 이 위 높은 소리가 줄어든다(꼬리가 점점 어두워진다).
+    gain: 0.5,           // 울림 크기
+  },
+};
+
+// 리버브 고리 한 바퀴의 길이(초): 두 절반의 지연과 올패스 길이를 모두 더한 값(29761Hz 기준 21589 샘플).
+// 한 바퀴 돌 때 decay를 네 번 곱한다.
+const TANK_SECONDS = 21589 / 29761;
+
+/** 에코 꼬리 길이(초): 메아리가 1/1000(-60dB)로 줄어들 때까지. 내보낼 때 끝에 이만큼 더 만든다. */
+export const echoTail = (bpm) => Math.min(15, (60 / bpm) * FX.echo.beats * (Math.log(0.001) / Math.log(FX.echo.feedback)));
+
+/** 리버브 꼬리 길이(초): 울림이 -60dB로 줄어들 때까지 */
+export const reverbTail = () => FX.reverb.preDelay + (TANK_SECONDS * 60) / (-80 * Math.log10(FX.reverb.decay));
+
+const loading = new WeakMap();   // 오디오 장치마다 처리기를 불러오는 약속(Promise<boolean>)
+const loaded = new WeakMap();    // 다 불러온 결과. 바로 알아야 할 때(내보내기) 쓴다.
+
+/** 이 오디오 장치에 효과 처리기를 불러온다. 쓸 수 있으면 true. 여러 번 불러도 한 번만 불러온다. */
+export const loadDjFx = (context) => {
+  if (!loading.has(context)) {
+    const promise = context.audioWorklet
+      ? context.audioWorklet.addModule(workletUrl).then(() => true, () => false)
+      : Promise.resolve(false);
+    loading.set(context, promise.then((ok) => {
+      loaded.set(context, ok);
+      return ok;
+    }));
+  }
+  return loading.get(context);
+};
+
+/* ---------- 처리기를 쓸 수 없을 때 대신 쓰는 효과(Web Audio 기본 노드) ---------- */
+
+/** 플랜저: 원래 소리에 짧게 늦춘 소리를 얹고, 늦추는 시간을 천천히 흔든다(템포와 상관없이 4초에 한 번). */
+const nodeFlanger = (context, input, output, amount) => {
+  const delay = context.createDelay(0.05);
+  const feedback = context.createGain();
+  const wet = context.createGain();
+  const scale = context.createGain();
+  const lfo = context.createOscillator();
+  const depth = context.createGain();
+  delay.delayTime.value = 0.004;
+  feedback.gain.value = 0.6;
+  wet.gain.value = 0;      // 노브 값 x 0.9가 더해진다.
+  scale.gain.value = 0.9;
+  lfo.frequency.value = 0.25;
+  depth.gain.value = 0.003;
+  lfo.connect(depth).connect(delay.delayTime);
+  lfo.start();
+  input.connect(output);
+  input.connect(delay);
+  delay.connect(feedback).connect(delay);
+  delay.connect(wet).connect(output);
+  amount.connect(scale).connect(wet.gain);
+  return {
+    dispose: () => {
+      lfo.stop();
+      [delay, feedback, wet, scale, lfo, depth].forEach((node) => node.disconnect());
+    },
+  };
+};
+
+/** 페이저: 올패스 필터 넷의 높이를 천천히 흔들어 원래 소리에 얹는다(템포와 상관없이 4초에 한 번). */
+const nodePhaser = (context, input, output, amount) => {
+  const stages = [0, 1, 2, 3].map(() => {
+    const filter = context.createBiquadFilter();
+    filter.type = 'allpass';
+    filter.frequency.value = 700;
+    return filter;
+  });
+  const lfo = context.createOscillator();
+  const depth = context.createGain();
+  const wet = context.createGain();
+  const scale = context.createGain();
+  lfo.frequency.value = 0.25;
+  depth.gain.value = 500;   // 200~1200Hz
+  wet.gain.value = 0;      // 노브 값 x 0.6이 더해진다.
+  scale.gain.value = 0.6;
+  lfo.connect(depth);
+  stages.forEach((filter) => depth.connect(filter.frequency));
+  lfo.start();
+  input.connect(output);
+  stages.reduce((prev, filter) => prev.connect(filter), input).connect(wet).connect(output);
+  amount.connect(scale).connect(wet.gain);
+  return {
+    dispose: () => {
+      lfo.stop();
+      [...stages, lfo, depth, wet, scale].forEach((node) => node.disconnect());
+    },
+  };
+};
+
+/** 에코: 늦춘 소리를 되먹이고, 되풀이될 때마다 낮은 소리와 높은 소리를 깎는다. */
+const nodeEcho = (context, input, output, amount, values) => {
+  const { beats, feedback, lowCutHz, highCutHz, maxSeconds } = FX.echo;
+  const delay = context.createDelay(maxSeconds);
+  const loop = context.createGain();
+  const low = context.createBiquadFilter();
+  const high = context.createBiquadFilter();
+  low.type = 'highpass';
+  low.frequency.value = lowCutHz;
+  high.type = 'lowpass';
+  high.frequency.value = highCutHz;
+  loop.gain.value = feedback;
+  input.connect(delay).connect(low).connect(high).connect(loop).connect(delay);
+  high.connect(output);
+  const set = (key, value, at) => {
+    if (key === 'bpm') delay.delayTime.setValueAtTime(Math.min(maxSeconds, (60 / value) * beats), at);
+  };
+  set('bpm', values.bpm, context.currentTime);
+  return { set, dispose: () => [delay, loop, low, high].forEach((node) => node.disconnect()) };
+};
+
+/** 리버브: 잡음이 점점 작아지는 울림(2.6초)을 좌우 따로 만들어 컨볼버로 건다. */
+const nodeReverb = (context, input, output) => {
+  const length = Math.round(context.sampleRate * 2.6);
+  const impulse = context.createBuffer(2, length, context.sampleRate);
+  for (let c = 0; c < 2; c += 1) {
+    const data = impulse.getChannelData(c);
+    for (let i = 0; i < length; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
+  }
+  const convolver = context.createConvolver();
+  convolver.buffer = impulse;
+  input.connect(convolver).connect(output);
+  return { dispose: () => convolver.disconnect() };
+};
+
+/* ---------- 효과 자리 ---------- */
+
+/**
+ * 처리기 하나를 끼우는 자리.
+ * insert면 트랙에 끼우는 효과다: 노브 값(amount)을 처리기의 두 번째 입력으로 넣고, 불러오는 동안은 소리를 그대로 통과시킨다.
+ * 아니면 리턴이다: 불러오는 동안은 아무것도 내지 않는다.
+ * values는 처리기 AudioParam의 처음 값이다. 끼우기 전에 바꾼 값은 기억해 두었다가 끼울 때 처음 값으로 준다.
+ * fallback은 처리기를 쓸 수 없을 때 대신 끼울 노드를 만들고 { set?, dispose }를 돌려준다.
+ */
+const createSlot = (context, { name, insert, values, options, fallback }) => {
+  const input = context.createGain();
+  const output = context.createGain();
+  const amount = insert ? context.createConstantSource() : null;
+  if (amount) {
+    amount.offset.value = 0;
+    amount.start();
+    input.connect(output);   // 불러오는 동안은 그대로 통과
+  }
+  let node = null;
+  let alt = null;
+  let disposed = false;
+
+  const attach = (ok) => {
+    if (disposed || node || alt) return;
+    if (insert) input.disconnect(output);
+    if (ok) {
+      node = new AudioWorkletNode(context, name, {
+        numberOfInputs: insert ? 2 : 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+        parameterData: values,
+        processorOptions: options,
+      });
+      input.connect(node, 0, 0);
+      amount?.connect(node, 0, 1);
+      node.connect(output);
+    } else {
+      alt = fallback(context, input, output, amount, values);
+    }
+  };
+  if (loaded.has(context)) attach(loaded.get(context));
+  else loadDjFx(context).then(attach);
+
+  return {
+    input,
+    output,
+    amount: amount?.offset ?? null,
+    /** 처리기 값(bpm, at, from)을 오디오 시각 at부터 value로 바꾼다. 그 뒤에 예약해 둔 값은 지운다. */
+    set: (key, value, at = context.currentTime) => {
+      values[key] = value;
+      const param = node?.parameters.get(key);
+      if (param) {
+        param.cancelScheduledValues(at);
+        param.setValueAtTime(value, at);
+      }
+      alt?.set?.(key, value, at);
+    },
+    dispose: () => {
+      disposed = true;
+      amount?.stop();
+      node?.port.postMessage('dispose');
+      alt?.dispose();
+      [input, output, amount, node].forEach((n) => n?.disconnect());
+    },
+  };
+};
+
+/** 트랙에 끼우는 플랜저 */
+export const createFlanger = (context) => createSlot(context, {
+  name: 'dj-flanger', insert: true, values: { bpm: 120, at: 0, from: 0 }, options: FX.flanger, fallback: nodeFlanger,
+});
+
+/** 트랙에 끼우는 페이저 */
+export const createPhaser = (context) => createSlot(context, {
+  name: 'dj-phaser', insert: true, values: { bpm: 120, at: 0, from: 0 }, options: FX.phaser, fallback: nodePhaser,
+});
+
+/** 모든 트랙이 함께 쓰는 에코 */
+export const createEcho = (context) => createSlot(context, {
+  name: 'dj-echo', insert: false, values: { bpm: 120 }, options: FX.echo, fallback: nodeEcho,
+});
+
+/** 모든 트랙이 함께 쓰는 리버브 */
+export const createReverb = (context) => createSlot(context, {
+  name: 'dj-reverb', insert: false, values: {}, options: FX.reverb, fallback: nodeReverb,
+});

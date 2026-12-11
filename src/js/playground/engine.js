@@ -1,13 +1,14 @@
 // 소리 엔진. 트랙마다 EQ, 팬, 볼륨을 거쳐 마스터로 모으고, 재생, 반복 구간, 메트로놈, 내보내기를 맡는다.
 // 볼륨 오토메이션은 페이더 뒤의 게인에, 팬 오토메이션은 팬 노브에 더하는 값에, 클립 게인은 클립마다 붙인 게인에 그래프대로 예약한다(envelope.js).
 // 메트로놈은 마스터를 거치지 않고 자기 채널(콘솔의 메트로놈 칸)로 바로 나간다. 그래서 내보내기에는 들어가지 않는다.
-// 디제잉 효과: 필터와 플랜저는 트랙마다 볼륨 오토메이션 뒤에 끼우고, 에코와 리버브는 트랙마다 보내는 양만 정해
+// 디제잉 효과: 필터, 플랜저, 페이저는 트랙마다 볼륨 오토메이션 뒤에 끼우고, 에코와 리버브는 트랙마다 보내는 양만 정해
 // 모든 트랙이 함께 쓰는 에코, 리버브 장치(리턴)로 보낸다. 리턴은 마스터로 나가므로 내보내기에도 들어간다.
+// 플랜저, 페이저, 에코, 리버브의 소리는 AudioWorklet 처리기가 만든다(dj-fx.js, dj-worklet.js).
 // 효과 값은 오토메이션 그래프대로 예약하고, DJ 칸에서 재생 중에 돌리면 정지할 때까지 그 값으로 붙잡는다(래치).
 
 import { beatSeconds, dbToGain, busAudible, isAudible, projectEnd } from './project.js';
 import { CLIP_GAIN, DJ_PARAMS, isFlat, PAN, paramOf, readPoints, scheduleEnvelope, shiftPoints, VOLUME } from './envelope.js';
-import { createFlanger, loadFlanger } from './flanger.js';
+import { createEcho, createFlanger, createPhaser, createReverb, echoTail, loadDjFx, reverbTail } from './dj-fx.js';
 
 const START_DELAY = 0.06;   // 재생 버튼을 누르고 실제로 소리가 나기까지 둘 여유
 const LOOKAHEAD = 0.3;      // 메트로놈은 이만큼 앞까지 미리 예약한다.
@@ -51,55 +52,34 @@ const LP_BOTTOM = 120;     // LP 100의 주파수
 const HP_BOTTOM = 10;      // 필터를 끈 자리의 하이패스 주파수
 const HP_TOP = 8000;       // HP 100의 주파수
 const FILTER_Q = 3;        // 필터 끝의 울림(dB). DJ 믹서 필터처럼 조금 솟게 한다.
-const ECHO_BEATS = 0.5;    // 에코 간격: 반 박
-const ECHO_FEEDBACK = 0.5; // 에코가 한 번 돌 때마다 남는 크기
-const REVERB_SECONDS = 2.6;
 const LIVE_SMOOTH = 0.015;     // DJ 칸에서 돌린 값으로 옮겨 가는 시간(초). 딱딱 끊기는 소리를 막는다.
 
 // 효과 값(필터 -1~1, 나머지 0~1)을 실제 소리 값으로 바꾼다.
 const lpFrequency = (v) => (v < 0 ? LP_TOP * (LP_BOTTOM / LP_TOP) ** -v : LP_TOP);
 const hpFrequency = (v) => (v > 0 ? HP_BOTTOM * (HP_TOP / HP_BOTTOM) ** v : HP_BOTTOM);
 
-/** 리버브 울림(임펄스 응답). 잡음이 점점 작아지는 소리를 왼쪽, 오른쪽 따로 만든다. */
-const reverbImpulse = (context) => {
-  const length = Math.round(context.sampleRate * REVERB_SECONDS);
-  const impulse = context.createBuffer(2, length, context.sampleRate);
-  for (let c = 0; c < 2; c += 1) {
-    const data = impulse.getChannelData(c);
-    for (let i = 0; i < length; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
-  }
-  return impulse;
-};
-
 /**
  * 모든 트랙이 함께 쓰는 에코와 리버브(리턴). 트랙은 보내는 양(echo, reverb 노드의 입력)만 정한다.
- * 에코 간격은 프로젝트 템포에 맞춘다(setTempo).
+ * 그래서 노브를 내려도 이미 나간 메아리와 울림은 자연스럽게 사라진다. 에코 간격은 프로젝트 템포에 맞춘다(setTempo).
  */
 const createReturns = (context, destination) => {
-  const echo = context.createGain();
-  const delay = context.createDelay(4);
-  const feedback = context.createGain();
-  const tone = context.createBiquadFilter();   // 되풀이될수록 조금씩 어두워지게
-  feedback.gain.value = ECHO_FEEDBACK;
-  tone.type = 'lowpass';
-  tone.frequency.value = 6000;
-  echo.connect(delay).connect(tone).connect(feedback).connect(delay);
-  tone.connect(destination);
-
-  const reverb = context.createGain();
-  const convolver = context.createConvolver();
-  convolver.buffer = reverbImpulse(context);
-  reverb.connect(convolver).connect(destination);
-
-  const setTempo = (bpm, at = context.currentTime) => {
-    delay.delayTime.setValueAtTime(Math.min(4, (60 / bpm) * ECHO_BEATS), at);
+  const echo = createEcho(context);
+  const reverb = createReverb(context);
+  echo.output.connect(destination);
+  reverb.output.connect(destination);
+  let bpm = null;
+  const setTempo = (value, at = context.currentTime) => {
+    if (value === bpm) return;
+    bpm = value;
+    echo.set('bpm', value, at);
   };
-  return { echo, reverb, setTempo };
+  return { echo: echo.input, reverb: reverb.input, setTempo };
 };
 
 /**
- * 트랙 하나의 디제잉 효과 장치. input → 필터(로우패스, 하이패스) → 플랜저 → output, output에서 에코와 리버브로 보낸다.
+ * 트랙 하나의 디제잉 효과 장치. input → 필터(로우패스, 하이패스) → 플랜저 → 페이저 → output, output에서 에코와 리버브로 보낸다.
  * params는 항목마다 [AudioParam, 효과 값을 소리 값으로 바꾸는 함수] 목록이다.
+ * 플랜저와 페이저는 템포(setTempo)와 재생 위치(sync)에 맞춰 휩쓴다.
  */
 const createDjChain = (context, returns) => {
   const lp = context.createBiquadFilter();
@@ -111,10 +91,11 @@ const createDjChain = (context, returns) => {
   lp.Q.value = FILTER_Q;
   hp.Q.value = FILTER_Q;
 
-  // 플랜저: 템포에 맞춰 휩쓰는 처리기(flanger.js)
   const flanger = createFlanger(context);
-  const { output } = flanger;
+  const phaser = createPhaser(context);
+  const { output } = phaser;
   lp.connect(hp).connect(flanger.input);
+  flanger.output.connect(phaser.input);
 
   const echoSend = context.createGain();
   const reverbSend = context.createGain();
@@ -128,13 +109,28 @@ const createDjChain = (context, returns) => {
     echo: [[echoSend.gain, (v) => v]],
     reverb: [[reverbSend.gain, (v) => v * 0.8]],
     flanger: [[flanger.amount, (v) => v]],
+    phaser: [[phaser.amount, (v) => v]],
   };
 
+  const synced = [flanger, phaser];
+  let bpm = null;
+  /** 템포(BPM). 몇 박에 한 번 휩쓸지 정한다. */
+  const setTempo = (value, at = context.currentTime) => {
+    if (value === bpm) return;
+    bpm = value;
+    synced.forEach((fx) => fx.set('bpm', value, at));
+  };
+  /** 오디오 시각 at에 재생 위치가 from(초)이 된다. 휩쓸기를 마디 눈금에 맞춘다. */
+  const sync = (at, from) => synced.forEach((fx) => {
+    fx.set('at', at, at);
+    fx.set('from', from, at);
+  });
+
   const dispose = () => {
-    flanger.dispose();
+    synced.forEach((fx) => fx.dispose());
     [lp, hp, echoSend, reverbSend].forEach((node) => node.disconnect());
   };
-  return { input: lp, output, params, flanger, dispose };
+  return { input: lp, output, params, setTempo, sync, dispose };
 };
 
 /** 효과 항목 key의 그래프 값(눈금 값, 필터는 -100~100)을 효과 값(-1~1, 0~1)으로 */
@@ -190,7 +186,7 @@ const createChannel = (context, destination, withMeter, returns = null) => {
   };
 
   // latched: DJ 칸에서 재생 중에 돌려 붙잡아 둔 효과 { 항목: 그래프 값 }. 이 항목은 그래프를 예약하지 않는다.
-  return { input, auto, panAuto, apply, dispose, meter, dj: dj?.params ?? null, flanger: dj?.flanger ?? null, latched: new Map() };
+  return { input, auto, panAuto, apply, dispose, meter, dj: dj?.params ?? null, fx: dj, latched: new Map() };
 };
 
 /** 채널의 효과 항목 key를 효과 값 v로 at부터 바로 정한다(그래프를 지우거나 끌 때). */
@@ -275,9 +271,9 @@ export const createEngine = ({ getProject, library }) => {
       context = new Context({ latencyHint: 'interactive' });
       master = createChannel(context, context.destination, true);
       metronome = createChannel(context, context.destination, true);
+      // 효과 처리기를 미리 불러 둔다. 다 불러오기 전에 만든 효과 장치에도 다 불러오면 처리기가 끼워진다.
+      loadDjFx(context);
       returns = createReturns(context, master.input);
-      // 플랜저 처리기를 미리 불러 둔다. 다 불러오기 전에 만든 트랙에도 다 불러오면 플랜저가 끼워진다.
-      loadFlanger(context);
       // 아이폰 무음 스위치가 켜져 있어도 들리게 한다.
       if (navigator.audioSession) navigator.audioSession.type = 'playback';
     }
@@ -303,7 +299,7 @@ export const createEngine = ({ getProject, library }) => {
     master.apply(project.master, busAudible(project, 'master'));
     metronome.apply(project.metronomeBus ?? { volume: 0, pan: 0 }, busAudible(project, 'metronome'));
     returns.setTempo(project.bpm);
-    channels.forEach((channel) => channel.flanger?.setTempo(project.bpm));
+    channels.forEach((channel) => channel.fx?.setTempo(project.bpm));
   };
 
   /* ----- 재생 ----- */
@@ -385,8 +381,8 @@ export const createEngine = ({ getProject, library }) => {
   const schedulePass = (pass) => {
     const project = getProject();
     scheduleAutomation(project, pass);
-    // 플랜저 휩쓸기를 이 재생 구간의 위치에 맞춘다. 반복할 때마다 같은 자리에서 같은 소리가 난다.
-    channels.forEach((channel) => channel.flanger?.sync(pass.at, pass.from));
+    // 플랜저와 페이저의 휩쓸기를 이 재생 구간의 위치에 맞춘다. 반복할 때마다 같은 자리에서 같은 소리가 난다.
+    channels.forEach((channel) => channel.fx?.sync(pass.at, pass.from));
     project.clips.forEach((clip) => {
       const channel = channels.get(clip.trackId);
       const audio = library.bufferFor(clip);
@@ -513,11 +509,11 @@ export const createEngine = ({ getProject, library }) => {
 
     // 프로젝트 설정의 샘플레이트로 만든다. 원본 소리의 샘플레이트가 달라도 Web Audio가 맞춰 바꾼다.
     const { sampleRate } = project.exportFormat;
-    // 끝에 에코와 리버브 꼬리가 잘리지 않게 조금 더 만든다(효과를 쓴 트랙이 있을 때만).
-    const usesFx = project.tracks.some((track) => DJ_PARAMS.some(({ key }) => readPoints(track, key).some((p) => p.db)));
-    const tail = usesFx ? REVERB_SECONDS + 1 : 0.05;
+    // 끝에 에코와 리버브 꼬리가 잘리지 않게 그만큼 더 만든다(그 효과를 쓴 트랙이 있을 때만).
+    const uses = (key) => project.tracks.some((track) => readPoints(track, key).some((p) => p.db));
+    const tail = Math.max(0.05, uses('echo') ? echoTail(project.bpm) : 0, uses('reverb') ? reverbTail() : 0);
     const offline = new OfflineAudioContext(2, Math.ceil((end + tail) * sampleRate), sampleRate);
-    await loadFlanger(offline);   // 들을 때와 같은 플랜저로 만든다.
+    await loadDjFx(offline);   // 들을 때와 같은 처리기로 만든다.
     const out = createChannel(offline, offline.destination, false);
     out.apply(project.master);   // 마스터 M·S는 재생할 때만 쓴다. 내보내기는 늘 소리를 낸다.
     const fx = createReturns(offline, out.input);
@@ -527,8 +523,8 @@ export const createEngine = ({ getProject, library }) => {
     project.tracks.filter((track) => !onlyTrack || track.id === onlyTrack).forEach((track) => {
       const channel = createChannel(offline, out.input, false, fx);
       channel.apply(track, onlyTrack ? true : isAudible(project, track));
-      channel.flanger?.setTempo(project.bpm);
-      channel.flanger?.sync(0, 0);
+      channel.fx?.setTempo(project.bpm, 0);
+      channel.fx?.sync(0, 0);
       scheduleTrack(channel, track, pass);
       project.clips
         .filter((clip) => clip.trackId === track.id)
