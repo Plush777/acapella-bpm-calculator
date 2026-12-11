@@ -18,17 +18,24 @@ export const FX = {
     feedback: 0.3,       // 되먹임. 클수록 쇳소리처럼 울린다(YOUDJ는 약 0.3).
     bassHz: 0,           // 이 아래 저음은 휘감지 않고 그대로 둔다. 0이면 저음까지 휘감는다(YOUDJ와 같다).
   },
-  // 페이저는 Virtual DJ Phaser(SPD 8박, STR 가운데와 끝)를 녹음해 잰 값에 맞췄다. Virtual DJ는 STR 가운데와 끝의 소리가 같다.
+  // 페이저는 노브 50%를 Virtual DJ Phaser(SPD 8박, STR 가운데)를 녹음해 잰 값에 맞췄다.
+  // Virtual DJ는 STR 가운데와 끝의 소리가 같지만, 여기서는 50% 위로 되먹임을 키우고 원래 소리를 줄여 더 세게 한다
+  // (평균 크기는 거의 같고, 골은 깊게, 골 사이는 뾰족하게).
   phaser: {
     cycleBeats: 8,       // 한 번 오르내리는 데 드는 박 수(83 BPM에서 5.8초)
     stages: 6,           // 올패스 단 수. 단 둘마다 골이 하나 생긴다(골 셋).
     minHz: 276,          // 올패스 높이(90도 늦추는 높이)의 아래 끝과
     maxHz: 9200,         // 위 끝. 로그 눈금에서 오르내린다.
     flatten: 1.09,       // 두 끝에 머무는 정도. 0에 가까우면 사인 모양이고, 클수록 끝에 오래 머문다.
-    feedback: 0.52,      // 마지막 단의 소리를 한 샘플 늦춰 되먹이는 크기. 클수록 골 사이가 솟는다.
-    dry: 0.7,            // 효과를 다 걸었을 때 원래 소리 크기
-    wet: 0.67,           // 효과를 다 걸었을 때 효과음 크기
-    mixFullAt: 0.5,      // 노브가 이 값에 이르면 효과를 다 건다. 그 위로는 같다.
+    mixFullAt: 0.5,      // 노브가 이 값에 이르면 Virtual DJ와 같은 소리가 된다. 0부터 여기까지는 효과음을 점점 섞는다.
+    feedback: 0.52,      // 50%에서 되먹임: 마지막 단의 소리를 한 샘플 늦춰 되먹이는 크기. 클수록 골 사이가 솟는다.
+    dry: 0.7,            // 50%에서 원래 소리 크기
+    wet: 0.67,           // 50%에서 효과음 크기
+    feedbackMax: 0.75,   // 100%에서 되먹임
+    dryMax: 0.3,         // 100%에서 원래 소리 크기
+    wetMax: 0.52,        // 100%에서 효과음 크기. dryMax x (1 + feedbackMax)에 가까울수록 골이 깊다.
+    peakDb: 9,           // 대신 쓰는 노드는 되먹임이 없어, 100%에서 골 사이 두 자리를 피킹 필터로 이만큼(dB) 키운다.
+    peakQ: 6,            // 그 피킹 필터의 Q. 클수록 좁고 뾰족하다.
   },
   echo: {
     beats: 0.5,          // 메아리 간격(박)
@@ -123,45 +130,65 @@ const nodeFlanger = (context, input, output, amount) => {
 };
 
 /**
- * 페이저: 2차 올패스 셋(1차 올패스 여섯 단과 같다)의 높이를 오르내려 골 셋을 만든다. 높이와 섞는 양은 처리기(FX.phaser)와 같다.
+ * 페이저: 2차 올패스 셋(1차 올패스 여섯 단과 같다)의 높이를 오르내려 골 셋을 만든다. 높이와 50%까지 섞는 양은 처리기(FX.phaser)와 같다.
  * 높이는 detune(센트)으로 움직여 로그 눈금에서 오르내리고, 두 끝에 조금 더 머물게 tanh 모양으로 누른다.
  * 템포는 따르지만 재생 위치와는 맞추지 않는다. 되먹임은 없다(되먹임 고리 안의 DelayNode는 약 2.7ms보다 짧게 늦출 수 없어
- * 골 사이가 솟는 대신 빗살 무늬가 생긴다).
+ * 골 사이가 솟는 대신 빗살 무늬가 생긴다). 그래서 50% 위로는 되먹임을 키우는 대신, 골 사이에서 소리가 겹쳐 커지는 두 자리
+ * (올패스 높이의 tan 30도 배와 tan 60도 배)를 같은 detune으로 따라가는 피킹 필터로 키워 더 세게 한다.
  */
 const nodePhaser = (context, input, output, amount, values) => {
-  const { cycleBeats, minHz, maxHz, flatten, dry: dryFull, wet: wetFull, mixFullAt } = FX.phaser;
+  const { cycleBeats, minHz, maxHz, flatten, dry: dryFull, wet: wetFull, mixFullAt, peakDb, peakQ } = FX.phaser;
+  const center = Math.sqrt(minHz * maxHz);   // 로그 눈금의 가운데
   const stages = [0, 1, 2].map(() => {
     const filter = context.createBiquadFilter();
     filter.type = 'allpass';
-    filter.frequency.value = Math.sqrt(minHz * maxHz);   // 로그 눈금의 가운데
+    filter.frequency.value = center;
     filter.Q.value = 0.5;   // 0.5이면 같은 높이의 1차 올패스 둘과 같다.
     return filter;
   });
-  // -1 ~ 1을 받는 곡선. 휩쓸기(사인)를 tanh로 누르고, 노브 값은 mixFullAt에서 1이 되게(그 위로는 1) 바꾼다.
+  const peaks = [Math.PI / 6, Math.PI / 3].map((angle) => {
+    const filter = context.createBiquadFilter();
+    filter.type = 'peaking';
+    filter.frequency.value = center * Math.tan(angle);
+    filter.Q.value = peakQ;
+    filter.gain.value = 0;   // 50% 위로 바꾼 노브 값 x peakDb가 더해진다.
+    return filter;
+  });
+  // -1 ~ 1을 받는 곡선
   const curve = (fn) => Float32Array.from({ length: 1025 }, (_, i) => fn(i / 512 - 1));
   const lfo = context.createOscillator();
   const shape = context.createWaveShaper();
   const depth = context.createGain();
-  shape.curve = curve((x) => Math.tanh(flatten * x) / Math.tanh(flatten));
+  shape.curve = curve((x) => Math.tanh(flatten * x) / Math.tanh(flatten));   // 휩쓸기(사인)를 tanh로 누른다.
   depth.gain.value = 600 * Math.log2(maxHz / minHz);   // 가운데에서 끝까지(센트)
   lfo.connect(shape).connect(depth);
-  stages.forEach((filter) => depth.connect(filter.detune));
+  [...stages, ...peaks].forEach((filter) => depth.connect(filter.detune));
   lfo.start();
+  // 노브 값을 둘로 나눈다: 0 ~ 50%는 섞는 양(0 → 1), 50 ~ 100%는 더 세게 하는 양(0 → 1)
   const knob = context.createWaveShaper();
+  const more = context.createWaveShaper();
+  knob.curve = curve((x) => Math.min(1, Math.max(0, x / mixFullAt)));
+  more.curve = curve((x) => Math.min(1, Math.max(0, (x - mixFullAt) / (1 - mixFullAt))));
   const dry = context.createGain();
   const dryScale = context.createGain();
   const wet = context.createGain();
   const wetScale = context.createGain();
-  knob.curve = curve((x) => Math.min(1, Math.max(0, x / mixFullAt)));
+  const peakScale = context.createGain();
+  const sum = context.createGain();
   dry.gain.value = 1;                 // 바꾼 노브 값 x (dry - 1)이 더해진다.
   dryScale.gain.value = dryFull - 1;
   wet.gain.value = 0;                 // 바꾼 노브 값 x wet이 더해진다.
   wetScale.gain.value = wetFull;
+  peakScale.gain.value = peakDb;
   amount.connect(knob);
+  amount.connect(more);
   knob.connect(dryScale).connect(dry.gain);
   knob.connect(wetScale).connect(wet.gain);
-  input.connect(dry).connect(output);
-  stages.reduce((prev, filter) => prev.connect(filter), input).connect(wet).connect(output);
+  more.connect(peakScale);
+  peaks.forEach((filter) => peakScale.connect(filter.gain));
+  input.connect(dry).connect(sum);
+  stages.reduce((prev, filter) => prev.connect(filter), input).connect(wet).connect(sum);
+  peaks.reduce((prev, filter) => prev.connect(filter), sum).connect(output);
   const set = (key, value, at) => {
     if (key === 'bpm') lfo.frequency.setValueAtTime(value / 60 / cycleBeats, at);
   };
@@ -170,7 +197,8 @@ const nodePhaser = (context, input, output, amount, values) => {
     set,
     dispose: () => {
       lfo.stop();
-      [...stages, lfo, shape, depth, knob, dry, dryScale, wet, wetScale].forEach((node) => node.disconnect());
+      [...stages, ...peaks, lfo, shape, depth, knob, more, dry, dryScale, wet, wetScale, peakScale, sum]
+        .forEach((node) => node.disconnect());
     },
   };
 };

@@ -186,8 +186,9 @@ class FlangerProcessor extends InsertProcessor {
  * 페이저: 모든 높이의 소리를 그대로 통과시키되 늦추는 정도만 높이마다 다르게 하는 1차 올패스 필터를 여러 단 잇고,
  * 그 소리를 원래 소리와 섞어 골(서로 지워지는 높이)을 만든다. 올패스의 높이를 박에 맞춰 오르내려 골이 물결치듯 움직인다.
  * 단 둘마다 골이 하나 생긴다. 마지막 단의 소리를 한 샘플 늦춰 앞으로 되먹여 골 사이를 솟게 한다.
- * Virtual DJ Phaser를 녹음해 잰 모양을 따른다: 6단, 높이는 로그 눈금에서 사인처럼 오르내리되 두 끝에 조금 더 머물고,
+ * 노브 50%는 Virtual DJ Phaser를 녹음해 잰 모양을 따른다: 6단, 높이는 로그 눈금에서 사인처럼 오르내리되 두 끝에 조금 더 머물고,
  * 되먹임은 약 0.5, 원래 소리와 효과음은 거의 같은 크기로 섞는다. 솟은 자리가 저음을 지나면 전체 소리가 커졌다 작아진다.
+ * 50% 위로는 되먹임을 키우고 원래 소리를 줄여 골은 더 깊게, 골 사이는 더 뾰족하게 만든다(평균 크기는 거의 같다).
  */
 class PhaserProcessor extends InsertProcessor {
   constructor(options) {
@@ -200,12 +201,18 @@ class PhaserProcessor extends InsertProcessor {
     this.on = false;
   }
 
-  /** 노브가 mixFullAt에 이를 때까지 원래 소리를 dry로 줄이고 효과음을 wet까지 키운다. 그 위로는 같다(Virtual DJ도 그렇다). */
+  /**
+   * 노브가 mixFullAt(50%)에 이를 때까지 원래 소리를 dry로 줄이고 효과음을 wet까지 키운다. 여기까지가 Virtual DJ의 소리다.
+   * 그 위로는 100%에서 되먹임이 feedbackMax, 원래 소리가 dryMax, 효과음이 wetMax가 되도록 곧게 옮겨 효과를 더 세게 한다.
+   */
   mixOf(value) {
     const { o } = this;
-    const depth = Math.min(1, Math.max(0, value) / o.mixFullAt);
-    this.dry = 1 - (1 - o.dry) * depth;
-    this.wet = o.wet * depth;
+    const amount = Math.min(1, Math.max(0, value));
+    const depth = Math.min(1, amount / o.mixFullAt);
+    const more = Math.max(0, (amount - o.mixFullAt) / (1 - o.mixFullAt));
+    this.dry = 1 - (1 - o.dry) * depth + (o.dryMax - o.dry) * more;
+    this.wet = o.wet * depth + (o.wetMax - o.wet) * more;
+    this.feedback = o.feedback + (o.feedbackMax - o.feedback) * more;
   }
 
   /** 한 채널의 한 샘플을 올패스 단에 차례로 통과시킨다. 1차 올패스: y = a v + s, s = v - a y */
@@ -245,7 +252,7 @@ class PhaserProcessor extends InsertProcessor {
     this.sweepStart(parameters);
     const ratio = o.maxHz / o.minHz;
     const top = 0.45 * sampleRate;
-    const { stages, feedback } = o;
+    const { stages } = o;
     let { backL, backR } = this;
     let a = 0;
     for (let i = 0; i < frames; i += 1) {
@@ -259,7 +266,7 @@ class PhaserProcessor extends InsertProcessor {
         a = (t - 1) / (t + 1);   // 이 높이에서 90도 늦추는 1차 올패스 계수
       }
       this.mix(control[i]);
-      const { dry, wet } = this;
+      const { dry, wet, feedback } = this;
       backL = PhaserProcessor.step(stateL, stages, a, inL[i] + feedback * backL);
       backR = PhaserProcessor.step(stateR, stages, a, inR[i] + feedback * backR);
       out[0][i] = inL[i] * dry + backL * wet;
