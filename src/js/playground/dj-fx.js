@@ -1,4 +1,4 @@
-// 디제잉 효과 장치(플랜저, 페이저, 에코, 리버브). 소리는 AudioWorklet 처리기(dj-worklet.js)가 만든다.
+// 디제잉 효과 장치(플랜저, 페이저, 에코, 리버브)와 마스터 리미터. 소리는 AudioWorklet 처리기(dj-worklet.js)가 만든다.
 // 플랜저와 페이저는 트랙마다 끼워 원래 소리를 바꿔 내보내고, 에코와 리버브는 모든 트랙이 함께 쓰는 리턴이라 메아리와 울림만 낸다.
 // 처리기를 불러오는 동안(아주 잠깐)은 끼우는 효과는 소리를 그대로 통과시키고 리턴은 아무것도 내지 않다가, 다 불러오면 그 자리에 끼운다.
 // AudioWorklet을 쓸 수 없는 환경(오래된 브라우저, 보안 주소가 아닌 곳)에서는 Web Audio 기본 노드로 만든 효과를 대신 쓴다.
@@ -55,6 +55,12 @@ export const FX = {
     dampingHz: 6300,     // 울림이 고리를 돌 때마다 이 위 높은 소리가 줄어든다(꼬리가 점점 어두워진다).
     modMs: 0.02,         // 고리 안 지연을 흔드는 폭(밀리초). 작을수록 꼬리가 출렁이지 않고 고르다.
     gain: 0.73,          // 울림 크기. 노브 50%에서 Virtual DJ STR 가운데와 같은 크기다.
+  },
+  // 마스터 끝의 리미터. 소리가 ceilingDb를 넘으려는 순간에만 줄이고, 넘지 않는 소리는 그대로 지나간다.
+  limiter: {
+    ceilingDb: 0,        // 이 크기(dBFS)를 넘지 않게 한다. 0이면 넘치지 않는 소리는 조금도 건드리지 않는다.
+    lookahead: 0.006,    // 다가오는 소리를 미리 보는 시간(초). 소리가 이만큼 늦게 나온다(기본 압축기의 늦춤과 같다).
+    release: 0.2,        // 줄인 크기를 되돌리는 시간(초). 짧으면 소리가 출렁이고, 길면 오래 눌린다.
   },
 };
 
@@ -348,3 +354,65 @@ export const createEcho = (context) => createSlot(context, {
 export const createReverb = (context) => createSlot(context, {
   name: 'dj-reverb', insert: false, values: {}, options: FX.reverb, fallback: nodeReverb,
 });
+
+/**
+ * 리미터가 소리를 늦추는 샘플 수: lookahead초를 샘플 수로 바꾸고 소수점 아래를 버린다.
+ * 기본 압축기(DynamicsCompressorNode)가 늦추는 6ms도 같은 방법으로 샘플 수를 정해서, 둘이 늦추는 만큼이 같다.
+ */
+export const limiterLatency = (sampleRate) => Math.floor(FX.limiter.lookahead * sampleRate + 1e-9);
+
+/**
+ * 마스터 끝에 끼우는 리미터(처리기 master-limiter). 소리가 FX.limiter.ceilingDb를 넘으려는 순간에만 줄인다.
+ * 처리기는 다가오는 소리를 미리 보려고 소리를 latency초 늦춘다. 처리기를 불러오는 동안에도 같은 만큼 늦춰 그대로 내보내,
+ * 처리기로 바뀌는 순간 소리가 앞뒤로 튀지 않게 한다.
+ * AudioWorklet을 쓸 수 없으면 기본 압축기(DynamicsCompressorNode)를 리미터처럼 쓴다. 압축기도 6ms 늦게 내보내서 늦춤이 같다.
+ * 다만 압축기는 넘친 소리를 완전히 막지는 못한다(넘친 크기의 1/20이 남는다).
+ */
+export const createLimiter = (context) => {
+  const { ceilingDb, lookahead, release } = FX.limiter;
+  const latency = limiterLatency(context.sampleRate) / context.sampleRate;
+  const input = context.createGain();
+  const output = context.createGain();
+  const wait = context.createDelay(1);
+  wait.delayTime.value = latency;
+  input.connect(wait).connect(output);   // 불러오는 동안은 늦추기만 한다.
+  let node = null;
+  let worklet = false;   // AudioWorkletNode가 없는 환경도 있어 instanceof 대신 기억해 둔다.
+  let disposed = false;
+
+  const attach = (ok) => {
+    if (disposed || node) return;
+    input.disconnect(wait);
+    wait.disconnect();
+    worklet = ok;
+    if (ok) {
+      node = new AudioWorkletNode(context, 'master-limiter', {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+        processorOptions: { ceilingDb, lookahead, release },
+      });
+    } else {
+      node = context.createDynamicsCompressor();
+      node.threshold.value = ceilingDb;   // 0dB이면 압축기가 스스로 키우는 양(makeup)도 없다.
+      node.knee.value = 0;
+      node.ratio.value = 20;
+      node.attack.value = 0;
+      node.release.value = release;
+    }
+    input.connect(node).connect(output);
+  };
+  if (loaded.has(context)) attach(loaded.get(context));
+  else loadDjFx(context).then(attach);
+
+  return {
+    input,
+    output,
+    latency,
+    dispose: () => {
+      disposed = true;
+      if (worklet) node.port.postMessage('dispose');
+      [input, wait, node, output].forEach((n) => n?.disconnect());
+    },
+  };
+};

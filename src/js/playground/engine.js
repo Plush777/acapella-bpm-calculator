@@ -5,10 +5,14 @@
 // 모든 트랙이 함께 쓰는 에코, 리버브 장치(리턴)로 보낸다. 리턴은 마스터로 나가므로 내보내기에도 들어간다.
 // 플랜저, 페이저, 에코, 리버브의 소리는 AudioWorklet 처리기가 만든다(dj-fx.js, dj-worklet.js).
 // 효과 값은 오토메이션 그래프대로 예약하고, DJ 칸에서 재생 중에 돌리면 정지할 때까지 그 값으로 붙잡는다(래치).
+// 마스터 끝에는 리미터를 끼워 소리가 0dBFS를 넘으려는 순간에만 줄인다(재생과 내보내기 모두). 리미터는 소리를 약 6ms 늦추므로
+// 메트로놈은 그만큼 늦게 치고, 내보낼 때는 그만큼 앞을 잘라 낸다.
 
 import { beatSeconds, dbToGain, busAudible, isAudible, projectEnd } from './project.js';
 import { CLIP_GAIN, DJ_PARAMS, isFlat, PAN, paramOf, readPoints, scheduleEnvelope, shiftPoints, VOLUME } from './envelope.js';
-import { createEcho, createFlanger, createPhaser, createReverb, echoTail, loadDjFx, reverbTail } from './dj-fx.js';
+import {
+  createEcho, createFlanger, createLimiter, createPhaser, createReverb, echoTail, limiterLatency, loadDjFx, reverbTail,
+} from './dj-fx.js';
 
 const START_DELAY = 0.06;   // 재생 버튼을 누르고 실제로 소리가 나기까지 둘 여유
 const LOOKAHEAD = 0.3;      // 메트로놈은 이만큼 앞까지 미리 예약한다.
@@ -139,8 +143,11 @@ const effectOf = (key, value) => {
   return scale.toParam(scale.toLevel(value));
 };
 
-/** 트랙 하나의 경로: 위상 → EQ 3대역 → 팬(노브 + 팬 오토메이션) → 볼륨(페이더) → 볼륨 오토메이션 → (디제잉 효과) */
-const createChannel = (context, destination, withMeter, returns = null) => {
+/**
+ * 트랙 하나의 경로: 위상 → EQ 3대역 → 팬(노브 + 팬 오토메이션) → 볼륨(페이더) → 볼륨 오토메이션 → (디제잉 효과)
+ * limit이면 끝에 리미터를 끼운다(마스터). 미터는 리미터를 거친, 실제로 나가는 소리를 잰다.
+ */
+const createChannel = (context, destination, withMeter, returns = null, { limit = false } = {}) => {
   const input = context.createGain();
   const bands = Object.fromEntries(Object.entries(EQ_BANDS).map(([key, spec]) => {
     const filter = context.createBiquadFilter();
@@ -163,8 +170,16 @@ const createChannel = (context, destination, withMeter, returns = null) => {
   input.connect(bands.low).connect(bands.mid).connect(bands.high).connect(panner).connect(fader).connect(auto);
   // 트랙에는 디제잉 효과를 끼운다(마스터와 메트로놈 칸에는 없다). 미터는 효과까지 거친 소리를 잰다.
   const dj = returns ? createDjChain(context, returns) : null;
-  const out = dj ? dj.output : auto;
-  if (dj) auto.connect(dj.input);
+  const limiter = limit ? createLimiter(context) : null;
+  let out = auto;
+  if (dj) {
+    auto.connect(dj.input);
+    out = dj.output;
+  }
+  if (limiter) {
+    out.connect(limiter.input);
+    out = limiter.output;
+  }
   out.connect(destination);
   const meter = withMeter ? createMeter(context, out) : null;
 
@@ -183,10 +198,14 @@ const createChannel = (context, destination, withMeter, returns = null) => {
     panAuto.stop();
     panAuto.disconnect();
     dj?.dispose();
+    limiter?.dispose();
   };
 
   // latched: DJ 칸에서 재생 중에 돌려 붙잡아 둔 효과 { 항목: 그래프 값 }. 이 항목은 그래프를 예약하지 않는다.
-  return { input, auto, panAuto, apply, dispose, meter, dj: dj?.params ?? null, fx: dj, latched: new Map() };
+  // delay: 이 채널이 소리를 늦추는 시간(초, 리미터)
+  return {
+    input, auto, panAuto, apply, dispose, meter, dj: dj?.params ?? null, fx: dj, latched: new Map(), delay: limiter?.latency ?? 0,
+  };
 };
 
 /** 채널의 효과 항목 key를 효과 값 v로 at부터 바로 정한다(그래프를 지우거나 끌 때). */
@@ -269,7 +288,7 @@ export const createEngine = ({ getProject, library }) => {
     if (!context) {
       const Context = window.AudioContext || window.webkitAudioContext;
       context = new Context({ latencyHint: 'interactive' });
-      master = createChannel(context, context.destination, true);
+      master = createChannel(context, context.destination, true, null, { limit: true });
       metronome = createChannel(context, context.destination, true);
       // 효과 처리기를 미리 불러 둔다. 다 불러오기 전에 만든 효과 장치에도 다 불러오면 처리기가 끼워진다.
       loadDjFx(context);
@@ -401,7 +420,8 @@ export const createEngine = ({ getProject, library }) => {
       const when = pass.at + (time - pass.from);
       if (time >= pass.to || when > until) return;
       if (project.metronome && when >= context.currentTime - 0.005) {
-        click(context, metronome.input, when, pass.beat % project.beatsPerBar === 0);
+        // 마스터 리미터가 음악을 늦추는 만큼 늦게 쳐서 박을 맞춘다.
+        click(context, metronome.input, when + master.delay, pass.beat % project.beatsPerBar === 0);
       }
       pass.beat += 1;
     }
@@ -512,9 +532,12 @@ export const createEngine = ({ getProject, library }) => {
     // 끝에 에코와 리버브 꼬리가 잘리지 않게 그만큼 더 만든다(그 효과를 쓴 트랙이 있을 때만).
     const uses = (key) => project.tracks.some((track) => readPoints(track, key).some((p) => p.db));
     const tail = Math.max(0.05, uses('echo') ? echoTail(project.bpm) : 0, uses('reverb') ? reverbTail() : 0);
-    const offline = new OfflineAudioContext(2, Math.ceil((end + tail) * sampleRate), sampleRate);
+    const length = Math.ceil((end + tail) * sampleRate);
+    // 마스터 리미터가 소리를 늦추는 만큼 더 만들고, 다 만든 뒤 앞을 그만큼 잘라 낸다(처리기와 기본 압축기 모두 같은 만큼 늦춘다).
+    const latency = limiterLatency(sampleRate);
+    const offline = new OfflineAudioContext(2, length + latency, sampleRate);
     await loadDjFx(offline);   // 들을 때와 같은 처리기로 만든다.
-    const out = createChannel(offline, offline.destination, false);
+    const out = createChannel(offline, offline.destination, false, null, { limit: true });
     out.apply(project.master);   // 마스터 M·S는 재생할 때만 쓴다. 내보내기는 늘 소리를 낸다.
     const fx = createReturns(offline, out.input);
     fx.setTempo(project.bpm, 0);
@@ -533,7 +556,12 @@ export const createEngine = ({ getProject, library }) => {
           if (audio) scheduleClip(offline, { clip, ...audio }, channel.input, pass);
         });
     });
-    return offline.startRendering();
+    const rendered = await offline.startRendering();
+    const trimmed = new AudioBuffer({ numberOfChannels: rendered.numberOfChannels, length, sampleRate });
+    for (let c = 0; c < rendered.numberOfChannels; c += 1) {
+      trimmed.copyToChannel(rendered.getChannelData(c).subarray(latency, latency + length), c);
+    }
+    return trimmed;
   };
 
   return {
