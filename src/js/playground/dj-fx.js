@@ -36,13 +36,16 @@ export const FX = {
     maxSeconds: 3,       // 가장 긴 간격(가장 느린 템포 20 BPM의 반 박은 1.5초)
     glideSeconds: 0.15,  // 템포가 바뀌면 간격을 이만큼에 걸쳐 옮긴다.
   },
+  // 리버브는 Virtual DJ Reverb(STR, DEC 노브 가운데)를 녹음해 잰 값에 맞췄다(YOUDJ는 리버브가 잠겨 있어 쓸 수 없었다).
+  // 울림은 0.1초 뒤에 시작해 길게 남고, 꼬리는 높은 소리부터 어두워지며 거의 출렁이지 않는다.
   reverb: {
-    decay: 0.68,         // 울림이 고리를 돌 때 남는 크기. 클수록 길다(0.68이면 약 3초).
-    preDelay: 0.02,      // 소리가 들어오고 울림이 시작하기까지(초)
-    lowCutHz: 200,       // 울림에 넣기 전에 이 아래 낮은 소리를 깎아 먹먹해지지 않게 한다.
-    bandwidthHz: 9000,   // 울림에 넣는 소리의 높은 쪽 한계
-    dampingHz: 6000,     // 울림이 고리를 돌 때마다 이 위 높은 소리가 줄어든다(꼬리가 점점 어두워진다).
-    gain: 0.5,           // 울림 크기
+    decay: 0.863,        // 울림이 고리를 돌 때 남는 크기. 클수록 길다.
+    preDelay: 0.1,       // 소리가 들어오고 울림이 시작하기까지(초)
+    lowCutHz: 107,       // 울림에 넣기 전에 이 아래 낮은 소리를 조금 깎는다.
+    bandwidthHz: 9500,   // 울림에 넣는 소리의 높은 쪽 한계
+    dampingHz: 6300,     // 울림이 고리를 돌 때마다 이 위 높은 소리가 줄어든다(꼬리가 점점 어두워진다).
+    modMs: 0.02,         // 고리 안 지연을 흔드는 폭(밀리초). 작을수록 꼬리가 출렁이지 않고 고르다.
+    gain: 0.73,          // 울림 크기. 노브 50%에서 Virtual DJ STR 가운데와 같은 크기다.
   },
 };
 
@@ -53,8 +56,15 @@ const TANK_SECONDS = 21589 / 29761;
 /** 에코 꼬리 길이(초): 메아리가 1/1000(-60dB)로 줄어들 때까지. 내보낼 때 끝에 이만큼 더 만든다. */
 export const echoTail = (bpm) => Math.min(15, (60 / bpm) * FX.echo.beats * (Math.log(0.001) / Math.log(FX.echo.feedback)));
 
-/** 리버브 꼬리 길이(초): 울림이 -60dB로 줄어들 때까지 */
-export const reverbTail = () => FX.reverb.preDelay + (TANK_SECONDS * 60) / (-80 * Math.log10(FX.reverb.decay));
+/**
+ * 리버브 꼬리 길이(초): 울림이 -60dB로 줄어들 때까지.
+ * 고리 안 올패스가 소리를 조금 더 붙잡아서 실제 울림은 지연 길이로만 셈한 값보다 약 10% 길다(처리기 응답을 재서 확인).
+ */
+export const reverbTail = () => FX.reverb.preDelay + (1.1 * TANK_SECONDS * 60) / (-80 * Math.log10(FX.reverb.decay));
+
+// 리버브 울림 응답의 에너지(gain 1에서 하얀 잡음을 넣었을 때 울림 크기/입력 크기의 제곱).
+// 처리기 응답을 재서 얻었다(지금 FX.reverb 값, 44.1kHz와 48kHz의 가운데). 대신 쓰는 리버브의 크기를 맞출 때 쓴다.
+const REVERB_ENERGY = 3.5;
 
 const loading = new WeakMap();   // 오디오 장치마다 처리기를 불러오는 약속(Promise<boolean>)
 const loaded = new WeakMap();    // 다 불러온 결과. 바로 알아야 할 때(내보내기) 쓴다.
@@ -161,15 +171,39 @@ const nodeEcho = (context, input, output, amount, values) => {
   return { set, dispose: () => [delay, loop, low, high].forEach((node) => node.disconnect()) };
 };
 
-/** 리버브: 잡음이 점점 작아지는 울림(2.6초)을 좌우 따로 만들어 컨볼버로 건다. */
+/**
+ * 리버브: 잡음이 점점 작아지는 울림을 좌우 따로 만들어 컨볼버로 건다.
+ * 시작 늦춤, 길이, 크기, 낮은 소리와 높은 소리를 깎는 높이를 처리기(FX.reverb)에 맞춘다.
+ * 처리기처럼 높은 소리가 먼저 줄어들지는 않는다.
+ */
 const nodeReverb = (context, input, output) => {
-  const length = Math.round(context.sampleRate * 2.6);
-  const impulse = context.createBuffer(2, length, context.sampleRate);
+  const { preDelay, lowCutHz, dampingHz, gain } = FX.reverb;
+  const rate = context.sampleRate;
+  const start = Math.round(preDelay * rate);
+  const length = Math.round(reverbTail() * rate);
+  const fall = Math.log(1000) / ((length - start) / rate);   // 끝에서 1/1000(-60dB)이 되도록 1초에 줄이는 정도
+  const lowA = Math.exp((-2 * Math.PI * lowCutHz) / rate);
+  const highA = Math.exp((-2 * Math.PI * dampingHz) / rate);
+  const impulse = context.createBuffer(2, length, rate);
   for (let c = 0; c < 2; c += 1) {
     const data = impulse.getChannelData(c);
-    for (let i = 0; i < length; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
+    let low = 0;
+    let high = 0;
+    let sum = 0;
+    for (let i = start; i < length; i += 1) {
+      let v = (Math.random() * 2 - 1) * Math.exp((-fall * (i - start)) / rate);
+      low += (1 - lowA) * (v - low);
+      v -= low;
+      high += (1 - highA) * (v - high);
+      data[i] = high;
+      sum += high * high;
+    }
+    // 에너지를 처리기와 같게 맞춘다.
+    const scale = gain * Math.sqrt(REVERB_ENERGY / sum);
+    for (let i = start; i < length; i += 1) data[i] *= scale;
   }
   const convolver = context.createConvolver();
+  convolver.normalize = false;   // 크기는 위에서 직접 맞췄다. buffer를 넣기 전에 꺼야 한다.
   convolver.buffer = impulse;
   input.connect(convolver).connect(output);
   return { dispose: () => convolver.disconnect() };

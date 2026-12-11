@@ -413,7 +413,8 @@ class ReverbProcessor extends AudioWorkletProcessor {
     this.inG = [0.75, 0.75, 0.625, 0.625];
 
     // 울림 고리. 왼쪽 절반: 흔들리는 올패스 → 지연 → 높은 소리 줄이기 → 올패스 → 지연, 오른쪽 절반도 같고 서로 엇갈려 이어진다.
-    this.excursion = 16 * scale;
+    // 흔드는 폭(modMs 밀리초를 샘플 수로 바꾼다). 크게 흔들면 꼬리가 출렁이고, 작게 흔들면 고르게 이어진다.
+    this.excursion = (o.modMs / 1000) * sampleRate;
     this.nL = [n(672), n(4453), n(1800), n(3720)];
     this.nR = [n(908), n(4217), n(2656), n(3163)];
     this.ringL = this.nL.map((length, i) => new Ring(i === 0 ? length + this.excursion + 2 : length));
