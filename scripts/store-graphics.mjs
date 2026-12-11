@@ -3,11 +3,11 @@
 
 import { mkdir } from 'node:fs/promises';
 import sharp from 'sharp';
-import { fullTile, roundTile } from './logo.mjs';
+import { fullTile, mark } from './logo.mjs';
 
-// 바탕은 로고의 어두운 금속 느낌에 맞춘 그라데이션이다.
-const TOP = '#3a3f45';
-const BOTTOM = '#131416';
+// 바탕은 링크 미리보기 이미지(public/og-image.png)의 어두운 남색에 맞춘 그라데이션이다.
+const TOP = '#222b45';
+const BOTTOM = '#0d1120';
 const PINK = '#ffc2cb';
 
 /** 앱의 박자 비교 그래프를 닮은 세 줄. 위는 어긋나는 원본, 가운데는 반주, 아래는 맞춘 아카펠라. */
@@ -51,9 +51,9 @@ const featureGraphic = `
   </svg>`;
 
 await mkdir('store', { recursive: true });
-// 왼쪽에 로고를 얹는다.
+// 왼쪽에 로고(파형)를 얹는다. 가운데가 (196, 250)이다.
 await sharp(Buffer.from(featureGraphic))
-  .composite([{ input: await roundTile(200), left: 96, top: 150 }])
+  .composite([{ input: await mark(232), left: 80, top: 134 }])
   .png()
   .toFile('store/feature-graphic.png');
 // 스토어 아이콘은 꽉 찬 정사각형으로 올린다. 모서리는 Google Play가 둥글게 자른다.
