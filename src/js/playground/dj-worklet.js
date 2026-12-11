@@ -185,47 +185,36 @@ class FlangerProcessor extends InsertProcessor {
 /**
  * 페이저: 모든 높이의 소리를 그대로 통과시키되 늦추는 정도만 높이마다 다르게 하는 1차 올패스 필터를 여러 단 잇고,
  * 그 소리를 원래 소리와 섞어 골(서로 지워지는 높이)을 만든다. 올패스의 높이를 박에 맞춰 오르내려 골이 물결치듯 움직인다.
- * 단 둘마다 골이 하나 생긴다. 마지막 단의 소리를 앞으로 되먹여 골 사이를 더 솟게 한다.
- * 되먹임은 한 샘플 늦추지 않고 같은 샘플 안에서 풀어(지연 없는 되먹임), 높은 쪽 골도 낮은 쪽처럼 깊게 지워진다.
+ * 단 둘마다 골이 하나 생긴다. 마지막 단의 소리를 한 샘플 늦춰 앞으로 되먹여 골 사이를 솟게 한다.
+ * Virtual DJ Phaser를 녹음해 잰 모양을 따른다: 6단, 높이는 로그 눈금에서 사인처럼 오르내리되 두 끝에 조금 더 머물고,
+ * 되먹임은 약 0.5, 원래 소리와 효과음은 거의 같은 크기로 섞는다. 솟은 자리가 저음을 지나면 전체 소리가 커졌다 작아진다.
  */
 class PhaserProcessor extends InsertProcessor {
   constructor(options) {
     super(options);
     this.stateL = new Float64Array(this.o.stages);   // 단마다 하나씩 기억하는 값
     this.stateR = new Float64Array(this.o.stages);
+    this.backL = 0;   // 한 샘플 전 마지막 단의 소리(되먹임)
+    this.backR = 0;
+    this.edge = Math.tanh(this.o.flatten);
     this.on = false;
   }
 
-  /**
-   * 페이저는 골이 몰린 구간 바깥(아주 낮은 소리와 아주 높은 소리)에서 효과음이 원래 소리와 같은 쪽으로 겹친다.
-   * 그 자리가 원래 크기(1)로 남도록 섞는다: dry + wet / (1 - feedback) = 1, 골에서는 dry = wet / (1 + feedback).
-   * 되먹임이 크면 골 사이가 뾰족해지며 골 구간이 조금 작아지므로 makeup만큼 키운다.
-   */
+  /** 노브가 mixFullAt에 이를 때까지 원래 소리를 dry로 줄이고 효과음을 wet까지 키운다. 그 위로는 같다(Virtual DJ도 그렇다). */
   mixOf(value) {
     const { o } = this;
-    const amount = Math.min(1, Math.max(0, value));
-    const depth = Math.min(1, amount / o.mixFullAt);
-    const feedback = o.feedbackMin + (o.feedbackMax - o.feedbackMin) * amount;
-    const dry = 1 / (1 + (depth * (1 + feedback)) / (1 - feedback));
-    const makeup = 1 + o.makeup * depth * feedback;
-    this.feedback = feedback;
-    this.dry = dry * makeup;
-    this.wet = depth * dry * (1 + feedback) * makeup;
+    const depth = Math.min(1, Math.max(0, value) / o.mixFullAt);
+    this.dry = 1 - (1 - o.dry) * depth;
+    this.wet = o.wet * depth;
   }
 
-  /**
-   * 한 채널의 한 샘플. 올패스 단을 모두 거친 소리 y는 (지금 들어간 소리 v에 비례하는 부분 gain x v) + (기억한 값에서 오는 부분 rest)이고,
-   * v = x + feedback x y 이므로 y를 먼저 풀어 v를 정한 뒤 단을 거친다.
-   */
-  static step(state, stages, a, gain, feedback, x) {
-    let rest = 0;
-    for (let k = 0; k < stages; k += 1) rest = a * rest + state[k];
-    const y = (gain * x + rest) / (1 - feedback * gain);
-    let v = x + feedback * y;
+  /** 한 채널의 한 샘플을 올패스 단에 차례로 통과시킨다. 1차 올패스: y = a v + s, s = v - a y */
+  static step(state, stages, a, x) {
+    let v = x;
     for (let k = 0; k < stages; k += 1) {
-      const out = a * v + state[k];
-      state[k] = v - a * out;
-      v = out;
+      const y = a * v + state[k];
+      state[k] = v - a * y;
+      v = y;
     }
     return v;
   }
@@ -236,7 +225,7 @@ class PhaserProcessor extends InsertProcessor {
     const frames = out[0].length;
     const [inL, inR] = stereoOf(inputs[0], frames);
     const control = inputs[1]?.[0];
-    const { o, stateL, stateR } = this;
+    const { o, stateL, stateR, edge } = this;
 
     if (isOff(control)) {
       out[0].set(inL);
@@ -248,29 +237,35 @@ class PhaserProcessor extends InsertProcessor {
       // 다시 켤 때 오래전 값이 섞이지 않게 비운다.
       stateL.fill(0);
       stateR.fill(0);
+      this.backL = 0;
+      this.backR = 0;
       this.on = true;
     }
 
     this.sweepStart(parameters);
     const ratio = o.maxHz / o.minHz;
     const top = 0.45 * sampleRate;
-    const { stages } = o;
+    const { stages, feedback } = o;
+    let { backL, backR } = this;
     let a = 0;
-    let gain = 0;
     for (let i = 0; i < frames; i += 1) {
       const sweep = this.nextSweep();
       // 높이는 천천히 움직이므로 계수는 8 샘플마다 구한다.
       if ((i & 7) === 0) {
-        const hz = Math.min(top, o.minHz * ratio ** sweep);   // 0박에서 가장 낮다.
+        // 세모 값(0 → 1 → 0)을 사인 모양(-1 → 1 → -1)으로 바꾸고, 두 끝에 조금 더 머물게 tanh로 누른다. 0박에서 가장 낮다.
+        const u = Math.tanh(o.flatten * -Math.cos(Math.PI * sweep)) / edge;
+        const hz = Math.min(top, o.minHz * ratio ** (0.5 + 0.5 * u));
         const t = Math.tan((Math.PI * hz) / sampleRate);
         a = (t - 1) / (t + 1);   // 이 높이에서 90도 늦추는 1차 올패스 계수
-        gain = a ** stages;
       }
       this.mix(control[i]);
-      const { dry, wet, feedback } = this;
-      out[0][i] = inL[i] * dry + PhaserProcessor.step(stateL, stages, a, gain, feedback, inL[i]) * wet;
-      out[1][i] = inR[i] * dry + PhaserProcessor.step(stateR, stages, a, gain, feedback, inR[i]) * wet;
+      const { dry, wet } = this;
+      backL = PhaserProcessor.step(stateL, stages, a, inL[i] + feedback * backL);
+      backR = PhaserProcessor.step(stateR, stages, a, inR[i] + feedback * backR);
+      out[0][i] = inL[i] * dry + backL * wet;
+      out[1][i] = inR[i] * dry + backR * wet;
     }
+    Object.assign(this, { backL, backR });
     return true;
   }
 }
