@@ -106,15 +106,23 @@ class InsertProcessor extends AudioWorkletProcessor {
 /**
  * 플랜저: 원래 소리에 아주 짧게 늦춘 소리를 섞고, 늦추는 시간을 박에 맞춰 천천히 오르내린다.
  * 늦추는 시간을 로그 눈금으로 휩쓸어, 휘감기는 소리가 높은 쪽과 낮은 쪽을 고르게 지나가게 한다.
+ * 저음(bassHz 아래)은 휘감지 않고 그대로 내보낸다. 되먹임이 크면 저음이 휩쓸 때마다 크게 부풀었다 꺼져
+ * (킥과 베이스가 커졌다 작아졌다 한다) 소리가 무겁고 낮게 들리기 때문이다. 1차 필터로 가르면
+ * 저음과 나머지를 그냥 더했을 때 원래 소리와 똑같아서, 노브를 내리면 원래 소리로 이어진다.
  */
 class FlangerProcessor extends InsertProcessor {
   constructor(options) {
     super(options);
     const size = ringSize(Math.ceil(this.o.maxDelay * sampleRate) + 8);
     this.mask = size - 1;
-    this.lineL = new Float32Array(size);   // 왼쪽, 오른쪽 지연선
+    this.lineL = new Float32Array(size);   // 왼쪽, 오른쪽 지연선(저음을 뺀 소리)
     this.lineR = new Float32Array(size);
     this.write = 0;
+    this.bass = 1 - onePole(this.o.bassHz || 0);   // 저음을 가르는 1차 필터가 한 샘플에 따라가는 몫. 0이면 가르지 않는다.
+    this.lowL = 0;    // 들어온 소리의 저음
+    this.lowR = 0;
+    this.backL = 0;   // 되먹이는 소리의 저음. 되먹임에서도 빼야 저음이 고리를 돌며 부풀지 않는다.
+    this.backR = 0;
   }
 
   process(inputs, outputs, parameters) {
@@ -123,25 +131,28 @@ class FlangerProcessor extends InsertProcessor {
     const frames = out[0].length;
     const [inL, inR] = stereoOf(inputs[0], frames);
     const control = inputs[1]?.[0];   // 노브 값. 예약한 그래프와 DJ 칸 노브가 여기로 들어온다.
-    const { mask, lineL, lineR, o } = this;
+    const { mask, lineL, lineR, o, bass } = this;
     let w = this.write;
+    let { lowL, lowR, backL, backR } = this;
 
     if (isOff(control)) {
       // 꺼져 있으면 그대로 내보낸다. 켜는 순간 바로 휩쓸 수 있게 지연선에는 계속 적는다.
       for (let i = 0; i < frames; i += 1) {
-        lineL[w] = inL[i];
-        lineR[w] = inR[i];
+        lowL += bass * (inL[i] - lowL);
+        lowR += bass * (inR[i] - lowR);
+        lineL[w] = inL[i] - lowL;
+        lineR[w] = inR[i] - lowR;
         w = (w + 1) & mask;
       }
       out[0].set(inL);
       out[1].set(inR);
-      this.write = w;
+      Object.assign(this, { write: w, lowL, lowR, backL: 0, backR: 0 });
       return true;
     }
 
     this.sweepStart(parameters);
-    const ratio = o.maxDelay / o.minDelay;
-    const shortest = o.minDelay * sampleRate;
+    const shortest = Math.max(2, o.minDelay * sampleRate);   // 에르미트 보간은 2샘플보다 가까이 읽을 수 없다.
+    const ratio = Math.max(shortest, o.maxDelay * sampleRate) / shortest;
     for (let i = 0; i < frames; i += 1) {
       const delay = shortest * ratio ** this.nextSweep();   // 샘플 수. 0박에서 가장 짧다.
       const whole = Math.floor(delay);
@@ -151,18 +162,24 @@ class FlangerProcessor extends InsertProcessor {
       const { dry, wet, feedback } = this;
 
       const xl = inL[i];
+      lowL += bass * (xl - lowL);
+      const hl = xl - lowL;   // 저음을 뺀 소리만 휘감는다.
       const dl = hermite(lineL[(r + 1) & mask], lineL[r & mask], lineL[(r - 1) & mask], lineL[(r - 2) & mask], frac);
-      lineL[w] = xl + dl * feedback;
-      out[0][i] = xl * dry + dl * wet;
+      backL += bass * (dl - backL);
+      lineL[w] = hl + (dl - backL) * feedback;
+      out[0][i] = lowL + hl * dry + dl * wet;
 
       const xr = inR[i];
+      lowR += bass * (xr - lowR);
+      const hr = xr - lowR;
       const dr = hermite(lineR[(r + 1) & mask], lineR[r & mask], lineR[(r - 1) & mask], lineR[(r - 2) & mask], frac);
-      lineR[w] = xr + dr * feedback;
-      out[1][i] = xr * dry + dr * wet;
+      backR += bass * (dr - backR);
+      lineR[w] = hr + (dr - backR) * feedback;
+      out[1][i] = lowR + hr * dry + dr * wet;
 
       w = (w + 1) & mask;
     }
-    this.write = w;
+    Object.assign(this, { write: w, lowL, lowR, backL, backR });
     return true;
   }
 }

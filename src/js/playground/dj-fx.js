@@ -10,11 +10,12 @@ import workletUrl from './dj-worklet.js?url';
 export const FX = {
   flanger: {
     cycleBeats: 16,      // 한 번 오르내리는 데 드는 박 수
-    minDelay: 0.0003,    // 가장 짧게 늦출 때(초)
-    maxDelay: 0.008,     // 가장 길게 늦출 때(초)
-    mixFullAt: 0.5,      // 노브가 이 값에 이르면 원래 소리와 효과음을 반씩 섞는다(골이 가장 깊다).
-    feedbackMin: 0.2,    // 노브를 조금 올렸을 때의 되먹임
-    feedbackMax: 0.8,    // 노브 끝의 되먹임. 1에 가까울수록 쇳소리처럼 울린다.
+    minDelay: 0.00015,   // 가장 짧게 늦출 때(초). 휘감기는 소리가 가장 높다(1 / 0.00015초, 약 6.7kHz).
+    maxDelay: 0.004,     // 가장 길게 늦출 때(초). 가장 낮다(약 250Hz). 늘이면 소리가 낮고 둔해진다.
+    mixFullAt: 0.5,      // 노브가 이 값에 이르면 골(서로 지워지는 높이)이 가장 깊다.
+    feedbackMin: 0.5,    // 노브를 조금 올렸을 때의 되먹임
+    feedbackMax: 0.9,    // 노브 끝의 되먹임. 클수록 비행기 소리(쇳소리처럼 휘감기는 울림)가 세다.
+    bassHz: 200,         // 이 아래 저음은 휘감지 않고 그대로 내보낸다(킥과 베이스가 부풀었다 꺼졌다 하지 않게).
   },
   phaser: {
     cycleBeats: 8,
@@ -73,31 +74,35 @@ export const loadDjFx = (context) => {
 
 /* ---------- 처리기를 쓸 수 없을 때 대신 쓰는 효과(Web Audio 기본 노드) ---------- */
 
-/** 플랜저: 원래 소리에 짧게 늦춘 소리를 얹고, 늦추는 시간을 천천히 흔든다(템포와 상관없이 4초에 한 번). */
+/**
+ * 플랜저: 원래 소리에 짧게 늦춘 소리를 얹고, 늦추는 시간을 천천히 흔든다(템포와 상관없이 4초에 한 번).
+ * 되먹임 고리 안의 DelayNode는 128샘플(약 2.7ms)보다 짧게 늦출 수 없어서, 처리기와 같은 높이를 내려고 되먹임 없이 만든다.
+ * 저음은 늦춘 소리에 넣지 않아 킥과 베이스는 그대로다.
+ */
 const nodeFlanger = (context, input, output, amount) => {
+  const { minDelay, maxDelay, bassHz } = FX.flanger;
+  const bass = context.createBiquadFilter();
   const delay = context.createDelay(0.05);
-  const feedback = context.createGain();
   const wet = context.createGain();
   const scale = context.createGain();
   const lfo = context.createOscillator();
   const depth = context.createGain();
-  delay.delayTime.value = 0.004;
-  feedback.gain.value = 0.6;
+  bass.type = 'highpass';
+  bass.frequency.value = bassHz;
+  delay.delayTime.value = (minDelay + maxDelay) / 2;
+  depth.gain.value = (maxDelay - minDelay) / 2;
   wet.gain.value = 0;      // 노브 값 x 0.9가 더해진다.
   scale.gain.value = 0.9;
   lfo.frequency.value = 0.25;
-  depth.gain.value = 0.003;
   lfo.connect(depth).connect(delay.delayTime);
   lfo.start();
   input.connect(output);
-  input.connect(delay);
-  delay.connect(feedback).connect(delay);
-  delay.connect(wet).connect(output);
+  input.connect(bass).connect(delay).connect(wet).connect(output);
   amount.connect(scale).connect(wet.gain);
   return {
     dispose: () => {
       lfo.stop();
-      [delay, feedback, wet, scale, lfo, depth].forEach((node) => node.disconnect());
+      [bass, delay, wet, scale, lfo, depth].forEach((node) => node.disconnect());
     },
   };
 };
