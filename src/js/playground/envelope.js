@@ -131,7 +131,7 @@ export const FILTER = {
   zeroText: '끔',
 };
 
-/** 효과 양 눈금(에코, 리버브, 플랜저). 0%는 끔, 100%가 가장 세다. */
+/** 효과 양 눈금(에코, 리버브, 플랜저, 페이저). 0%는 끔, 100%가 가장 세다. */
 export const AMOUNT = {
   unit: 'amount',
   min: 0,
