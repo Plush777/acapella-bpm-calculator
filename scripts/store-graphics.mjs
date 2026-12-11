@@ -3,11 +3,11 @@
 
 import { mkdir } from 'node:fs/promises';
 import sharp from 'sharp';
-import { fullTile, mark } from './logo.mjs';
+import { fullTile, mark, TILE_BG } from './logo.mjs';
 
-// 바탕은 링크 미리보기 이미지(public/og-image.png)의 어두운 남색에 맞춘 그라데이션이다.
-const TOP = '#222b45';
-const BOTTOM = '#0d1120';
+// 바탕은 브랜드 가이드대로 Obsidian Navy(TILE_BG)에 Electric Cyan과 Neon Magenta 빛을 은은하게 비춘다.
+const CYAN = '#22d3ee';
+const MAGENTA = '#d946ef';
 const PINK = '#ffc2cb';
 
 /** 앱의 박자 비교 그래프를 닮은 세 줄. 위는 어긋나는 원본, 가운데는 반주, 아래는 맞춘 아카펠라. */
@@ -41,12 +41,18 @@ const beatLanes = ({ left, right, top }) => {
 const featureGraphic = `
   <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500">
     <defs>
-      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="${TOP}"/>
-        <stop offset="1" stop-color="${BOTTOM}"/>
-      </linearGradient>
+      <radialGradient id="cyan" cx="196" cy="250" r="380" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="${CYAN}" stop-opacity="0.16"/>
+        <stop offset="1" stop-color="${CYAN}" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="magenta" cx="920" cy="60" r="460" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="${MAGENTA}" stop-opacity="0.14"/>
+        <stop offset="1" stop-color="${MAGENTA}" stop-opacity="0"/>
+      </radialGradient>
     </defs>
-    <rect width="1024" height="500" fill="url(#bg)"/>
+    <rect width="1024" height="500" fill="${TILE_BG}"/>
+    <rect width="1024" height="500" fill="url(#cyan)"/>
+    <rect width="1024" height="500" fill="url(#magenta)"/>
     ${beatLanes({ left: 380, right: 928, top: 139 })}
   </svg>`;
 

@@ -17,7 +17,8 @@
     "desktop": "vite build && npm --prefix electron start",
     "desktop:win": "vite build && npm --prefix electron run dist:win",
     "desktop:mac": "vite build && npm --prefix electron run dist:mac",
-    "icons": "node scripts/icons.mjs && capacitor-assets generate --android --ios --iconBackgroundColor \"#12182b\" --iconBackgroundColorDark \"#12182b\" --splashBackgroundColor \"#ffffff\" --splashBackgroundColorDark \"#131416\"",
+    "icons": "node scripts/icons.mjs && capacitor-assets generate --android --ios --iconBackgroundColor \"#16192b\" --iconBackgroundColorDark \"#16192b\" --splashBackgroundColor \"#ffffff\" --splashBackgroundColorDark \"#131416\"",
+    "brand:images": "node scripts/brand-images.mjs",
     "store:graphics": "node scripts/store-graphics.mjs",
     "store:screenshots": "vite build && npm --prefix electron run shots"
   },
@@ -35,6 +36,7 @@
   "dependencies": {
     "@capacitor/core": "8.6.2",
     "@fontsource-variable/inter": "5.3.1",
+    "@fontsource/space-grotesk": "5.3.1",
     "firebase": "13.4.0",
     "pretendard": "1.3.9"
   }

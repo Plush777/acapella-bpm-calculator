@@ -1,13 +1,14 @@
 # 디자인 시스템
 
-이 저장소의 화면은 모양이 두 갈래다.
+이 저장소의 화면은 모양이 세 갈래다.
 
 | 화면 | 바탕 | 기준 | CSS |
 |---|---|---|---|
 | 박자 계산기 (`index.html`), 개인정보처리방침 | 밝은 화면, 어두운 화면 자동 | KRDS(정부 디자인 시스템) 값 | `tokens.css`, `base.css`, `layout.css`, `components.css`, `document.css` |
 | 플레이그라운드 (`playground.html`) | 늘 어두운 화면 | Logic Pro 같은 데스크톱 DAW | `playground.css` (`.pg` 안에서만) |
+| 브랜드 가이드 (`brand.html`) | 늘 Obsidian Navy | .wavmix 브랜드 가이드 | `brand.css` (`.wm` 안에서만) |
 
-두 갈래는 섞지 않는다. 플레이그라운드의 변수와 클래스는 모두 `.pg` 아래에 있어서 계산기에 새지 않고,
+세 갈래는 섞지 않는다. 플레이그라운드의 변수와 클래스는 모두 `.pg` 아래에 있어서 계산기에 새지 않고,
 계산기의 공통 클래스(`.note` 같은)가 플레이그라운드에 겹치면 플레이그라운드 쪽에서 다른 이름을 쓴다(아래 "주의할 점").
 
 ---
@@ -286,6 +287,27 @@ Cakewalk 콘솔의 배치에 Logic Pro 콘솔의 회색 손잡이를 쓴다. 왼
 모든 아이콘은 `public/img/icons.svg` 한 파일의 `<symbol>`이고 `<svg class="icon"><use href="img/icons.svg#이름"/></svg>`로 쓴다.
 색은 `currentColor`라 글자 색을 따른다. 플레이그라운드에서 새로 더한 것: `cloud-up`, `cloud-check`, `pencil`, `dj`
 (그 밖에 `info`, `alert`, `close` 등을 함께 쓴다).
+
+---
+
+## 3. 브랜드 가이드 페이지 (`.wm`)
+
+`brand.html`은 .wavmix 브랜드를 소개하는 페이지라서, 위 두 화면의 규칙이 아니라 브랜드 가이드(`.claude/skills/brand`)를 그대로 보여 준다.
+계산기 CSS(`tokens.css` 등)는 불러오지 않고 `fonts.css`(Pretendard), `space-grotesk.css`, `brand.css`만 쓴다.
+
+| 쓰임새 | 값 | 뜻 |
+|---|---|---|
+| `--wm-navy`, `--wm-cyan`, `--wm-magenta`, `--wm-silver` | `#16192b`, `#22d3ee`, `#d946ef`, `#b8c0cc` | 브랜드 색 네 가지 |
+| `--wm-ink`, `--wm-mute` | `#e8ecf3`, `#a9b1c0` | 본문(대비 14.7:1), 흐린 글자(8:1) |
+| `--wm-line`, `--wm-glass` | 은빛 16% 선, 흰색 7.5%에서 2%로 옅어지는 바탕 | 유리 카드(`.wm-glass`)의 테두리와 바탕 |
+| `--wm-neon` | 시안에서 마젠타로 가는 그라데이션 | 마디 번호, 마디 제목 아래 선, 그라데이션 띠 |
+| `--wm-heading` | Space Grotesk 700, 한글은 Pretendard | 제목 |
+
+- 바탕은 Obsidian Navy에 화면 왼쪽 위 시안, 오른쪽 아래 마젠타 빛을 은은하게 비춘다(`.wm::before`, 화면에 고정).
+- 유리 카드는 색 견본, 개요, 지킬 것 같은 글에만 쓴다. **로고 그림은 상자나 테두리 없이** 바탕 위에 바로 놓는다.
+- 차례(`.wm-toc`)는 넓은 화면에서 위에 붙어 따라오고, 720px 이하에서는 두 줄로 감싸고 붙지 않는다.
+- 좁은 화면: 720px 이하에서 두 칸 이상인 격자를 한 칸으로(색 견본은 두 칸), 420px 이하에서 색 견본도 한 칸으로.
+- 그림은 `npm run brand:images`로 만든 `public/img/brand/*.webp`를 쓰고, `<img>`에 `width`, `height`를 적어 자리가 흔들리지 않게 한다.
 
 ---
 

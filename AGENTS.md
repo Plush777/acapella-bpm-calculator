@@ -4,7 +4,7 @@
 
 ## 프로젝트
 
-- 아카펠라 박자 계산기(`index.html`)와 웹 DAW 플레이그라운드(`playground.html`)가 있는 Vite 멀티 페이지 정적 사이트. Render에 배포한다.
+- 아카펠라 박자 계산기(`index.html`)와 웹 DAW 플레이그라운드(`playground.html`), 브랜드 가이드(`brand.html`)가 있는 Vite 멀티 페이지 정적 사이트. Render에 배포한다.
 - 같은 빌드(`dist`)를 Capacitor(Android, iOS)와 Electron(Windows, macOS, `app://`로 연다) 앱이 감싼다.
 - 프레임워크 없이 순수 JS 모듈과 CSS. 테스트 도구와 린터는 없다. 바꾼 뒤에는 `npx vite build`가 통과하는지와 브라우저에서 직접 확인한다.
 - 화면 확인과 브라우저 검증은 그 기기에 있는 **Claude in Chrome**으로 한다. 없으면 headless 브라우저나, 지금 쓰고 있는 프로그램(Orca, Paseo, Claude 데스크톱 앱 등)의 내장 브라우저로 확인한다.
@@ -22,6 +22,7 @@
 | `docs/playground.md` | 플레이그라운드 기능 전체 |
 | `docs/cloud-login.md` | 로그인, 로그아웃, 클라우드 저장 흐름 |
 | `docs/design-system.md` | 색, 글자, 질감, 부품 규칙 |
+| `brand.html` | .wavmix 브랜드 가이드(로고, 색, 글자). 만드는 법과 점검표는 `.claude/skills/brand` |
 | `README.md` | 사용법, 실행, 배포, Firebase 설정, 폴더 구조 |
 
 **기능이나 모양을 바꾸면 해당 문서도 같은 커밋에서 고친다.** 단추 이름을 바꿨으면 `grep`으로 문서와 README에 옛 이름이 남았는지 확인한다.
@@ -46,6 +47,14 @@
   - 이름 받기: 목록 안에서 바로 고치기(`saves.rename`)
 - 웹과 앱 구분은 `window.Capacitor?.isNativePlatform?.() || !/^https?:$/.test(location.protocol)`로 한다. **User-Agent는 쓰지 않는다**(Orca 같은 Electron 브라우저가 앱으로 잘못 잡힌다).
 - 화면 모양은 `docs/design-system.md`를 따른다. 플레이그라운드 화면을 바꿀 때는 `.claude/skills/playground-ui`를 본다.
+
+## 브랜드
+
+- 브랜드는 `.wavmix`(Wavmix Neon Audio)다. 가이드 페이지는 `brand.html`, 만드는 법과 점검표는 `.claude/skills/brand`에 있다.
+- 로고, 앱 아이콘, 파비콘, 시작 화면, 스토어 그림, 링크 미리보기 이미지를 바꾸거나 새로 만들 때, 그림 생성 도구에 브랜드 그림을 맡길 때는 그 스킬을 따른다.
+- 브랜드 가이드는 브랜드를 보여 주는 곳에만 쓴다. 계산기와 플레이그라운드의 화면은 지금처럼 `docs/design-system.md`를 따르고, 브랜드 색을 화면 부품에 옮겨 칠하지 않는다.
+- 웨이브폼 심볼을 상자나 테두리 안에 넣지 않는다. 운영체제가 바탕을 요구하는 앱 아이콘에만 Obsidian Navy(`#16192B`) 바탕을 깐다.
+- 브랜드 가이드 페이지의 CSS는 `src/css/brand.css` 하나에, `.wm` 안에만 쓰고 클래스에 `wm-`를 붙인다.
 
 ## 클라우드 (Firebase)
 
