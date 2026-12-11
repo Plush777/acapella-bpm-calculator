@@ -8,14 +8,15 @@ import workletUrl from './dj-worklet.js?url';
 
 /** 귀로 맞추는 값. 처리기에 processorOptions로 넘긴다. */
 export const FX = {
+  // 플랜저는 YOUDJ 플랜저(패드 가운데)를 녹음해 잰 값에 맞췄다.
+  // 늦추는 시간이 사인 모양으로 오르내리고, 원래 소리와 효과음을 1:1로 섞으며, 되먹임이 낮고, 저음까지 휘감는다.
   flanger: {
-    cycleBeats: 16,      // 한 번 오르내리는 데 드는 박 수
+    cycleBeats: 8,       // 한 번 오르내리는 데 드는 박 수(83 BPM에서 5.8초, 100 BPM에서 4.8초. YOUDJ는 템포와 상관없이 약 5초)
     minDelay: 0.00015,   // 가장 짧게 늦출 때(초). 휘감기는 소리가 가장 높다(1 / 0.00015초, 약 6.7kHz).
-    maxDelay: 0.004,     // 가장 길게 늦출 때(초). 가장 낮다(약 250Hz). 늘이면 소리가 낮고 둔해진다.
-    mixFullAt: 0.5,      // 노브가 이 값에 이르면 골(서로 지워지는 높이)이 가장 깊다.
-    feedbackMin: 0.5,    // 노브를 조금 올렸을 때의 되먹임
-    feedbackMax: 0.9,    // 노브 끝의 되먹임. 클수록 비행기 소리(쇳소리처럼 휘감기는 울림)가 세다.
-    bassHz: 200,         // 이 아래 저음은 휘감지 않고 그대로 내보낸다(킥과 베이스가 부풀었다 꺼졌다 하지 않게).
+    maxDelay: 0.0055,    // 가장 길게 늦출 때(초). 가장 낮다(약 180Hz).
+    mixFullAt: 1,        // 노브가 이 값에 이르면 효과음이 원래 소리와 같은 크기가 된다.
+    feedback: 0.3,       // 되먹임. 클수록 쇳소리처럼 울린다(YOUDJ는 약 0.3).
+    bassHz: 0,           // 이 아래 저음은 휘감지 않고 그대로 둔다. 0이면 저음까지 휘감는다(YOUDJ와 같다).
   },
   phaser: {
     cycleBeats: 8,
@@ -75,34 +76,36 @@ export const loadDjFx = (context) => {
 /* ---------- 처리기를 쓸 수 없을 때 대신 쓰는 효과(Web Audio 기본 노드) ---------- */
 
 /**
- * 플랜저: 원래 소리에 짧게 늦춘 소리를 얹고, 늦추는 시간을 천천히 흔든다(템포와 상관없이 4초에 한 번).
- * 되먹임 고리 안의 DelayNode는 128샘플(약 2.7ms)보다 짧게 늦출 수 없어서, 처리기와 같은 높이를 내려고 되먹임 없이 만든다.
- * 저음은 늦춘 소리에 넣지 않아 킥과 베이스는 그대로다.
+ * 플랜저: 원래 소리에 짧게 늦춘 소리를 섞고, 늦추는 시간을 사인 모양으로 흔든다(템포와 상관없이 5초에 한 번).
+ * 되먹임 고리 안의 DelayNode는 128샘플(약 2.7ms)보다 짧게 늦출 수 없어서, 처리기와 같은 범위로 늦추려고 되먹임 없이 만든다.
+ * 노브 끝에서 원래 소리와 늦춘 소리를 0.7씩 섞어 전체 크기를 원래와 비슷하게 둔다. bassHz는 쓰지 않는다.
  */
 const nodeFlanger = (context, input, output, amount) => {
-  const { minDelay, maxDelay, bassHz } = FX.flanger;
-  const bass = context.createBiquadFilter();
+  const { minDelay, maxDelay } = FX.flanger;
+  const dry = context.createGain();
+  const dryScale = context.createGain();
   const delay = context.createDelay(0.05);
   const wet = context.createGain();
-  const scale = context.createGain();
+  const wetScale = context.createGain();
   const lfo = context.createOscillator();
   const depth = context.createGain();
-  bass.type = 'highpass';
-  bass.frequency.value = bassHz;
+  dry.gain.value = 1;          // 노브 값 x -0.3이 더해진다.
+  dryScale.gain.value = -0.3;
+  wet.gain.value = 0;          // 노브 값 x 0.7이 더해진다.
+  wetScale.gain.value = 0.7;
   delay.delayTime.value = (minDelay + maxDelay) / 2;
   depth.gain.value = (maxDelay - minDelay) / 2;
-  wet.gain.value = 0;      // 노브 값 x 0.9가 더해진다.
-  scale.gain.value = 0.9;
-  lfo.frequency.value = 0.25;
+  lfo.frequency.value = 0.2;
   lfo.connect(depth).connect(delay.delayTime);
   lfo.start();
-  input.connect(output);
-  input.connect(bass).connect(delay).connect(wet).connect(output);
-  amount.connect(scale).connect(wet.gain);
+  input.connect(dry).connect(output);
+  input.connect(delay).connect(wet).connect(output);
+  amount.connect(dryScale).connect(dry.gain);
+  amount.connect(wetScale).connect(wet.gain);
   return {
     dispose: () => {
       lfo.stop();
-      [bass, delay, wet, scale, lfo, depth].forEach((node) => node.disconnect());
+      [dry, dryScale, delay, wet, wetScale, lfo, depth].forEach((node) => node.disconnect());
     },
   };
 };
