@@ -18,15 +18,17 @@ export const FX = {
     feedback: 0.3,       // 되먹임. 클수록 쇳소리처럼 울린다(YOUDJ는 약 0.3).
     bassHz: 0,           // 이 아래 저음은 휘감지 않고 그대로 둔다. 0이면 저음까지 휘감는다(YOUDJ와 같다).
   },
+  // 페이저는 Virtual DJ Phaser(SPD 8박, STR 가운데와 끝)를 녹음해 잰 값에 맞췄다. Virtual DJ는 STR 가운데와 끝의 소리가 같다.
   phaser: {
-    cycleBeats: 8,
-    stages: 6,           // 올패스 단 수. 단 둘마다 골이 하나 생긴다.
-    minHz: 180,          // 휩쓰는 높이의 아래 끝과
-    maxHz: 2800,         // 위 끝
-    mixFullAt: 0.5,
-    feedbackMin: 0,
-    feedbackMax: 0.6,
-    makeup: 0.8,         // 되먹임이 클 때 골 구간이 작아진 만큼 키우는 정도(음악에 가까운 잡음으로 크기가 거의 같도록 맞췄다)
+    cycleBeats: 8,       // 한 번 오르내리는 데 드는 박 수(83 BPM에서 5.8초)
+    stages: 6,           // 올패스 단 수. 단 둘마다 골이 하나 생긴다(골 셋).
+    minHz: 276,          // 올패스 높이(90도 늦추는 높이)의 아래 끝과
+    maxHz: 9200,         // 위 끝. 로그 눈금에서 오르내린다.
+    flatten: 1.09,       // 두 끝에 머무는 정도. 0에 가까우면 사인 모양이고, 클수록 끝에 오래 머문다.
+    feedback: 0.52,      // 마지막 단의 소리를 한 샘플 늦춰 되먹이는 크기. 클수록 골 사이가 솟는다.
+    dry: 0.7,            // 효과를 다 걸었을 때 원래 소리 크기
+    wet: 0.67,           // 효과를 다 걸었을 때 효과음 크기
+    mixFullAt: 0.5,      // 노브가 이 값에 이르면 효과를 다 건다. 그 위로는 같다.
   },
   echo: {
     beats: 0.5,          // 메아리 간격(박)
@@ -120,32 +122,55 @@ const nodeFlanger = (context, input, output, amount) => {
   };
 };
 
-/** 페이저: 올패스 필터 넷의 높이를 천천히 흔들어 원래 소리에 얹는다(템포와 상관없이 4초에 한 번). */
-const nodePhaser = (context, input, output, amount) => {
-  const stages = [0, 1, 2, 3].map(() => {
+/**
+ * 페이저: 2차 올패스 셋(1차 올패스 여섯 단과 같다)의 높이를 오르내려 골 셋을 만든다. 높이와 섞는 양은 처리기(FX.phaser)와 같다.
+ * 높이는 detune(센트)으로 움직여 로그 눈금에서 오르내리고, 두 끝에 조금 더 머물게 tanh 모양으로 누른다.
+ * 템포는 따르지만 재생 위치와는 맞추지 않는다. 되먹임은 없다(되먹임 고리 안의 DelayNode는 약 2.7ms보다 짧게 늦출 수 없어
+ * 골 사이가 솟는 대신 빗살 무늬가 생긴다).
+ */
+const nodePhaser = (context, input, output, amount, values) => {
+  const { cycleBeats, minHz, maxHz, flatten, dry: dryFull, wet: wetFull, mixFullAt } = FX.phaser;
+  const stages = [0, 1, 2].map(() => {
     const filter = context.createBiquadFilter();
     filter.type = 'allpass';
-    filter.frequency.value = 700;
+    filter.frequency.value = Math.sqrt(minHz * maxHz);   // 로그 눈금의 가운데
+    filter.Q.value = 0.5;   // 0.5이면 같은 높이의 1차 올패스 둘과 같다.
     return filter;
   });
+  // -1 ~ 1을 받는 곡선. 휩쓸기(사인)를 tanh로 누르고, 노브 값은 mixFullAt에서 1이 되게(그 위로는 1) 바꾼다.
+  const curve = (fn) => Float32Array.from({ length: 1025 }, (_, i) => fn(i / 512 - 1));
   const lfo = context.createOscillator();
+  const shape = context.createWaveShaper();
   const depth = context.createGain();
-  const wet = context.createGain();
-  const scale = context.createGain();
-  lfo.frequency.value = 0.25;
-  depth.gain.value = 500;   // 200~1200Hz
-  wet.gain.value = 0;      // 노브 값 x 0.6이 더해진다.
-  scale.gain.value = 0.6;
-  lfo.connect(depth);
-  stages.forEach((filter) => depth.connect(filter.frequency));
+  shape.curve = curve((x) => Math.tanh(flatten * x) / Math.tanh(flatten));
+  depth.gain.value = 600 * Math.log2(maxHz / minHz);   // 가운데에서 끝까지(센트)
+  lfo.connect(shape).connect(depth);
+  stages.forEach((filter) => depth.connect(filter.detune));
   lfo.start();
-  input.connect(output);
+  const knob = context.createWaveShaper();
+  const dry = context.createGain();
+  const dryScale = context.createGain();
+  const wet = context.createGain();
+  const wetScale = context.createGain();
+  knob.curve = curve((x) => Math.min(1, Math.max(0, x / mixFullAt)));
+  dry.gain.value = 1;                 // 바꾼 노브 값 x (dry - 1)이 더해진다.
+  dryScale.gain.value = dryFull - 1;
+  wet.gain.value = 0;                 // 바꾼 노브 값 x wet이 더해진다.
+  wetScale.gain.value = wetFull;
+  amount.connect(knob);
+  knob.connect(dryScale).connect(dry.gain);
+  knob.connect(wetScale).connect(wet.gain);
+  input.connect(dry).connect(output);
   stages.reduce((prev, filter) => prev.connect(filter), input).connect(wet).connect(output);
-  amount.connect(scale).connect(wet.gain);
+  const set = (key, value, at) => {
+    if (key === 'bpm') lfo.frequency.setValueAtTime(value / 60 / cycleBeats, at);
+  };
+  set('bpm', values.bpm, context.currentTime);
   return {
+    set,
     dispose: () => {
       lfo.stop();
-      [...stages, lfo, depth, wet, scale].forEach((node) => node.disconnect());
+      [...stages, lfo, shape, depth, knob, dry, dryScale, wet, wetScale].forEach((node) => node.disconnect());
     },
   };
 };
