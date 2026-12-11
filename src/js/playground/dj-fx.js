@@ -8,15 +8,16 @@ import workletUrl from './dj-worklet.js?url';
 
 /** 귀로 맞추는 값. 처리기에 processorOptions로 넘긴다. */
 export const FX = {
-  // 플랜저는 YOUDJ 플랜저(패드 가운데)를 녹음해 잰 값에 맞췄다.
-  // 늦추는 시간이 사인 모양으로 오르내리고, 원래 소리와 효과음을 1:1로 섞으며, 되먹임이 낮고, 저음까지 휘감는다.
+  // 플랜저는 Virtual DJ Flanger(LEN 8박)를 녹음해 잰 값에 맞췄다. 노브 50%가 STR 가운데, 100%가 STR 끝과 같은 소리다.
+  // 늦추는 시간이 사인 모양으로 오르내리고, 늦춘 소리는 고음을 조금 깎아 섞으면서 되먹이고, 저음까지 휘감는다.
   flanger: {
-    cycleBeats: 8,       // 한 번 오르내리는 데 드는 박 수(83 BPM에서 5.8초, 100 BPM에서 4.8초. YOUDJ는 템포와 상관없이 약 5초)
-    minDelay: 0.00015,   // 가장 짧게 늦출 때(초). 휘감기는 소리가 가장 높다(1 / 0.00015초, 약 6.7kHz).
-    maxDelay: 0.0055,    // 가장 길게 늦출 때(초). 가장 낮다(약 180Hz).
-    mixFullAt: 1,        // 노브가 이 값에 이르면 효과음이 원래 소리와 같은 크기가 된다.
-    feedback: 0.3,       // 되먹임. 클수록 쇳소리처럼 울린다(YOUDJ는 약 0.3).
-    bassHz: 0,           // 이 아래 저음은 휘감지 않고 그대로 둔다. 0이면 저음까지 휘감는다(YOUDJ와 같다).
+    cycleBeats: 8,       // 한 번 오르내리는 데 드는 박 수(83 BPM에서 5.8초, 100 BPM에서 4.8초)
+    minDelay: 0.00005,   // 가장 짧게 늦출 때(초). 휘감기는 소리가 가장 높다(1 / 0.00005초, 약 20kHz).
+    maxDelay: 0.00273,   // 가장 길게 늦출 때(초). 가장 낮다(약 370Hz).
+    feedback: 0.635,     // 늦춘 소리를 지연선으로 되먹이는 양. 클수록 쇳소리처럼 울린다.
+    toneHz: 8800,        // 늦춘 소리의 고음을 이 높이부터 깎는다(1차 저역 필터).
+    dry: 0.71,           // 노브가 mixFullAt 위일 때 원래 소리 크기. 효과음을 더해 커지는 만큼 줄인다.
+    mixFullAt: 0.5,      // 원래 소리가 이 노브 값까지 1에서 dry로 줄어든다. 효과음은 늘 원래 소리 x 노브 값의 제곱근이다.
   },
   // 페이저는 노브 50%를 Virtual DJ Phaser(SPD 8박, STR 가운데)를 녹음해 잰 값에 맞췄다.
   // Virtual DJ는 STR 가운데와 끝의 소리가 같지만, 여기서는 50% 위로 되먹임을 키우고 원래 소리를 줄여 더 세게 한다
@@ -101,36 +102,56 @@ export const loadDjFx = (context) => {
 /* ---------- 처리기를 쓸 수 없을 때 대신 쓰는 효과(Web Audio 기본 노드) ---------- */
 
 /**
- * 플랜저: 원래 소리에 짧게 늦춘 소리를 섞고, 늦추는 시간을 사인 모양으로 흔든다(템포와 상관없이 5초에 한 번).
- * 되먹임 고리 안의 DelayNode는 128샘플(약 2.7ms)보다 짧게 늦출 수 없어서, 처리기와 같은 범위로 늦추려고 되먹임 없이 만든다.
- * 노브 끝에서 원래 소리와 늦춘 소리를 0.7씩 섞어 전체 크기를 원래와 비슷하게 둔다. bassHz는 쓰지 않는다.
+ * 플랜저: 원래 소리에 짧게 늦춘 소리를 섞고, 늦추는 시간을 사인 모양으로 흔든다. 늦추는 범위, 박 수, 고음 깎기,
+ * 노브에 따라 섞는 양은 처리기(FX.flanger)와 같다. 템포는 따르지만 재생 위치와는 맞추지 않는다.
+ * 되먹임 고리 안의 DelayNode는 128샘플(약 2.7ms)보다 짧게 늦출 수 없어서, 되먹임 대신 두 배로 늦춘 소리를
+ * feedback만큼 하나 더 섞는다(되먹임이 한 바퀴 돈 소리와 같다. 그 뒤로 더 도는 소리는 없다).
  */
-const nodeFlanger = (context, input, output, amount) => {
-  const { minDelay, maxDelay } = FX.flanger;
+const nodeFlanger = (context, input, output, amount, values) => {
+  const { cycleBeats, minDelay, maxDelay, feedback, toneHz, dry: dryFull, mixFullAt } = FX.flanger;
+  // -1 ~ 1을 받는 곡선. 노브 값을 처리기의 mixOf와 같은 원래 소리 크기와 효과음 크기로 바꾼다.
+  const curve = (fn) => Float32Array.from({ length: 1025 }, (_, i) => fn(Math.max(0, i / 512 - 1)));
+  const dryOf = (x) => 1 - (1 - dryFull) * Math.min(1, x / mixFullAt);
+  const dryShape = context.createWaveShaper();
+  const wetShape = context.createWaveShaper();
+  dryShape.curve = curve(dryOf);
+  wetShape.curve = curve((x) => dryOf(x) * Math.sqrt(x));
   const dry = context.createGain();
-  const dryScale = context.createGain();
-  const delay = context.createDelay(0.05);
   const wet = context.createGain();
-  const wetScale = context.createGain();
+  dry.gain.value = 0;   // 곡선으로 바꾼 노브 값이 더해진다.
+  wet.gain.value = 0;
+  amount.connect(dryShape).connect(dry.gain);
+  amount.connect(wetShape).connect(wet.gain);
+  // 한 번, 두 번 늦춘 소리. 두 번째는 늦추는 시간과 흔드는 폭이 두 배다.
   const lfo = context.createOscillator();
-  const depth = context.createGain();
-  dry.gain.value = 1;          // 노브 값 x -0.3이 더해진다.
-  dryScale.gain.value = -0.3;
-  wet.gain.value = 0;          // 노브 값 x 0.7이 더해진다.
-  wetScale.gain.value = 0.7;
-  delay.delayTime.value = (minDelay + maxDelay) / 2;
-  depth.gain.value = (maxDelay - minDelay) / 2;
-  lfo.frequency.value = 0.2;
-  lfo.connect(depth).connect(delay.delayTime);
-  lfo.start();
+  const taps = [1, 2].map((times) => {
+    const delay = context.createDelay(0.05);
+    const depth = context.createGain();
+    const level = context.createGain();
+    delay.delayTime.value = (times * (minDelay + maxDelay)) / 2;
+    depth.gain.value = (times * (maxDelay - minDelay)) / 2;
+    level.gain.value = times === 1 ? 1 : feedback;
+    lfo.connect(depth).connect(delay.delayTime);
+    return { delay, depth, level };
+  });
+  const tone = context.createBiquadFilter();
+  tone.type = 'lowpass';
+  tone.frequency.value = toneHz;
+  tone.Q.value = -3.01;   // 저역 필터의 Q는 dB다. -3dB면 솟지 않는다.
   input.connect(dry).connect(output);
-  input.connect(delay).connect(wet).connect(output);
-  amount.connect(dryScale).connect(dry.gain);
-  amount.connect(wetScale).connect(wet.gain);
+  taps.forEach(({ delay, level }) => input.connect(delay).connect(level).connect(tone));
+  tone.connect(wet).connect(output);
+  lfo.start();
+  const set = (key, value, at) => {
+    if (key === 'bpm') lfo.frequency.setValueAtTime(value / 60 / cycleBeats, at);
+  };
+  set('bpm', values.bpm, context.currentTime);
   return {
+    set,
     dispose: () => {
       lfo.stop();
-      [dry, dryScale, delay, wet, wetScale, lfo, depth].forEach((node) => node.disconnect());
+      [dryShape, wetShape, dry, wet, lfo, tone, ...taps.flatMap(({ delay, depth, level }) => [delay, depth, level])]
+        .forEach((node) => node.disconnect());
     },
   };
 };
