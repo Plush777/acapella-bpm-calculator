@@ -5,6 +5,7 @@
 //   템포(bpm)와 재생 위치 기준점(at: 오디오 시각, from: 그때의 재생 위치)에 맞춰 휩쓸어,
 //   마디 눈금의 0박에서 시작하고 반복할 때마다 같은 자리에서 같은 소리가 난다.
 // - dj-echo, dj-reverb: 모든 트랙이 함께 쓰는 리턴. 들어온 소리의 메아리와 울림만 낸다(원래 소리는 트랙이 그대로 낸다).
+// - master-limiter: 마스터 끝에 끼워 소리가 0dBFS를 넘으려는 순간에만 줄인다.
 // 귀로 맞추는 값은 dj-fx.js의 FX에 있고 processorOptions로 받는다.
 // 이 파일은 따로 불러오는 모듈이라(audioWorklet.addModule) 다른 파일을 import하지 않는다.
 
@@ -485,7 +486,81 @@ class ReverbProcessor extends AudioWorkletProcessor {
   }
 }
 
+/**
+ * 마스터 리미터: 소리가 ceiling(dBFS)을 넘으려는 순간에만 크기를 줄이고, 넘지 않는 소리는 그대로 내보낸다.
+ * 효과나 여러 트랙이 겹쳐 0dB을 넘어도 찌그러지지 않게 한다(DJ 앱의 마스터 리미터와 같다).
+ * 소리를 lookahead만큼 늦춰 두고 다가오는 가장 큰 소리를 미리 보아, 그 소리가 나오기 전에 크기를 곧은 선으로 부드럽게 줄인다.
+ * 줄인 크기는 release 동안 천천히 되돌린다. 왼쪽과 오른쪽은 같은 크기로 줄여 소리 자리가 흔들리지 않게 한다.
+ * 소리는 lookahead초를 샘플 수로 바꾼 만큼(소수점 아래는 버린다) 늦게 나온다(dj-fx.js의 limiterLatency).
+ */
+class LimiterProcessor extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    const o = options.processorOptions;
+    const size = Math.floor(o.lookahead * sampleRate + 1e-9) + 1;   // 미리 보는 칸 수. 늦춤은 size - 1 샘플이다.
+    this.size = size;
+    this.ceiling = 10 ** (o.ceilingDb / 20);
+    this.back = 1 - Math.exp(-1 / (o.release * sampleRate));   // 한 샘플마다 되돌리는 비율
+    this.waitL = new Float32Array(size);   // 늦춰 둔 소리. size - 1 샘플 전 것을 꺼낸다.
+    this.waitR = new Float32Array(size);
+    this.box = new Float64Array(size).fill(1);   // 크기를 곧은 선으로 옮기려고 size 샘플을 평균 내는 칸
+    this.sum = size;
+    // 다가오는 size 샘플 안에서 가장 작은 '줄일 크기'를 찾는 줄. 앞에서 뒤로 갈수록 값이 커진다.
+    this.lowValue = new Float64Array(size);
+    this.lowAt = new Float64Array(size);
+    this.head = 0;
+    this.count = 0;
+    this.pos = 0;
+    this.n = 0;      // 지금까지 받은 샘플 수
+    this.held = 1;   // 되돌리는 중인 크기
+    this.alive = true;
+    this.port.onmessage = ({ data }) => { if (data === 'dispose') this.alive = false; };
+  }
+
+  process(inputs, outputs) {
+    if (!this.alive) return false;
+    const out = outputs[0];
+    const frames = out[0].length;
+    const [inL, inR] = stereoOf(inputs[0], frames);
+    const { size, ceiling, back, waitL, waitR, box, lowValue, lowAt } = this;
+    let { sum, head, count, pos, n, held } = this;
+    for (let i = 0; i < frames; i += 1) {
+      const peak = Math.max(Math.abs(inL[i]), Math.abs(inR[i]));
+      const need = peak > ceiling ? ceiling / peak : 1;   // 이 샘플이 넘지 않으려면 줄여야 할 크기
+      // 창(size 샘플)을 벗어난 맨 앞 값을 버리고, 뒤에서 need보다 크거나 같은 값은 버린다(가장 작은 값이 될 수 없다).
+      if (count > 0 && lowAt[head] <= n - size) {
+        head = head + 1 === size ? 0 : head + 1;
+        count -= 1;
+      }
+      while (count > 0 && lowValue[(head + count - 1) % size] >= need) count -= 1;
+      lowValue[(head + count) % size] = need;
+      lowAt[(head + count) % size] = n;
+      count += 1;
+      // 줄이는 것은 바로, 되돌리는 것은 천천히
+      held = Math.min(lowValue[head], held + (1 - held) * back);
+      // size 샘플을 평균 내 곧은 선으로 옮긴다. 늦춰 둔 소리가 나올 때는 이미 그 소리에 맞게 줄어 있다.
+      sum += held - box[pos];
+      box[pos] = held;
+      waitL[pos] = inL[i];
+      waitR[pos] = inR[i];
+      pos = pos + 1 === size ? 0 : pos + 1;
+      if (pos === 0) {
+        // 더하고 빼며 쌓인 오차를 털어 낸다.
+        sum = 0;
+        for (let k = 0; k < size; k += 1) sum += box[k];
+      }
+      const gain = sum / size;
+      out[0][i] = waitL[pos] * gain;   // 다음 자리는 size - 1 샘플 전에 넣은 소리다.
+      out[1][i] = waitR[pos] * gain;
+      n += 1;
+    }
+    Object.assign(this, { sum, head, count, pos, n, held });
+    return true;
+  }
+}
+
 registerProcessor('dj-flanger', FlangerProcessor);
 registerProcessor('dj-phaser', PhaserProcessor);
 registerProcessor('dj-echo', EchoProcessor);
 registerProcessor('dj-reverb', ReverbProcessor);
+registerProcessor('master-limiter', LimiterProcessor);
