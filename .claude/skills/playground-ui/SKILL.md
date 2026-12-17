@@ -13,6 +13,7 @@ description: 플레이그라운드(playground.html) 화면에 대화상자, 단�
 |---|---|
 | 구조와 문구 | `playground.html` |
 | 모양 | `src/css/playground.css` (모두 `.pg` 안. 대화상자는 "대화상자: 저장한 프로젝트 창" 구역) |
+| 계산기와 함께 쓰는 모양 | `src/css/studio.css` (색 변수, `.cbtn`, `.ibtn`, `.win-btn`, `.lcd`, `.win-dialog`, `.win-list`, `.np-input`). 고치면 `calculator.html`도 확인한다 |
 | 메뉴 명령 | `main.js`의 `bindMenubar` 안 `commands` 맵 + HTML의 `data-act` |
 | 메뉴 동작 | `menubar.js` (숨긴 항목 `[hidden]`과 꺼진 항목 `[disabled]`은 화살표로 건너뛴다) |
 | 확인 창 | `ask.js` (`confirmAsk`, `ask`) |
@@ -34,7 +35,7 @@ description: 플레이그라운드(playground.html) 화면에 대화상자, 단�
 
 ## 점검표
 
-- [ ] 새 클래스에 앞말(`win-`, `mb-`, `ask-` 등)을 붙였다. 계산기 공통 클래스(`.note` 등)와 이름이 겹치지 않는다.
+- [ ] 새 클래스에 앞말(`win-`, `mb-`, `ask-` 등)을 붙였다. `base.css`의 공통 클래스(`.note` 등)와 이름이 겹치지 않는다.
 - [ ] 색은 `--tx-*`, `--blue`, `--line`, `--edge-hi` 변수나 design-system의 상태 색 값을 썼다. 면은 그라데이션 + 위쪽 하이라이트 + 어두운 테두리.
 - [ ] 대화상자를 열면 포커스가 닫기(X)가 아니라 쓸 곳(목록, 기본 단추)에 간다. `autofocus`는 Chromium이 무시하므로 `focus()`로 준다.
 - [ ] `Esc`가 닫기/취소와 같다. 대화상자 안 입력칸의 `Esc`가 창까지 닫지 않게 막았다.
