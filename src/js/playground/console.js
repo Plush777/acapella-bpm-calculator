@@ -7,7 +7,8 @@ const BANDS = [['low', 'LO'], ['mid', 'MID'], ['high', 'HI']];
 const SCALE = [6, 0, -6, -12, -18, -24, -36, -60];      // 페이더 왼쪽 dB 눈금
 const METER_SCALE = [-3, -9, -15, -21, -27, -33, -39];   // 미터 옆 파란 눈금: 0dB보다 몇 dB 아래인지
 const scaleMark = (db, text) => `<span style="bottom:${meterLevel(db) * 100}%">${text}</span>`;
-const METER_LINE = '#2c2c30';   // 미터 칸 사이 선
+const METER_OFF = 0.16;         // 꺼진 LED에 비치는 제 색의 진하기
+const LED = 4;                  // LED 한 칸(불 3px + 틈 1px). playground.css의 .vmeter::after, .hmeter::after와 같아야 한다.
 const HOLD_MS = 1200;           // 가장 큰 값을 잠시 붙잡아 보여 준다.
 const FALL_DB_PER_FRAME = 1.2;  // 미터가 내려오는 속도
 const KNOB_TRAVEL = 150;        // 노브를 끝에서 끝까지 돌리는 데 드는 픽셀
@@ -126,24 +127,35 @@ const setKnob = (knob, value) => {
   knob.setAttribute('aria-valuetext', display(knob.dataset.k, value));
 };
 
+/** 미터의 LED 색. 낮은 소리는 초록, -6dB부터 노랑, 0dB을 넘으면 빨강이다. 레벨 자리마다 색이 정해져 있다. */
+const ledColors = (ctx, x, y) => {
+  const gradient = ctx.createLinearGradient(0, y, x, 0);
+  gradient.addColorStop(0, '#2fae3f');
+  gradient.addColorStop(meterLevel(-18), '#46d052');
+  gradient.addColorStop(meterLevel(-6), '#e3d33b');
+  gradient.addColorStop(meterLevel(-0.5), '#e8a23a');
+  gradient.addColorStop(meterLevel(0), '#ec3d32');
+  return gradient;
+};
+
 /**
  * 가로 레벨 미터. 컨트롤 바의 마스터 미터와 트랙 헤더 미터가 함께 쓴다.
- * 위아래 두 줄이 왼쪽·오른쪽 채널이고, 흰 세로 선이 미터 피크다(0을 넘으면 빨갛다).
+ * 위아래 두 줄이 왼쪽과 오른쪽 채널이고, 흰 세로 선이 미터 피크다(0을 넘으면 빨갛다).
+ * 여기서는 켜진 LED와 꺼진 LED의 색만 칠한다. LED를 칸으로 나누는 틈은 CSS(.hmeter::after, .tmeter::after)가 얹는다.
  */
 export const drawLevelBar = (canvas, state) => {
   const ctx = canvas.getContext('2d');
   const { width, height } = canvas;
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.fillRect(0, 0, width, height);
-  if (!state) return;
   const row = (height - 1) / 2;
-  state.shown.forEach((db, c) => {
-    ctx.fillStyle = db > 0 ? '#e0604f' : db > -6 ? '#e6c84f' : '#2fbf71';
-    ctx.fillRect(0, c * (row + 1), meterLevel(db) * width, row);
-  });
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = ledColors(ctx, width, 0);
+  ctx.globalAlpha = METER_OFF;
+  [0, 1].forEach((c) => ctx.fillRect(0, c * (row + 1), width, row));
+  ctx.globalAlpha = 1;
+  if (!state) return;
+  state.shown.forEach((db, c) => ctx.fillRect(0, c * (row + 1), meterLevel(db) * width, row));
   ctx.fillStyle = state.peak > 0 ? '#ff5a4f' : '#f2f2f2';
-  if (state.peak > MIN_DB) ctx.fillRect(meterLevel(state.peak) * width - 1, 0, 2, height);
+  if (state.peak > MIN_DB) ctx.fillRect(Math.floor((meterLevel(state.peak) * (width - 1)) / LED) * LED, 0, LED, height);
 };
 
 /* ---------- 채널 스트립 ---------- */
@@ -161,7 +173,7 @@ const faderHtml = (name, volume) => `
     <div class="meter-scale" aria-hidden="true">
       ${METER_SCALE.map((db) => scaleMark(db, -db)).join('')}
     </div>
-    <canvas class="vmeter" width="13" height="160" aria-hidden="true"></canvas>
+    <span class="vmeter" aria-hidden="true"><canvas width="13" height="160"></canvas></span>
   </div>
   <div class="readouts">
     <output class="db" data-out="volume" title="볼륨">${formatDb(volume)}</output>
@@ -363,35 +375,34 @@ export const createConsole = ({ root, getProject, actions }) => {
     return state;
   };
 
+  // LED 한 칸이 캔버스에서 차지하는 높이. 캔버스는 화면에 놓인 높이에 맞춰 조금 줄어들므로,
+  // 매 화면마다 재지 않게 처음 보일 때 한 번 재어 둔다.
+  const leds = new WeakMap();
+  const ledHeight = (canvas) => {
+    if (!leds.has(canvas) && canvas.clientHeight) leds.set(canvas, (LED * canvas.height) / canvas.clientHeight);
+    return leds.get(canvas) || LED;
+  };
+
   const drawVertical = (canvas, state) => {
     const ctx = canvas.getContext('2d');
     const { width, height } = canvas;
     const bar = (width - 1) / 2;
-    // 칸 사이 선은 은은한 회색, 두 줄(왼쪽·오른쪽)의 꺼진 칸은 거의 검은색으로 깐다.
-    ctx.fillStyle = METER_LINE;
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = '#121214';
+    const led = ledHeight(canvas);
+    // 꺼진 LED에도 제 색이 희미하게 비친다. 칸 사이 틈과 윤기는 CSS(.vmeter::after)가 얹는다.
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = ledColors(ctx, 0, height);
+    ctx.globalAlpha = METER_OFF;
     [0, 1].forEach((c) => ctx.fillRect(c * (bar + 1), 0, bar, height));
-
-    const gradient = ctx.createLinearGradient(0, height, 0, 0);
-    gradient.addColorStop(0, '#2fae3f');
-    gradient.addColorStop(meterLevel(-18), '#46d052');
-    gradient.addColorStop(meterLevel(-6), '#e3d33b');
-    gradient.addColorStop(meterLevel(-0.5), '#e8a23a');
-    gradient.addColorStop(meterLevel(0), '#ec3d32');
-    ctx.fillStyle = gradient;
+    ctx.globalAlpha = 1;
     state.shown.forEach((db, c) => {
-      const h = Math.round(meterLevel(db) * height);
+      const h = Math.round((meterLevel(db) * height) / led) * led;   // LED는 한 칸씩 켜진다.
       ctx.fillRect(c * (bar + 1), height - h, bar, h);
     });
 
-    // LED처럼 칸을 나눈다.
-    ctx.fillStyle = METER_LINE;
-    for (let y = height - 2; y > 0; y -= 3) ctx.fillRect(0, y, width, 1);
-
     if (state.peak > MIN_DB) {
       ctx.fillStyle = state.peak > 0 ? '#ff4a3d' : '#e9e9e9';
-      ctx.fillRect(0, Math.max(0, height - meterLevel(state.peak) * height - 1), width, 2);
+      const at = Math.floor((meterLevel(state.peak) * (height - 1)) / led);   // 미터 피크가 있는 LED 한 칸
+      ctx.fillRect(0, height - (at + 1) * led, width, led);
     }
   };
 
@@ -401,7 +412,7 @@ export const createConsole = ({ root, getProject, actions }) => {
       const { id } = strip.dataset;
       const peaks = (id === 'master' || id === 'metronome' ? levels?.[id] : levels?.tracks.get(id)) || [0, 0];
       const state = hold(id, peaks);
-      drawVertical(strip.querySelector('.vmeter'), state);
+      drawVertical(strip.querySelector('.vmeter canvas'), state);
       const out = strip.querySelector('.peak');
       const text = formatDb(state.max);
       if (out.textContent !== text) out.textContent = text;

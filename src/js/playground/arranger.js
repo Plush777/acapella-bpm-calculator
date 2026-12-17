@@ -226,7 +226,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
         aria-label="트랙 ${i + 1} 오토메이션 읽기(모든 항목)"
         title="오토메이션 읽기: 이 트랙의 모든 항목을 한 번에 켜고 끕니다. 항목별로는 레인의 R을 누릅니다.">R</button>
       <span class="tmeter-wrap">
-        <canvas class="tmeter" width="60" height="7" aria-hidden="true"></canvas>
+        <span class="tmeter" aria-hidden="true"><canvas width="60" height="5"></canvas></span>
         <button type="button" class="tpeak" data-act="clear-peak" aria-label="트랙 ${i + 1} 미터 피크" title="${PEAK_TITLE}">-∞</button>
       </span>
     </div>
@@ -1450,7 +1450,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   const drawMeters = (levelOf) => {
     sheet.querySelectorAll('.thead[data-track]').forEach((row) => {
       const state = levelOf(row.dataset.track);
-      drawLevelBar(row.querySelector('.tmeter'), state);
+      drawLevelBar(row.querySelector('.tmeter canvas'), state);
       const out = row.querySelector('.tpeak');
       const text = formatDb(state ? state.max : -Infinity);
       if (out.textContent !== text) out.textContent = text;
