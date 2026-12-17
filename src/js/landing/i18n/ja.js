@@ -60,10 +60,6 @@ export default {
   'features.tools.body': 'EQ、リバーブ、ピッチ調整、メトロノーム、グリッドスナップまで、リミックスの完成度を高める基本ツールを備えています。',
   'features.save.title': '好きな形ですっきり保存できます',
   'features.save.body': '手軽に仕上げたリミックスはWAVですぐに保存し、後でさらに整えたい作業はプロジェクトファイルに残して、いつでも続きから作業できます。',
-  'download.title': 'Webですぐ開くか、アプリを入れるか',
-  'download.lead': 'アプリに入っているのはプレイグラウンドだけです。計算機はWebで使います。',
-  'download.web.title': 'Web',
-  'download.web.body': 'インストールなしでブラウザから開けます。クラウド保存はWebだけで使えます。',
-  'download.windows.body': 'Spliceがアプリの画面内で開き、入手したサンプルは自動でリストに集まります。',
-  'download.android.body': 'スマホとタブレットで使えます。Android 7以降にAPKファイルでインストールします。',
+  'download.title': 'さまざまな環境で作業しましょう',
+  'download.lead': '家ではPCで、外ではスマホで。リミックスのアイデアが浮かんだその瞬間に、すぐ始めましょう。',
 };
