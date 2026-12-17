@@ -2,91 +2,16 @@
    라틴, 키릴 문자만 담겨 있어서 한글은 Pretendard(fonts.css)로, 일본어와 중국어는 운영체제 고딕으로 나온다. */
 @import '@fontsource-variable/geist';
 
-/* ---------- 웹 글꼴이 오기 전에 쓰는 글꼴 ---------- */
-
-/* 웹 글꼴은 글을 먼저 그린 다음에 도착한다. 새로고침 때도 그렇다. 그 사이에 쓰는 시스템 글꼴은 폭이 달라서(맑은 고딕의 한글은 Pretendard보다 16% 넓다)
-   줄 수가 달라졌다가 글꼴이 바뀌는 순간 아래 내용이 움직였다. 그래서 시스템 글꼴의 폭을 웹 글꼴에 맞춰 둔다.
-   size-adjust = 웹 글꼴 글자 폭 / 시스템 글꼴 글자 폭. 웹 글꼴을 바꾸면 다시 잰다.
-   애플 기기의 한글(Apple SD 산돌고딕 Neo)은 Pretendard와 폭이 거의 같아 따로 두지 않는다. */
-
-/* 라틴 문자와 숫자: Geist 대신 Arial(안드로이드는 Roboto) */
+/* 이 두 페이지에 쓰인 글자만 담은 작은 글꼴(scripts/landing-fonts.mjs, npm run landing:fonts).
+   글꼴을 따로 받으면 글을 먼저 그린 다음에 도착해서, 열거나 새로고침할 때마다 글자 모양과 줄 수가 바뀌며 깜빡인다.
+   ?inline으로 CSS 안에 넣으면 CSS와 함께 와서 처음부터 제 글꼴로 그린다. 여기에 없는 글자만 위의 Geist와 Pretendard(fonts.css)에서 받는다. */
 @font-face {
-  font-family: 'Geist Fallback';
-  font-weight: 100 500;
-  src: local('Arial'), local('ArialMT'), local('Roboto'), local('Roboto-Regular');
-  size-adjust: 103.6%;
-  unicode-range: U+0021-002B, U+002D, U+002F-00FF, U+2000-206F;
+  font-family: 'Landing Latin';
+  font-weight: 400 600;
+  src: url('../fonts/landing-latin.woff2?inline') format('woff2');
 }
 @font-face {
-  font-family: 'Geist Fallback';
-  font-weight: 600 900;
-  src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Roboto-Bold');
-  size-adjust: 100.8%;
-  unicode-range: U+0021-002B, U+002D, U+002F-00FF, U+2000-206F;
-}
-/* 쉼표와 마침표, 빈칸은 글자와 비율이 많이 다르고 한글 글에도 자주 나와 따로 맞춘다. */
-@font-face {
-  font-family: 'Geist Fallback';
-  font-weight: 100 500;
-  src: local('Arial'), local('ArialMT'), local('Roboto'), local('Roboto-Regular');
-  size-adjust: 72.4%;
-  unicode-range: U+002C, U+002E;
-}
-@font-face {
-  font-family: 'Geist Fallback';
-  font-weight: 600 900;
-  src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Roboto-Bold');
-  size-adjust: 81%;
-  unicode-range: U+002C, U+002E;
-}
-/* 글의 기준선은 빈칸이 든 글꼴이 정하므로, 위아래 높이도 Geist(1.005, 0.295)와 같게 한다(값 / size-adjust). */
-@font-face {
-  font-family: 'Geist Fallback';
-  font-weight: 100 500;
-  src: local('Arial'), local('ArialMT'), local('Roboto'), local('Roboto-Regular');
-  size-adjust: 90%;
-  ascent-override: 111.67%;
-  descent-override: 32.78%;
-  line-gap-override: 0%;
-  unicode-range: U+0020;
-}
-@font-face {
-  font-family: 'Geist Fallback';
-  font-weight: 600 900;
-  src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Roboto-Bold');
-  size-adjust: 85%;
-  ascent-override: 118.24%;
-  descent-override: 34.71%;
-  line-gap-override: 0%;
-  unicode-range: U+0020;
-}
-
-/* 한글: Pretendard(0.864em) 대신 윈도우의 맑은 고딕(1em), 안드로이드와 리눅스의 Noto Sans(0.92em). 비율이 달라 이름을 나눈다. */
-@font-face {
-  font-family: 'Pretendard Fallback Malgun';
-  font-weight: 100 500;
-  src: local('Malgun Gothic'), local('MalgunGothic');
-  size-adjust: 86.43%;
-  unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3;
-}
-@font-face {
-  font-family: 'Pretendard Fallback Malgun';
-  font-weight: 600 900;
-  src: local('Malgun Gothic Bold'), local('MalgunGothicBold');
-  size-adjust: 86.43%;
-  unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3;
-}
-@font-face {
-  font-family: 'Pretendard Fallback Noto';
-  font-weight: 100 500;
-  src: local('Noto Sans CJK KR'), local('NotoSansCJKkr-Regular'), local('Noto Sans KR'), local('NotoSansKR-Regular');
-  size-adjust: 93.94%;
-  unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3;
-}
-@font-face {
-  font-family: 'Pretendard Fallback Noto';
-  font-weight: 600 900;
-  src: local('Noto Sans CJK KR Bold'), local('NotoSansCJKkr-Bold'), local('Noto Sans KR Bold'), local('NotoSansKR-Bold');
-  size-adjust: 93.94%;
-  unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3;
+  font-family: 'Landing Korean';
+  font-weight: 400 600;
+  src: url('../fonts/landing-korean.woff2?inline') format('woff2');
 }

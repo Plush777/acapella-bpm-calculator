@@ -220,7 +220,7 @@ npm run android          # Android Studio로 열기
 ### 소개 페이지와 다운로드 페이지
 
 - 두 페이지는 모양, 번역, 머리글과 바닥글이 같습니다. 머리글이나 바닥글을 고치면 두 HTML을 함께 고칩니다.
-- 한국어 글은 `index.html`과 `download.html`에, 다른 언어는 `src/js/landing/i18n`에 있습니다. 한국어 글을 고치면 같은 `data-i18n` 이름의 번역도 함께 고칩니다.
+- 한국어 글은 `index.html`과 `download.html`에, 다른 언어는 `src/js/landing/i18n`에 있습니다. 한국어 글을 고치면 같은 `data-i18n` 이름의 번역도 함께 고칩니다. 그다음 `npm run landing:fonts`로 쓰인 글자만 담은 글꼴을 다시 만듭니다.
 - **들어 보기**의 아카펠라와 비트는 `src/js/landing/sounds.js`가 합성한 소리입니다. 저작권이 있는 음원을 쓰지 않습니다.
 - 화면 그림은 실제 플레이그라운드를 찍은 것입니다. 플레이그라운드 모양을 바꿨으면 `npm run landing:images`로 다시 찍습니다(Chrome이 있어야 합니다).
 - 앱 단추는 GitHub의 최신 릴리스로 이어집니다. 앱을 새로 빌드하면 릴리스에 설치 파일을 올립니다.
@@ -229,7 +229,7 @@ npm run android          # Android Studio로 열기
 
 | 위치 | 내용 |
 |---|---|
-| `index.html`, `download.html`, `src/js/landing`, `src/css/landing.css`, `src/css/geist.css` | 소개 페이지, 다운로드 페이지와 글꼴(Geist) |
+| `index.html`, `download.html`, `src/js/landing`, `src/css/landing.css`, `src/css/geist.css`, `src/fonts` | 소개 페이지, 다운로드 페이지와 글꼴(Geist, 쓰인 글자만 담은 작은 글꼴) |
 | `src/img/landing`, `scripts/landing-shots.mjs` | 소개 페이지 그림과 만드는 스크립트 (`npm run landing:images`) |
 | `calculator.html` | 박자 계산기의 화면 구조와 문구 |
 | `privacy.html`, `src/css/document.css` | 개인정보처리방침 페이지 |

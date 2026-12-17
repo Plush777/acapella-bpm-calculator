@@ -21,6 +21,7 @@
     "icons": "node scripts/icons.mjs && capacitor-assets generate --android --ios --iconBackgroundColor \"#16192b\" --iconBackgroundColorDark \"#16192b\" --splashBackgroundColor \"#ffffff\" --splashBackgroundColorDark \"#131416\"",
     "brand:images": "node scripts/brand-images.mjs",
     "landing:images": "node scripts/landing-shots.mjs",
+    "landing:fonts": "node scripts/landing-fonts.mjs",
     "dj:sounds": "node scripts/dj-sounds.mjs",
     "store:graphics": "node scripts/store-graphics.mjs",
     "store:screenshots": "vite build && npm --prefix electron run shots"
@@ -31,6 +32,7 @@
     "@capacitor/cli": "8.6.2",
     "@capacitor/ios": "8.6.2",
     "sharp": "0.35.5",
+    "subset-font": "2.10.0",
     "vite": "8.3.8"
   },
   "engines": {
