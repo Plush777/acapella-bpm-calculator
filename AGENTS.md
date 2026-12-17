@@ -4,8 +4,8 @@
 
 ## 프로젝트
 
-- 소개(`index.html`), 아카펠라 박자 계산기(`calculator.html`), 웹 DAW 플레이그라운드(`playground.html`), 브랜드 가이드(`brand.html`)가 있는 Vite 멀티 페이지 정적 사이트. Render에 배포한다.
-- Capacitor(Android, iOS)와 Electron(Windows, macOS, `app://`로 연다) 앱에는 **플레이그라운드만** 담는다. 앱용 빌드(`npm run build:app`)가 플레이그라운드를 `dist/index.html`로 만든다. 소개와 계산기는 웹에만 둔다.
+- 소개(`index.html`), 다운로드(`download.html`), 아카펠라 박자 계산기(`calculator.html`), 웹 DAW 플레이그라운드(`playground.html`), 브랜드 가이드(`brand.html`)가 있는 Vite 멀티 페이지 정적 사이트. Render에 배포한다.
+- Capacitor(Android, iOS)와 Electron(Windows, macOS, `app://`로 연다) 앱에는 **플레이그라운드만** 담는다. 앱용 빌드(`npm run build:app`)가 플레이그라운드를 `dist/index.html`로 만든다. 소개, 다운로드, 계산기는 웹에만 둔다.
 - 프레임워크 없이 순수 JS 모듈과 CSS. 테스트 도구와 린터는 없다. 바꾼 뒤에는 `npx vite build`가 통과하는지와 브라우저에서 직접 확인한다.
 - 화면 확인과 브라우저 검증은 그 기기에 있는 **Claude in Chrome**으로 한다. 없으면 headless 브라우저나, 지금 쓰고 있는 프로그램(Orca, Paseo, Claude 데스크톱 앱 등)의 내장 브라우저로 확인한다.
 
@@ -44,7 +44,7 @@
 - 파일 줄 끝은 CRLF(`core.autocrlf=true`). 스크립트로 바꿀 때는 줄 끝을 맞춘다.
 - 플레이그라운드 CSS는 모두 `.pg` 안에 있고, 계산기 CSS(`tokens.css` 등)와 섞지 않는다.
   - 새 클래스에는 `win-`(대화상자), `mb-`(메뉴 줄), `ask-`(확인 창)처럼 앞말을 붙인다. 계산기의 `.note` 같은 공통 클래스와 겹치면 안 된다.
-- 소개 페이지 CSS는 `src/css/landing.css` 하나에, `.ld` 안에만 쓰고 클래스에 `ld-`를 붙인다. 한국어 글(`index.html`)을 고치면 `src/js/landing/i18n`의 번역도 같은 커밋에서 고친다.
+- 소개 페이지와 다운로드 페이지의 CSS는 `src/css/landing.css` 하나에, `.ld` 안에만 쓰고 클래스에 `ld-`를 붙인다. 한국어 글(`index.html`, `download.html`)을 고치면 `src/js/landing/i18n`의 번역도 같은 커밋에서 고친다.
 - 플레이그라운드에서는 브라우저 기본 `confirm`/`alert`/`prompt`를 쓰지 않는다. Electron은 `prompt`를 지원하지 않고, 모양도 맞지 않는다.
   - 묻기: `ask.js`의 `confirmAsk(title, message, { ok, danger, items })`나 `ask({ buttons })`
   - 알리기: `toast(text, ms)`
