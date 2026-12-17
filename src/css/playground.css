@@ -521,6 +521,7 @@ select.lcd-input option { color: #000; }
 
 .mb-app {
   display: grid;
+  flex: none;
   place-items: center;
   width: 28px;
   height: 22px;
@@ -532,19 +533,17 @@ select.lcd-input option { color: #000; }
 
 .mb-app[href]:hover { background: rgb(255 255 255 / 0.08); }
 
-.mb-item { position: relative; }
+.mb-item { position: relative; flex: none; }
 
-/* 메뉴 줄 오른쪽 계정 메뉴 */
-.mb-account { margin-left: auto; }
+/* 메뉴 줄 오른쪽 계정 메뉴. 자리가 모자라면 이 칸만 줄여 이름 끝을 …로 자른다(화면 밖으로 밀려나지 않게). */
+.mb-account { flex: 0 1 auto; min-width: 0; max-width: 320px; margin-left: auto; }
 
-.mb-account .mb-top { display: inline-flex; align-items: center; gap: 6px; max-width: 320px; }
+.mb-account .mb-top { display: flex; align-items: center; gap: 6px; max-width: 100%; }
 
-/* 로그인 전: '이 브라우저에만 저장됨 ·'은 흐리게, '로그인'은 파랗게 */
-.mb-where { color: var(--tx-3); white-space: nowrap; }
-
+/* 로그인 전: '로그인'을 파랗게 */
 .mb-account .mb-top[data-state="local"] #mb-user-name { color: #7fb3ff; }
 
-.mb-account .mb-top.open #mb-user-name, .mb-account .mb-top.open .mb-where { color: #fff; }
+.mb-account .mb-top.open #mb-user-name { color: #fff; }
 
 /* 로그인 뒤 클라우드 상태: 저장됨(초록), 올리는 중(파랑, 깜빡임), 실패(빨강) */
 .mb-cloud { flex: none; width: 15px; height: 15px; }
@@ -3886,4 +3885,10 @@ select.np-input { width: 132px; }
   .inspector, #split-inspector, .insp-bar, .sb-panel, #split-sample { display: none; }
   .bar { grid-template-columns: auto 1fr auto; gap: 6px; }
   .master-view { display: none; }
+}
+
+/* 휴대폰을 세로로 든 폭: 메뉴 이름 사이를 좁혀 오른쪽 끝 계정 메뉴가 들어갈 자리를 남긴다. */
+@media (max-width: 440px) {
+  .mb-item .mb-top { padding: 0 6px; }
+  .mb-account .mb-top { gap: 4px; }
 }
