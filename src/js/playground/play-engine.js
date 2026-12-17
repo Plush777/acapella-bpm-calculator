@@ -242,11 +242,11 @@ export const createPlayEngine = ({ engine }) => {
       },
       setEq: (band, db) => {
         deck.eq = { ...deck.eq, [band]: db };
-        channel.apply(deck, true, { smooth: true });
+        channel.apply(deck, true, { smooth: LIVE_SMOOTH });
       },
       setVolume: (db) => {
         deck.volume = db;
-        channel.apply(deck, true, { smooth: true });
+        channel.apply(deck, true, { smooth: LIVE_SMOOTH });
       },
       setFx: (key, value) => {
         deck.fx[key] = value;
@@ -358,7 +358,7 @@ export const createPlayEngine = ({ engine }) => {
     },
     setMaster: (db) => {
       mix.master = db;
-      master.apply({ volume: db }, true, { smooth: true });
+      master.apply({ volume: db }, true, { smooth: LIVE_SMOOTH });
     },
     masterLevels: () => master.meter.read().peaks,
     /** 효과음 패드. 크로스페이더와 상관없이 마스터로 바로 나가고 녹음에도 담긴다. 멈추는 함수를 돌려준다. */
