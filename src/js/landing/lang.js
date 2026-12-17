@@ -1,9 +1,10 @@
-// 소개 페이지의 언어 바꾸기. 처음은 늘 한국어이고, 고른 언어는 이 브라우저에 기억한다.
-// 한국어 글은 index.html에 있다. 처음 한 번 그대로 모아 두었다가 한국어로 돌아올 때 쓴다.
+// 소개 페이지와 다운로드 페이지의 언어 바꾸기. 처음은 늘 한국어이고, 고른 언어는 이 브라우저에 기억한다.
+// 한국어 글은 각 페이지의 HTML에 있다. 처음 한 번 그대로 모아 두었다가 한국어로 돌아올 때 쓴다.
 
 import ko from './i18n/ko.js';
 
 const KEY = 'wavmix-lang';
+const META = document.body.dataset.meta ?? 'meta';   // 탭 제목과 설명의 번역 이름. 페이지마다 다르다.
 const LOAD = {
   en: () => import('./i18n/en.js'),
   ja: () => import('./i18n/ja.js'),
@@ -25,8 +26,8 @@ const attrs = [...document.querySelectorAll('[data-i18n-attr]')].map((el) => {
 
 const korean = {
   ...ko,
-  'meta.title': document.title,
-  'meta.description': description.content,
+  [`${META}.title`]: document.title,
+  [`${META}.description`]: description.content,
   ...Object.fromEntries(attrs.map(({ el, name, key }) => [key, el.getAttribute(name)])),
 };
 
@@ -47,8 +48,8 @@ const colored = (text) => text.split(/(\[[vb]:[^\]]+\])/).map((part) => {
 
 const apply = (lang) => {
   document.documentElement.lang = lang;
-  document.title = dictionary['meta.title'];
-  description.content = dictionary['meta.description'];
+  document.title = dictionary[`${META}.title`];
+  description.content = dictionary[`${META}.description`];
   texts.forEach(({ el, key, korean: nodes }) => {
     el.replaceChildren(...(lang === 'ko' ? nodes.map((node) => node.cloneNode(true)) : colored(dictionary[key])));
   });
@@ -56,7 +57,7 @@ const apply = (lang) => {
 };
 
 /** 언어를 고르는 단추와 목록을 잇는다. 언어가 바뀌면 onChange를 부른다. */
-export const bindLanguage = ({ onChange }) => {
+export const bindLanguage = ({ onChange = () => {} } = {}) => {
   const root = document.getElementById('lang');
   const button = document.getElementById('lang-btn');
   const menu = document.getElementById('lang-menu');

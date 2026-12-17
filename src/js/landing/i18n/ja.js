@@ -62,4 +62,14 @@ export default {
   'features.save.body': '手軽に仕上げたリミックスはWAVですぐに保存し、後でさらに整えたい作業はプロジェクトファイルに残して、いつでも続きから作業できます。',
   'download.title': 'さまざまな環境で作業しましょう',
   'download.lead': '家ではPCで、外ではスマホで。リミックスのアイデアが浮かんだその瞬間に、すぐ始めましょう。',
+  // 다운로드 페이지
+  'dl.meta.title': '.wavmixアプリをダウンロード',
+  'dl.meta.description': '.wavmixは、WebはもちろんWindowsとAndroidでも使えます。すべて無料です。お使いの環境を選んで、すぐに始めましょう。',
+  'dl.title': '.wavmixアプリをダウンロード',
+  'dl.lead1': '.wavmixは、WebはもちろんWindowsとAndroidでも使えます。',
+  'dl.lead2': 'すべて無料です。お使いの環境を選んで、すぐに始めましょう。',
+  'dl.desktop': 'デスクトップアプリ',
+  'dl.desktop.shot': '広い画面のプレイグラウンド。上にトラック、下にコンソールがある。',
+  'dl.mobile': 'モバイルアプリ',
+  'dl.browser': 'Webブラウザ',
 };

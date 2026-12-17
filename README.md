@@ -7,10 +7,11 @@
 | 화면 | 주소 | 하는 일 |
 |---|---|---|
 | 소개 | `/` | 무엇을 하는 서비스인지 알려 주고, 앱 받는 곳과 두 도구로 이어 줍니다. 한국어, 영어, 일본어, 중국어(간체, 번체)로 볼 수 있습니다. |
+| 다운로드 | `/download.html` | 데스크톱 앱, 모바일 앱, 웹 가운데 쓰는 환경을 골라 시작합니다. |
 | 아카펠라 박자 계산기 | `/calculator.html` | 아카펠라 길이를 몇 퍼센트로 조절해야 반주와 박자가 맞는지 계산합니다. |
 | 플레이그라운드 | `/playground.html` | 오디오 파일을 트랙에 얹어 직접 들어 보고 만듭니다. |
 
-소개와 계산기는 웹에만 있습니다. 데스크톱 앱과 모바일 앱에는 플레이그라운드만 들어 있습니다.
+소개, 다운로드, 계산기는 웹에만 있습니다. 데스크톱 앱과 모바일 앱에는 플레이그라운드만 들어 있습니다.
 
 ## 이런 때 사용합니다
 
@@ -213,12 +214,13 @@ npm run android          # Android Studio로 열기
 - `npm run store:graphics`: 플레이스토어 아이콘과 그래픽 이미지(`store/`)를 다시 만듭니다.
 - `npm run brand:images`: `assets/brand`의 로고를 브랜드 가이드 페이지에 맞는 크기로 줄여 `public/img/brand/*.webp`로 만듭니다.
 
-`public/site.webmanifest`는 손으로 고칩니다. 다섯 페이지의 `<head>`가 파비콘 파일들과 링크 미리보기 이미지(`public/og-image.png`)를 가리킵니다.
+`public/site.webmanifest`는 손으로 고칩니다. 여섯 페이지의 `<head>`가 파비콘 파일들과 링크 미리보기 이미지(`public/og-image.png`)를 가리킵니다.
 메신저와 SNS는 링크 미리보기 이미지를 전체 주소로 적어야 읽으므로 `og:image`에는 배포 주소를 적습니다. 배포 주소가 바뀌면 함께 고칩니다.
 
-### 소개 페이지
+### 소개 페이지와 다운로드 페이지
 
-- 한국어 글은 `index.html`에, 다른 언어는 `src/js/landing/i18n`에 있습니다. 한국어 글을 고치면 같은 `data-i18n` 이름의 번역도 함께 고칩니다.
+- 두 페이지는 모양, 번역, 머리글과 바닥글이 같습니다. 머리글이나 바닥글을 고치면 두 HTML을 함께 고칩니다.
+- 한국어 글은 `index.html`과 `download.html`에, 다른 언어는 `src/js/landing/i18n`에 있습니다. 한국어 글을 고치면 같은 `data-i18n` 이름의 번역도 함께 고칩니다.
 - **들어 보기**의 아카펠라와 비트는 `src/js/landing/sounds.js`가 합성한 소리입니다. 저작권이 있는 음원을 쓰지 않습니다.
 - 화면 그림은 실제 플레이그라운드를 찍은 것입니다. 플레이그라운드 모양을 바꿨으면 `npm run landing:images`로 다시 찍습니다(Chrome이 있어야 합니다).
 - 앱 단추는 GitHub의 최신 릴리스로 이어집니다. 앱을 새로 빌드하면 릴리스에 설치 파일을 올립니다.
@@ -227,7 +229,7 @@ npm run android          # Android Studio로 열기
 
 | 위치 | 내용 |
 |---|---|
-| `index.html`, `src/js/landing`, `src/css/landing.css`, `src/css/geist.css` | 소개 페이지와 글꼴(Geist) |
+| `index.html`, `download.html`, `src/js/landing`, `src/css/landing.css`, `src/css/geist.css` | 소개 페이지, 다운로드 페이지와 글꼴(Geist) |
 | `src/img/landing`, `scripts/landing-shots.mjs` | 소개 페이지 그림과 만드는 스크립트 (`npm run landing:images`) |
 | `calculator.html` | 박자 계산기의 화면 구조와 문구 |
 | `privacy.html`, `src/css/document.css` | 개인정보처리방침 페이지 |
