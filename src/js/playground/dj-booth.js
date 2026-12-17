@@ -245,8 +245,8 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped, on
   /* ---------- 반복 ---------- */
 
   /** 바꾼 반복 구간을 재생 중인 소리와 화면에 반영한다. */
-  const applyLoop = () => {
-    if (engine.isDeckPlaying()) engine.refresh();
+  const applyLoop = (fold = false) => {
+    if (engine.isDeckPlaying()) engine.refresh({ fold });
     render();
   };
 
@@ -259,17 +259,13 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped, on
   const resizeLoop = (dir) => {
     const next = LOOPS[LOOPS.indexOf(beats) + dir];
     if (!next) return;
-    const now = head();
     beats = next;
-    const { on, start, end } = loopNow();
-    // 짧게 줄여 바늘이 구간 밖에 남으면 박을 지키며 구간 안으로 옮긴다. 그대로 두면 반복을 빠져나간다.
-    if (on && engine.isDeckPlaying() && now >= end) seek(start + ((now - start) % (end - start)));
-    applyLoop();
+    applyLoop(true);   // 짧게 줄여 바늘이 구간 밖에 남으면 안으로 옮긴다. 그대로 두면 반복을 빠져나간다.
   };
 
   const toggleOthers = () => {
     others = !others;
-    if (engine.isDeckPlaying()) engine.refresh();   // 다른 트랙의 소리를 지금 자리부터 넣거나 뺀다
+    engine.syncMix();   // 다른 트랙은 늘 함께 돌고 있으므로 소리 크기만 바뀐다
     render();
     onOthers();
   };
