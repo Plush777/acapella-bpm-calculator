@@ -25,6 +25,7 @@ export default {
   'demo.mode': '人聲長度',
   'demo.before': '對齊前',
   'demo.after': '對齊後',
+  'demo.sample': '範例軌道',
   'demo.vocal': '人聲',
   'demo.beat': '伴奏',
   'demo.play': '試聽',
