@@ -194,9 +194,9 @@ const press = async (selector, dx, dy) => {
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
 };
 
-/** 노브를 위로 끌어 돌린다. */
+/** DJ 덱의 효과 노브를 위로 끌어 돌린다. */
 const turn = async (index, dy) => {
-  const [x, y] = await run(`(() => { const r = document.querySelectorAll('#dj-knobs .knob')[${index}].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  const [x, y] = await run(`(() => { const r = document.querySelectorAll('#booth-timeline .dj-knob')[${index}].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   const mouse = (type, at, buttons) => send('Input.dispatchMouseEvent', { type, x, y: at, button: 'left', buttons, clickCount: 1 });
   await mouse('mousePressed', y, 1);
   for (let i = 1; i <= 8; i += 1) await mouse('mouseMoved', y - (dy * i) / 8, 1);
@@ -246,17 +246,19 @@ try {
     await shoot('playground.webp');
   }
 
-  // 2. 인스펙터의 DJ 칸
+  // 2. DJ 타임라인. 소개 페이지에서는 작게 보이므로, 부품이 크게 보이도록 좁은 창에서 덱과 패드만 찍는다.
   if (want('dj')) {
-    await size(1200, 760, 3);
-    await openPlayground({ pane: 'dj', layout: { inspector: 330, head: 232, console: 28, busShare: 0.3, samples: 380, sampleList: 220 } });
-    await playFor(2);
+    await size(600, 900, 2);
+    await openPlayground({ pane: 'clip', layout: { inspector: 228, head: 232, console: 28, busShare: 0.3, samples: 380, sampleList: 220 } });
+    await act('dj-timeline');
+    await wait(800);
+    await playFor(4);   // 연 바로 뒤에는 재생 명령이 덱에 듣는다.
     await turn(0, -26);
     await turn(1, 46);
     await turn(2, 30);
     await run('document.activeElement.blur()');
     await wait(400);
-    await shoot('dj.webp', ['#insp-dj .insp-head', '#dj-pad-tools'], 8);
+    await shoot('dj.webp', ['#dj-booth']);
   }
 
   // 3. 샘플 브라우저의 받은 샘플 목록
