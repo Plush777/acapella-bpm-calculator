@@ -91,7 +91,7 @@ const CENTERED = new Set(['pan', 'filter']);
 const valueTitle = (key) => {
   if (key === 'pan') return '재생선 자리의 실제 팬: 콘솔 팬 노브 값에 팬 그래프를 더한 값입니다.';
   if (key === 'volume') return '재생선 자리의 실제 볼륨: 콘솔 페이더 값에 볼륨 그래프를 곱한 값(dB로는 더한 값)입니다.';
-  return `재생선 자리의 ${paramOf(key).name} 값입니다. 인스펙터의 DJ 칸에서 녹화하거나 그래프를 고쳐 바꿉니다.`;
+  return `재생선 자리의 ${paramOf(key).name} 값입니다. DJ 타임라인에서 녹화하거나 그래프를 고쳐 바꿉니다.`;
 };
 
 /** 레인의 R을 끄면 어떻게 되는지 */

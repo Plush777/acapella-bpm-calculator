@@ -881,43 +881,7 @@ select.lcd-input option { color: #000; }
 
 .ibtn.ext-samplefocus { --brand-hi: #ff8a3d; --brand-lo: #e8621c; --brand-edge: #87340c; }
 
-/* ---------- 인스펙터의 DJ 칸 (dj.js) ---------- */
-
-/* 맨 위 줄: 대상 트랙 고르기와 녹화(REC) 단추 */
-/* 한 칸짜리 grid가 노브 줄의 최소 폭만큼 넓어지지 않게 칸 폭을 0부터 잡는다(인스펙터를 좁혀도 안에 들어오게). */
-.dj-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px 10px 12px; container-type: inline-size; }
-
-.booth-small .icon { width: 12px; height: 12px; }
-
-/* 두 모드(타임라인, 플레이)를 크게 여는 단추. 이름 아래에 하는 일을 한 줄로 적는다. */
-.dj-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-
-.dj-mode {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  padding: 7px 8px 8px;
-  font-family: var(--pg-font);
-  text-align: left;
-  color: var(--tx-1);
-  background: var(--key);
-  border: 1px solid #141415;
-  border-radius: 5px;
-  box-shadow: var(--key-up);
-  cursor: pointer;
-}
-
-.dj-mode:hover { background: var(--key-hover); }
-
-.dj-mode:active { box-shadow: var(--key-down); }
-
-.dj-mode b { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 12px; font-weight: 700; line-height: 1; }
-
-.dj-mode .icon { flex: none; width: 12px; height: 12px; color: var(--tx-2); }
-
-.dj-mode small { font-size: 10px; font-weight: 500; line-height: 1.3; color: var(--tx-2); word-break: keep-all; }
-
-.dj-top { display: flex; align-items: center; gap: 6px; }
+/* ---------- DJ 화면의 공통 부품 (dj.js): 트랙 고르기, REC, 상태 글, 효과 노브, 패드 ---------- */
 
 .dj-lab { flex: none; font-size: 11px; color: var(--tx-3); }
 
@@ -982,7 +946,7 @@ select.lcd-input option { color: #000; }
 
 .dj-status { margin: 0; font-size: 11px; line-height: 1.45; color: var(--tx-3); word-break: keep-all; }
 
-/* 효과 노브 다섯: 노브 아래에 이름과 값. 셋과 둘 두 줄로 가운데에 놓고, 칸이 넓으면 한 줄로 놓는다.
+/* 효과 노브 다섯: 노브 아래에 이름과 값. 덱에서는 필터를 크게 놓고 나머지를 두 칸씩 놓는다(.deck .deck-knobs).
    재생 중에 돌려 붙잡은 노브는 노란 테두리(오토메이션 색) */
 .dj-knobs {
   display: flex;
@@ -996,13 +960,9 @@ select.lcd-input option { color: #000; }
   box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4);
 }
 
-.dj-knob-cell { display: grid; flex: 0 0 calc((100% - 8px) / 3); justify-items: center; gap: 2px; min-width: 0; }
+.dj-knob-cell { display: grid; flex: 1 1 0; justify-items: center; gap: 2px; min-width: 0; }
 
-@container (min-width: 260px) {
-  .dj-knob-cell { flex-basis: calc((100% - 16px) / 5); }
-}
-
-/* 인스펙터가 좁으면 노브도 칸 폭에 맞춰 작아진다. */
+/* 칸이 좁으면 노브도 칸 폭에 맞춰 작아진다. */
 .dj-knob { --c: #6fb1ff; width: min(36px, 100%); height: auto; aspect-ratio: 1; }
 
 .pg .dj:not(.playing, .free) .dj-knob { opacity: 0.6; cursor: default; }
@@ -1021,13 +981,9 @@ select.lcd-input option { color: #000; }
   white-space: nowrap;
 }
 
-.dj-sub { display: flex; align-items: baseline; gap: 6px; margin: 2px 0 0; font-size: 11px; font-weight: 700; color: var(--tx-1); }
-
-.dj-sub small { font-size: 10px; font-weight: 500; color: var(--tx-3); }
-
-/* 효과음 패드 4 x 2. 옛 샘플러의 고무 패드처럼 검은 틀 안에 도톰하게 솟아 있다.
+/* 효과음 패드 여덟 개 한 줄(좁으면 두 줄). 옛 샘플러의 고무 패드처럼 검은 틀 안에 도톰하게 솟아 있다.
    누르면 눌리면서 안에서 파란 불이 들어오고, 소리를 바꾼 패드는 오른쪽 위에 노란 LED가 켜진다. */
-.dj-pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.dj-pads { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; padding: 8px; }
 
 .dj-pad {
   position: relative;
@@ -1036,7 +992,7 @@ select.lcd-input option { color: #000; }
   min-width: 0;
   height: 44px;
   padding: 0 3px 4px;
-  font: 600 10px/1.15 var(--pg-font);
+  font: 600 11px/1.15 var(--pg-font);
   color: var(--tx-1);
   text-align: left;
   background: radial-gradient(ellipse 85% 90% at 50% 38%, #5a5a5f, #48484c 55%, #36363a);
@@ -1093,33 +1049,21 @@ select.lcd-input option { color: #000; }
   -webkit-line-clamp: 2;
 }
 
-.dj-note { margin: 0; font-size: 10.5px; line-height: 1.45; color: var(--tx-3); word-break: keep-all; }
-
 .dj-knob-cell .knob-lab { white-space: nowrap; }
-
-/* 인스펙터를 아주 좁혔을 때: 노브 이름을 줄이고 패드는 두 줄로 놓는다. */
-@container (max-width: 180px) {
-  .dj-modes { grid-template-columns: minmax(0, 1fr); }
-  .dj-mode small { display: none; }
-  .dj-knob-cell .knob-lab { font-size: 8.5px; letter-spacing: 0; }
-  .dj-pads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dj-pad { height: 28px; align-items: center; gap: 4px; padding: 0 4px; }
-  .pg .dj-pad-key { position: static; flex: none; }
-  .dj-pad-name { -webkit-line-clamp: 1; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .dj-rec.live .icon { animation: none; }
 }
 
-/* ---------- DJ 큰 화면 (dj-deck.js, dj-booth.js, dj-play.js) ---------- */
+/* ---------- DJ 화면 (dj-deck.js, dj-booth.js, dj-play.js) ---------- */
 
-/* 오른쪽 작업 자리. 평소에는 트랙 화면만 있고, DJ를 크게 보면 그 위에 큰 화면이 놓인다.
+/* 오른쪽 작업 자리. 평소에는 트랙 화면만 있고, DJ를 열면 그 위에 DJ 화면이 놓인다.
+   타임라인 모드에서는 컨트롤 바가 트랙 화면 바로 위로 내려와, 위는 덱이고 아래는 프로젝트임을 나눈다.
    플레이 모드에서는 트랙 화면 자리에 곡 목록이 오고, 프로젝트를 재생하는 컨트롤 바도 숨긴다. */
 .stage { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; }
 
 /*
- * 큰 화면: 머리 줄, 덱과 믹서(타임라인은 덱 하나, 플레이는 덱 둘), 효과음 패드. 장비처럼 어두운 판 위에 부품을 얹는다.
+ * DJ 화면: 머리 줄, 덱(타임라인은 하나, 플레이는 둘과 믹서), 효과음 패드. 장비처럼 어두운 판 위에 부품을 얹는다.
  * 높이는 내용만큼이고, 창이 낮으면 트랙 화면을 남기느라 줄어들어 안에서 스크롤한다.
  */
 .booth {
@@ -1139,6 +1083,11 @@ select.lcd-input option { color: #000; }
 .booth:not([hidden]) ~ .arranger-wrap { min-height: 150px; }
 
 .dj-playing :is(.arranger-wrap, .bar) { display: none; }
+
+/* 덱과 프로젝트 사이의 틈. 컨트롤 바부터가 트랙 화면이다. */
+.dj-timeline .booth { border-bottom: 0; }
+
+.dj-timeline .bar { box-sizing: content-box; flex: none; border-top: 6px solid #0e0e0f; }
 
 .booth-head {
   position: sticky;
@@ -1165,11 +1114,9 @@ select.lcd-input option { color: #000; }
 
 .booth-modes .cbtn[aria-pressed="true"] { color: #fff; background: linear-gradient(#5b9ff5, #2f6fd6); box-shadow: var(--key-down); }
 
-.booth-status { flex: 1; min-width: 0; }
+.booth-head .dj-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.booth-status .dj-status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.booth-small { flex: none; width: auto; height: 22px; padding: 0 9px; white-space: nowrap; }
+.booth-close { flex: none; }
 
 .booth-decks {
   display: grid;
@@ -1180,22 +1127,52 @@ select.lcd-input option { color: #000; }
 
 .booth-decks[hidden] { display: none; }
 
-/* 타임라인 모드: 넓은 덱 하나와 채널 하나짜리 믹서 */
-.booth-one { grid-template-columns: minmax(0, 1fr) 164px; }
+/*
+ * 타임라인 모드: 덱 하나가 전체 너비를 쓴다. 맨 위는 트랙 고르기와 덱의 재생 단추, 그 아래는 끝에서 끝까지 펼친 파형,
+ * 그 아래에 노브, 터치 패드, 레코드판, 그리고 콘솔의 트랙 칸과 같은 세로 믹서를 놓는다.
+ */
+.booth-one { padding: 8px 8px 0; }
+
+.booth-one[hidden] { display: none; }
+
+.booth-one .deck-top { gap: 10px; }
+
+.booth-one .deck-top .dj-track { flex: 0 1 260px; }
+
+.booth-one .deck-time { margin-left: auto; font-size: 13px; }
+
+.booth-one .deck-wave { height: 64px; }
 
 .booth-one .deck-body { justify-content: space-evenly; }
 
-.booth-one .deck-wave { height: 60px; }
+.booth-one .deck-touch { max-width: 600px; }
 
-.booth-one .deck-top .dj-track { flex: 0 1 300px; }
+.booth-transport { display: inline-flex; flex: none; gap: 6px; }
 
-.booth-one .deck-time { margin-left: auto; }
+.booth-transport .cbtn { height: 28px; }
 
-.booth-one .deck-touch { max-width: 420px; }
+.booth-transport .booth-play { width: 64px; }
 
-.booth-one .booth-channels { justify-content: space-evenly; }
+/* 콘솔의 트랙 칸(.strip)과 같은 순서: EQ, 볼륨 페이더와 눈금, 값 */
+.booth-strip {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  gap: 5px;
+  width: 96px;
+  padding: 6px 7px 4px;
+  background: linear-gradient(90deg, #2d2d30, #29292c);
+  border: 1px solid #141415;
+  border-radius: 5px;
+  box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.04);
+}
 
-.booth-one .booth-transport { justify-content: center; gap: 6px; }
+.booth-strip .fader-area { flex: none; height: 138px; padding: 0; }
+
+/* 콘솔보다 짧아 아래쪽 미터 눈금이 붙으므로 하나 걸러 보인다. */
+.booth-strip .meter-scale span:is(:nth-child(4), :nth-child(6)) { display: none; }
 
 /* 덱. 덱의 색(--c: 타임라인은 올린 트랙의 색, 플레이는 A와 B의 색)을 글자 칸, 파형, 레코드판 가운데에 쓴다. */
 .deck, .booth-mixer {
@@ -1228,10 +1205,6 @@ select.lcd-input option { color: #000; }
 }
 
 .deck-time { flex: none; min-width: 72px; font: 500 11px var(--num); text-align: right; white-space: nowrap; color: var(--tx-2); }
-
-.deck-top .msr { flex: none; height: 20px; }
-
-.deck-top .msr:disabled { opacity: 0.45; cursor: default; }
 
 /* 파형: 지나온 곳은 덱의 색, 남은 곳은 회색이다. 자리는 dj-deck.js가 --at(0~100%)으로 준다. */
 .deck-wave {
@@ -1383,7 +1356,7 @@ select.lcd-input option { color: #000; }
 
 .deck.empty :is(.deck-body, .deck-wave) { pointer-events: none; }
 
-/* 믹서: 바깥쪽에 덱의 EQ, 안쪽에 볼륨 페이더와 미터, 아래에 크로스페이더와 재생 단추 */
+/* 플레이 모드의 믹서: 바깥쪽에 덱의 EQ, 안쪽에 볼륨 페이더와 미터, 아래에 크로스페이더와 마스터 */
 .booth-mixer { display: flex; flex-direction: column; gap: 8px; }
 
 .booth-channels { display: flex; flex: 1; justify-content: space-between; min-height: 0; }
@@ -1392,17 +1365,13 @@ select.lcd-input option { color: #000; }
 
 .booth-ch { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 50px; }
 
-.booth-ch .fader-area { flex: none; gap: 5px; height: 170px; padding: 0; }
-
-#booth-play .fader-area { height: 240px; }
+.booth-ch .fader-area { flex: none; gap: 5px; height: 240px; padding: 0; }
 
 #booth-play .deck-touch { max-width: 230px; }
 
 .booth-db { font: 500 11px var(--num); color: var(--tx-2); }
 
 .booth-eq .knob { --c: #9a9aa0; }
-
-.booth-mixer.empty { opacity: 0.4; pointer-events: none; }
 
 .booth-cross { display: flex; align-items: center; gap: 8px; font: 800 11px var(--pg-font); color: var(--tx-3); }
 
@@ -1469,24 +1438,11 @@ select.lcd-input option { color: #000; }
   box-shadow: 0 1px 1px rgb(0 0 0 / 0.6), 0 4px 5px rgb(0 0 0 / 0.5);
 }
 
-.booth-transport { display: flex; align-items: center; justify-content: space-between; }
-
-.booth-transport .cbtn { height: 28px; }
-
-.booth-transport .booth-play { width: 64px; }
-
 .deck-loops .cbtn { height: 28px; }
 
 .deck-loops .cycle { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 54px; font: 700 12px var(--num); }
 
 .deck-loops .cbtn:disabled { cursor: default; }
-
-/* 효과음 패드는 한 줄로 놓는다. */
-.booth-pads { padding: 8px; }
-
-.booth-pads .dj-pads { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; }
-
-.booth-pads .dj-pad { font-size: 11px; }
 
 /* ----- 녹음한 믹스 (dj-takes.js) ----- */
 
@@ -1604,7 +1560,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 /* 자리가 좁으면(작은 창, 샘플 브라우저를 함께 열었을 때) 노브를 패드와 레코드판 아래 한 줄로 내린다. */
 @container booth (max-width: 1150px) {
-  .booth-decks:not(.booth-one) { grid-template-columns: minmax(0, 1fr) 244px minmax(0, 1fr); }
+  .booth-decks { grid-template-columns: minmax(0, 1fr) 244px minmax(0, 1fr); }
 
   #booth-play .deck-body { flex-wrap: wrap; justify-content: center; }
 
@@ -1619,7 +1575,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 /* 더 좁으면 덱 둘 아래에 믹서를 눕혀 둔다. 크로스페이더가 스크롤하지 않아도 보이게 낮게 만든다. */
 @container booth (max-width: 860px) {
-  .booth-decks:not(.booth-one) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .booth-decks { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 
   #booth-play .booth-mixer {
     grid-row: 2;
@@ -1639,16 +1595,20 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
   #booth-play .booth-master { align-self: start; }
 
-  .booth-pads .dj-pads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dj-pads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* 휴대폰 폭: 덱과 믹서를 위아래로 쌓고 스크롤한다. */
 @container booth (max-width: 560px) {
-  .booth-decks, .booth-decks:not(.booth-one) { grid-template-columns: minmax(0, 1fr); }
+  .booth-decks { grid-template-columns: minmax(0, 1fr); }
 
   #booth-play .booth-mixer { grid-row: auto; grid-template-columns: minmax(0, 1fr); padding-right: 8px; }
 
   #booth-play .booth-channels { grid-row: auto; }
+
+  .booth-one .deck-top { flex-wrap: wrap; }
+
+  .booth-one .deck-top .dj-track { flex: 1 1 calc(100% - 50px); }
 
   .deck-body { flex-wrap: wrap; justify-content: center; }
 
@@ -1656,7 +1616,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
   .deck-knobs .dj-knob, .deck-knobs .dj-knob-cell:first-child .dj-knob { width: 34px; }
 
-  .booth-title, .booth-status { display: none; }
+  .booth-title, .booth-head .dj-status { display: none; }
 
   .booth-modes { margin-right: auto; }
 }

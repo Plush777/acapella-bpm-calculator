@@ -292,6 +292,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-duo-flip .ld-duo-text { order: 2; }
 .ld-stage { display: grid; place-items: center; padding: 56px 40px; background: var(--ld-surface); border: 1px solid var(--ld-gray-400); border-radius: 12px; }
 .ld-stage img { width: 100%; max-width: 460px; border: 1px solid var(--ld-gray-400); border-radius: 8px; }
+.ld-stage-wide img { max-width: 560px; }
 
 /* 테두리를 나눠 쓰는 세 칸 */
 .ld-bento {

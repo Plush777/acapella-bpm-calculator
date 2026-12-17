@@ -57,7 +57,7 @@ const levelToDb = (level) => {
 };
 
 const FADER_STEPS = 1000;
-/** 페이더(0~1000) 값과 dB. DJ 큰 화면의 페이더도 같은 곡선을 쓴다. */
+/** 페이더(0~1000) 값과 dB. DJ 화면의 페이더도 같은 곡선을 쓴다. */
 export const faderValue = (db) => String(Math.round(meterLevel(db) * FADER_STEPS));
 export const faderDb = (fader) => levelToDb(Number(fader.value) / FADER_STEPS);
 
@@ -98,7 +98,7 @@ const TICKS_MINOR = tickPath([-4, -3, -2, -1, 1, 2, 3, 4].map((i) => (i * ANGLE)
  * 노브 그림. 실제 믹서의 노브처럼 톱니가 있는 검은 몸통에 깎은 알루미늄 윗면을 얹은 모양이다.
  * 몸통과 윗면은 빛이 늘 위에서 비치도록 돌리지 않고 CSS(.knob::before, ::after)가 그린다. 여기서는 그 위에 얹을
  * 눈금, 가운데(0)에서 지금 값까지 빛나는 호, 값에 맞춰 돌아가는 톱니와 지시선을 그린다.
- * DJ 칸의 효과 노브(dj.js)도 같은 모양을 쓴다.
+ * DJ 화면의 효과 노브(dj-deck.js)도 같은 모양을 쓴다.
  */
 export const knobSvg = (value, min, max) => {
   const angleOf = (v) => -ANGLE + ((v - min) / (max - min)) * 2 * ANGLE;
@@ -117,7 +117,7 @@ export const knobSvg = (value, min, max) => {
   </svg>`;
 };
 
-/** 값을 바꾸는 노브. DJ 큰 화면의 EQ 노브(dj-deck.js)도 함께 쓴다. */
+/** 값을 바꾸는 노브. DJ 화면의 EQ 노브(dj-deck.js)도 함께 쓴다. */
 export const knobHtml = ({ key, min, max, step, value, label, size }) =>
   `<div class="knob ${size}" role="slider" tabindex="0" aria-label="${label}"
     aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${value}" aria-valuetext="${display(key, value)}"
@@ -170,7 +170,7 @@ const ledHeight = (canvas) => {
   return leds.get(canvas) || LED;
 };
 
-/** 세로 레벨 미터. 콘솔의 스트립과 DJ 큰 화면의 믹서가 함께 쓴다. */
+/** 세로 레벨 미터. 콘솔의 스트립과 DJ 화면의 믹서가 함께 쓴다. */
 export const drawVertical = (canvas, state) => {
   const ctx = canvas.getContext('2d');
   const { width, height } = canvas;
@@ -196,8 +196,8 @@ export const drawVertical = (canvas, state) => {
 
 /* ---------- 채널 스트립 ---------- */
 
-/** 볼륨 페이더, 눈금, 미터. 볼륨 값과 최대 레벨은 페이더 아래에 둔다. */
-const faderHtml = (name, volume) => `
+/** 볼륨 페이더, 눈금, 미터. 볼륨 값과 최대 레벨은 페이더 아래에 둔다. DJ 타임라인 덱의 세로 믹서도 함께 쓴다. */
+export const faderHtml = (name, volume) => `
   <div class="fader-area">
     <div class="db-scale" aria-hidden="true">
       ${SCALE.map((db) => scaleMark(db, db === MIN_DB ? '∞' : Math.abs(db))).join('')}
@@ -227,15 +227,26 @@ const panHtml = (name, pan = 0) => `
 const button = (act, text, on, title) =>
   `<button type="button" class="msr ${act}" data-act="${act}" aria-pressed="${on}" title="${title}">${text}</button>`;
 
+/** EQ 노브 셋(LO, MID, HI) 한 줄. DJ 타임라인 덱의 세로 믹서도 함께 쓴다. */
+export const eqRowHtml = (name, eq) => `<div class="slot-label">EQ</div>
+    <div class="eq" title="3밴드 EQ (±12dB)">${BANDS.map(([band, label]) => `<div class="knob-cell">
+      ${knobHtml({ key: `eq.${band}`, min: -12, max: 12, step: 0.5, value: eq[band], label: `${name} EQ ${label}`, size: 'sm' })}
+      <span class="knob-lab">${label}</span></div>`).join('')}</div>`;
+
+/** 세로 미터와 미터 피크 숫자를 지금 소리 크기(createHolds의 값)로 그린다. 아직 잰 것이 없으면 빈 미터다. */
+export const drawStripMeter = (strip, state) => {
+  drawVertical(strip.querySelector('.vmeter canvas'), state ?? { shown: [], peak: MIN_DB });
+  const out = strip.querySelector('.peak');
+  const text = formatDb(state?.max ?? MIN_DB);
+  if (out.textContent !== text) out.textContent = text;
+  out.classList.toggle('over', Boolean(state?.over));
+};
+
 const stripHtml = (track, i) => {
   const name = escape(track.name);
-  const eq = BANDS.map(([band, label]) => `<div class="knob-cell">
-      ${knobHtml({ key: `eq.${band}`, min: -12, max: 12, step: 0.5, value: track.eq[band], label: `${name} EQ ${label}`, size: 'sm' })}
-      <span class="knob-lab">${label}</span></div>`).join('');
 
   return `<div class="strip" data-id="${track.id}" style="--c:${track.color}">
-    <div class="slot-label">EQ</div>
-    <div class="eq" title="3밴드 EQ (±12dB)">${eq}</div>
+    ${eqRowHtml(name, track.eq)}
     ${panHtml(name, track.pan)}
     ${faderHtml(name, track.volume)}
     <div class="strip-btns">
@@ -275,7 +286,7 @@ const metronomeHtml = (bus, on, beatsPerBar) => `<div class="strip master strip-
 /* ---------- 노브와 페이더 다루기 ---------- */
 
 /**
- * root 안의 노브(.knob)와 페이더(.fader)를 끌기, 방향키, 더블클릭으로 다룬다. 콘솔과 DJ 큰 화면의 믹서가 함께 쓴다.
+ * root 안의 노브(.knob)와 페이더(.fader)를 끌기, 방향키, 더블클릭으로 다룬다. 콘솔과 DJ 화면의 믹서가 함께 쓴다.
  * @param {(el: Element, value: number, final: boolean) => void} change 값이 바뀔 때. value는 화면 단위, final은 손을 뗐을 때 true
  */
 export const bindMixControls = (root, change) => {
@@ -434,12 +445,7 @@ export const createConsole = ({ root, getProject, actions }) => {
     root.querySelectorAll('.strip').forEach((strip) => {
       const { id } = strip.dataset;
       const peaks = (id === 'master' || id === 'metronome' ? levels?.[id] : levels?.tracks.get(id)) || [0, 0];
-      const state = hold(id, peaks);
-      drawVertical(strip.querySelector('.vmeter canvas'), state);
-      const out = strip.querySelector('.peak');
-      const text = formatDb(state.max);
-      if (out.textContent !== text) out.textContent = text;
-      out.classList.toggle('over', state.over);
+      drawStripMeter(strip, hold(id, peaks));
     });
   };
 

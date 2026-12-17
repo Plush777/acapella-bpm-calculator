@@ -94,7 +94,7 @@ export const PAN = {
 };
 
 /*
- * 디제잉 효과 눈금(DJ 칸과 오토메이션 레인이 함께 쓴다). 그래프가 없거나 0이면 효과가 꺼져 소리가 그대로다.
+ * 디제잉 효과 눈금(DJ 덱과 오토메이션 레인이 함께 쓴다). 그래프가 없거나 0이면 효과가 꺼져 소리가 그대로다.
  * toParam은 엔진이 실제 소리 값으로 바꾸기 전의 값이다(필터는 -1~1, 나머지는 0~1).
  */
 
@@ -190,7 +190,7 @@ export const levelAt = (points, t, scale) => {
 /**
  * 트랙 오토메이션 항목. 레인 왼쪽의 항목 셀렉트에 보이는 이름은 영어로 둔다.
  * 트랙마다 이 가운데 몇 개를 레인으로 두고(automation.lanes), 같은 항목을 두 번 두지 않는다.
- * dj가 붙은 항목은 디제잉 효과다(인스펙터의 DJ 칸에서 돌려 녹화한다). 그래프가 없으면 효과가 꺼져 있다.
+ * dj가 붙은 항목은 디제잉 효과다(DJ 타임라인에서 돌려 녹화한다). 그래프가 없으면 효과가 꺼져 있다.
  */
 export const AUTO_PARAMS = [
   { key: 'volume', label: 'Volume', name: '볼륨', scale: VOLUME },
@@ -202,7 +202,7 @@ export const AUTO_PARAMS = [
   { key: 'phaser', label: 'Phaser', name: '페이저', scale: AMOUNT, dj: true },
 ];
 
-/** 디제잉 효과 항목들(DJ 칸의 노브 순서) */
+/** 디제잉 효과 항목들(DJ 덱의 노브 순서) */
 export const DJ_PARAMS = AUTO_PARAMS.filter((param) => param.dj);
 
 /** 항목 이름(key)으로 항목 정보 */
