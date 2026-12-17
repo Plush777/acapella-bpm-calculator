@@ -93,15 +93,21 @@ export const snapTime = (project, time, force = false) => {
   return Math.round(time / beat) * beat;
 };
 
+/** 그 시간의 마디와 박. bar와 inBar(마디 안의 몇 번째 박)는 0부터 세고, phase는 그 박이 지나간 만큼(0~1)이다. */
+export const beatAt = (project, time) => {
+  const beats = Math.max(0, time) / beatSeconds(project);
+  const whole = Math.floor(beats + 1e-9);
+  return {
+    bar: Math.floor(whole / project.beatsPerBar),
+    inBar: whole % project.beatsPerBar,
+    phase: Math.max(0, beats - whole),
+  };
+};
+
 /** 1.1.000 형식의 마디.박.틱 */
 export const barsBeats = (project, time) => {
-  const beat = beatSeconds(project);
-  const beats = Math.max(0, time) / beat;
-  const whole = Math.floor(beats + 1e-9);
-  const bar = Math.floor(whole / project.beatsPerBar) + 1;
-  const inBar = (whole % project.beatsPerBar) + 1;
-  const ticks = Math.floor((beats - whole) * 960);
-  return `${bar}.${inBar}.${String(Math.max(0, ticks)).padStart(3, '0')}`;
+  const { bar, inBar, phase } = beatAt(project, time);
+  return `${bar + 1}.${inBar + 1}.${String(Math.floor(phase * 960)).padStart(3, '0')}`;
 };
 
 export const clock = (time) => {
