@@ -1,4 +1,4 @@
-/* 박자 계산기에만 있는 배치와 부품. 색 변수와 단추, LCD, 대화상자, 목록, 입력칸은 플레이그라운드와 함께 쓰는 studio.css에 있다.
+/* 박자 계산기에만 있는 배치와 부품. 색 변수와 단추, LCD, 대화상자, 목록, 입력칸, 알림은 플레이그라운드와 함께 쓰는 studio.css에 있다.
    모두 .calc 안에서만 쓰고 새 클래스에는 calc-를 붙인다. */
 
 html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어둡게 */
@@ -50,6 +50,11 @@ html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어
 
 .calc-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
+/* 두 판은 높이가 같고, 남는 높이는 맨 위의 LCD(BPM 입력, 길이 비율)가 채운다. 어느 쪽도 아래가 비지 않는다. */
+.calc-top .calc-panel { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+
+.calc-top .calc-body { grid-template-rows: 1fr; }
+
 .calc-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
 /* ---------- 판 ---------- */
@@ -97,17 +102,13 @@ html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어
 
 .calc-note { margin-top: 4px; font-size: 12px; line-height: 18px; color: var(--tx-2); }
 
-.calc-seg + .calc-note { margin-top: 8px; }
-
 .calc-err { margin-top: 4px; font-size: 12px; line-height: 18px; color: #ff8a80; }
 
-.calc-body > .calc-err { margin-top: -8px; }
-
-/* 확인해 볼 것. 플레이그라운드의 경고 아이콘과 같은 주황이다. */
-.calc-warn { padding: 8px 10px; font-size: 12px; line-height: 18px; color: #f3bd72; background: rgb(240 166 64 / 0.1); border: 1px solid rgb(240 166 64 / 0.35); border-radius: 5px; }
+/* 알림은 머리 줄 위에 띄워 판을 가리지 않는다. 폰에서도 설정 단추와 입력칸이 보인다. */
+.calc .toast { top: calc(8px + env(safe-area-inset-top, 0px)); width: max-content; max-width: min(640px, calc(100vw - 32px)); }
 
 /* 화면 위에 떠 있어서 사라져도 다른 내용이 움직이지 않는다. 불러오지 못했을 때만 2초 뒤에 보인다. */
-.calc-boot { position: fixed; z-index: 10; top: 40px; left: 50%; width: min(560px, calc(100% - 32px)); background: #3a3022; transform: translateX(-50%); visibility: hidden; animation: reveal 1ms 2s forwards; }
+.calc-boot { position: fixed; z-index: 10; top: 40px; left: 50%; width: min(560px, calc(100% - 32px)); padding: 8px 10px; line-height: 18px; color: #f3bd72; background: #3a3022; border: 1px solid rgb(240 166 64 / 0.35); border-radius: 5px; transform: translateX(-50%); visibility: hidden; animation: reveal 1ms 2s forwards; }
 
 /* ---------- 입력과 단추 ---------- */
 
@@ -115,17 +116,25 @@ html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어
 
 .calc .np-input[type="text"], .calc-out { font-family: var(--num); font-variant-numeric: tabular-nums; }
 
-.calc .calc-meter { width: 132px; cursor: pointer; }
+/* 옆에 나란히 놓인 절반/그대로/2배 단추와 높이를 맞춘다 */
+.calc .calc-meter { height: calc(var(--ctl) + 12px); font-size: 14px; cursor: pointer; }
 
 .calc-copybox { padding-block: 6px; resize: none; }
 
 /* 두 BPM은 LCD에 크게 적는다. 바로 고칠 수 있는 칸이라 포커스하면 테두리가 파랗다. */
+.calc-bpms { position: relative; grid-template-rows: 1fr; }
+
+.calc-bpms > div { display: grid; grid-template-rows: auto 1fr; }
+
+.calc-bpms .calc-err { grid-column: 1 / -1; margin-top: -6px; }
+
 .calc-bpm {
   display: block;
   width: 100%;
-  height: 56px;
+  height: auto;
+  min-height: 56px;
   padding: 0 14px;
-  font-size: 30px;
+  font-size: 44px;
   appearance: textfield;
 }
 
@@ -137,7 +146,7 @@ html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어
 
 .calc-bpm[aria-invalid="true"] { border-color: #ff6b5f; outline-color: #ff6b5f; }
 
-.calc-options { display: grid; gap: 14px; }
+.calc-options { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px 12px; }
 
 /* 여럿 가운데 하나를 고르는 단추 묶음. 고른 쪽을 파랗게 채운다. */
 .calc-seg { display: flex; }
@@ -160,13 +169,12 @@ html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어
 
 /* ---------- 결과 ---------- */
 
-/* 값이 길어 한 줄에 다 못 들어가면 나머지 값이 아래로 내려간다 */
-.calc-result { flex-wrap: wrap; align-items: center; gap: 10px 12px; height: auto; padding: 12px 6px 12px 14px; }
+.calc-result { align-items: center; gap: 12px; height: auto; padding: 12px 6px 12px 14px; }
 
 /* 숫자가 세며 바뀌어도 옆 칸이 움직이지 않게 남는 폭을 다 쓴다 */
-.calc-ratio { position: relative; flex: 1 0 auto; font-size: 44px; white-space: nowrap; }
+.calc-ratio { position: relative; flex: 1 0 auto; font-size: 44px; line-height: 44px; white-space: nowrap; }
 
-.calc-ratio small { margin-left: 3px; font-size: 22px; }
+.calc-ratio small { margin-left: 3px; font-size: 22px; line-height: 1; }
 
 /* LCD의 칸처럼 값 아래에 이름을 둔다 */
 .calc-facts { display: flex; flex: none; }
@@ -177,10 +185,31 @@ html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어
 
 .calc-facts dd { font: 400 13px/18px var(--num); color: var(--lcd); white-space: nowrap; }
 
-/* 판이 좁으면 비율 아래에 나머지 값을 한 줄로 내린다. 화면 폭이 아니라 판의 폭을 본다(두 판이 나란할 때도 좁아진다). */
+/* 화면 폭이 아니라 판의 폭을 보고 배치를 바꾼다(두 판이 나란할 때도 좁아진다). */
 .calc-top .calc-panel { container-type: inline-size; }
 
-@container (max-width: 520px) {
+/* 소수점이 있는 긴 값은 조금 작게 적어 한 줄에 담는다(tempo.js). 줄이 늘면 입력하는 동안 판의 높이가 바뀐다. */
+@container (min-width: 530.02px) {
+  /* 두 판이 나란하면 오류 문구를 BPM 칸 아래의 틈에 띄운다. 입력하는 동안 칸의 높이가 바뀌지 않는다. */
+  @media (min-width: 900px) {
+    .calc-bpms { margin-bottom: 10px; }
+
+    .calc-bpms .calc-err { position: absolute; top: calc(100% + 4px); left: 0; margin: 0; white-space: nowrap; }
+  }
+
+  .calc-result.long { gap: 8px; }
+
+  .calc-result.long .calc-ratio { font-size: 38px; }
+
+  .calc-result.long .calc-facts div { padding-inline: 6px; }
+
+  .calc-result.long .calc-facts dd { font-size: 12px; }
+}
+
+/* 판이 좁으면 비율 아래에 나머지 값을 한 줄로 내린다. 옆 판도 높이가 맞게 박자와 절반/그대로/2배를 두 줄로 나눈다. */
+@container (max-width: 530px) {
+  .calc-options { grid-template-columns: minmax(0, 1fr); }
+
   .calc-result { display: grid; grid-template-columns: minmax(0, 1fr); padding: 12px 0 8px; }
 
   .calc-ratio { padding-inline: 14px; }
@@ -190,14 +219,14 @@ html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어
   .calc-facts div { padding: 0 4px; border-left: 0; }
 }
 
-.calc-out { height: var(--ctl); font-size: 18px; line-height: var(--ctl); color: var(--lcd); }
+/* 원본 길이와 조절 후 길이는 같은 크기의 칸으로 나란히 둔다. 조절 후 길이는 결과라서 LCD에 적는다. */
+.calc-len .np-input, .calc-out { height: 40px; padding: 0 10px; font-size: 16px; }
+
+.calc-out { align-items: center; line-height: 1.15; color: var(--lcd); border-radius: 5px; }
 
 /* ---------- 박자 비교 ---------- */
 
-.calc-transport { display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); gap: 8px 16px; }
-
-/* 고른 소리의 설명. 넓은 화면에서는 줄 전체 아래에, 좁은 화면에서는 고르는 단추 바로 아래에 둔다. */
-.calc-transport .calc-note { grid-area: 2 / 1 / 3 / -1; margin-top: 0; }
+.calc-transport { display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 
 /* 컨트롤 바의 재생 단추처럼 초록 아이콘을 쓴다 */
 .calc-play { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%; min-height: calc(var(--ctl) + 12px); font: 600 13px/1 var(--pg-font); color: var(--tx-1); touch-action: manipulation; }
@@ -251,6 +280,8 @@ html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어
 
 .calc-sheet .win-btn { height: var(--ctl); }
 
+.calc-sheet .calc-options { grid-template-columns: minmax(0, 1fr); }
+
 /* ---------- 좁은 화면과 손가락 ---------- */
 
 @media (max-width: 899px), (pointer: coarse) {
@@ -270,7 +301,9 @@ html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어
 
   .calc-verdict { font-size: 15px; line-height: 22px; }
 
-  .calc-note, .calc-err, .calc-warn, .calc-guide p { font-size: 13px; line-height: 20px; }
+  .calc .toast { font-size: 13px; }
+
+  .calc-note, .calc-err, .calc-guide p { font-size: 13px; line-height: 20px; }
 
   .calc-guide h3 { font-size: 13px; }
 
@@ -294,13 +327,13 @@ html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어
 @media (max-width: 899px) {
   .calc-top { grid-template-columns: minmax(0, 1fr); }
 
+  .calc-bpm { font-size: 30px; }
+
   .calc-settings { display: inline-grid; }
 
   .calc-options-home:not(:has(*)) { display: none; }   /* 내용이 설정 창으로 옮겨 간 동안 */
 
   .calc-transport { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-
-  .calc-transport .calc-note { grid-area: auto; margin-top: -6px; }
 }
 
 @media (max-width: 600px) {

@@ -1,4 +1,4 @@
-/* 플레이그라운드와 박자 계산기가 함께 쓰는 디자인 시스템(docs/design-system.md). 색 변수, 글자, 단추, LCD, 대화상자, 목록, 입력칸이 여기 있다.
+/* 플레이그라운드와 박자 계산기가 함께 쓰는 디자인 시스템(docs/design-system.md). 색 변수, 글자, 단추, LCD, 대화상자, 목록, 입력칸, 알림이 여기 있다.
    한 화면에만 있는 부품은 playground.css와 calculator.css에 둔다. 여기를 고치면 두 화면이 함께 바뀐다.
    데스크톱 DAW처럼 보이도록 회색 톤의 화면을 쓰고, 밝기 설정과 상관없이 항상 어둡다. */
 .pg, .calc {
@@ -316,3 +316,27 @@
 .np-input::placeholder { color: var(--tx-3); }
 
 .np-input:focus { border-color: var(--blue); outline: none; }
+
+/* ---------- 알림 ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  top: 62px;
+  z-index: 50;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--tx-1);
+  background: rgb(44 44 47 / 0.96);
+  border: 1px solid #111;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5), inset 0 1px 0 var(--edge-hi);
+  opacity: 0;
+  transform: translate(-50%, -6px);
+  transition: opacity 0.18s, transform 0.18s;
+  pointer-events: none;
+}
+
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
