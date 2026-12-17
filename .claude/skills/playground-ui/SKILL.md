@@ -13,7 +13,7 @@ description: 플레이그라운드(playground.html) 화면에 대화상자, 단�
 |---|---|
 | 구조와 문구 | `playground.html` |
 | 모양 | `src/css/playground.css` (모두 `.pg` 안. 대화상자는 "대화상자: 저장한 프로젝트 창" 구역) |
-| 계산기와 함께 쓰는 모양 | `src/css/studio.css` (색 변수, `.cbtn`, `.ibtn`, `.win-btn`, `.lcd`, `.win-dialog`, `.win-list`, `.np-input`). 고치면 `calculator.html`도 확인한다 |
+| 계산기와 함께 쓰는 모양 | `src/css/studio.css` (색 변수, `.cbtn`, `.ibtn`, `.win-btn`, `.lcd`, `.win-dialog`, `.win-list`, `.np-input`, `.toast`). 고치면 `calculator.html`도 확인한다 |
 | 메뉴 명령 | `main.js`의 `bindMenubar` 안 `commands` 맵 + HTML의 `data-act` |
 | 메뉴 동작 | `menubar.js` (숨긴 항목 `[hidden]`과 꺼진 항목 `[disabled]`은 화살표로 건너뛴다) |
 | 확인 창 | `ask.js` (`confirmAsk`, `ask`) |
