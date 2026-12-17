@@ -23,6 +23,7 @@
 |---|---|
 | `docs/playground.md` | 플레이그라운드 기능 전체 |
 | `docs/cloud-login.md` | 로그인, 로그아웃, 클라우드 저장 흐름 |
+| `docs/project-file.md` | `.abpm` 프로젝트 파일의 쓰임새, 다른 DAW로 옮기는 법 |
 | `docs/design-system.md` | 색, 글자, 질감, 부품 규칙 |
 | `brand.html` | .wavmix 브랜드 가이드(로고, 색, 글자). 만드는 법과 점검표는 `.claude/skills/brand` |
 | `README.md` | 사용법, 실행, 배포, Firebase 설정, 폴더 구조 |
