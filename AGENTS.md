@@ -43,8 +43,9 @@
 ## 코드 규칙
 
 - 파일 줄 끝은 CRLF(`core.autocrlf=true`). 스크립트로 바꿀 때는 줄 끝을 맞춘다.
-- 플레이그라운드 CSS는 모두 `.pg` 안에 있고, 계산기 CSS(`tokens.css` 등)와 섞지 않는다.
-  - 새 클래스에는 `win-`(대화상자), `mb-`(메뉴 줄), `ask-`(확인 창)처럼 앞말을 붙인다. 계산기의 `.note` 같은 공통 클래스와 겹치면 안 된다.
+- 플레이그라운드와 계산기는 같은 디자인 시스템을 쓴다. 색 변수, 단추, LCD, 대화상자, 목록, 입력칸은 `src/css/studio.css`에 있고, 고치면 두 화면이 함께 바뀌므로 둘 다 확인한다.
+  - 플레이그라운드에만 있는 것은 `playground.css`에 `.pg` 안에서만 쓴다. 새 클래스에는 `win-`(대화상자), `mb-`(메뉴 줄), `ask-`(확인 창)처럼 앞말을 붙인다. `base.css`의 `.note` 같은 공통 클래스와 겹치면 안 된다.
+  - 계산기에만 있는 것은 `calculator.css`에 `.calc` 안에서만 쓰고 클래스에 `calc-`를 붙인다.
 - 소개 페이지와 다운로드 페이지의 CSS는 `src/css/landing.css` 하나에, `.ld` 안에만 쓰고 클래스에 `ld-`를 붙인다. 한국어 글(`index.html`, `download.html`)을 고치면 `src/js/landing/i18n`의 번역도 같은 커밋에서 고친다.
 - 플레이그라운드에서는 브라우저 기본 `confirm`/`alert`/`prompt`를 쓰지 않는다. Electron은 `prompt`를 지원하지 않고, 모양도 맞지 않는다.
   - 묻기: `ask.js`의 `confirmAsk(title, message, { ok, danger, items })`나 `ask({ buttons })`

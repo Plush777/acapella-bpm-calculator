@@ -5,55 +5,48 @@
 | 화면 | 바탕 | 기준 | CSS |
 |---|---|---|---|
 | 소개 (`index.html`), 다운로드 (`download.html`) | 늘 검은 화면 | Vercel 디자인 시스템(Geist) | `landing.css` (`.ld` 안에서만), `geist.css` |
-| 박자 계산기 (`calculator.html`), 개인정보처리방침 | 밝은 화면, 어두운 화면 자동 | KRDS(정부 디자인 시스템) 값 | `tokens.css`, `base.css`, `layout.css`, `components.css`, `document.css` |
-| 플레이그라운드 (`playground.html`) | 늘 어두운 화면 | Logic Pro 같은 데스크톱 DAW | `playground.css` (`.pg` 안에서만) |
+| 플레이그라운드 (`playground.html`), 박자 계산기 (`calculator.html`) | 늘 어두운 화면 | Logic Pro 같은 데스크톱 DAW | 함께 쓰는 `studio.css`, 플레이그라운드만 `playground.css` (`.pg` 안에서만), 계산기만 `calculator.css` (`.calc` 안에서만) |
+| 개인정보처리방침 (`privacy.html`) | 밝은 화면, 어두운 화면 자동 | KRDS(정부 디자인 시스템) 값 | `tokens.css`, `base.css`, `layout.css`, `document.css` |
 | 브랜드 가이드 (`brand.html`) | 늘 Obsidian Navy | .wavmix 브랜드 가이드 | `brand.css` (`.wm` 안에서만) |
 
-네 갈래는 섞지 않는다. 플레이그라운드의 변수와 클래스는 모두 `.pg` 아래에 있어서 계산기에 새지 않고,
-계산기의 공통 클래스(`.note` 같은)가 플레이그라운드에 겹치면 플레이그라운드 쪽에서 다른 이름을 쓴다(아래 "주의할 점").
+네 갈래는 섞지 않는다. 플레이그라운드와 계산기는 한 갈래라서 색 변수, 단추, LCD, 대화상자, 목록, 입력칸을 `studio.css` 하나에서 가져다 쓴다.
+두 화면이 함께 쓸 것은 `studio.css`에, 한 화면에만 있는 것은 그 화면의 파일에 둔다. `studio.css`를 고치면 두 화면을 모두 확인한다.
 
 ---
 
-## 1. 박자 계산기 (KRDS 기반)
+## 1. 개인정보처리방침 (KRDS 기반)
 
-`src/css/tokens.css`는 KRDS(krds-uiux 1.1.0)의 색, 글자 크기, 둥글기 값을 참고한 변수다.
+글을 읽는 페이지라서 작업 화면과 달리 밝은 화면을 기본으로 둔다. `src/css/tokens.css`는 KRDS(krds-uiux 1.1.0)의 색, 글자 크기, 둥글기 값을 참고한 변수다.
+계산기와 플레이그라운드도 `tokens.css`와 `base.css`를 먼저 불러오지만, 색과 글자는 `studio.css`가 다시 정한다.
 
 ### 색
 
-기본 팔레트(`--primary-*`, `--secondary-*`, `--gray-*`, `--point-*`, `--danger-*`, `--warning-*`) 위에
-**쓰임새 이름**을 얹고, 화면에서는 쓰임새 이름만 쓴다. 어두운 화면(`prefers-color-scheme: dark`)에서는
-쓰임새 이름이 가리키는 팔레트만 바뀐다.
+기본 팔레트(`--primary-*`, `--secondary-*`, `--gray-*`) 위에 **쓰임새 이름**을 얹고, 화면에서는 쓰임새 이름만 쓴다.
+어두운 화면(`prefers-color-scheme: dark`)에서는 쓰임새 이름이 가리키는 팔레트만 바뀐다.
 
 | 쓰임새 | 밝은 화면 | 뜻 |
 |---|---|---|
-| `--bg`, `--panel`, `--subtle` | gray-0, gray-0, gray-5 | 바탕, 카드, 옅은 바탕 |
+| `--bg`, `--subtle`, `--intro` | gray-0, gray-5, secondary-5 | 바탕, 옅은 바탕, 요약 상자 |
 | `--ink`, `--mute` | gray-90, gray-70 | 본문, 흐린 글자 |
-| `--strong` | primary-60 | 강조 글자, 제목 아이콘 |
-| `--border`, `--divider` | gray-30, gray-20 | 테두리, 구분선 |
-| `--input`, `--input-line` | gray-0, gray-60 | 입력칸 |
-| `--sub`, `--sub-hover`, `--sub-text` | primary-5/10/60 | 보조 단추 |
-| `--tab-on`, `--tab-hover` | secondary-70, secondary-5 | 탭 |
-| `--thead`, `--row-on` | secondary-5, primary-5 | 표 머리, 고른 줄 |
-| `--warn`, `--warn-bg`, `--warn-line` | warning-60/5/10 | 경고 |
-| `--error`, `--error-line` | danger-60/50 | 오류 |
-| `--inst`, `--voc` (+`-soft`) | primary-60, point-60 | 그래프의 반주(파랑)와 보컬(빨강) |
+| `--strong` | primary-60 | 링크 |
+| `--border` | gray-30 | 테두리 |
 
 ### 글자와 둥글기
 
 - 글꼴: Pretendard (`--font`, 저장소에 포함: `fonts.css`).
 - 줄바꿈은 단어 단위(`word-break: keep-all`, `overflow-wrap: anywhere`).
-- 크기: `--size-display` 60, `--size-h1` 40, `--size-h2` 24, `--size-h3` 19, `--size-body` 17, `--size-small` 15, `--size-xsmall` 13 (px).
+- 크기: `--size-h1` 40, `--size-h2` 24, `--size-h3` 19, `--size-body` 17, `--size-small` 15, `--size-xsmall` 13 (px).
   600px 이하 화면에서는 큰 글자를 줄인다.
-- 둥글기: `--radius-small` 4, `--radius-medium` 6, `--radius-large` 10, `--radius-xlarge` 12 (px).
-- 아이콘은 24px, 제목(`h2`) 옆 아이콘은 28px에 `--strong` 색.
+- 둥글기: `--radius-small` 4, `--radius-xlarge` 12 (px).
 
 ---
 
-## 2. 플레이그라운드 (Logic Pro 계열)
+## 2. 플레이그라운드와 박자 계산기 (Logic Pro 계열)
 
 데스크톱 DAW처럼 회색 금속 톤의 작업 화면이다. 운영체제 밝기 설정과 상관없이 늘 어둡다(`color-scheme: dark`).
+색 변수, 글자, 질감, 단추, LCD, 대화상자, 목록, 입력칸은 두 화면이 함께 쓴다(`studio.css`). 계산기에만 있는 배치는 이 장 끝의 "박자 계산기"에 있다.
 
-### 색 변수 (`.pg`)
+### 색 변수 (`.pg, .calc`)
 
 | 변수 | 값 | 쓰임 |
 |---|---|---|
@@ -69,6 +62,7 @@
 | `--rec` | `#ec3d32` | 넘침 표시(미터의 최대 레벨), 지우기 단추 위 |
 | `--cycle` | `#e8c547` | 반복 구간 |
 | `--lcd` | `#d7e3f2` | LCD 글자 |
+| `--pick` | `#5b9ff5 → #2f6fd6` | 여럿 가운데 고른 단추의 파란 채움(DJ 화면의 모드 단추, 계산기의 선택 단추) |
 
 상태 색은 아래처럼 맞춰 쓴다.
 
@@ -87,8 +81,8 @@
 - 글꼴: Inter (`--pg-font`). 한글은 Inter에 없어서 운영체제 고딕(맥은 Apple SD 산돌고딕 Neo, 윈도우는 맑은 고딕)으로 나온다.
 - 숫자는 고정폭(`tabular-nums`)이라 시간과 수치가 흔들리지 않는다.
 - 기본 12px. 메뉴·단추 11~11.5px, 표 머리 11px, 툴팁·안내 11.5px, 확인 창 본문 12.5px.
-- 화면 글자는 고를 수 없다(`user-select: none`). 입력칸만 고를 수 있다.
-- 줄바꿈은 단어 단위(`word-break: keep-all`)다. 이메일처럼 칸보다 긴 한 단어만 아무 데서나 끊는다(`overflow-wrap: anywhere`). 계산기(`base.css`)도 같다.
+- 플레이그라운드의 화면 글자는 고를 수 없다(`user-select: none`). 입력칸만 고를 수 있다. 계산기는 결과를 긁어 복사할 수 있게 모두 고를 수 있다.
+- 줄바꿈은 단어 단위(`word-break: keep-all`)다. 이메일처럼 칸보다 긴 한 단어만 아무 데서나 끊는다(`overflow-wrap: anywhere`).
 
 ### 질감
 
@@ -102,7 +96,7 @@ box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
 ```
 
 **장비에 달린 부품**(노브, 페이더, M/S/R, 재생 단추, 녹화 단추, 패드, LED 미터, VU 미터, 박자 램프)은 옛 믹서와 샘플러처럼 아날로그 느낌을 낸다.
-대화상자, 메뉴, 인스펙터의 글자 단추는 위의 평평한 질감 그대로 둔다. 장비 단추의 질감은 `.pg`의 변수로 함께 쓴다.
+대화상자, 메뉴, 인스펙터의 글자 단추는 위의 평평한 질감 그대로 둔다. 장비 단추의 질감은 `studio.css`의 변수로 함께 쓴다.
 
 | 변수 | 쓰임 |
 |---|---|
@@ -377,10 +371,34 @@ Cakewalk 콘솔의 배치에 실제 믹서의 알루미늄 캡을 쓴다. 왼쪽
 
 ---
 
+### 박자 계산기 (`.calc-*`)
+
+플레이그라운드의 부품을 그대로 쓰고, 배치만 `calculator.css`에 있다. 플레이그라운드와 달리 페이지 전체가 세로로 스크롤된다.
+
+| 부분 | 모양 |
+|---|---|
+| `.calc-bar` | 맨 위 줄. 플레이그라운드의 메뉴 줄과 같은 `#1c1c1e`, 높이 28px. 로고 16px과 앱 이름 |
+| `.calc-panel` | 판. DJ 화면의 덱과 같은 면(`#333336 → #29292c`), 둥글기 7px, 판 사이 12px |
+| `.calc-head` | 판의 제목 줄. 높이 32px, `#3a3a3d → #313134`. 아이콘 14px, 제목 12px, 오른쪽에 `.ibtn`(복사) |
+| `.calc-bpm` | BPM 입력. 바로 고칠 수 있는 LCD(`.lcd` + `.lcd-val`), 높이 56px, 숫자 30px. 포커스는 `--blue`, 범위 밖이면 `#ff6b5f` 테두리 |
+| `.calc-label.inst`, `.calc-label.voc` | 이름 앞 8px 네모로 반주(`--inst`, `#4a90e2`)와 아카펠라(`--voc`, `#e2574c`)를 구분한다. 그래프와 같은 색 |
+| `.calc-seg` | 여럿 가운데 하나를 고르는 `.seg-group`. 고른 단추(`aria-pressed="true"`)는 `--pick` 채움에 흰 글자 |
+| `.calc-result` | 결과 LCD. 비율 44px(`.calc-ratio`)과 나머지 값(`.calc-facts`). 판이 520px 이하로 좁으면 나머지 값을 아래 줄로 내린다(`@container`) |
+| `.calc-play` | 메트로놈 재생 단추. 컨트롤 바처럼 초록 아이콘, 재생하는 동안 눌린 모양 |
+| `.calc-chart` | 마디 비교 그래프. 파인 면(`#1e1e20`)에 클립과 같은 둥근 면(둥글기 4px), 재생 위치는 흰 2px 선 |
+| `.calc-list` | 표. `.win-list` + `.win-table`, 지금 고른 구간은 고른 줄(`.selected`)의 회색 |
+| `.calc-warn` | 확인해 볼 것. 주황 `#f0a640` 10% 면, 글자 `#f3bd72` |
+| `.calc-sheet` | 899px 이하에서 쓰는 설정 창(`.win-dialog`). 600px 이하에서는 아래에서 올라온다 |
+
+- 단추와 입력칸 높이는 `--ctl` 하나로 맞춘다. 28px이고, 899px 이하이거나 손가락으로 누르는 화면에서는 40px로 키우고 글자도 한 단계 키운다.
+- 입력칸 글자는 좁은 화면에서 16px 이상으로 둔다. 이보다 작으면 아이폰이 입력할 때 화면을 키운다.
+
+---
+
 ## 3. 브랜드 가이드 페이지 (`.wm`)
 
 `brand.html`은 .wavmix 브랜드를 소개하는 페이지라서, 위 두 화면의 규칙이 아니라 브랜드 가이드(`.claude/skills/brand`)를 그대로 보여 준다.
-계산기 CSS(`tokens.css` 등)는 불러오지 않고 `fonts.css`(Pretendard), `space-grotesk.css`, `brand.css`만 쓴다.
+계산기와 플레이그라운드의 CSS(`studio.css` 등)는 불러오지 않고 `fonts.css`(Pretendard), `space-grotesk.css`, `brand.css`만 쓴다.
 
 | 쓰임새 | 값 | 뜻 |
 |---|---|---|
@@ -448,8 +466,9 @@ Cakewalk 콘솔의 배치에 실제 믹서의 알루미늄 캡을 쓴다. 왼쪽
 
 ## 주의할 점
 
-- **공통 클래스와 이름이 겹치지 않게** 한다. 예를 들어 계산기의 `.note`가 플레이그라운드 목록의 글자 크기를 키운 적이 있어서
-  목록 안 표시는 `.row-note`로 바꿨다. 새 부품은 `win-`, `mb-`, `ask-` 같은 앞말을 붙인다.
-- `.pg :focus-visible`이 모든 요소에 테두리를 그리므로, 선택 색으로 충분한 곳은 `.win-dialog` 아래에서 따로 끈다.
-- 플레이그라운드의 새 색은 가능하면 위 변수(`--tx-*`, `--blue`, `--line` 등)를 쓰고,
+- **공통 클래스와 이름이 겹치지 않게** 한다. 예를 들어 `base.css`의 `.note`가 플레이그라운드 목록의 글자 크기를 키운 적이 있어서
+  목록 안 표시는 `.row-note`로 바꿨다. 새 부품은 `win-`, `mb-`, `ask-` 같은 앞말을 붙이고, 계산기에만 있는 부품에는 `calc-`를 붙인다.
+- `.lcd-val`은 빈칸과 줄바꿈을 그대로 그린다(`white-space: pre`). HTML에서 줄을 나눠 적는 자리에 쓰면 `white-space: nowrap`으로 바꾼다.
+- `.pg`와 `.calc`의 `:focus-visible`이 모든 요소에 테두리를 그리므로, 선택 색으로 충분한 곳은 `.win-dialog` 아래에서 따로 끈다.
+- 플레이그라운드와 계산기의 새 색은 가능하면 위 변수(`--tx-*`, `--blue`, `--line` 등)를 쓰고,
   상태 색(초록·파랑·빨강)은 위 표의 값을 그대로 쓴다.

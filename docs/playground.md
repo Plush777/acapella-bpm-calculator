@@ -846,4 +846,4 @@ Google 계정으로 로그인하면 저장할 때 클라우드(Firebase)에도 �
 
 소개 페이지의 화면 그림은 이 화면을 찍은 것이다. 모양을 바꿨으면 `npm run landing:images`로 다시 찍는다.
 
-화면 구조는 `playground.html`, 모양은 `src/css/playground.css`, 아이콘은 `public/img/icons.svg`에 있다.
+화면 구조는 `playground.html`, 모양은 `src/css/playground.css`와 계산기와 함께 쓰는 `src/css/studio.css`, 아이콘은 `public/img/icons.svg`에 있다.
