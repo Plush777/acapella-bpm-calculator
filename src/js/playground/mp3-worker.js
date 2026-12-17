@@ -8,7 +8,7 @@ const STEP = 2 ** 18;      // 한 번에 읽는 프레임 수(48kHz에서 약 5�
 const FRAME_BYTES = 4;     // 왼쪽과 오른쪽이 2바이트씩
 const MP3_MAX_RATE = 48000;
 
-/** MP3는 48kHz까지만 담을 수 있다. 소리 장치가 그보다 높으면 나누어떨어지는 쪽으로 낮춘다. */
+/** MP3는 48kHz까지만 담을 수 있다. 소리 장치나 프로젝트 설정이 그보다 높으면 나누어떨어지는 쪽으로 낮춘다. */
 const mp3Rate = (sampleRate) => {
   if (sampleRate <= MP3_MAX_RATE) return undefined;
   return sampleRate % 44100 === 0 ? 44100 : MP3_MAX_RATE;

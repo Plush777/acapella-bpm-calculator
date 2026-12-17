@@ -58,7 +58,8 @@
           <button type="button" role="menuitem" data-act="save-as"><span>파일로 내보내기(.abpm)…</span><kbd>Ctrl+Shift+S</kbd></button>
           <hr role="separator">
           <button type="button" role="menuitem" data-act="import"><span>오디오 파일 가져오기…</span></button>
-          <button type="button" role="menuitem" data-act="export"><span>WAV로 내보내기…</span></button>
+          <button type="button" role="menuitem" data-act="export-wav"><span>WAV로 내보내기…</span></button>
+          <button type="button" role="menuitem" data-act="export-mp3"><span>MP3로 내보내기…</span></button>
           <button type="button" role="menuitem" data-act="export-stems"><span>트랙별 WAV(스템)로 내보내기…</span></button>
           <!-- 앱에는 계산기가 없어서 구분선과 함께 숨긴다(main.js). -->
           <hr role="separator">
@@ -540,7 +541,7 @@
           <option value="3">3/4</option>
         </select>
 
-        <!-- 내보내기 형식: 재생은 장치의 샘플레이트로 하고, WAV·스템으로 내보낼 때만 이 값을 쓴다 -->
+        <!-- 내보내기 형식: 재생은 장치의 샘플레이트로 하고, 파일로 내보낼 때만 이 값을 쓴다 -->
         <label class="np-label" for="np-rate">샘플레이트</label>
         <select class="np-input" id="np-rate" aria-describedby="np-format-note">
           <option value="44100">44.1kHz</option>
@@ -555,7 +556,7 @@
           <option value="24">24비트</option>
           <option value="32">32비트 float</option>
         </select>
-        <p class="np-note" id="np-format-note">샘플레이트와 비트 깊이는 WAV·스템으로 내보낼 때 씁니다.</p>
+        <p class="np-note" id="np-format-note">샘플레이트와 비트 깊이는 WAV와 스템으로 내보낼 때 씁니다. MP3는 320kbps로 내보냅니다(48kHz까지).</p>
       </div>
 
       <p class="np-msg" id="np-msg" role="alert"></p>
@@ -778,7 +779,7 @@
       <div><dt>트랙 헤더 오토메이션 단추</dt><dd>트랙 아래에 오토메이션 레인(Volume, Pan, DJ 효과인 Filter, Echo, Reverb, Flanger, Phaser)을 펼칩니다. 레인 왼쪽에 <b>-</b>(레인 빼기), <b>+</b>(레인 더하기), <b>R</b>(이 항목의 오토메이션 읽기), 초기화, 항목, 값 상자가 있습니다. 같은 항목의 레인은 하나만 둘 수 있습니다. 트랙 헤더의 S(솔로) 옆 <b>R</b>은 그 트랙의 모든 항목 읽기를 한 번에 켜고 끕니다. 레인을 펼칠 때 그래프가 비어 있으면 양 끝에 0 점 한 쌍(0dB, 팬은 C, DJ 효과는 끔)이 생깁니다. 선이나 빈 곳을 누르면 점이 하나 생기고, 점을 끌어 옮기고, 더블클릭하면 지웁니다.</dd></div>
       <div><dt>인스펙터의 DJ 칸</dt><dd>재생하면서 <b>대상</b> 트랙에 Filter(왼쪽은 LP, 오른쪽은 HP), Echo, Reverb, Flanger, Phaser 노브를 돌립니다. 에코 간격과 플랜저, 페이저가 오르내리는 빠르기는 템포를 따릅니다. 돌린 값은 정지할 때까지 그대로 붙잡고, 노브를 더블클릭하면 끕니다. <b>REC</b>를 켜고 재생하면 정지할 때 움직임이 그 트랙의 오토메이션 레인(그래프)으로 남고, 효과음 패드(<kbd>1</kbd>~<kbd>8</kbd>)를 누른 자리에는 'DJ 효과음' 트랙에 클립이 놓입니다. 녹화 한 번은 <kbd>Ctrl</kbd> <kbd>Z</kbd> 한 번으로 되돌립니다. 패드에 오디오 파일을 끌어 놓으면 그 소리로 바뀝니다.</dd></div>
       <div><dt>DJ 타임라인</dt><dd>DJ 칸에서 <b>타임라인</b>을 누르면 덱 하나와 믹서를 트랙 화면 위에 크게 폅니다. 트랙의 곡에 효과와 효과음을 입히는 곳이고, 하는 일은 작은 DJ 칸과 같습니다. <b>터치 패드</b>는 누르고 있는 동안만 필터와 고른 효과를 겁니다. <b>레코드판</b>을 잡으면 음악이 멈추고, 돌리면 판 돌아가는 소리와 함께 재생 위치가 앞뒤로 움직입니다. 놓으면 그 자리에서 이어 재생합니다. 파형을 눌러도 재생선을 옮깁니다. <kbd>Esc</kbd>나 <b>작게 보기</b>를 누르면 원래 배치로 돌아오고, 재생과 녹화는 끊기지 않습니다.</dd></div>
-      <div><dt>DJ 플레이</dt><dd>DJ 칸에서 <b>플레이</b>를 누르면 덱 두 개와 곡 목록이 열립니다. 프로젝트의 재생선과 상관없이 덱마다 곡을 하나씩 올려 따로 재생하고, <b>크로스페이더</b>로 한 곡에서 다른 곡으로 넘어갑니다. <b>SYNC</b>를 켜면 다른 덱의 템포를 따라가고 박을 맞춥니다. 템포를 바꾸면 레코드판처럼 음높이도 함께 바뀝니다. <b>REC</b>를 켜고 재생하면 들리는 믹스가 그대로 담기고, 다시 누르면 위쪽에 한 줄로 남아 <b>WAV로 저장</b>, <b>MP3로 저장</b>(320kbps, 작은 파일)하거나 트랙에 놓을 수 있습니다. MP3는 오픈소스 변환기 LAME(lame.sourceforge.io)으로 만듭니다. <kbd>Space</kbd>는 마지막에 만진 덱을 재생하고 멈추며, <kbd>1</kbd>~<kbd>8</kbd>은 효과음 패드입니다.</dd></div>
+      <div><dt>DJ 플레이</dt><dd>DJ 칸에서 <b>플레이</b>를 누르면 덱 두 개와 곡 목록이 열립니다. 프로젝트의 재생선과 상관없이 덱마다 곡을 하나씩 올려 따로 재생하고, <b>크로스페이더</b>로 한 곡에서 다른 곡으로 넘어갑니다. <b>SYNC</b>를 켜면 다른 덱의 템포를 따라가고 박을 맞춥니다. 템포를 바꾸면 레코드판처럼 음높이도 함께 바뀝니다. <b>REC</b>를 켜고 재생하면 들리는 믹스가 그대로 담기고, 다시 누르면 위쪽에 한 줄로 남아 <b>WAV로 저장</b>, <b>MP3로 저장</b>(320kbps, 작은 파일)하거나 트랙에 놓을 수 있습니다. <kbd>Space</kbd>는 마지막에 만진 덱을 재생하고 멈추며, <kbd>1</kbd>~<kbd>8</kbd>은 효과음 패드입니다.</dd></div>
       <div><dt>레인의 값 상자</dt><dd>재생선 자리의 실제 값(콘솔 페이더나 팬 노브 값 + 그래프)을 보여 주기만 합니다. 재생하면 그래프를 따라 움직입니다.</dd></div>
       <div><dt>트랙 헤더 위아래로 끌기</dt><dd>트랙 순서를 바꿉니다(번호, 아이콘 같은 빈 곳을 끕니다). 트랙 번호는 위에서부터 1, 2, 3 그대로입니다. 트랙 메뉴의 위로, 아래로 옮기기도 됩니다.</dd></div>
       <div><dt>트랙 헤더 'Clip' 칸에서 Gain</dt><dd>그 트랙 클립마다 빨간 클립 게인 그래프가 보이고, 그래프가 빈 클립에는 양 끝에 0dB 점 한 쌍이 생깁니다. 선을 누르면 점이 생기고, 다루는 법은 오토메이션 레인과 같습니다. 이때 클립은 이름 줄을 끌어 옮깁니다.</dd></div>
@@ -790,6 +791,7 @@
       <div><dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>저장 목록에 저장. 파일 → 저장한 프로젝트에서 여러 프로젝트를 열고, 이름을 바꾸고, 지울 수 있습니다. 다음에 열면 마지막 프로젝트를 이어서 엽니다.</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd></dt><dd>지금 프로젝트를 .abpm 파일로 내보내기. 웹은 다운로드 폴더에 저장되고 PC 앱은 저장할 곳을 묻습니다. 다른 브라우저나 컴퓨터로 옮기거나 백업할 때 씁니다. 저장 목록과는 따로입니다.</dd></div>
       <div><dt><kbd>Ctrl</kbd> <kbd>O</kbd></dt><dd>.abpm 파일에서 열기</dd></div>
+      <div><dt>파일 → WAV, MP3로 내보내기</dt><dd>프로젝트 전체를 하나로 섞은 파일로 받습니다. 듣거나 보낼 때는 작은 MP3, 원음 그대로 두거나 다른 프로그램에서 박을 맞춰 쓸 때는 WAV를 고릅니다. MP3는 오픈소스 변환기 LAME(lame.sourceforge.io)으로 만듭니다.</dd></div>
       <div><dt>오른쪽 클릭</dt><dd>오른쪽 클립 칸에서는 편집 메뉴, 왼쪽 트랙 칸에서는 트랙 메뉴(새 트랙 추가, 트랙 위로, 아래로 옮기기, 트랙 지우기, 모든 트랙 지우기)가 그 자리에 뜹니다.</dd></div>
       <div><dt><kbd>F10</kbd></dt><dd>메뉴 줄로 이동. 방향키로 메뉴를 옮기고 <kbd>Enter</kbd>로 고릅니다.</dd></div>
       <div><dt>탭</dt><dd>프로젝트마다 탭이 하나씩 열립니다. 탭을 눌러 오가고, × 나 가운데 버튼으로 닫고, + 나 탭 줄 빈 곳 더블클릭으로 새 탭을 엽니다. 저장해 둔 탭은 다음에 열 때 다시 열립니다.</dd></div>

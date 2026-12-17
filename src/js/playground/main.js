@@ -33,6 +33,7 @@ import {
 } from './cloud.js';
 import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
+import { encodeMp3, MP3_KBPS } from './mp3.js';
 import { encodeWav } from './wav.js';
 import { createSamples } from './samples.js';
 import { createDj } from './dj.js';
@@ -1735,19 +1736,39 @@ const editProjectSettings = async () => {
   }, { clips: bpm !== project.bpm || beatsPerBar !== project.beatsPerBar });
 };
 
-const exportWav = async () => {
+/** 섞은 소리를 MP3로 바꾼다. 긴 곡은 몇 초 넘게 걸리므로 다 된 만큼을 10%마다 알린다. */
+const mixToMp3 = async (buffer) => {
+  let shown = 0;
+  const onProgress = (ratio) => {
+    const percent = Math.floor(ratio * 10) * 10;
+    if (percent <= shown) return;
+    shown = percent;
+    toast(`MP3 파일을 만드는 중… ${percent}%`, 60000);
+  };
+  try {
+    return await encodeMp3(encodeWav(buffer, 16), { sampleRate: buffer.sampleRate, onProgress }).done;
+  } catch {
+    throw new Error('MP3로 바꾸지 못했습니다. WAV로 내보내 주세요.');
+  }
+};
+
+/** 프로젝트 전체를 하나로 섞어 내려받는다. ext는 'wav'나 'mp3' */
+const exportMix = async (ext) => {
   if (!project.clips.length) {
     toast('내보낼 클립이 없습니다.');
     return;
   }
   if (view.exporting) return;
   view.exporting = true;
-  const format = formatText(project.exportFormat);
-  toast(`WAV 파일을 만드는 중… (${format})`, 60000);
+  const { name, exportFormat } = project;   // 만드는 동안 다른 탭으로 옮겨도 시작한 프로젝트의 것을 쓴다
+  const type = ext.toUpperCase();
+  const format = ext === 'mp3' ? `${MP3_KBPS}kbps` : formatText(exportFormat);
+  toast(`${type} 파일을 만드는 중… (${format})`, 60000);
   try {
     const buffer = await engine.renderMix();
-    download(encodeWav(buffer, project.exportFormat.bitDepth), `${safeName(project.name)}.wav`);
-    toast(`WAV 파일로 내보냈습니다. (${format})`);
+    const file = ext === 'mp3' ? await mixToMp3(buffer) : encodeWav(buffer, exportFormat.bitDepth);
+    download(file, `${safeName(name)}.${ext}`);
+    toast(`${type} 파일로 내보냈습니다. (${format})`);
   } catch (error) {
     toast(error?.message || '내보내지 못했습니다.', 4000);
   } finally {
@@ -1898,7 +1919,8 @@ const bindMenubar = () => {
     'sign-out': signOutAndAsk,
     'save-as': downloadProject,
     import: () => byId('file-audio').click(),
-    export: exportWav,
+    'export-wav': () => exportMix('wav'),
+    'export-mp3': () => exportMix('mp3'),
     'export-stems': exportStems,
     home: () => { window.location.href = 'calculator.html'; },
     // 작업 중인 화면을 떠나지 않게 새 창으로 연다. 앱에는 이 페이지가 없어 웹사이트를 기본 브라우저로 연다.
@@ -1979,8 +2001,7 @@ const bindMenubar = () => {
       Boolean(mergePlan(selectedClips()).reason) && 'merge',
       !view.selection.length && 'transpose',
       !view.selection.length && !view.envSel && 'deselect',
-      (!project.clips.length || view.exporting) && 'export',
-      (!project.clips.length || view.exporting) && 'export-stems',
+      ...(!project.clips.length || view.exporting ? ['export-wav', 'export-mp3', 'export-stems'] : []),
       view.pps >= MAX_PPS && 'zoom-in',
       view.pps <= MIN_PPS && 'zoom-out',
       !pickedTrack() && 'remove-track',
