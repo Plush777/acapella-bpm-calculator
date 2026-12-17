@@ -275,16 +275,19 @@ const startPlay = () => {
   dj.onPlay();   // DJ 칸의 녹화를 켜 두었으면 기록을 시작한다
 };
 
-const stopTransport = async () => {
+/** 정지하고 재생을 시작한 자리로 돌아간다. brake면 레코드판이 느려지며 서는 소리를 낸다. */
+const stopTransport = async ({ brake = false } = {}) => {
   dj.onStop();   // DJ 칸에서 녹화한 것을 그래프와 클립으로 남긴다. 붙잡은 효과 값을 읽어야 해서 정지보다 먼저 한다.
-  engine.stop();
+  const stoppedAt = engine.position();
+  const seconds = engine.stop({ brake });
   view.playhead = view.playFrom;
   renderTransport();
   arranger.movePlayhead(view.playhead);
-  dj.afterStop();
+  dj.afterStop(stoppedAt, seconds);
 };
 
-const togglePlay = () => (engine.isPlaying() ? stopTransport() : startPlay());
+// 레코드판이 보일 때(DJ 크게 보기)만 판이 서는 소리를 낸다. 편집할 때는 바로 조용해져야 한다.
+const togglePlay = () => (engine.isPlaying() ? stopTransport({ brake: dj.isBig() }) : startPlay());
 
 const seek = (time) => {
   view.playhead = Math.max(0, time);

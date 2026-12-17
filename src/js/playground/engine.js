@@ -5,19 +5,23 @@
 // 모든 트랙이 함께 쓰는 에코, 리버브 장치(리턴)로 보낸다. 리턴은 마스터로 나가므로 내보내기에도 들어간다.
 // 플랜저, 페이저, 에코, 리버브의 소리는 AudioWorklet 처리기가 만든다(dj-fx.js, dj-worklet.js).
 // 효과 값은 오토메이션 그래프대로 예약하고, DJ 칸에서 재생 중에 돌리면 정지할 때까지 그 값으로 붙잡는다(래치).
+// DJ 크게 보기의 레코드판을 잡으면(grab) 예약한 소리를 멈추고 손이 돌리는 빠르기대로 곡을 읽어 낸다(turntable.js). 떼면 그 자리에서 이어 재생한다.
 // DJ 크게 보기의 크로스페이더는 볼륨 오토메이션 뒤에서 트랙 소리를 한 번 더 줄이고, 같은 방법으로 붙잡는다.
 // 마스터 끝에는 리미터를 끼워 소리가 0dBFS를 넘으려는 순간에만 줄인다(재생과 내보내기 모두). 리미터는 소리를 약 6ms 늦추므로
 // 메트로놈은 그만큼 늦게 치고, 내보낼 때는 그만큼 앞을 잘라 낸다.
 
 import { beatSeconds, dbToGain, busAudible, isAudible, projectEnd } from './project.js';
-import { CLIP_GAIN, DJ_PARAMS, isFlat, PAN, paramOf, readPoints, scheduleEnvelope, shiftPoints, VOLUME } from './envelope.js';
+import { CLIP_GAIN, DJ_PARAMS, isFlat, levelAt, PAN, paramOf, readPoints, scheduleEnvelope, shiftPoints, VOLUME } from './envelope.js';
 import {
-  createEcho, createFlanger, createLimiter, createPhaser, createReverb, echoTail, limiterLatency, loadDjFx, reverbTail,
+  createEcho, createFlanger, createLimiter, createPhaser, createReverb, djFxReady, echoTail, limiterLatency, loadDjFx, reverbTail,
 } from './dj-fx.js';
+import { createRecord, RECORD } from './turntable.js';
 
 const START_DELAY = 0.06;   // 재생 버튼을 누르고 실제로 소리가 나기까지 둘 여유
 const LOOKAHEAD = 0.3;      // 메트로놈은 이만큼 앞까지 미리 예약한다.
 const FADE = 0.004;         // 클립 앞뒤의 '틱' 소리를 막는 아주 짧은 페이드
+const HANDOFF = 0.03;       // 재생하던 소리를 레코드판에 넘기기까지 둘 여유(초). 그동안 판이 첫 토막을 받는다.
+const RESUME = 0.07;        // 판에서 손을 떼고 보통 재생이 이어받기까지(초). 그동안 판이 손 빠르기에서 제 빠르기로 돌아온다.
 
 const EQ_BANDS = {
   low: { type: 'lowshelf', frequency: 200 },
@@ -255,6 +259,7 @@ const scheduleClip = (context, { clip, buffer, ready }, destination, pass) => {
   const envelope = context.createGain();
   const duration = e - s;
   const fade = Math.min(FADE, duration / 2);
+  envelope.gain.value = 0;   // 처음 값은 1이라, 그대로 두면 페이드보다 한 샘플 먼저 나온 소리가 '틱' 하고 샌다.
   envelope.gain.setValueAtTime(0, when);
   envelope.gain.linearRampToValueAtTime(1, when + fade);
   envelope.gain.setValueAtTime(1, when + duration - fade);
@@ -286,6 +291,7 @@ const click = (context, destination, when, downbeat) => {
   oscillator.connect(envelope).connect(destination);
   oscillator.start(when);
   oscillator.stop(when + 0.06);
+  return oscillator;
 };
 
 /* ---------- 엔진 ---------- */
@@ -297,6 +303,8 @@ export const createEngine = ({ getProject, library }) => {
   let returns = null;     // 모든 트랙이 함께 쓰는 에코, 리버브
   const channels = new Map();
   let transport = null;   // 재생 중일 때만 있다.
+  let held = null;        // 레코드판을 손으로 잡고 있는 동안 { record(소리, 처리기를 쓸 수 없으면 null), at(손이 둔 자리), shown }
+  let coasting = null;    // 정지한 뒤 판이 느려지며 서는 동안, 또는 정지 중에 손을 뗀 직후 { record, until(오디오 시각) }
 
   const ensureContext = () => {
     if (!context) {
@@ -435,7 +443,8 @@ export const createEngine = ({ getProject, library }) => {
       if (time >= pass.to || when > until) return;
       if (project.metronome && when >= context.currentTime - 0.005) {
         // 마스터 리미터가 음악을 늦추는 만큼 늦게 쳐서 박을 맞춘다.
-        click(context, metronome.input, when + master.delay, pass.beat % project.beatsPerBar === 0);
+        // 정지하거나 레코드판을 잡으면 미리 예약한 박도 함께 멈춘다.
+        transport.sources.add(click(context, metronome.input, when + master.delay, pass.beat % project.beatsPerBar === 0));
       }
       pass.beat += 1;
     }
@@ -447,23 +456,35 @@ export const createEngine = ({ getProject, library }) => {
     return usable ? loop.end : Infinity;
   };
 
-  const stopSources = () => {
-    clearAutomation();
-    if (!transport) return;
-    transport.sources.forEach((source) => {
-      try { source.stop(); } catch { /* 이미 멈췄다. */ }
+  /** 예약한 소리를 오디오 시각 at에 멈춘다(0이면 바로). */
+  const silence = (at = 0) => {
+    transport?.sources.forEach((source) => {
+      try { source.stop(at); } catch { /* 이미 멈췄다. */ }
     });
+  };
+
+  const stopSources = () => {
+    held?.record?.end();
+    coasting?.record.end();
+    held = null;
+    coasting = null;
+    clearAutomation();
+    silence();
     transport = null;
+  };
+
+  /** 오디오 시각 at부터 프로젝트 위치 from을 재생한다. */
+  const start = (from, at) => {
+    const pass = { at, from, to: loopRange(getProject(), from) };
+    transport = { passes: [pass], sources: new Set() };
+    schedulePass(pass);
   };
 
   const play = (from) => {
     ensureContext();
     syncMix();
     stopSources();
-    const project = getProject();
-    const pass = { at: context.currentTime + START_DELAY, from, to: loopRange(project, from) };
-    transport = { passes: [pass], sources: new Set() };
-    schedulePass(pass);
+    start(from, context.currentTime + START_DELAY);
   };
 
   /** 지금 소리가 나는 재생 구간 */
@@ -474,6 +495,7 @@ export const createEngine = ({ getProject, library }) => {
 
   const position = () => {
     if (!transport) return null;
+    if (held) return held.at;
     const pass = currentPass();
     return Math.min(pass.to, pass.from + Math.max(0, context.currentTime - pass.at));
   };
@@ -487,6 +509,16 @@ export const createEngine = ({ getProject, library }) => {
 
   /** 화면을 그릴 때마다 부른다. 다음 반복을 이어 붙이고 메트로놈을 예약한다. */
   const tick = () => {
+    if (held) {
+      held.record?.feed(held.at);
+      if (held.at !== held.shown) holdAutomation(held.at);
+      held.shown = held.at;
+      return;
+    }
+    if (coasting && context.currentTime > coasting.until) {
+      coasting = null;
+      clearAutomation();
+    }
     if (!transport) return;
     const now = context.currentTime;
     const project = getProject();
@@ -507,15 +539,124 @@ export const createEngine = ({ getProject, library }) => {
     passes.forEach((pass) => scheduleClicks(pass, now + LOOKAHEAD));
   };
 
-  /** 정지. DJ 칸에서 붙잡아 둔 효과도 풀어 다음 재생은 그래프대로 낸다. */
-  const stop = () => {
-    channels.forEach((channel) => channel.latched.clear());
-    stopSources();
+  /* ----- 레코드판(DJ 크게 보기) ----- */
+
+  /**
+   * 그래프를 at(초) 자리의 값에 세워 둔다. 판을 잡고 있거나 판이 서는 동안에는 시간이 곧게 흐르지 않아 미리 예약할 수 없다.
+   * smooth면 지금 값에서 부드럽게 옮기고, 아니면 예약한 것을 지우고 바로 정한다. 붙잡아 둔 항목은 그 값 그대로다.
+   */
+  const holdAutomation = (at, smooth = true) => {
+    const now = context.currentTime;
+    const set = (param, value) => {
+      if (smooth) {
+        param.setTargetAtTime(value, now, LIVE_SMOOTH);
+        return;
+      }
+      param.cancelScheduledValues(0);
+      param.setValueAtTime(value, now);
+    };
+    getProject().tracks.forEach((track) => {
+      const channel = channels.get(track.id);
+      if (!channel) return;
+      const valueAt = (key, scale) => scale.toParam(levelAt(readPoints(track, key), at, scale));
+      set(channel.auto.gain, valueAt('volume', VOLUME));
+      set(channel.panAuto.offset, valueAt('pan', PAN));
+      DJ_PARAMS.forEach(({ key, scale }) => {
+        if (channel.latched.has(key)) {
+          // 붙잡은 값은 이미 걸려 있다. 예약이 남지 않게 한 번만 다시 정한다.
+          if (!smooth) channel.dj[key].forEach(([param, map]) => set(param, map(effectOf(key, channel.latched.get(key)))));
+          return;
+        }
+        const value = valueAt(key, scale);
+        channel.dj[key].forEach(([param, map]) => set(param, map(value)));
+      });
+    });
   };
 
-  /** 편집한 내용이 바로 들리도록 지금 위치에서 다시 예약한다. */
+  /** near(초) 둘레의 레코드판 소리를 만든다. 처리기를 쓸 수 없거나 소리가 없으면 null이고, 그때는 소리 없이 자리만 옮긴다. */
+  const putRecord = (near) => (djFxReady(context) ? createRecord({
+    context, library, project: getProject(), inputs: new Map([...channels].map(([id, { input }]) => [id, input])), near,
+  }) : null);
+
+  /** 재생하던 소리를 멈추고 같은 자리에서 돌고 있는 레코드판에 넘긴다. 넘긴 자리(초)를 함께 돌려준다. */
+  const handOver = () => {
+    const record = putRecord(position());
+    const when = context.currentTime + HANDOFF;
+    const pass = currentPass();
+    const from = Math.max(pass.from, pass.from + when - pass.at);
+    record?.spin(when, from, 1);
+    silence(record ? when : 0);
+    holdAutomation(from, false);
+    return { record, from };
+  };
+
+  /**
+   * 레코드판을 손으로 잡는다. 재생 중이면 음악이 멈추고, 정지 중이면 at(초)에서 잡는다. 판이 손 밑에 선 자리(초)를 돌려준다.
+   * 잡고 있는 동안에도 재생 중이던 것은 재생 중으로 본다(붙잡은 효과와 녹화가 이어진다).
+   */
+  const grab = (at) => {
+    ensureContext();
+    syncMix();
+    if (held) return held.at;
+    if (transport) {
+      const { record, from } = handOver();
+      held = { record, at: from + (record ? RECORD.hand * 2 : 0), shown: null };
+      record?.turn(held.at);
+      return held.at;
+    }
+    stopSources();
+    holdAutomation(at, false);
+    held = { record: putRecord(at), at, shown: at };
+    held.record?.spin(context.currentTime, at, 0);
+    return at;
+  };
+
+  /** 잡은 판을 at(초)까지 돌린다. 그동안 다른 조작으로 판을 놓쳤으면 아무것도 하지 않는다. */
+  const turn = (at) => {
+    if (!held) return;
+    held.at = at;
+    held.record?.turn(at);
+  };
+
+  /** 판에서 손을 뗀다. 재생 중이었으면 그 자리에서 이어 재생하고 이어 낼 자리(초)를, 아니면 null을 돌려준다. */
+  const release = () => {
+    if (!held) return null;
+    const { record, at } = held;
+    held = null;
+    const now = context.currentTime;
+    if (!transport) {
+      record?.end();
+      if (record) coasting = { record, until: now + 0.1 };   // 잦아든 뒤에 세워 둔 그래프 값을 푼다(tick)
+      else clearAutomation();
+      return null;
+    }
+    const from = at + RESUME / 2;   // 손 빠르기에서 제 빠르기로 돌아오는 동안 나아가는 만큼
+    record?.join(now + RESUME, from);
+    start(from, now + RESUME);
+    return from;
+  };
+
+  /**
+   * 정지. DJ 칸에서 붙잡아 둔 효과도 풀어 다음 재생은 그래프대로 낸다.
+   * brake면 레코드판이 느려지며 서는 소리를 낸다(판을 손으로 잡고 있었으면 이미 서 있으니 내지 않는다). 판이 서는 시간(초)을 돌려준다.
+   */
+  const stop = ({ brake = false } = {}) => {
+    let record = null;
+    if (brake && transport && !held && context.currentTime >= transport.passes[0].at) ({ record } = handOver());
+    channels.forEach((channel) => channel.latched.clear());
+    if (!record) {
+      stopSources();
+      return 0;
+    }
+    transport = null;
+    record.brake();
+    coasting = { record, until: context.currentTime + HANDOFF + RECORD.brake };
+    return RECORD.brake;
+  };
+
+  /** 편집한 내용이 바로 들리도록 지금 위치에서 다시 예약한다. 레코드판을 잡고 있으면 손을 뗄 때 새로 예약한다. */
   const refresh = () => {
-    if (transport) play(position());
+    if (transport && !held) play(position());
   };
 
   /* ----- 소리 크기 ----- */
@@ -590,6 +731,10 @@ export const createEngine = ({ getProject, library }) => {
     refresh,
     position,
     isPlaying: () => Boolean(transport),
+    grab,
+    turn,
+    release,
+    isHeld: () => Boolean(held),
     levels,
     renderMix,
     passBounds,
