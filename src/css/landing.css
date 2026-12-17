@@ -1,12 +1,12 @@
 /* 소개 페이지(index.html)의 모양. Vercel 디자인 시스템(Geist)의 값을 따른다.
    색은 Geist의 어두운 화면 값이고, 늘 어둡다. 무채색으로 두고 색은 뜻이 있을 때만 쓴다:
-   빨강은 보컬, 파랑은 비트다(계산기 그래프와 같은 짝). 장식용 그라데이션, 빛 번짐, 스크롤 효과는 쓰지 않는다.
+   빨강은 아카펠라, 파랑은 비트다(계산기 그래프와 같은 짝). 장식용 그라데이션, 빛 번짐, 스크롤 효과는 쓰지 않는다.
    계산기(tokens.css 등), 플레이그라운드(.pg), 브랜드 가이드(.wm)와 섞이지 않게 모두 .ld 안에 둔다. */
 
 .ld {
   --ld-bg: #000;               /* background-100 */
-  --ld-surface: #0a0a0a;       /* 화면 그림과 체험 칸이 놓이는 면 */
-  --ld-gray-100: #1a1a1a;
+  --ld-surface: #0a0a0a;       /* 언어 목록처럼 위에 뜨는 면 */
+  --ld-gray-100: #1a1a1a;      /* 둥근 카드 */
   --ld-gray-200: #1f1f1f;
   --ld-gray-300: #292929;
   --ld-gray-400: #2e2e2e;      /* 테두리 */
@@ -156,17 +156,22 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   padding-block: 88px 56px;
 }
 
-/* 줄 바꿀 곳은 글 안의 줄 바꿈으로 정한다. */
-.ld-hero h1 { font-size: clamp(44px, 6.4vw, 84px); line-height: 1.1; letter-spacing: var(--ld-tight); white-space: pre-line; }
+/* 줄 바꿀 곳은 글 안의 줄 바꿈으로 정한다. 어느 폭에서도 두 줄이 되게, 긴 줄이 칸에 들어가는 크기로 둔다. */
+.ld-hero h1 { font-size: min(5.2vw, 68px); line-height: 1.1; letter-spacing: var(--ld-tight); white-space: pre-line; }
 .ld-hero h1 b { font-weight: inherit; }
-.ld:lang(en) .ld-hero h1 { font-size: clamp(40px, 5.8vw, 76px); }   /* 영어 제목이 길어 옆 글에 붙지 않게 한다 */
 
 .ld-lede { color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
 .ld-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 
+/* ---------- 둥근 카드 ---------- */
+
+/* 들어 보기, 강점, 화면 그림, 핵심 기능, 다운로드가 같은 카드를 쓴다. 테두리 없이 바탕만 칠하고, 카드끼리는 띄워 둔다. */
+.ld-demo, .ld-cell, .ld-stage, .ld-features dl > div, .ld-get > div { background: var(--ld-gray-100); border-radius: 12px; }
+.ld-bento, .ld-features dl, .ld-get { display: grid; gap: 16px; }
+
 /* ---------- 맞춰 보기 ---------- */
 
-.ld-demo { background: var(--ld-surface); border: 1px solid var(--ld-gray-400); border-radius: 12px; overflow: hidden; }
+.ld-demo { overflow: hidden; }
 
 .ld-demo-top {
   display: flex;
@@ -187,12 +192,12 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-seg button:focus-visible { outline-offset: 1px; }
 .ld-play { min-width: 124px; }
 
-/* 왼쪽은 이름과 BPM, 오른쪽은 시간 축. 두 클립과 마디 선이 같은 축을 쓴다. */
+/* 왼쪽은 이름과 BPM, 오른쪽은 시간 축. 두 클립과 마디 선이 같은 축을 쓴다.
+   마디 번호 줄은 두지 않는다. 두면 왼쪽 위 모서리가 빈칸으로 남는다. */
 .ld-lanes {
   --lane: 96px;
-  --ruler: 32px;
   display: grid;
-  grid-template: var(--ruler) var(--lane) var(--lane) / 168px minmax(0, 1fr);
+  grid-template: var(--lane) var(--lane) / 168px minmax(0, 1fr);
 }
 
 .ld-lane-head {
@@ -202,10 +207,9 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   justify-content: center;
   gap: 4px;
   padding: 0 16px 0 24px;
-  border-top: 1px solid var(--ld-gray-400);
 }
-.ld-lane-head.ld-v { grid-row: 2; }
-.ld-lane-head.ld-b { grid-row: 3; }
+.ld-lane-head.ld-v { grid-row: 1; }
+.ld-lane-head.ld-b { grid-row: 2; border-top: 1px solid var(--ld-gray-400); }
 .ld-lane-head label { font-size: 14px; font-weight: 500; line-height: 20px; }
 .ld-bpm { display: flex; align-items: center; gap: 8px; color: var(--ld-gray-900); font-size: 13px; }
 .ld-bpm input {
@@ -227,15 +231,15 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-time {
   --beat-width: 100%;       /* 비트 네 마디가 차지하는 폭. demo.js가 정한다 */
   --vocal-width: 91.78%;
-  grid-area: 1 / 2 / 4 / 3;
+  grid-area: 1 / 2 / 3 / 3;
   position: relative;
   border-left: 1px solid var(--ld-gray-400);
   overflow: hidden;
 }
 
-/* 마디 선은 비트를 따른다. 맞추면 보컬 클립 안의 선과 한 줄이 된다. */
+/* 마디 선은 비트를 따른다. 맞추면 아카펠라 클립 안의 선과 한 줄이 된다. */
 .ld-bars { position: absolute; inset: 0 auto 0 0; display: flex; width: var(--beat-width); }
-.ld-bars i { flex: 1; padding: 6px 0 0 8px; border-left: 1px solid var(--ld-gray-500); color: var(--ld-gray-900); font: 500 12px/20px var(--ld-font); }
+.ld-bars i { flex: 1; border-left: 1px solid var(--ld-gray-500); }
 .ld-bars i:first-child { border-left-color: transparent; }
 
 .ld-clip { position: absolute; left: 0; height: calc(var(--lane) - 16px); border-radius: 6px; overflow: hidden; }
@@ -248,19 +252,19 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 }
 .ld-clip img { width: 100%; height: 100%; opacity: 0.85; }
 .ld-clip-v {
-  top: calc(var(--ruler) + 8px);
+  top: 8px;
   width: var(--vocal-width);
   background: #3c1618;
   color: var(--ld-vocal);
   transition: width 420ms cubic-bezier(0.3, 0, 0.1, 1);   /* 늘어나는 모습이 곧 설명이다 */
 }
-.ld-clip-b { top: calc(var(--ruler) + var(--lane) + 8px); width: var(--beat-width); background: #0f2a47; color: var(--ld-beat); }
+.ld-clip-b { top: calc(var(--lane) + 8px); width: var(--beat-width); background: #0f2a47; color: var(--ld-beat); }
 
 .ld-playhead { position: absolute; inset: 0 auto 0 0; width: 2px; background: #fff; will-change: transform; }
 
 .ld-result {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 8px 24px;
   padding: 20px 24px;
@@ -268,66 +272,53 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 }
 .ld-ratio { min-width: 4.4em; font-size: 40px; font-weight: 600; line-height: 48px; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
 .ld-say { font-weight: 500; }
-.ld-demo-foot { align-self: end; }
 
 /* ---------- 구역 ---------- */
 
 .ld-sec { padding-top: 144px; }
 .ld-sec-head { display: grid; gap: 16px; max-width: 760px; margin-bottom: 48px; }
-.ld-sec-head p, .ld-limits > div > p, .ld-duo-text p { color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
+.ld-sec-head p, .ld-features > div > p, .ld-duo-text p { color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
 
 .ld-shot { width: 100%; border: 1px solid var(--ld-gray-400); border-radius: 12px; }
 
-/* 순서가 있는 세 단계라서 번호를 붙인다. */
+/* 순서가 있는 세 단계라서 번호(01. 02. 03.)를 붙인다. */
 .ld-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 40px; list-style: none; counter-reset: step; }
-.ld-steps li { counter-increment: step; display: grid; grid-template-columns: 28px minmax(0, 1fr); align-content: start; gap: 8px 0; padding-right: 24px; }
-.ld-steps li::before { content: counter(step); color: var(--ld-gray-700); font-size: 20px; font-weight: 500; line-height: 28px; font-variant-numeric: tabular-nums; }
+.ld-steps li { counter-increment: step; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-content: start; gap: 8px 0; padding-right: 24px; }
+.ld-steps li::before { content: counter(step, decimal-leading-zero) '.'; color: var(--ld-gray-700); font-size: 20px; font-weight: 500; line-height: 28px; font-variant-numeric: tabular-nums; }
 .ld-steps p { grid-column: 2; color: var(--ld-gray-900); }
 
 /* 글과 화면 그림을 나란히 */
 .ld-duo { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: 48px 72px; }
 .ld-duo-text { display: grid; gap: 16px; }
-.ld-duo-text p + p { font-size: 16px; line-height: 24px; }
 .ld-duo-flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .ld-duo-flip .ld-duo-text { order: 2; }
-.ld-stage { display: grid; place-items: center; padding: 56px 40px; background: var(--ld-surface); border: 1px solid var(--ld-gray-400); border-radius: 12px; }
+.ld-stage { display: grid; place-items: center; padding: 56px 40px; }
 .ld-stage img { width: 100%; max-width: 460px; border: 1px solid var(--ld-gray-400); border-radius: 8px; }
 .ld-stage-wide img { max-width: 560px; }
 
-/* 테두리를 나눠 쓰는 세 칸 */
-.ld-bento {
-  display: grid;
-  grid-template: 1fr 1fr / minmax(0, 7fr) minmax(0, 5fr);
-  gap: 1px;
-  background: var(--ld-gray-400);
-  border: 1px solid var(--ld-gray-400);
-  border-radius: 12px;
-  overflow: hidden;
-}
-.ld-cell { display: grid; align-content: end; gap: 4px; min-height: 264px; padding: 32px; background: var(--ld-bg); }
-.ld-cell p { color: var(--ld-gray-900); }
-.ld-cell .ld-big { margin-bottom: 40px; color: var(--ld-gray-1000); font-size: 72px; font-weight: 600; line-height: 80px; letter-spacing: -0.055em; white-space: nowrap; }
-.ld-cell-phone { grid-row: 1 / 3; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); align-content: stretch; gap: 32px; padding-bottom: 0; }
-.ld-cell-phone > div { display: grid; align-content: end; gap: 8px; padding-bottom: 32px; }   /* 옆 칸들처럼 글을 아래에 맞춘다 */
-.ld-cell-phone h3 { font-size: 24px; line-height: 32px; letter-spacing: -0.03em; }
-.ld-cell-phone img { align-self: end; width: 100%; height: 496px; object-fit: cover; object-position: top; border: 1px solid var(--ld-gray-500); border-bottom: 0; border-radius: 24px 24px 0 0; }
+/* 따로 떨어진 둥근 카드 셋: 왼쪽에 글 둘, 오른쪽에 폰 그림.
+   높이는 글이 정한다. 폰 그림은 높이에 끼지 않고 카드에 맞춰 아래가 잘리므로, 글 카드에 빈 곳이 생기지 않는다. */
+.ld-bento { grid-template: auto auto / minmax(0, 7fr) minmax(0, 5fr); }
+.ld-cell { display: grid; align-content: center; gap: 12px; padding: 32px; }
+.ld-cell h2 { font-size: 32px; line-height: 40px; }
+.ld-cell p { max-width: 520px; color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
+.ld-cell-phone { grid-area: 1 / 2 / 3 / 3; position: relative; overflow: hidden; }
+.ld-cell-phone img { position: absolute; top: 32px; left: 50%; width: min(300px, 100% - 64px); min-height: calc(100% - 32px); object-fit: cover; object-position: left top; border: 1px solid var(--ld-gray-500); border-radius: 24px 24px 0 0; transform: translateX(-50%); }
 
-/* 아쉬운 점 */
-.ld-limits { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px 72px; }
-.ld-limits > div { display: grid; align-content: start; gap: 16px; }
-.ld-limits dl > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px 24px; padding: 24px 0; border-top: 1px solid var(--ld-gray-400); }
-.ld-limits dl > div:last-child { border-bottom: 1px solid var(--ld-gray-400); }
-.ld-limits dt { font-weight: 500; }
-.ld-limits dd { color: var(--ld-gray-900); }
+/* 핵심 기능 */
+.ld-features { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px 72px; }
+.ld-features > div { display: grid; align-content: start; gap: 16px; }
+.ld-features dl > div { display: grid; gap: 8px; padding: 24px 32px; }
+.ld-features dt { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.02em; text-wrap: balance; }
+.ld-features dd { color: var(--ld-gray-900); }
 
 /* 다운로드 */
-.ld-get { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--ld-gray-400); border-radius: 12px; }
+.ld-get { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ld-get > div { display: grid; grid-template-rows: auto 1fr auto; justify-items: start; gap: 8px; padding: 32px; }
-.ld-get > div + div { border-left: 1px solid var(--ld-gray-400); }
 .ld-get h3 { font-size: 24px; line-height: 32px; letter-spacing: -0.03em; }
 .ld-get p { color: var(--ld-gray-900); }
 .ld-get .ld-btn { margin-top: 24px; }
-.ld-get + .ld-note { margin-top: 16px; }
+.ld-get .ld-btn:not(.ld-btn-main):hover { background: var(--ld-gray-300); }   /* 카드와 같은 색이 되어 묻히지 않게 한다 */
 
 /* ---------- 공통 푸터 ---------- */
 
@@ -381,15 +372,13 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 
 @media (max-width: 960px) {
   .ld-hero { grid-template-columns: minmax(0, 1fr); padding-block: 64px 40px; }
+  .ld-hero h1 { font-size: min(8.4vw, 68px); }
   .ld-hero-side { max-width: 560px; }
   .ld-sec { padding-top: 104px; }
   .ld-steps { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  .ld-duo, .ld-duo-flip, .ld-limits { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .ld-duo, .ld-duo-flip, .ld-features { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .ld-duo-flip .ld-duo-text { order: 0; }
-  .ld-bento { grid-template: none / minmax(0, 1fr) minmax(0, 1fr); }
-  .ld-cell-phone { grid-row: auto; grid-column: 1 / -1; }
   .ld-get { grid-template-columns: minmax(0, 1fr); }
-  .ld-get > div + div { border-left: 0; border-top: 1px solid var(--ld-gray-400); }
   .ld-footer { margin-top: 104px; }
   .ld-footer-in { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 }
@@ -429,21 +418,22 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-seg button { flex: 1; height: 38px; }
   .ld-play { flex: 1; }
   /* 이름과 BPM을 클립 위로 올려 시간 축이 폭을 다 쓰게 한다. */
-  .ld-lanes { --lane: 80px; grid-template: auto var(--ruler) var(--lane) var(--lane) / minmax(0, 1fr) minmax(0, 1fr); }
+  .ld-lanes { --lane: 80px; grid-template: auto var(--lane) var(--lane) / minmax(0, 1fr) minmax(0, 1fr); }
   .ld-lane-head.ld-v, .ld-lane-head.ld-b { grid-row: 1; padding: 12px 16px 16px; border-top: 0; }
   .ld-lane-head.ld-b { grid-column: 2; }
   .ld-bpm input { height: 40px; }
-  .ld-time { grid-area: 2 / 1 / 5 / 3; border-left: 0; border-top: 1px solid var(--ld-gray-400); }
+  .ld-time { grid-area: 2 / 1 / 4 / 3; border-left: 0; border-top: 1px solid var(--ld-gray-400); }
   .ld-result { grid-template-columns: minmax(0, 1fr); padding: 16px; }
 
   .ld-stage { padding: 24px 16px; }
-  .ld-bento { grid-template-columns: minmax(0, 1fr); }
-  .ld-cell { min-height: 220px; padding: 24px; }
-  .ld-cell-phone { grid-template-columns: minmax(0, 1fr); gap: 0; padding-bottom: 0; }
-  .ld-cell-phone img { max-width: 280px; height: 420px; margin-inline: auto; }
-  .ld-cell .ld-big { font-size: 56px; line-height: 64px; }
-  .ld-limits dl > div { grid-template-columns: minmax(0, 1fr); }
-  .ld-get > div { padding: 24px; }
+  .ld-bento, .ld-features dl, .ld-get { gap: 12px; }
+  .ld-bento { grid-template: none / minmax(0, 1fr); }
+  .ld-cell { padding: 24px; }
+  .ld-cell h2 { font-size: 28px; line-height: 36px; }
+  .ld-cell p { font-size: 16px; line-height: 24px; }
+  .ld-cell-phone { grid-area: auto; height: 400px; }
+  .ld-cell-phone img { top: 24px; width: 280px; }
+  .ld-features dl > div, .ld-get > div { padding: 24px; }
   .ld-get .ld-btn, .ld-footer-apps .ld-btn { width: 100%; }
 }
 
