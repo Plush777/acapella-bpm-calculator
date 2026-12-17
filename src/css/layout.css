@@ -1,4 +1,4 @@
-/* 페이지 골격과 배치 */
+/* 글을 읽는 페이지(개인정보처리방침)의 골격 */
 .wrap {
   max-width: 1200px;
   margin: 0 auto;
@@ -10,48 +10,6 @@
   gap: 24px;
 }
 
-.duo {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
-}
-
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.player-controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-}
-
-.scroll { overflow-x: auto; min-width: 0; }
-
-@media (min-width: 900px) {
-  .duo.top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-
-  /* 중간 폭에서는 재생 버튼을 한 줄 전체로 쓰고, 선택 버튼은 아래 두 칸에 둔다 */
-  .player-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-  .player-controls #play { grid-column: 1 / -1; }
-}
-
-@media (min-width: 1140px) {
-  .player-controls { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 5fr); }
-  /* 옆 칸의 안내 문구 때문에 줄이 높아져도 버튼은 원래 높이를 지킨다 */
-  .player-controls #play { grid-column: auto; align-self: start; }
-}
-
 @media (max-width: 600px) {
   .wrap {
     /* 아래 여백도 위와 같게. 홈 표시줄이 있는 폰은 그만큼 더한다. */
@@ -61,7 +19,4 @@
     padding-right: max(16px, env(safe-area-inset-right, 0px));
     gap: 16px;
   }
-
-  .head { flex-wrap: nowrap; gap: 8px; }
-  .duo { gap: 16px; }
 }

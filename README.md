@@ -231,7 +231,7 @@ npm run android          # Android Studio로 열기
 |---|---|
 | `index.html`, `download.html`, `src/js/landing`, `src/css/landing.css`, `src/css/geist.css`, `src/fonts` | 소개 페이지, 다운로드 페이지와 글꼴(Geist, 쓰인 글자만 담은 작은 글꼴) |
 | `src/img/landing`, `scripts/landing-shots.mjs` | 소개 페이지 그림과 만드는 스크립트 (`npm run landing:images`) |
-| `calculator.html` | 박자 계산기의 화면 구조와 문구 |
+| `calculator.html`, `src/css/calculator.css` | 박자 계산기의 화면 구조와 문구, 계산기에만 있는 모양 |
 | `privacy.html`, `src/css/document.css` | 개인정보처리방침 페이지 |
 | `brand.html`, `src/css/brand.css`, `src/css/space-grotesk.css` | .wavmix 브랜드 가이드 페이지와 제목 글꼴(Space Grotesk) |
 | `vite.config.js` | Vite 설정. 웹용과 앱용(`--mode app`)에 담을 화면을 나눈다 |
@@ -241,11 +241,10 @@ npm run android          # Android Studio로 열기
 | `assets`, `scripts/icons.mjs`, `scripts/logo.mjs` | 앱 아이콘과 시작 화면 원본, 만드는 스크립트. 받은 로고 묶음(아이콘 원본 포함)은 `assets/brand` |
 | `store` | 플레이스토어 등록 자료 (설명 문구, 아이콘, 그래픽 이미지, 스크린샷) |
 | `scripts` | 아이콘, 스토어 이미지, 소개 페이지와 브랜드 가이드 페이지 그림, 안드로이드 빌드용 스크립트 |
-| `src/css/fonts.css` | 프로젝트에 포함한 Pretendard 글꼴 |
-| `src/css/tokens.css` | 색상, 글자 크기, 둥글기, 어두운 화면 |
-| `src/css/base.css` | 기본 글자 |
-| `src/css/layout.css` | 배치 |
-| `src/css/components.css` | 카드, 버튼, 입력칸, 표, 그래프 |
+| `src/css/studio.css` | 계산기와 플레이그라운드가 함께 쓰는 디자인 시스템 (색, 단추, LCD, 대화상자, 목록, 입력칸) |
+| `src/css/fonts.css`, `src/css/inter.css` | 프로젝트에 포함한 글꼴. Pretendard와 Inter(계산기, 플레이그라운드) |
+| `src/css/base.css` | 초기화와 기본 글자 |
+| `src/css/tokens.css`, `src/css/layout.css` | 개인정보처리방침의 색상, 글자 크기, 어두운 화면과 배치 |
 | `src/js/main.js` | 계산기 시작점 |
 | `src/js/core` | 계산과 상태 관리 |
 | `src/js/features` | 메트로놈, 설정 창, 복사, 저장 |

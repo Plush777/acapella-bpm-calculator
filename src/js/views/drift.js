@@ -34,7 +34,7 @@ const detail = (state, { sec, beats }) => {
 const tableRow = (state) => (bars) => {
   const { inst, vocal, sec, beats } = driftAt(state, bars);
   return `
-    <tr class="${bars === state.bars ? 'on' : ''}">
+    <tr class="${bars === state.bars ? 'selected' : ''}">
       <td>${bars}마디</td>
       <td class="r">${fixed2(inst)}초</td>
       <td class="r">${fixed2(vocal)}초</td>
