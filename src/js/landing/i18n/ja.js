@@ -69,7 +69,6 @@ export default {
   'dl.lead1': '.wavmixは、WebはもちろんWindowsとAndroidでも使えます。',
   'dl.lead2': 'すべて無料です。お使いの環境を選んで、すぐに始めましょう。',
   'dl.desktop': 'デスクトップアプリ',
-  'dl.desktop.shot': '広い画面のプレイグラウンド。上にトラック、下にコンソールがある。',
   'dl.mobile': 'モバイルアプリ',
   'dl.browser': 'Webブラウザ',
 };

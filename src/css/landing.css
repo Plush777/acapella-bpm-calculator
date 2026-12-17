@@ -326,27 +326,24 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   text-decoration: none;
   transition: background-color 120ms;
 }
-.ld-tile:hover { background: var(--ld-gray-300); }
+.ld-tile[href]:hover { background: var(--ld-gray-300); }
 .ld-tile .ld-icon { width: 44px; height: 44px; }
+/* 아직 없는 환경. 누를 수 없고 흐리게 보인다. 표시는 모서리에 두어 다른 카드와 높이가 같다. */
+.ld-tile-soon { color: var(--ld-gray-700); cursor: not-allowed; }
+.ld-tile-soon .ld-icon { opacity: 0.6; }
+.ld-tile small { position: absolute; top: 12px; right: 12px; padding: 0 8px; border: 1px solid var(--ld-gray-500); border-radius: 100px; color: var(--ld-gray-900); font-size: 12px; font-weight: 400; line-height: 20px; letter-spacing: 0; white-space: nowrap; }
 
 /* ---------- 다운로드 페이지 ---------- */
 
-/* 가운데로 모은 제목 아래에 묶음(이름, 화면 그림, 카드)을 차례로 둔다. */
+/* 가운데로 모은 제목 아래에 묶음(이름, 카드)을 차례로 둔다. */
 .ld-dl { padding-top: 88px; text-align: center; }
 .ld-dl h1 { font-size: min(8.4vw, 60px); line-height: 1.15; letter-spacing: var(--ld-tight); }
 .ld-dl .ld-lede { max-width: 640px; margin: 24px auto 0; }
 .ld-dl .ld-lede > * { display: block; text-wrap: balance; }   /* 두 문장을 줄을 나눠 적는다 */
 .ld-dl .ld-lede b { color: var(--ld-gray-1000); font-weight: 500; }
-.ld-dl-groups { display: grid; gap: 88px; margin-top: 80px; }
+.ld-dl-groups { display: grid; gap: 72px; margin-top: 80px; }
 .ld-dl-group { display: grid; justify-items: center; gap: 24px; }
 .ld-dl-group h2 { font-size: 20px; line-height: 28px; letter-spacing: -0.02em; }
-
-.ld-dl-shot { position: relative; width: min(400px, 100%); aspect-ratio: 16 / 9; background: var(--ld-gray-100); border: 1px solid var(--ld-gray-400); border-radius: 12px; overflow: hidden; }
-.ld-dl-shot-phone img { position: absolute; top: 24px; left: 50%; width: 184px; border: 1px solid var(--ld-gray-500); border-radius: 16px 16px 0 0; transform: translateX(-50%); }
-.ld-dl-shot-browser img { width: 190%; max-width: none; }
-.ld-dl-bar { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; background: var(--ld-gray-300); }
-.ld-dl-bar i { width: 8px; height: 8px; background: var(--ld-gray-700); border-radius: 50%; }
-.ld-dl-bar span { flex: 1; margin-left: 8px; padding: 0 10px; background: var(--ld-gray-100); border-radius: 100px; color: var(--ld-gray-900); font-size: 12px; line-height: 20px; text-align: left; }
 
 .ld-dl-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; width: 100%; }
 .ld-dl-tiles .ld-tile { width: 280px; }
@@ -467,15 +464,19 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-cell-phone { grid-area: auto; height: 400px; }
   .ld-cell-phone img { top: 24px; width: 280px; }
   .ld-features dl > div { padding: 24px; }
-  .ld-get .ld-tile { gap: 12px; padding: 28px 4px 24px; font-size: 16px; line-height: 24px; }
+  .ld-get { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ld-get .ld-tile { gap: 12px; padding: 40px 8px 24px; font-size: 16px; line-height: 24px; }
   .ld-get .ld-icon { width: 36px; height: 36px; }
 
   .ld-dl { padding-top: 48px; }
   .ld-dl .ld-lede { margin-top: 16px; }
-  .ld-dl-groups { gap: 64px; margin-top: 56px; }
+  .ld-dl-groups { gap: 56px; margin-top: 56px; }
   .ld-dl-mobile { order: -1; }   /* 폰으로 온 사람에게 필요한 것을 먼저 보인다 */
   .ld-dl-tiles { gap: 12px; }
-  .ld-dl-tiles .ld-tile { width: 100%; }
+  /* 폰에서는 아이콘, 이름, 준비 중 표시를 한 줄에 둔 낮은 카드를 쌓는다. */
+  .ld-dl-tiles .ld-tile { display: flex; align-items: center; justify-content: flex-start; gap: 16px; width: 100%; padding: 22px 20px; text-align: left; }
+  .ld-dl-tiles .ld-icon { width: 28px; height: 28px; }
+  .ld-dl-tiles small { position: static; margin-left: auto; }
   .ld-footer-apps .ld-btn { width: 100%; }
 }
 
