@@ -256,7 +256,7 @@ try {
     await turn(2, 30);
     await run('document.activeElement.blur()');
     await wait(400);
-    await shoot('dj.webp', ['#insp-dj .insp-head', '#dj-pads'], 6);
+    await shoot('dj.webp', ['#insp-dj .insp-head', '#dj-pad-tools'], 8);
   }
 
   // 3. 샘플 브라우저의 받은 샘플 목록
