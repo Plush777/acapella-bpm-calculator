@@ -887,8 +887,35 @@ select.lcd-input option { color: #000; }
 /* 한 칸짜리 grid가 노브 줄의 최소 폭만큼 넓어지지 않게 칸 폭을 0부터 잡는다(인스펙터를 좁혀도 안에 들어오게). */
 .dj-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px 10px 12px; container-type: inline-size; }
 
-/* 크게 보기(dj-booth.js)를 여는 단추 */
-.dj-big .icon, .booth-small .icon { width: 12px; height: 12px; }
+.booth-small .icon { width: 12px; height: 12px; }
+
+/* 두 모드(타임라인, 플레이)를 크게 여는 단추. 이름 아래에 하는 일을 한 줄로 적는다. */
+.dj-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+
+.dj-mode {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 7px 8px 8px;
+  font-family: var(--pg-font);
+  text-align: left;
+  color: var(--tx-1);
+  background: var(--key);
+  border: 1px solid #141415;
+  border-radius: 5px;
+  box-shadow: var(--key-up);
+  cursor: pointer;
+}
+
+.dj-mode:hover { background: var(--key-hover); }
+
+.dj-mode:active { box-shadow: var(--key-down); }
+
+.dj-mode b { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 12px; font-weight: 700; line-height: 1; }
+
+.dj-mode .icon { flex: none; width: 12px; height: 12px; color: var(--tx-2); }
+
+.dj-mode small { font-size: 10px; font-weight: 500; line-height: 1.3; color: var(--tx-2); word-break: keep-all; }
 
 .dj-top { display: flex; align-items: center; gap: 6px; }
 
@@ -946,6 +973,11 @@ select.lcd-input option { color: #000; }
 
 .dj-rec.live .icon { animation: dj-blink 1s steps(2, jump-none) infinite; }
 
+/* 플레이 모드에서 녹음한 시간 */
+.dj-rec-time { font: 600 10.5px/1 var(--num); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+
+.dj-rec-time:empty { display: none; }
+
 @keyframes dj-blink { 50% { opacity: 0.25; } }
 
 .dj-status { margin: 0; font-size: 11px; line-height: 1.45; color: var(--tx-3); word-break: keep-all; }
@@ -973,7 +1005,7 @@ select.lcd-input option { color: #000; }
 /* 인스펙터가 좁으면 노브도 칸 폭에 맞춰 작아진다. */
 .dj-knob { --c: #6fb1ff; width: min(36px, 100%); height: auto; aspect-ratio: 1; }
 
-.pg .dj:not(.playing) .dj-knob { opacity: 0.6; cursor: default; }
+.pg .dj:not(.playing, .free) .dj-knob { opacity: 0.6; cursor: default; }
 
 .dj-knob.latched .k-cap { stroke: var(--env); stroke-width: 1.5; }
 
@@ -1067,6 +1099,8 @@ select.lcd-input option { color: #000; }
 
 /* 인스펙터를 아주 좁혔을 때: 노브 이름을 줄이고 패드는 두 줄로 놓는다. */
 @container (max-width: 180px) {
+  .dj-modes { grid-template-columns: minmax(0, 1fr); }
+  .dj-mode small { display: none; }
   .dj-knob-cell .knob-lab { font-size: 8.5px; letter-spacing: 0; }
   .dj-pads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dj-pad { height: 28px; align-items: center; gap: 4px; padding: 0 4px; }
@@ -1078,13 +1112,14 @@ select.lcd-input option { color: #000; }
   .dj-rec.live .icon { animation: none; }
 }
 
-/* ---------- DJ 크게 보기 (dj-booth.js) ---------- */
+/* ---------- DJ 큰 화면 (dj-deck.js, dj-booth.js, dj-play.js) ---------- */
 
-/* 오른쪽 작업 자리. 평소에는 트랙 화면만 있고, DJ를 크게 보면 그 위에 큰 화면이 놓인다. */
+/* 오른쪽 작업 자리. 평소에는 트랙 화면만 있고, DJ를 크게 보면 그 위에 큰 화면이 놓인다.
+   플레이 모드에서는 트랙 화면 자리에 곡 목록이 오고, 프로젝트를 재생하는 컨트롤 바도 숨긴다. */
 .stage { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; }
 
 /*
- * 큰 화면: 머리 줄, 덱 A / 믹서 / 덱 B, 효과음 패드. 장비처럼 어두운 판 위에 부품을 얹는다.
+ * 큰 화면: 머리 줄, 덱과 믹서(타임라인은 덱 하나, 플레이는 덱 둘), 효과음 패드. 장비처럼 어두운 판 위에 부품을 얹는다.
  * 높이는 내용만큼이고, 창이 낮으면 트랙 화면을 남기느라 줄어들어 안에서 스크롤한다.
  */
 .booth {
@@ -1101,7 +1136,9 @@ select.lcd-input option { color: #000; }
 
 .booth:focus-visible { outline: none; }
 
-.booth:not([hidden]) + .arranger-wrap { min-height: 150px; }
+.booth:not([hidden]) ~ .arranger-wrap { min-height: 150px; }
+
+.dj-playing :is(.arranger-wrap, .bar) { display: none; }
 
 .booth-head {
   position: sticky;
@@ -1121,6 +1158,13 @@ select.lcd-input option { color: #000; }
 
 .booth-title .icon { width: 14px; height: 14px; color: var(--tx-2); }
 
+/* 모드 고르기: 켜진 쪽을 파랗게 채운다. */
+.booth-modes { flex: none; }
+
+.booth-modes .cbtn { width: auto; height: 22px; padding: 0 11px; font: 600 11px/1 var(--pg-font); }
+
+.booth-modes .cbtn[aria-pressed="true"] { color: #fff; background: linear-gradient(#5b9ff5, #2f6fd6); box-shadow: var(--key-down); }
+
 .booth-status { flex: 1; min-width: 0; }
 
 .booth-status .dj-status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1134,7 +1178,26 @@ select.lcd-input option { color: #000; }
   padding: 8px 8px 0;
 }
 
-/* 덱. 올린 트랙의 색(--c)을 글자 칸, 파형, 레코드판 가운데에 쓴다. */
+.booth-decks[hidden] { display: none; }
+
+/* 타임라인 모드: 넓은 덱 하나와 채널 하나짜리 믹서 */
+.booth-one { grid-template-columns: minmax(0, 1fr) 164px; }
+
+.booth-one .deck-body { justify-content: space-evenly; }
+
+.booth-one .deck-wave { height: 60px; }
+
+.booth-one .deck-top .dj-track { flex: 0 1 300px; }
+
+.booth-one .deck-time { margin-left: auto; }
+
+.booth-one .deck-touch { max-width: 420px; }
+
+.booth-one .booth-channels { justify-content: space-evenly; }
+
+.booth-one .booth-transport { justify-content: center; gap: 6px; }
+
+/* 덱. 덱의 색(--c: 타임라인은 올린 트랙의 색, 플레이는 A와 B의 색)을 글자 칸, 파형, 레코드판 가운데에 쓴다. */
 .deck, .booth-mixer {
   min-width: 0;
   padding: 8px;
@@ -1170,7 +1233,7 @@ select.lcd-input option { color: #000; }
 
 .deck-top .msr:disabled { opacity: 0.45; cursor: default; }
 
-/* 파형: 지나온 곳은 트랙 색, 남은 곳은 회색이다. 자리는 dj-booth.js가 --at(0~100%)으로 준다. */
+/* 파형: 지나온 곳은 덱의 색, 남은 곳은 회색이다. 자리는 dj-deck.js가 --at(0~100%)으로 준다. */
 .deck-wave {
   position: relative;
   height: 46px;
@@ -1192,6 +1255,34 @@ select.lcd-input option { color: #000; }
 .deck-loop { position: absolute; top: 0; bottom: 0; background: rgb(232 197 71 / 0.2); border-inline: 1px solid var(--cycle); }
 
 .deck-loop[hidden] { display: none; }
+
+/* 플레이 모드의 덱: 곡 이름과 지금 템포, 재생 줄 */
+.deck-song { flex: 1 1 0; min-width: 0; overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+
+.deck.empty .deck-song { font-weight: 500; color: var(--tx-3); }
+
+.deck-bpm { flex: none; min-width: 44px; font: 700 14px var(--num); font-variant-numeric: tabular-nums; text-align: right; color: var(--tx-1); }
+
+.deck.empty .deck-bpm { visibility: hidden; }
+
+.deck-run { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.deck-run .cbtn { height: 28px; }
+
+.deck-run .booth-play { width: 58px; }
+
+.deck-sync { width: 52px; font: 700 11px/1 var(--pg-font); }
+
+.deck-sync[aria-pressed="true"] { color: #fff; background: radial-gradient(ellipse at 50% 45%, #9ccbff, #4b95f5 50%, #2766c4); box-shadow: var(--lamp-on); }
+
+.deck-tempo { display: flex; flex: 1 1 150px; align-items: center; gap: 7px; font-size: 10.5px; font-weight: 600; color: var(--tx-3); white-space: nowrap; }
+
+.deck-rate { flex: 1; min-width: 60px; }
+
+.deck-percent { min-width: 46px; font: 500 11px var(--num); font-variant-numeric: tabular-nums; text-align: right; color: var(--tx-2); }
+
+/* 곡이나 파일을 끌고 온 덱 */
+.deck.drop { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue), inset 0 0 30px rgb(63 140 240 / 0.25); }
 
 /* 노브, 터치 패드, 레코드판. 레코드판이 믹서 쪽에 오도록 덱 B는 순서를 뒤집는다. */
 .deck-body { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -1236,7 +1327,7 @@ select.lcd-input option { color: #000; }
 
 .deck-pad.held { border-color: #2766c4; box-shadow: inset 0 0 22px rgb(63 140 240 / 0.35), 0 0 8px rgb(63 140 240 / 0.35); }
 
-.booth:not(.playing) .deck-pad { cursor: default; opacity: 0.7; }
+.booth:not(.playing, .free) .deck-pad { cursor: default; opacity: 0.7; }
 
 .deck-dot {
   position: absolute;
@@ -1255,7 +1346,7 @@ select.lcd-input option { color: #000; }
 
 /*
  * 레코드판: 도는 판(.deck-disc) 위에 돌지 않는 빛(.deck-shine)과 톤암을 얹는다. 빛은 늘 같은 쪽에서 비친다.
- * 판의 가운데(47% 53%)는 dj-booth.js의 grabPlatter와 같다. 각도는 --turn(판), --arm(톤암)으로 받는다.
+ * 판의 가운데(47% 53%)는 dj-deck.js의 bindPlatter와 같다. 각도는 --turn(판), --arm(톤암)으로 받는다.
  */
 .deck-platter { position: relative; flex: 0 1 206px; min-width: 130px; aspect-ratio: 1; cursor: grab; touch-action: none; }
 
@@ -1287,28 +1378,45 @@ select.lcd-input option { color: #000; }
 
 .deck-shell { fill: #d9d9dd; stroke: #2a2a2d; }
 
-/* 올릴 트랙이 없는 덱 */
-.deck.empty .deck-body { opacity: 0.45; pointer-events: none; }
+/* 올릴 트랙이나 곡이 없는 덱 */
+.deck.empty :is(.deck-body, .deck-run, .deck-wave) { opacity: 0.45; }
+
+.deck.empty :is(.deck-body, .deck-wave) { pointer-events: none; }
 
 /* 믹서: 바깥쪽에 덱의 EQ, 안쪽에 볼륨 페이더와 미터, 아래에 크로스페이더와 재생 단추 */
 .booth-mixer { display: flex; flex-direction: column; gap: 8px; }
 
 .booth-channels { display: flex; flex: 1; justify-content: space-between; min-height: 0; }
 
-.booth-eq { --c: #9a9aa0; display: flex; flex-direction: column; justify-content: space-between; }
+.booth-eq { display: flex; flex-direction: column; justify-content: space-between; }
 
 .booth-ch { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 50px; }
 
 .booth-ch .fader-area { flex: none; gap: 5px; height: 170px; padding: 0; }
 
+#booth-play .fader-area { height: 240px; }
+
+#booth-play .deck-touch { max-width: 230px; }
+
 .booth-db { font: 500 11px var(--num); color: var(--tx-2); }
 
-:is(.booth-eq, .booth-ch).empty { opacity: 0.4; pointer-events: none; }
+.booth-eq .knob { --c: #9a9aa0; }
+
+.booth-mixer.empty { opacity: 0.4; pointer-events: none; }
 
 .booth-cross { display: flex; align-items: center; gap: 8px; font: 800 11px var(--pg-font); color: var(--tx-3); }
 
-/* 크로스페이더: 볼륨 페이더와 같은 알루미늄 캡을 눕힌 모양 */
-.booth-xfader {
+/* 플레이 마스터 볼륨과 미터 */
+.booth-master { display: flex; align-items: center; gap: 7px; font-size: 10.5px; font-weight: 600; color: var(--tx-3); }
+
+.booth-level { flex: 1; min-width: 0; }
+
+.booth-out { flex: 0 0 92px; }
+
+/* 크로스페이더, 템포, 마스터: 볼륨 페이더와 같은 알루미늄 캡을 눕힌 모양 */
+:is(.booth-xfader, .deck-rate, .booth-level) {
+  --w: 34px;
+  --h: 24px;
   --cap:
     linear-gradient(#fff 0 0) 50% 50% / 2px 100% no-repeat,
     linear-gradient(#161618 0 0) 50% 50% / 4px 100% no-repeat,
@@ -1316,7 +1424,7 @@ select.lcd-input option { color: #000; }
     linear-gradient(90deg, #f4f4f6, #c6c6ca 2px, #b4b4b9 5px, #77777c 6px, #8d8d92 calc(50% - 2px), #b9b9bd calc(50% + 2px), #e2e2e5 calc(100% - 6px), #9b9ba0 calc(100% - 5px), #7d7d82 calc(100% - 2px), #4c4c50);
   flex: 1;
   min-width: 0;
-  height: 26px;
+  height: calc(var(--h) + 2px);
   margin: 0;
   background: transparent;
   appearance: none;
@@ -1324,42 +1432,42 @@ select.lcd-input option { color: #000; }
   cursor: ew-resize;
 }
 
-.booth-xfader::-webkit-slider-runnable-track {
+:is(.deck-rate, .booth-level) { --w: 22px; --h: 18px; }
+
+:is(.booth-xfader, .deck-rate, .booth-level)::-webkit-slider-runnable-track {
   height: 4px;
   background: linear-gradient(#020202, #141415);
   border-radius: 2px;
   box-shadow: 0 0 0 1px #0a0a0b, 1px 1px 0 1px rgb(255 255 255 / 0.13);
 }
 
-.booth-xfader::-moz-range-track {
+:is(.booth-xfader, .deck-rate, .booth-level)::-moz-range-track {
   height: 4px;
   background: linear-gradient(#020202, #141415);
   border-radius: 2px;
   box-shadow: 0 0 0 1px #0a0a0b, 1px 1px 0 1px rgb(255 255 255 / 0.13);
 }
 
-.booth-xfader::-webkit-slider-thumb {
+:is(.booth-xfader, .deck-rate, .booth-level)::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 34px;
-  height: 24px;
-  margin-top: -10px;
+  width: var(--w);
+  height: var(--h);
+  margin-top: calc(2px - var(--h) / 2);
   background: var(--cap);
   border: 1px solid #101011;
   border-radius: 2px;
   box-shadow: 0 1px 1px rgb(0 0 0 / 0.6), 0 4px 5px rgb(0 0 0 / 0.5);
 }
 
-.booth-xfader::-moz-range-thumb {
+:is(.booth-xfader, .deck-rate, .booth-level)::-moz-range-thumb {
   box-sizing: border-box;
-  width: 34px;
-  height: 24px;
+  width: var(--w);
+  height: var(--h);
   background: var(--cap);
   border: 1px solid #101011;
   border-radius: 2px;
   box-shadow: 0 1px 1px rgb(0 0 0 / 0.6), 0 4px 5px rgb(0 0 0 / 0.5);
 }
-
-.booth:not(.playing) .booth-xfader { opacity: 0.6; cursor: default; }
 
 .booth-transport { display: flex; align-items: center; justify-content: space-between; }
 
@@ -1367,7 +1475,11 @@ select.lcd-input option { color: #000; }
 
 .booth-transport .booth-play { width: 64px; }
 
-.booth-transport .booth-loop { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 58px; font: 700 12px var(--num); }
+.deck-loops .cbtn { height: 28px; }
+
+.deck-loops .cycle { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 54px; font: 700 12px var(--num); }
+
+.deck-loops .cbtn:disabled { cursor: default; }
 
 /* 효과음 패드는 한 줄로 놓는다. */
 .booth-pads { padding: 8px; }
@@ -1376,9 +1488,164 @@ select.lcd-input option { color: #000; }
 
 .booth-pads .dj-pad { font-size: 11px; }
 
+/* ----- 녹음한 믹스 (dj-takes.js) ----- */
+
+.booth-takes { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; background: #17181a; border-bottom: 1px solid #0d0d0e; }
+
+.booth-takes[hidden], .booth:not(.free) .booth-takes { display: none; }
+
+.take { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; background: linear-gradient(#2c3a50, #27313f); }
+
+.take-play { color: #4ccf6a; }
+
+.take-name {
+  flex: 0 1 210px;
+  min-width: 110px;
+  height: 22px;
+  padding: 0 6px;
+  font: 600 12px var(--pg-font);
+  color: var(--tx-1);
+  background: rgb(0 0 0 / 0.25);
+  border: 1px solid rgb(0 0 0 / 0.35);
+  border-radius: 4px;
+}
+
+.take-seek { flex: 1 1 120px; min-width: 80px; accent-color: var(--blue); }
+
+.take-info { font: 500 11px var(--num); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--tx-2); }
+
+.take-acts { display: flex; flex: none; align-items: center; gap: 6px; }
+
+.take-acts .ibtn { width: auto; height: 22px; padding: 0 10px; white-space: nowrap; }
+
+.take-acts .icon { width: 12px; height: 12px; }
+
+.take-save { color: #fff; background: linear-gradient(#5b9ff5, #2f6fd6); }
+
+.take-save:hover { background: linear-gradient(#6dabf8, #3a7be2); }
+
+/* ----- 곡 목록 (dj-songs.js) ----- */
+
+.songs { display: flex; flex: 1 1 180px; flex-direction: column; min-height: 130px; background: var(--bg-1); container: songs / inline-size; }
+
+.songs[hidden] { display: none; }
+
+.songs-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0 10px;
+  background: linear-gradient(#3a3a3d, #313134);
+  border-bottom: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 var(--edge-hi);
+}
+
+.songs-head h2 { flex: none; margin: 0; font-size: 11px; font-weight: 700; }
+
+.songs-head p { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 11px; color: var(--tx-3); text-overflow: ellipsis; white-space: nowrap; }
+
+.songs-add { flex: none; width: auto; height: 22px; padding: 0 10px; }
+
+.songs-add .icon { width: 11px; height: 11px; }
+
+.songs-list, .songs-group ul { margin: 0; padding: 0; list-style: none; }
+
+.songs-list { flex: 1; min-height: 0; overflow-y: auto; }
+
+.songs-list:empty { display: none; }
+
+.songs-group h3 { margin: 0; padding: 8px 10px 4px; font-size: 10.5px; font-weight: 700; color: var(--tx-3); }
+
+.songs-group small { font: 500 10px var(--num); }
+
+.songs-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 62px 48px 22px;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0 10px;
+  border-bottom: 1px solid rgb(0 0 0 / 0.25);
+  cursor: grab;
+}
+
+.songs-row:nth-child(even) { background: rgb(255 255 255 / 0.025); }
+
+.songs-row:hover { background: rgb(255 255 255 / 0.06); }
+
+.songs-load .cbtn.small { width: 26px; font-size: 11px; }
+
+.songs-load .cbtn[data-side="a"][aria-pressed="true"] { color: rgb(0 0 0 / 0.8); background: #4a90e2; }
+
+.songs-load .cbtn[data-side="b"][aria-pressed="true"] { color: rgb(0 0 0 / 0.8); background: #e5743c; }
+
+.songs-name { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+
+.songs-row.on .songs-name { font-weight: 700; }
+
+.songs-bpm, .songs-time { font: 500 11.5px var(--num); font-variant-numeric: tabular-nums; text-align: right; color: var(--tx-2); }
+
+input.songs-bpm { width: 100%; height: 20px; padding: 0 5px; background: transparent; border: 1px solid transparent; border-radius: 3px; }
+
+input.songs-bpm:hover { border-color: rgb(255 255 255 / 0.15); }
+
+input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: var(--blue); outline: none; }
+
+.songs-empty { margin: auto; padding: 18px; max-width: 420px; font-size: 12px; line-height: 1.6; text-align: center; color: var(--tx-3); word-break: keep-all; }
+
+.songs-empty[hidden] { display: none; }
+
+.songs-empty b { display: block; font-size: 13px; color: var(--tx-2); }
+
 /* 자리가 좁으면(작은 창, 샘플 브라우저를 함께 열었을 때) 노브를 패드와 레코드판 아래 한 줄로 내린다. */
 @container booth (max-width: 1150px) {
-  .booth-decks { grid-template-columns: minmax(0, 1fr) 244px minmax(0, 1fr); }
+  .booth-decks:not(.booth-one) { grid-template-columns: minmax(0, 1fr) 244px minmax(0, 1fr); }
+
+  #booth-play .deck-body { flex-wrap: wrap; justify-content: center; }
+
+  #booth-play .deck-knobs { display: flex; flex: 1 0 100%; order: 1; gap: 4px; }
+
+  #booth-play .dj-knob-cell .dj-knob { width: 34px; }
+
+  #booth-play .deck-pad { height: 130px; }
+
+  #booth-play .deck-platter { flex-basis: 160px; }
+}
+
+/* 더 좁으면 덱 둘 아래에 믹서를 눕혀 둔다. 크로스페이더가 스크롤하지 않아도 보이게 낮게 만든다. */
+@container booth (max-width: 860px) {
+  .booth-decks:not(.booth-one) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+
+  #booth-play .booth-mixer {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    gap: 10px 28px;
+    padding-right: 20px;
+  }
+
+  #booth-play .booth-channels { grid-row: 1 / 3; justify-content: center; gap: 14px; }
+
+  #booth-play .fader-area { height: 150px; }
+
+  #booth-play .booth-cross { align-self: end; }
+
+  #booth-play .booth-master { align-self: start; }
+
+  .booth-pads .dj-pads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* 휴대폰 폭: 덱과 믹서를 위아래로 쌓고 스크롤한다. */
+@container booth (max-width: 560px) {
+  .booth-decks, .booth-decks:not(.booth-one) { grid-template-columns: minmax(0, 1fr); }
+
+  #booth-play .booth-mixer { grid-row: auto; grid-template-columns: minmax(0, 1fr); padding-right: 8px; }
+
+  #booth-play .booth-channels { grid-row: auto; }
 
   .deck-body { flex-wrap: wrap; justify-content: center; }
 
@@ -1386,29 +1653,9 @@ select.lcd-input option { color: #000; }
 
   .deck-knobs .dj-knob, .deck-knobs .dj-knob-cell:first-child .dj-knob { width: 34px; }
 
-  .deck-pad { height: 130px; }
+  .booth-title, .booth-status { display: none; }
 
-  .deck-platter { flex-basis: 160px; }
-}
-
-/* 더 좁으면 덱 둘 아래에 믹서를 둔다. */
-@container booth (max-width: 860px) {
-  .booth-decks { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-
-  .booth-mixer { grid-row: 2; grid-column: 1 / -1; }
-
-  .booth-channels { justify-content: center; gap: 18px; }
-
-  .booth-pads .dj-pads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-
-/* 휴대폰 폭: 덱 A, 믹서, 덱 B를 위아래로 쌓고 스크롤한다. */
-@container booth (max-width: 560px) {
-  .booth-decks { grid-template-columns: minmax(0, 1fr); }
-
-  .booth-mixer { grid-row: auto; }
-
-  .booth-status { visibility: hidden; }
+  .booth-modes { margin-right: auto; }
 }
 
 /* ---------- 샘플 브라우저 (samples.js) ---------- */
