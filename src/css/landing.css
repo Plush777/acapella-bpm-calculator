@@ -16,7 +16,7 @@
   --ld-gray-1000: #ededed;     /* 본문과 제목 */
   --ld-vocal: #ff6166;         /* red-900 */
   --ld-beat: #52a8ff;          /* blue-900. 포커스 테두리에도 쓴다 */
-  --ld-font: 'Geist Variable', 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  --ld-font: 'Geist Variable', 'Geist Fallback', 'Pretendard Variable', Pretendard, 'Pretendard Fallback Malgun', 'Pretendard Fallback Noto', system-ui, sans-serif;
   --ld-tight: -0.045em;        /* 제목 글자 사이. 한글은 라틴 문자(-0.06em)보다 덜 좁힌다 */
 
   margin: 0;
@@ -33,11 +33,11 @@
 /* 일본어와 중국어는 낱말 사이를 띄우지 않으므로 글자 단위로 줄을 바꾼다. 한자 모양도 나라마다 달라 글꼴을 따로 고른다. */
 .ld:lang(ja), .ld:lang(zh) { --ld-tight: -0.01em; word-break: normal; line-break: strict; }
 /* 일본어 제목이 낱말 가운데에서 끊기지 않게 뜻 단위로 줄을 바꾼다. 지원하지 않는 브라우저는 글자 단위로 바꾼다. */
-.ld:lang(ja) { word-break: auto-phrase; --ld-font: 'Geist Variable', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif; }
+.ld:lang(ja) { word-break: auto-phrase; --ld-font: 'Geist Variable', 'Geist Fallback', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif; }
 /* 중국어 제목은 문장 부호와 빈칸에서만 줄을 바꾼다. 더 끊어도 되는 곳은 번역 글에 폭 없는 빈칸(\u200b)을 넣었다. */
 .ld:lang(zh) h2 { word-break: keep-all; overflow-wrap: anywhere; }
-.ld:lang(zh-Hans) { --ld-font: 'Geist Variable', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans SC', sans-serif; }
-.ld:lang(zh-Hant) { --ld-font: 'Geist Variable', 'PingFang TC', 'Microsoft JhengHei UI', 'Noto Sans TC', sans-serif; }
+.ld:lang(zh-Hans) { --ld-font: 'Geist Variable', 'Geist Fallback', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans SC', sans-serif; }
+.ld:lang(zh-Hant) { --ld-font: 'Geist Variable', 'Geist Fallback', 'PingFang TC', 'Microsoft JhengHei UI', 'Noto Sans TC', sans-serif; }
 .ld:lang(en) { --ld-tight: -0.055em; }
 
 html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px; }
