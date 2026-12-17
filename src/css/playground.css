@@ -2100,24 +2100,78 @@ select.lcd-input option { color: #000; }
 
 .knob-lab { font-size: 10px; font-weight: 700; color: var(--tx-3); letter-spacing: 0.04em; }
 
-/* 노브 */
-.knob { display: block; flex: none; border-radius: 50%; cursor: ns-resize; touch-action: none; }
+/*
+ * 노브: 실제 믹서처럼 톱니가 있는 검은 몸통(::before)에 깎은 알루미늄 윗면(::after)을 얹는다.
+ * 빛이 늘 위에서 비치므로 둘은 돌지 않고, 톱니와 지시선(svg의 g)만 값에 맞춰 돈다(console.js의 knobSvg).
+ */
+.knob { position: relative; display: block; flex: none; border-radius: 50%; cursor: ns-resize; touch-action: none; }
 
+.knob::before, .knob::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
+
+.knob::before {
+  inset: 15.6%;
+  background: radial-gradient(circle at 50% 12%, #626267, #2c2c2f 48%, #161618 85%);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.7), 0 3px 4px rgb(0 0 0 / 0.55);
+}
+
+.knob::after {
+  inset: 26%;
+  background: conic-gradient(from 20deg, #f1f1f3, #a2a2a7 12%, #dcdcdf 24%, #85858a 38%, #c9c9cd 50%, #8b8b90 62%, #dedee1 76%, #9a9a9f 88%, #f1f1f3);
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.8), inset 0 0.5px 0.5px rgb(255 255 255 / 0.7), inset 0 -0.5px 1px rgb(0 0 0 / 0.45);
+}
+
+/* 작은 노브(EQ)는 알루미늄이 반짝이면 지시선이 묻혀서, 윗면까지 검은 플라스틱에 흰 지시선만 둔다. */
 .knob.sm { width: 24px; height: 24px; }
+
+.knob.sm::after {
+  inset: 24%;
+  background: radial-gradient(circle at 50% 18%, #77777d, #434347 55%, #313134);
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.7), inset 0 0.5px 0 rgb(255 255 255 / 0.35);
+}
 
 .knob.md { width: 36px; height: 36px; }
 
-.knob svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.knob svg { position: relative; z-index: 1; display: block; width: 100%; height: 100%; overflow: visible; }
 
-.k-track { fill: none; stroke: #151516; stroke-width: 3; stroke-linecap: round; }
+.knob path, .knob circle { fill: none; }
 
-.k-value { fill: none; stroke: var(--c, #9aa); stroke-width: 3; stroke-linecap: round; }
+/* 패널에 인쇄한 눈금. 작은 노브는 양 끝과 가운데만 보인다. */
+.k-tick { stroke: #8a8a90; stroke-width: 0.9; }
 
-.k-cap { fill: #58585c; stroke: #19191a; stroke-width: 1; }
+.k-tick.minor { stroke: #5c5c62; stroke-width: 0.7; }
 
-.knob:hover .k-cap, .knob.turning .k-cap { fill: #66666b; }
+.knob.sm .k-tick { stroke-width: 1.2; }
 
-.k-ptr { stroke: #f2f2f4; stroke-width: 2; stroke-linecap: round; }
+.knob.sm .k-tick.minor { display: none; }
+
+/* 값 호: 검은 홈 안에서 빛나는 불빛 */
+.k-track { stroke: #0f0f10; stroke-width: 2.4; stroke-linecap: round; }
+
+.k-value { stroke: var(--c, #9aa); stroke-width: 1.8; stroke-linecap: round; }
+
+.k-glow { stroke: var(--c, #9aa); stroke-width: 4.4; stroke-linecap: round; opacity: 0.22; }
+
+/* 몸통 테두리. 붙잡은 DJ 노브는 이 선이 노랗게 바뀐다. */
+.k-cap { stroke: #0c0c0d; stroke-width: 0.8; }
+
+/* 톱니 30개 */
+.k-grip { stroke: rgb(255 255 255 / 0.2); stroke-width: 1.5; stroke-dasharray: 0.8 1.2; }
+
+/* 지시선: 알루미늄 위에서는 검은 홈, 몸통 위에서는 흰 선 */
+.k-ptr { stroke: #fff; stroke-width: 2; }
+
+.k-ptr-cap { stroke: #1a1a1c; stroke-width: 1.8; stroke-linecap: round; }
+
+/* 작은 노브: 지시선은 끝까지 희고 굵게, 값 호도 굵게, 톱니는 절반(15개) */
+.knob.sm .k-ptr, .knob.sm .k-ptr-cap { stroke: #fff; stroke-width: 2.6; }
+
+.knob.sm .k-track { stroke-width: 3; }
+
+.knob.sm .k-value { stroke-width: 2.6; }
+
+.knob.sm .k-grip { stroke-dasharray: 1.6 2.4; }
+
+.knob:hover::after, .knob.turning::after { filter: brightness(1.12); }
 
 .pan-cell { display: grid; justify-items: center; gap: 1px; }
 
@@ -2175,47 +2229,55 @@ select.lcd-input option { color: #000; }
   cursor: ns-resize;
 }
 
-/* 페이더 길: 가는 밝은 회색 선 */
+/* 페이더 길: 패널을 파낸 검은 홈. 오른쪽 아래 모서리에 빛이 걸린다. */
 .fader::-webkit-slider-runnable-track {
-  width: 2px;
-  background: #8e8e93;
-  border-radius: 1px;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
+  width: 4px;
+  background: linear-gradient(90deg, #020202, #141415);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #0a0a0b, 1px 1px 0 1px rgb(255 255 255 / 0.13);
 }
 
-.fader::-moz-range-track { width: 2px; background: #8e8e93; border-radius: 1px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5); }
+.fader::-moz-range-track {
+  width: 4px;
+  background: linear-gradient(90deg, #020202, #141415);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #0a0a0b, 1px 1px 0 1px rgb(255 255 255 / 0.13);
+}
 
 /*
- * 페이더 손잡이: Logic Pro 콘솔처럼 납작하고 각진 회색 금속 캡. 4px마다 가는 가로 홈을 내고,
- * 위쪽 반은 밝고 아래쪽 반은 어두우며 위아래 끝 3px은 더 어둡게 해 깎인 면처럼 보인다.
- * 가운데에 어두운 선과 그 아래 밝은 선을 그어 손잡이의 기준선을 보인다.
+ * 페이더 손잡이: 믹서의 알루미늄 캡. 손가락이 닿는 가운데가 움푹해서 위쪽 비탈은 어둡고 아래쪽 비탈은 밝다.
+ * 위아래 끝은 빛과 그늘이 걸린 턱이고, 가운데 흰 선이 기준선이다. 캡 아래로 그림자가 길게 진다.
+ * 두 브라우저가 선택자를 함께 쓰지 못해 같은 값을 변수로 나눠 쓴다.
  */
+.fader {
+  --cap:
+    linear-gradient(90deg, rgb(0 0 0 / 0.32), transparent 3px calc(100% - 3px), rgb(0 0 0 / 0.38)),
+    linear-gradient(#fff 0 0) 50% 50% / 100% 2px no-repeat,
+    linear-gradient(#161618 0 0) 50% 50% / 100% 4px no-repeat,
+    repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / 0.14) 2px 3px) 50% 50% / 100% 18px no-repeat,
+    linear-gradient(#f4f4f6, #c6c6ca 2px, #b4b4b9 5px, #77777c 6px, #8d8d92 calc(50% - 2px), #b9b9bd calc(50% + 2px), #e2e2e5 calc(100% - 6px), #9b9ba0 calc(100% - 5px), #7d7d82 calc(100% - 2px), #4c4c50);
+  --cap-shadow: 0 1px 1px rgb(0 0 0 / 0.6), 0 5px 6px rgb(0 0 0 / 0.55);
+}
+
 .fader::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: var(--cap-w);
   height: var(--cap-h);
-  margin-left: calc((2px - var(--cap-w)) / 2);
-  background:
-    linear-gradient(#2e2e30 0 0) 50% calc(50% - 1px) / 100% 1px no-repeat,
-    linear-gradient(rgb(255 255 255 / 0.7) 0 0) 50% 50% / 100% 1px no-repeat,
-    repeating-linear-gradient(transparent 0 3px, rgb(0 0 0 / 0.16) 3px 4px),
-    linear-gradient(#8c8c90, #dcdcdf 3px, #c3c3c7 calc(50% - 1px), #a7a7ab calc(50% + 1px), #9a9a9e calc(100% - 3px), #747478);
-  border: 1px solid #2a2a2c;
-  border-radius: 1px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  margin-left: calc((4px - var(--cap-w)) / 2);
+  background: var(--cap);
+  border: 1px solid #101011;
+  border-radius: 2px;
+  box-shadow: var(--cap-shadow);
 }
 
 .fader::-moz-range-thumb {
+  box-sizing: border-box;
   width: var(--cap-w);
   height: var(--cap-h);
-  background:
-    linear-gradient(#2e2e30 0 0) 50% calc(50% - 1px) / 100% 1px no-repeat,
-    linear-gradient(rgb(255 255 255 / 0.7) 0 0) 50% 50% / 100% 1px no-repeat,
-    repeating-linear-gradient(transparent 0 3px, rgb(0 0 0 / 0.16) 3px 4px),
-    linear-gradient(#8c8c90, #dcdcdf 3px, #c3c3c7 calc(50% - 1px), #a7a7ab calc(50% + 1px), #9a9a9e calc(100% - 3px), #747478);
-  border: 1px solid #2a2a2c;
-  border-radius: 1px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  background: var(--cap);
+  border: 1px solid #101011;
+  border-radius: 2px;
+  box-shadow: var(--cap-shadow);
 }
 
 .fader:hover::-webkit-slider-thumb { filter: brightness(1.08); }

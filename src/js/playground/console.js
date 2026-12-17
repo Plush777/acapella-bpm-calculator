@@ -81,18 +81,35 @@ const arc = (r, from, to) => {
   return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
 };
 
-/** 가운데(0)에서 지금 값까지 빛나는 호를 그린다. DJ 칸의 효과 노브(dj.js)도 같은 모양을 쓴다. */
+/** 패널에 인쇄한 눈금. 양 끝과 가운데(큰 눈금), 그 사이(작은 눈금)로 나눈다. */
+const tickPath = (angles) => angles.map((deg) => {
+  const [x1, y1] = polar(15.2, deg);
+  const [x2, y2] = polar(16.8, deg);
+  return `M${x1.toFixed(2)} ${y1.toFixed(2)}L${x2.toFixed(2)} ${y2.toFixed(2)}`;
+}).join('');
+const TICKS = tickPath([-ANGLE, 0, ANGLE]);
+const TICKS_MINOR = tickPath([-4, -3, -2, -1, 1, 2, 3, 4].map((i) => (i * ANGLE) / 5));
+
+/**
+ * 노브 그림. 실제 믹서의 노브처럼 톱니가 있는 검은 몸통에 깎은 알루미늄 윗면을 얹은 모양이다.
+ * 몸통과 윗면은 빛이 늘 위에서 비치도록 돌리지 않고 CSS(.knob::before, ::after)가 그린다. 여기서는 그 위에 얹을
+ * 눈금, 가운데(0)에서 지금 값까지 빛나는 호, 값에 맞춰 돌아가는 톱니와 지시선을 그린다.
+ * DJ 칸의 효과 노브(dj.js)도 같은 모양을 쓴다.
+ */
 export const knobSvg = (value, min, max) => {
   const angleOf = (v) => -ANGLE + ((v - min) / (max - min)) * 2 * ANGLE;
   const angle = angleOf(value);
   const zero = angleOf(Math.max(min, Math.min(max, 0)));
-  const [x1, y1] = polar(4, angle);
-  const [x2, y2] = polar(9, angle);
+  const lit = arc(13.4, Math.min(zero, angle), Math.max(zero, angle));
   return `<svg viewBox="0 0 32 32" aria-hidden="true">
-    <path class="k-track" d="${arc(13.5, -ANGLE, ANGLE)}"/>
-    <path class="k-value" d="${arc(13.5, Math.min(zero, angle), Math.max(zero, angle))}"/>
-    <circle class="k-cap" cx="16" cy="16" r="10.5"/>
-    <line class="k-ptr" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}"/>
+    <path class="k-tick" d="${TICKS}"/><path class="k-tick minor" d="${TICKS_MINOR}"/>
+    <path class="k-track" d="${arc(13.4, -ANGLE, ANGLE)}"/>
+    <path class="k-glow" d="${lit}"/><path class="k-value" d="${lit}"/>
+    <circle class="k-cap" cx="16" cy="16" r="11"/>
+    <g transform="rotate(${angle.toFixed(1)} 16 16)">
+      <circle class="k-grip" cx="16" cy="16" r="10.1" pathLength="60"/>
+      <path class="k-ptr-cap" d="M16 13.5V8.6"/><path class="k-ptr" d="M16 8.2V5.4"/>
+    </g>
   </svg>`;
 };
 
