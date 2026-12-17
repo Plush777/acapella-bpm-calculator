@@ -73,6 +73,7 @@ const HP_BOTTOM = 10;      // 필터를 끈 자리의 하이패스 주파수
 const HP_TOP = 8000;       // HP 100의 주파수
 const FILTER_Q = 3;        // 필터 끝의 울림(dB). DJ 믹서 필터처럼 조금 솟게 한다.
 export const LIVE_SMOOTH = 0.015;     // 덱에서 돌린 값으로 옮겨 가는 시간(초). 딱딱 끊기는 소리를 막는다.
+const MUTE_FADE = 0.03;    // 재생 중에 트랙을 켜고 끌 때(M, S, 덱의 함께 듣기) 소리가 커지고 작아지는 시간(초). 세 배쯤 지나면 다 옮겨 간다.
 
 // 효과 값(필터 -1~1, 나머지 0~1)을 실제 소리 값으로 바꾼다.
 const lpFrequency = (v) => (v < 0 ? LP_TOP * (LP_BOTTOM / LP_TOP) ** -v : LP_TOP);
@@ -199,19 +200,22 @@ export const createChannel = (context, destination, withMeter, returns = null, {
   out.connect(destination);
   const meter = withMeter ? createMeter(context, out) : null;
 
+  let level = null;   // 페이더가 가고 있는 크기. 부드럽게 옮기는 도중에 같은 값을 다시 정해 소리가 튀지 않게 한다.
   /**
    * audible이 false면 뮤트나 다른 트랙의 솔로 때문에 소리를 끈다.
-   * smooth면 EQ와 볼륨을 계단 없이 옮긴다. 플레이 모드는 손으로 돌린 것이 그대로 녹음되므로 이렇게 한다.
+   * smooth(초)를 주면 EQ와 볼륨을 계단 없이 옮긴다. 플레이 모드는 손으로 돌린 것이 그대로 녹음되므로 이렇게 한다.
    */
-  const apply = (track, audible = true, { smooth = false } = {}) => {
+  const apply = (track, audible = true, { smooth = 0 } = {}) => {
     const set = (param, value) => {
-      if (smooth) param.setTargetAtTime(value, context.currentTime, LIVE_SMOOTH);
+      if (smooth) param.setTargetAtTime(value, context.currentTime, smooth);
       else param.value = value;
     };
     input.gain.value = track.phase ? -1 : 1;
     Object.keys(EQ_BANDS).forEach((key) => set(bands[key].gain, track.eq?.[key] ?? 0));
     panner.pan.value = track.pan ?? 0;
-    set(fader.gain, audible ? dbToGain(track.volume) : 0);
+    const next = audible ? dbToGain(track.volume) : 0;
+    if (next !== level) set(fader.gain, next);
+    level = next;
   };
 
   const dispose = () => {
@@ -231,6 +235,12 @@ export const createChannel = (context, destination, withMeter, returns = null, {
   };
 };
 
+/** 오디오 시각 at부터의 예약을 지운다. 그때까지는 예약한 대로 움직인다(지원하지 않는 브라우저는 옮기던 값이 조금 일찍 멈춘다). */
+const cutParam = (param, at) => {
+  if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(at);
+  else param.cancelScheduledValues(at);
+};
+
 /** 채널의 항목 key(디제잉 효과)를 효과 값 v로 at부터 바로 정한다(그래프를 지우거나 끌 때). */
 const setEffect = (channel, key, v, at) => {
   channel.dj?.[key]?.forEach(([param, map]) => {
@@ -244,6 +254,7 @@ const setEffect = (channel, key, v, at) => {
 /**
  * 재생 구간(pass) 안에 들어오는 클립 부분을 예약한다.
  * pass는 { at: 소리가 나는 오디오 시각, from, to: 프로젝트 위치 } 이다.
+ * 예약한 소리 { source, envelope(앞뒤 페이드), when, end(오디오 시각) }를 돌려준다. 낼 소리가 없으면 null이다.
  */
 const scheduleClip = (context, { clip, buffer, ready }, destination, pass) => {
   const s = Math.max(pass.from, clip.start);
@@ -282,7 +293,7 @@ const scheduleClip = (context, { clip, buffer, ready }, destination, pass) => {
   out.connect(destination);
   source.start(when, offset);
   source.stop(when + duration);
-  return source;
+  return { source, envelope, when, end: when + duration };
 };
 
 /* ---------- 메트로놈 소리 ---------- */
@@ -307,7 +318,7 @@ export const createEngine = ({ getProject, library }) => {
   let metronome = null;   // 메트로놈 채널
   let returns = null;     // 모든 트랙이 함께 쓰는 에코, 리버브
   const channels = new Map();
-  let transport = null;   // 재생 중일 때만 있다.
+  let transport = null;   // 재생 중일 때만 있다. { passes: 재생 구간, sounds: 예약한 소리(Set), padGate }
   // DJ 타임라인 덱이 소리를 내는 동안(재생, 판을 잡거나 판이 서는 동안) { trackId, loop(): 덱의 반복 구간, others(): 다른 트랙도 함께 들을지 }.
   // 프로젝트를 재생하면 null이다.
   let deck = null;
@@ -337,7 +348,7 @@ export const createEngine = ({ getProject, library }) => {
   const deckHears = (project, track) => track.id === deck.trackId
     || (deck.others() && !track.mute && (track.solo || !project.tracks.some(({ id, solo }) => solo && id !== deck.trackId)));
 
-  /** 프로젝트의 트랙과 오디오 경로를 맞춘다. 볼륨, 팬, EQ도 여기서 반영한다. */
+  /** 프로젝트의 트랙과 오디오 경로를 맞춘다. 볼륨, 팬, EQ도 여기서 반영한다. 재생 중에 켜지거나 꺼진 트랙은 부드럽게 옮긴다. */
   const syncMix = () => {
     if (!context) return;
     const project = getProject();
@@ -351,9 +362,12 @@ export const createEngine = ({ getProject, library }) => {
     project.tracks.forEach((track) => {
       if (!channels.has(track.id)) channels.set(track.id, createChannel(context, master.input, true, returns));
       // 덱이 재생하는 동안 효과음 트랙은 늘 열어 둔다. 누른 패드 소리가 이 길로 나기 때문이다. 거기 놓인 클립은 padGate가 따로 여닫는다.
-      channels.get(track.id).apply(track, deck ? track.djPads || deckHears(project, track) : isAudible(project, track));
+      const channel = channels.get(track.id);
+      const heard = deck ? Boolean(track.djPads) || deckHears(project, track) : isAudible(project, track);
+      channel.apply(track, heard, { smooth: transport && heard !== channel.heard ? MUTE_FADE : 0 });
+      channel.heard = heard;
       if (deck && track.djPads && transport?.padGate) {
-        transport.padGate.gain.setTargetAtTime(deckHears(project, track) ? 1 : 0, context.currentTime, LIVE_SMOOTH);
+        transport.padGate.gain.setTargetAtTime(deckHears(project, track) ? 1 : 0, context.currentTime, MUTE_FADE);
       }
     });
     master.apply(project.master, busAudible(project, 'master'));
@@ -448,19 +462,21 @@ export const createEngine = ({ getProject, library }) => {
 
   const schedulePass = (pass) => {
     const project = getProject();
+    // 다 난 소리는 잊는다. 오래 반복해도 목록이 늘지 않게 한다.
+    transport.sounds.forEach((sound) => { if (sound.end < context.currentTime) transport.sounds.delete(sound); });
     scheduleAutomation(project, pass);
     // 플랜저와 페이저의 휩쓸기를 이 재생 구간의 위치에 맞춘다. 반복할 때마다 같은 자리에서 같은 소리가 난다.
     channels.forEach((channel) => channel.fx?.sync(pass.at, pass.from));
     const pads = deck && project.tracks.find((track) => track.djPads && track.id !== deck.trackId);
     project.clips.forEach((clip) => {
-      // 함께 듣기를 켰으면 꺼 둔 트랙도 예약해 둔다. 재생 중에 M, S를 바꾸면 바로 들리게 하려는 것이다.
-      if (deck && clip.trackId !== deck.trackId && !deck.others()) return;
+      // 덱이 재생할 때도 모든 트랙을 예약하고, 안 들릴 트랙은 소리 크기로 막는다(syncMix).
+      // 그래야 재생 중에 함께 듣기나 M, S를 바꿔도 소리를 끊고 다시 예약하지 않는다.
       const channel = channels.get(clip.trackId);
       const audio = library.bufferFor(clip);
       if (!channel || !audio) return;
       const input = clip.trackId === pads?.id ? padGateOf(project, pads) : channel.input;
-      const source = scheduleClip(context, { clip, ...audio }, input, pass);
-      if (source) transport.sources.add(source);
+      const sound = scheduleClip(context, { clip, ...audio }, input, pass);
+      if (sound) transport.sounds.add(sound);
     });
     pass.beat = Math.ceil(pass.from / beatSeconds(project) - 1e-6);
   };
@@ -475,7 +491,8 @@ export const createEngine = ({ getProject, library }) => {
       if (project.metronome && !deck && when >= context.currentTime - 0.005) {
         // 마스터 리미터가 음악을 늦추는 만큼 늦게 쳐서 박을 맞춘다.
         // 정지하거나 레코드판을 잡으면 미리 예약한 박도 함께 멈춘다.
-        transport.sources.add(click(context, metronome.input, when + master.delay, pass.beat % project.beatsPerBar === 0));
+        const source = click(context, metronome.input, when + master.delay, pass.beat % project.beatsPerBar === 0);
+        transport.sounds.add({ source, envelope: null, when, end: when + master.delay + 0.06 });
       }
       pass.beat += 1;
     }
@@ -494,7 +511,7 @@ export const createEngine = ({ getProject, library }) => {
 
   /** 예약한 소리를 오디오 시각 at에 멈춘다(0이면 바로). */
   const silence = (at = 0) => {
-    transport?.sources.forEach((source) => {
+    transport?.sounds.forEach(({ source }) => {
       try { source.stop(at); } catch { /* 이미 멈췄다. */ }
     });
   };
@@ -519,7 +536,7 @@ export const createEngine = ({ getProject, library }) => {
   /** 오디오 시각 at부터 프로젝트 위치 from을 재생한다. */
   const start = (from, at) => {
     const pass = { at, from, to: loopRange(from) };
-    transport = { passes: [pass], sources: new Set(), padGate: null };
+    transport = { passes: [pass], sounds: new Set(), padGate: null };
     schedulePass(pass);
   };
 
@@ -718,9 +735,65 @@ export const createEngine = ({ getProject, library }) => {
     return RECORD.brake;
   };
 
-  /** 편집한 내용이 바로 들리도록 지금 위치에서 다시 예약한다. 레코드판을 잡고 있으면 손을 뗄 때 새로 예약한다. */
-  const refresh = () => {
-    if (transport && !held) begin(playingAt(), deck);
+  /** 오디오 시각 at부터의 오토메이션 예약만 지운다. 그 앞은 예약한 대로 이어진다. 붙잡아 둔 항목은 예약이 없으니 건드리지 않는다. */
+  const cutAutomation = (at) => {
+    channels.forEach((channel) => {
+      cutParam(channel.auto.gain, at);
+      cutParam(channel.panAuto.offset, at);
+      Object.entries(channel.dj ?? {}).forEach(([key, params]) => {
+        if (!channel.latched.has(key)) params.forEach(([param]) => cutParam(param, at));
+      });
+    });
+  };
+
+  /**
+   * 예약해 둔 소리가 오디오 시각 at에 새 예약으로 넘어가게 한다. 이미 나고 있는 것은 at부터 FADE 동안 줄이고,
+   * 같은 자리의 새 소리가 같은 동안 커지므로(scheduleClip) 둘을 더하면 크기가 그대로다. 아직 나지 않은 것은 내지 않는다.
+   */
+  const passOn = (at) => {
+    transport.sounds.forEach((sound) => {
+      const { source, envelope, when, end } = sound;
+      if (end <= at) return;
+      if (when >= at) {
+        source.stop();
+        transport.sounds.delete(sound);
+      } else if (envelope) {
+        // 줄이기는 바로 앞 예약에서부터 곧게 이어지므로, at의 크기를 적어 두고 거기서부터 줄인다.
+        cutParam(envelope.gain, at);
+        envelope.gain.setValueAtTime(Math.max(0, Math.min(1, (at - when) / FADE, (end - at) / FADE)), at);
+        envelope.gain.linearRampToValueAtTime(0, at + FADE);
+        source.stop(at + FADE);
+        sound.end = at;   // 곧바로 다시 부르면 이미 넘긴 소리는 건드리지 않는다
+      }
+    });
+  };
+
+  /**
+   * 편집한 내용이 바로 들리도록 다시 예약한다. 나던 소리를 끊지 않고, 조금 뒤의 한 순간을 정해 같은 자리에서 새 예약으로 이어 간다.
+   * 레코드판을 잡고 있으면 손을 뗄 때 새로 예약한다. fold면 반복 구간 뒤에 있을 때 박을 지키며 구간 안으로 옮긴다.
+   */
+  const refresh = ({ fold = false } = {}) => {
+    if (!transport || held) return;
+    const { passes } = transport;
+    if (context.currentTime < passes[0].at) {   // 아직 소리가 나기 전이면 처음부터 다시 예약해도 끊기지 않는다
+      begin(playingAt(), deck);
+      return;
+    }
+    syncMix();
+    const rate = context.sampleRate;
+    const at = Math.ceil((context.currentTime + START_DELAY) * rate) / rate;   // 샘플에 딱 맞춰야 앞뒤 소리가 어긋나지 않는다
+    const last = passes.findLast((pass) => pass.at <= at);
+    const end = Math.min(last.to, last.from + at - last.at);
+    const loop = loopNow();
+    // 이어받기를 기다리는 사이에 반복 구간 끝을 넘어가도 구간 안으로 되돌아간다.
+    const inside = loop && end >= loop.end && (fold || playingAt() < loop.end);
+    const from = inside ? loop.start + ((end - loop.start) % (loop.end - loop.start)) : end;
+    passOn(at);
+    cutAutomation(at);
+    last.to = end;
+    const pass = { at, from, to: loopRange(from) };
+    transport.passes = [...passes.filter((p) => p.at < at), pass];
+    schedulePass(pass);
   };
 
   /* ----- 소리 크기 ----- */
