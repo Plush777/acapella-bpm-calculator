@@ -4,7 +4,7 @@
 // - 덱마다 재생 / 정지, 자리, 템포, 반복, 효과가 따로다. 정지하면 멈춘 자리에 그대로 선다.
 // - 믹서의 크로스페이더로 왼쪽 곡에서 오른쪽 곡으로 넘어간다. 가운데에서는 둘 다 들린다.
 // - SYNC를 켜면 다른 덱의 템포를 따라가고 박을 맞춘다.
-// - REC를 켜고 재생하면 들리는 믹스가 그대로 담기고, 끄면 아래에 한 줄로 남아 WAV로 저장할 수 있다(dj-takes.js).
+// - REC를 켜고 재생하면 들리는 믹스가 그대로 담기고, 끄면 아래에 한 줄로 남아 WAV나 MP3로 저장할 수 있다(dj-takes.js).
 // - 재생 중인 덱에는 곡을 올리지 않는다. 틀고 있던 곡이 잘못 눌러서 끊기지 않게 한다.
 
 import { bindMixControls, createHolds, drawLevelBar, drawVertical, faderDb, faderValue } from './console.js';
@@ -127,7 +127,7 @@ export const createPlay = ({ host, root, onChange }) => {
   });
 
   const startTape = () => sound.startTape(() => {
-    toast('WAV 파일 하나에 담을 수 있는 만큼(4GB) 녹음해 여기서 끊었습니다.', 6000);
+    toast('한 번에 녹음할 수 있는 만큼(4GB) 담아 여기서 끊었습니다.', 6000);
     stopTape();
   });
 
@@ -137,7 +137,7 @@ export const createPlay = ({ host, root, onChange }) => {
     const take = await sound.stopTape();
     if (take) {
       takes.add(take);
-      toast(`${clockText(take.seconds)} 길이의 믹스를 녹음했습니다. ${leaving ? '플레이 모드를 다시 열면 WAV로 저장할 수 있습니다.' : '위에서 WAV로 저장하세요.'}`, 5000);
+      toast(`${clockText(take.seconds)} 길이의 믹스를 녹음했습니다. ${leaving ? '플레이 모드를 다시 열면 파일로 저장할 수 있습니다.' : '위에서 WAV나 MP3로 저장하세요.'}`, 5000);
     } else if (recording) toast('녹음된 소리가 없어 남기지 않았습니다.');
     onChange();
   };

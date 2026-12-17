@@ -2562,7 +2562,7 @@ const bindKeys = () => {
         if (!(await askSaveBeforeClose(tab))) return;
       }
       if (dj.play.hasUnsaved() && !(await confirmAsk(
-        '저장하지 않은 믹스', 'DJ 플레이 모드에서 녹음한 믹스를 WAV로 저장하지 않았습니다. 그대로 닫으면 사라집니다.', { ok: '닫기', danger: true },
+        '저장하지 않은 믹스', 'DJ 플레이 모드에서 녹음한 믹스를 파일로 저장하지 않았습니다. 그대로 닫으면 사라집니다.', { ok: '닫기', danger: true },
       ))) return;
       leaving = true;
       window.pgApp.close();
