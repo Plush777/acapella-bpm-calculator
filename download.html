@@ -65,35 +65,28 @@
     <h1 data-i18n="dl.title">.wavmix 앱 다운로드</h1>
     <p class="ld-lede"><b data-i18n="dl.lead1">.wavmix는 웹은 물론 Windows와 안드로이드에서도 쓸 수 있어요.</b> <span data-i18n="dl.lead2">모두 무료예요. 쓰는 환경을 골라 바로 시작하세요.</span></p>
 
-    <!-- 묶음마다 이름, 화면 그림, 카드 순서다. 폰에서는 모바일 앱이 맨 위로 온다. 앱 파일은 GitHub 릴리스의 가장 새 버전 페이지에서 받는다. -->
+    <!-- 묶음마다 이름 아래에 카드를 둔다. 폰에서는 모바일 앱이 맨 위로 온다. 앱 파일은 GitHub 릴리스의 가장 새 버전 페이지에서 받는다.
+         아직 없는 환경은 주소 없이 두고 준비 중이라고 적는다. 앱이 나오면 링크로 바꾼다(index.html도 함께). -->
     <div class="ld-dl-groups">
       <section class="ld-dl-group" aria-labelledby="desktop-title">
         <h2 id="desktop-title" data-i18n="dl.desktop">데스크톱 앱</h2>
-        <div class="ld-dl-shot">
-          <img src="/src/img/landing/playground.webp" width="2880" height="1620" decoding="async" data-i18n-attr="alt:dl.desktop.shot" alt="넓은 화면의 플레이그라운드. 위에 트랙, 아래에 콘솔이 있다.">
-        </div>
         <div class="ld-dl-tiles">
           <a class="ld-tile" href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest" target="_blank" rel="noopener"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#windows"/></svg>Windows<span class="ld-sr"> <span data-i18n="cta.windows">Windows 앱 받기</span> <span data-i18n="newWindow">(새 창)</span></span></a>
+          <a class="ld-tile ld-tile-soon" role="link" aria-disabled="true"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#apple"/></svg>macOS <small data-i18n="nav.soon">준비 중</small></a>
+          <a class="ld-tile ld-tile-soon" role="link" aria-disabled="true"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#linux"/></svg>Linux <small data-i18n="nav.soon">준비 중</small></a>
         </div>
       </section>
 
       <section class="ld-dl-group ld-dl-mobile" aria-labelledby="mobile-title">
         <h2 id="mobile-title" data-i18n="dl.mobile">모바일 앱</h2>
-        <div class="ld-dl-shot ld-dl-shot-phone">
-          <img src="/src/img/landing/phone.webp" width="800" height="1600" loading="lazy" decoding="async" data-i18n-attr="alt:light.any.shot" alt="폰에서 연 플레이그라운드. 트랙과 콘솔이 위아래로 보인다.">
-        </div>
         <div class="ld-dl-tiles">
           <a class="ld-tile" href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest" target="_blank" rel="noopener"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#android"/></svg>Android<span class="ld-sr"> <span data-i18n="cta.android">Android 앱 받기</span> <span data-i18n="newWindow">(새 창)</span></span></a>
+          <a class="ld-tile ld-tile-soon" role="link" aria-disabled="true"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#apple"/></svg>iOS <small data-i18n="nav.soon">준비 중</small></a>
         </div>
       </section>
 
       <section class="ld-dl-group" aria-labelledby="browser-title">
         <h2 id="browser-title" data-i18n="dl.browser">웹 브라우저</h2>
-        <!-- 앱과 구별되게 브라우저 창 모양 안에 화면 왼쪽 위를 크게 보여 준다. 같은 화면이라 설명(alt)은 비워 둔다. -->
-        <div class="ld-dl-shot ld-dl-shot-browser">
-          <div class="ld-dl-bar" aria-hidden="true"><i></i><i></i><i></i><span>.wavmix</span></div>
-          <img src="/src/img/landing/playground.webp" width="2880" height="1620" loading="lazy" decoding="async" alt="">
-        </div>
         <div class="ld-dl-tiles">
           <a class="ld-tile ld-tile-wide" href="playground.html" target="_blank" rel="noopener"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#wave"/></svg><span data-i18n="cta.playground">플레이그라운드 열기</span><span class="ld-sr"> <span data-i18n="newWindow">(새 창)</span></span></a>
           <a class="ld-tile ld-tile-wide" href="calculator.html" target="_blank" rel="noopener"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#metronome"/></svg><span data-i18n="cta.calculator">BPM 계산하기</span><span class="ld-sr"> <span data-i18n="newWindow">(새 창)</span></span></a>

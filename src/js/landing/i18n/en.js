@@ -69,7 +69,6 @@ export default {
   'dl.lead1': '.wavmix runs on the web, and on Windows and Android too.',
   'dl.lead2': 'It’s all free. Pick your platform and start right away.',
   'dl.desktop': 'Desktop app',
-  'dl.desktop.shot': 'The playground on a wide screen, with tracks above and the console below.',
   'dl.mobile': 'Mobile app',
   'dl.browser': 'Web browser',
 };
