@@ -128,14 +128,6 @@ button {
 .icon-btn { width: 48px; padding: 0; border-color: transparent; }
 
 /* ---------- 머리 ---------- */
-/* 왼쪽에 로고와 앱 이름, 오른쪽 끝에 메뉴 링크를 둔다. */
-.masthead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
 .brand {
   display: flex;
   align-items: center;
@@ -149,30 +141,6 @@ button {
 @media (max-width: 600px) {
   .brand { gap: 10px; font-size: var(--size-h3); }
   .brand-logo { width: 32px; height: 32px; }
-}
-
-/* ---------- 메뉴 ---------- */
-.nav { display: flex; justify-content: flex-end; }
-
-.nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 16px;
-  font-weight: 700;
-  color: var(--sub-text);
-  text-decoration: none;
-  background: var(--sub);
-  border: 1px solid var(--primary-50);
-  border-radius: var(--radius-medium);
-}
-
-.nav-link:hover { background: var(--sub-hover); }
-
-@media (max-width: 600px) {
-  .nav-link { width: 48px; padding: 0; justify-content: center; }
-  .nav-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 /* 설정 버튼은 좁은 화면에서만 보인다 */
@@ -386,7 +354,3 @@ tr.on td { color: var(--ink); font-weight: 700; background: var(--row-on); }
 @media (prefers-reduced-motion: reduce) {
   .sheet[open] { animation: none; }
 }
-
-/* ---------- 바닥글 ---------- */
-.footer { text-align: center; font-size: var(--size-small); }
-.footer a { color: var(--mute); text-underline-offset: 3px; }
