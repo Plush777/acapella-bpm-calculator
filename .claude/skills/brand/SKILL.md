@@ -11,8 +11,8 @@ description: .wavmix 브랜드를 쓰는 곳(로고, 앱 아이콘, 파비콘, �
 ## 적용 범위
 
 - 브랜드 가이드를 따르는 곳: 로고, 앱 아이콘, 파비콘, 시작 화면, 스토어 그림(`store/`), 링크 미리보기 이미지(`og-image.png`), 브랜드 가이드 페이지.
-- 따르지 않는 곳: 계산기와 플레이그라운드의 화면(단추, 글자, 대화상자, 색 변수). 이쪽은 `docs/design-system.md`를 따른다.
-  브랜드 색을 화면 부품에 옮겨 칠하지 않는다. 화면 안에서 브랜드가 보이는 곳은 로고 그림(`public/img/logo.png`)뿐이다.
+- 따르지 않는 곳: 소개 페이지, 계산기, 플레이그라운드의 화면(단추, 글자, 대화상자, 색 변수). 이쪽은 `docs/design-system.md`를 따른다.
+  브랜드 색을 화면 부품에 옮겨 칠하지 않는다. 화면 안에서 브랜드가 보이는 곳은 로고 그림(`public/img/logo.png`, 소개 페이지의 풀 로고 `src/img/landing/logo.webp`)뿐이다.
 
 ## 이름
 
@@ -98,7 +98,8 @@ description: .wavmix 브랜드를 쓰는 곳(로고, 앱 아이콘, 파비콘, �
   - capacitor-assets가 설정 파일 5개를 다시 써서 변경으로 잡힌다. `git diff`로 내용이 그대로인지 보고 되돌린다:
     `git checkout -- android/app/src/main/AndroidManifest.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml ios/App/App/Assets.xcassets/AppIcon.appiconset/Contents.json ios/App/App/Assets.xcassets/Splash.imageset/Contents.json`
 - [ ] **페이지 그림**: `assets/brand`의 그림을 바꿨으면 `npm run brand:images`를 돌리고, `brand.html`의 `<img>` `width`, `height`를 명령이 찍어 준 크기로 맞췄다.
-- [ ] **링크 미리보기**: `og-image.png`를 바꿨으면 `public/og-image.png`에 복사하고, 크기가 달라졌으면 네 페이지의 `og:image:width`, `og:image:height`를 고쳤다.
+- [ ] **소개 페이지 로고**: 풀 로고를 바꿨으면 `npm run brand:images` 다음에 `npm run landing:images`를 돌려 `src/img/landing/logo.webp`를 다시 만들었다.
+- [ ] **링크 미리보기**: `og-image.png`를 바꿨으면 `public/og-image.png`에 복사하고, 크기가 달라졌으면 다섯 페이지의 `og:image:width`, `og:image:height`를 고쳤다.
 - [ ] **남색 확인**: 바탕을 깐 아이콘(`assets/icon-only.png`, `public/apple-touch-icon.png`, `store/icon-512.png`, 맥 아이콘 가운데)의 바탕 픽셀이 `#16192b`인지 sharp로 읽어 확인했다.
-- [ ] **빌드와 화면**: `npx vite build`가 통과하고, 브라우저에서 `brand.html`(넓은 화면, 좁은 화면), 계산기 머리 로고, 플레이그라운드 메뉴 줄 로고를 확인했다.
+- [ ] **빌드와 화면**: `npx vite build`가 통과하고, 브라우저에서 `brand.html`(넓은 화면, 좁은 화면), 소개 페이지 헤더와 푸터 로고, 계산기 머리 로고, 플레이그라운드 메뉴 줄 로고를 확인했다.
   파비콘은 스크린샷에 안 나오니 `curl`로 내려받아 `public/` 파일과 비교한다.

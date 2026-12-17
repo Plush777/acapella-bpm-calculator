@@ -1,0 +1,454 @@
+/* 소개 페이지(index.html)의 모양. Vercel 디자인 시스템(Geist)의 값을 따른다.
+   색은 Geist의 어두운 화면 값이고, 늘 어둡다. 무채색으로 두고 색은 뜻이 있을 때만 쓴다:
+   빨강은 보컬, 파랑은 비트다(계산기 그래프와 같은 짝). 장식용 그라데이션, 빛 번짐, 스크롤 효과는 쓰지 않는다.
+   계산기(tokens.css 등), 플레이그라운드(.pg), 브랜드 가이드(.wm)와 섞이지 않게 모두 .ld 안에 둔다. */
+
+.ld {
+  --ld-bg: #000;               /* background-100 */
+  --ld-surface: #0a0a0a;       /* 화면 그림과 체험 칸이 놓이는 면 */
+  --ld-gray-100: #1a1a1a;
+  --ld-gray-200: #1f1f1f;
+  --ld-gray-300: #292929;
+  --ld-gray-400: #2e2e2e;      /* 테두리 */
+  --ld-gray-500: #454545;      /* 마우스를 올린 테두리 */
+  --ld-gray-700: #8f8f8f;
+  --ld-gray-900: #a1a1a1;      /* 보조 글자. 검은 바탕에서 대비 8:1 */
+  --ld-gray-1000: #ededed;     /* 본문과 제목 */
+  --ld-vocal: #ff6166;         /* red-900 */
+  --ld-beat: #52a8ff;          /* blue-900. 포커스 테두리에도 쓴다 */
+  --ld-font: 'Geist Variable', 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  --ld-tight: -0.045em;        /* 제목 글자 사이. 한글은 라틴 문자(-0.06em)보다 덜 좁힌다 */
+
+  margin: 0;
+  background: var(--ld-bg);
+  color: var(--ld-gray-1000);
+  font: 400 16px/24px var(--ld-font);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* 일본어와 중국어는 낱말 사이를 띄우지 않으므로 글자 단위로 줄을 바꾼다. 한자 모양도 나라마다 달라 글꼴을 따로 고른다. */
+.ld:lang(ja), .ld:lang(zh) { --ld-tight: -0.01em; word-break: normal; line-break: strict; }
+/* 일본어 제목이 낱말 가운데에서 끊기지 않게 뜻 단위로 줄을 바꾼다. 지원하지 않는 브라우저는 글자 단위로 바꾼다. */
+.ld:lang(ja) { word-break: auto-phrase; --ld-font: 'Geist Variable', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif; }
+/* 중국어 제목은 문장 부호와 빈칸에서만 줄을 바꾼다. 더 끊어도 되는 곳은 번역 글에 폭 없는 빈칸(\u200b)을 넣었다. */
+.ld:lang(zh) h2 { word-break: keep-all; overflow-wrap: anywhere; }
+.ld:lang(zh-Hans) { --ld-font: 'Geist Variable', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans SC', sans-serif; }
+.ld:lang(zh-Hant) { --ld-font: 'Geist Variable', 'PingFang TC', 'Microsoft JhengHei UI', 'Noto Sans TC', sans-serif; }
+.ld:lang(en) { --ld-tight: -0.055em; }
+
+html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px; }
+.ld-wait .ld { visibility: hidden; }
+
+/* 기본 모양. 아래의 클래스 하나로 바꿀 수 있게 :where로 세기를 낮춘다. */
+.ld :where(*, *::before, *::after) { box-sizing: border-box; }
+.ld :where(h1, h2, h3, p, dl, dd, ol) { margin: 0; padding: 0; }
+.ld :where(h1, h2, h3) { font-weight: 600; text-wrap: balance; }
+.ld :where(h2) { font-size: 40px; line-height: 48px; letter-spacing: var(--ld-tight); }
+.ld :where(h3) { font-size: 20px; line-height: 28px; letter-spacing: -0.02em; }
+.ld :where(p, dd) { text-wrap: pretty; }
+.ld :where(img) { display: block; max-width: 100%; height: auto; }
+.ld :where(a, button) { color: inherit; }
+.ld :where(button) { padding: 0; background: none; border: 0; font: inherit; cursor: pointer; }
+.ld [hidden] { display: none; }
+.ld :focus-visible { outline: 2px solid var(--ld-beat); outline-offset: 3px; }
+.ld ::selection { background: var(--ld-gray-1000); color: #000; }
+
+.ld-wrap { width: 100%; max-width: 1248px; margin-inline: auto; padding-inline: 24px; }
+.ld-icon { width: 16px; height: 16px; flex: none; }
+.ld-v { color: var(--ld-vocal); }
+.ld-b { color: var(--ld-beat); }
+.ld-note { color: var(--ld-gray-900); font-size: 14px; line-height: 20px; }
+
+/* 화면 낭독기만 읽는 글 */
+.ld-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ld-skip {
+  position: fixed;
+  z-index: 30;
+  top: 12px;
+  left: 12px;
+  padding: 8px 12px;
+  background: var(--ld-gray-1000);
+  border-radius: 6px;
+  color: #000;
+  transform: translateY(-64px);
+}
+.ld-skip:focus { transform: none; }
+
+/* ---------- 단추 ---------- */
+
+.ld-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 16px;
+  background: var(--ld-bg);
+  border: 1px solid var(--ld-gray-400);
+  border-radius: 100px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 120ms, border-color 120ms;
+}
+.ld-btn:hover { background: var(--ld-gray-100); border-color: var(--ld-gray-500); }
+.ld-btn-main { background: var(--ld-gray-1000); border-color: var(--ld-gray-1000); color: #0a0a0a; }
+.ld-btn-main:hover { background: #fff; border-color: #fff; }
+.ld-btn-small { height: 36px; padding: 0 14px; }
+
+/* ---------- 공통 헤더 ---------- */
+
+.ld-header {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  background: var(--ld-bg);
+  border-bottom: 1px solid var(--ld-gray-400);
+}
+.ld-header-in { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+.ld-logo { display: block; flex: none; border-radius: 6px; }
+.ld-logo img { width: 116px; }
+
+.ld-nav { display: flex; align-items: center; gap: 4px; }
+.ld-nav > a, .ld-nav-soon {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  color: var(--ld-gray-900);
+  font-size: 14px;
+  line-height: 20px;
+  text-decoration: none;
+}
+.ld-nav > a { transition: color 120ms; }
+.ld-nav > a:hover, .ld-nav > a[aria-current] { color: var(--ld-gray-1000); }
+.ld-nav .ld-icon, .ld-footer-nav .ld-icon { width: 14px; height: 14px; }
+
+/* 아직 없는 가이드. 누를 수 없고, '준비 중'을 글자로 알린다. */
+.ld-nav-soon { gap: 8px; color: var(--ld-gray-700); }
+.ld-nav-soon small { padding: 0 7px; border: 1px solid var(--ld-gray-400); border-radius: 100px; font-size: 12px; line-height: 18px; }
+
+.ld-menu-btn { display: none; }
+
+/* ---------- 첫 화면 ---------- */
+
+.ld-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: end;
+  gap: 32px 24px;
+  padding-block: 88px 56px;
+}
+
+/* 줄 바꿀 곳은 글 안의 줄 바꿈으로 정한다. */
+.ld-hero h1 { font-size: clamp(44px, 6.4vw, 84px); line-height: 1.1; letter-spacing: var(--ld-tight); white-space: pre-line; }
+.ld-hero h1 b { font-weight: inherit; }
+.ld:lang(en) .ld-hero h1 { font-size: clamp(40px, 5.8vw, 76px); }   /* 영어 제목이 길어 옆 글에 붙지 않게 한다 */
+
+.ld-lede { color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
+.ld-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+
+/* ---------- 맞춰 보기 ---------- */
+
+.ld-demo { background: var(--ld-surface); border: 1px solid var(--ld-gray-400); border-radius: 12px; overflow: hidden; }
+
+.ld-demo-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 16px 16px 24px;
+  border-bottom: 1px solid var(--ld-gray-400);
+}
+.ld-demo-top h2 { font-size: 16px; line-height: 24px; letter-spacing: -0.02em; }
+.ld-demo-controls { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.ld-seg { display: inline-flex; padding: 3px; background: var(--ld-bg); border: 1px solid var(--ld-gray-400); border-radius: 100px; }
+.ld-seg button { height: 32px; padding: 0 16px; border-radius: 100px; color: var(--ld-gray-900); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.ld-seg button:hover { color: var(--ld-gray-1000); }
+.ld-seg button[aria-pressed='true'] { background: var(--ld-gray-300); color: var(--ld-gray-1000); }
+.ld-seg button:focus-visible { outline-offset: 1px; }
+.ld-play { min-width: 124px; }
+
+/* 왼쪽은 이름과 BPM, 오른쪽은 시간 축. 두 클립과 마디 선이 같은 축을 쓴다. */
+.ld-lanes {
+  --lane: 96px;
+  --ruler: 32px;
+  display: grid;
+  grid-template: var(--ruler) var(--lane) var(--lane) / 168px minmax(0, 1fr);
+}
+
+.ld-lane-head {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 16px 0 24px;
+  border-top: 1px solid var(--ld-gray-400);
+}
+.ld-lane-head.ld-v { grid-row: 2; }
+.ld-lane-head.ld-b { grid-row: 3; }
+.ld-lane-head label { font-size: 14px; font-weight: 500; line-height: 20px; }
+.ld-bpm { display: flex; align-items: center; gap: 8px; color: var(--ld-gray-900); font-size: 13px; }
+.ld-bpm input {
+  width: 72px;
+  height: 36px;
+  padding: 0 10px;
+  background: var(--ld-bg);
+  border: 1px solid var(--ld-gray-400);
+  border-radius: 6px;
+  color: var(--ld-gray-1000);
+  font: 500 16px/1 var(--ld-font);
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.ld-bpm input::-webkit-inner-spin-button { appearance: none; }
+.ld-bpm input:hover { border-color: var(--ld-gray-500); }
+.ld-bpm input:invalid { border-color: var(--ld-vocal); }
+
+.ld-time {
+  --beat-width: 100%;       /* 비트 네 마디가 차지하는 폭. demo.js가 정한다 */
+  --vocal-width: 91.78%;
+  grid-area: 1 / 2 / 4 / 3;
+  position: relative;
+  border-left: 1px solid var(--ld-gray-400);
+  overflow: hidden;
+}
+
+/* 마디 선은 비트를 따른다. 맞추면 보컬 클립 안의 선과 한 줄이 된다. */
+.ld-bars { position: absolute; inset: 0 auto 0 0; display: flex; width: var(--beat-width); }
+.ld-bars i { flex: 1; padding: 6px 0 0 8px; border-left: 1px solid var(--ld-gray-500); color: var(--ld-gray-900); font: 500 12px/20px var(--ld-font); }
+.ld-bars i:first-child { border-left-color: transparent; }
+
+.ld-clip { position: absolute; left: 0; height: calc(var(--lane) - 16px); border-radius: 6px; overflow: hidden; }
+/* 클립 안의 세로선은 그 소리의 마디가 시작하는 곳이다. */
+.ld-clip::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 25%);
+}
+.ld-clip img { width: 100%; height: 100%; opacity: 0.85; }
+.ld-clip-v {
+  top: calc(var(--ruler) + 8px);
+  width: var(--vocal-width);
+  background: #3c1618;
+  color: var(--ld-vocal);
+  transition: width 420ms cubic-bezier(0.3, 0, 0.1, 1);   /* 늘어나는 모습이 곧 설명이다 */
+}
+.ld-clip-b { top: calc(var(--ruler) + var(--lane) + 8px); width: var(--beat-width); background: #0f2a47; color: var(--ld-beat); }
+
+.ld-playhead { position: absolute; inset: 0 auto 0 0; width: 2px; background: #fff; will-change: transform; }
+
+.ld-result {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 20px 24px;
+  border-top: 1px solid var(--ld-gray-400);
+}
+.ld-ratio { min-width: 4.4em; font-size: 40px; font-weight: 600; line-height: 48px; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
+.ld-say { font-weight: 500; }
+.ld-demo-foot { align-self: end; }
+
+/* ---------- 구역 ---------- */
+
+.ld-sec { padding-top: 144px; }
+.ld-sec-head { display: grid; gap: 16px; max-width: 760px; margin-bottom: 48px; }
+.ld-sec-head p, .ld-limits > div > p, .ld-duo-text p { color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
+
+.ld-shot { width: 100%; border: 1px solid var(--ld-gray-400); border-radius: 12px; }
+
+/* 순서가 있는 세 단계라서 번호를 붙인다. */
+.ld-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 40px; list-style: none; counter-reset: step; }
+.ld-steps li { counter-increment: step; display: grid; grid-template-columns: 28px minmax(0, 1fr); align-content: start; gap: 8px 0; padding-right: 24px; }
+.ld-steps li::before { content: counter(step); color: var(--ld-gray-700); font-size: 20px; font-weight: 500; line-height: 28px; font-variant-numeric: tabular-nums; }
+.ld-steps p { grid-column: 2; color: var(--ld-gray-900); }
+
+/* 글과 화면 그림을 나란히 */
+.ld-duo { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: 48px 72px; }
+.ld-duo-text { display: grid; gap: 16px; }
+.ld-duo-text p + p { font-size: 16px; line-height: 24px; }
+.ld-duo-flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.ld-duo-flip .ld-duo-text { order: 2; }
+.ld-stage { display: grid; place-items: center; padding: 56px 40px; background: var(--ld-surface); border: 1px solid var(--ld-gray-400); border-radius: 12px; }
+.ld-stage img { width: 100%; max-width: 460px; border: 1px solid var(--ld-gray-400); border-radius: 8px; }
+
+/* 테두리를 나눠 쓰는 세 칸 */
+.ld-bento {
+  display: grid;
+  grid-template: 1fr 1fr / minmax(0, 7fr) minmax(0, 5fr);
+  gap: 1px;
+  background: var(--ld-gray-400);
+  border: 1px solid var(--ld-gray-400);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.ld-cell { display: grid; align-content: end; gap: 4px; min-height: 264px; padding: 32px; background: var(--ld-bg); }
+.ld-cell p { color: var(--ld-gray-900); }
+.ld-cell .ld-big { margin-bottom: 40px; color: var(--ld-gray-1000); font-size: 72px; font-weight: 600; line-height: 80px; letter-spacing: -0.055em; white-space: nowrap; }
+.ld-cell-phone { grid-row: 1 / 3; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); align-content: stretch; gap: 32px; padding-bottom: 0; }
+.ld-cell-phone > div { display: grid; align-content: end; gap: 8px; padding-bottom: 32px; }   /* 옆 칸들처럼 글을 아래에 맞춘다 */
+.ld-cell-phone h3 { font-size: 24px; line-height: 32px; letter-spacing: -0.03em; }
+.ld-cell-phone img { align-self: end; width: 100%; height: 496px; object-fit: cover; object-position: top; border: 1px solid var(--ld-gray-500); border-bottom: 0; border-radius: 24px 24px 0 0; }
+
+/* 아쉬운 점 */
+.ld-limits { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px 72px; }
+.ld-limits > div { display: grid; align-content: start; gap: 16px; }
+.ld-limits dl > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px 24px; padding: 24px 0; border-top: 1px solid var(--ld-gray-400); }
+.ld-limits dl > div:last-child { border-bottom: 1px solid var(--ld-gray-400); }
+.ld-limits dt { font-weight: 500; }
+.ld-limits dd { color: var(--ld-gray-900); }
+
+/* 다운로드 */
+.ld-get { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--ld-gray-400); border-radius: 12px; }
+.ld-get > div { display: grid; grid-template-rows: auto 1fr auto; justify-items: start; gap: 8px; padding: 32px; }
+.ld-get > div + div { border-left: 1px solid var(--ld-gray-400); }
+.ld-get h3 { font-size: 24px; line-height: 32px; letter-spacing: -0.03em; }
+.ld-get p { color: var(--ld-gray-900); }
+.ld-get .ld-btn { margin-top: 24px; }
+.ld-get + .ld-note { margin-top: 16px; }
+
+/* ---------- 공통 푸터 ---------- */
+
+.ld-footer { margin-top: 144px; border-top: 1px solid var(--ld-gray-400); }
+.ld-footer-in {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 40px 48px;
+  padding-block: 40px calc(32px + env(safe-area-inset-bottom, 0px));
+}
+.ld-footer-nav { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.ld-footer-nav > a { display: inline-flex; align-items: center; gap: 4px; padding: 6px 0; color: var(--ld-gray-900); font-size: 14px; line-height: 20px; text-decoration: none; }
+.ld-footer-nav > a:hover { color: var(--ld-gray-1000); }
+.ld-footer-nav .ld-nav-soon { padding-inline: 0; }
+.ld-footer-apps { display: flex; flex-wrap: wrap; gap: 8px; }
+.ld-footer-end { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; color: var(--ld-gray-900); font-size: 14px; line-height: 20px; }
+.ld-footer-end > a { text-underline-offset: 3px; text-decoration-color: var(--ld-gray-500); }
+.ld-footer-end > a:hover { color: var(--ld-gray-1000); text-decoration-color: currentColor; }
+
+.ld-lang { position: relative; margin-left: auto; }
+.ld-lang .ld-btn { color: var(--ld-gray-1000); }
+.ld-lang-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: grid;
+  min-width: 160px;
+  padding: 6px;
+  background: var(--ld-surface);
+  border: 1px solid var(--ld-gray-400);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.6);
+}
+.ld-lang-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--ld-gray-1000);
+  font-size: 14px;
+  text-align: left;
+}
+.ld-lang-menu button:hover, .ld-lang-menu button:focus-visible { background: var(--ld-gray-200); outline: 0; }
+/* 고른 언어의 체크 표시 */
+.ld-lang-menu button[aria-checked='true']::after { content: ''; width: 10px; height: 5px; border: solid; border-width: 0 0 2px 2px; transform: rotate(-45deg) translate(1px, -2px); }
+
+/* ---------- 좁은 화면 ---------- */
+
+@media (max-width: 960px) {
+  .ld-hero { grid-template-columns: minmax(0, 1fr); padding-block: 64px 40px; }
+  .ld-hero-side { max-width: 560px; }
+  .ld-sec { padding-top: 104px; }
+  .ld-steps { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .ld-duo, .ld-duo-flip, .ld-limits { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .ld-duo-flip .ld-duo-text { order: 0; }
+  .ld-bento { grid-template: none / minmax(0, 1fr) minmax(0, 1fr); }
+  .ld-cell-phone { grid-row: auto; grid-column: 1 / -1; }
+  .ld-get { grid-template-columns: minmax(0, 1fr); }
+  .ld-get > div + div { border-left: 0; border-top: 1px solid var(--ld-gray-400); }
+  .ld-footer { margin-top: 104px; }
+  .ld-footer-in { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}
+
+/* 메뉴는 단추를 누르면 헤더 아래로 펼친다. */
+@media (max-width: 760px) {
+  .ld-menu-btn { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; border-radius: 6px; }
+  .ld-menu-btn .ld-icon { width: 22px; height: 22px; }
+  .ld-menu-btn[aria-expanded='false'] .ld-menu-close, .ld-menu-btn[aria-expanded='true'] .ld-menu-open { display: none; }
+  .ld-nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 8px 24px 16px;
+    background: var(--ld-bg);
+    border-bottom: 1px solid var(--ld-gray-400);
+  }
+  .ld-menu-btn[aria-expanded='true'] + .ld-nav { display: flex; }
+  .ld-nav > a, .ld-nav .ld-nav-soon { padding: 12px 0; font-size: 16px; line-height: 24px; }
+  .ld-footer-nav > a, .ld-footer-nav .ld-nav-soon { padding-block: 8px; }
+}
+
+@media (max-width: 600px) {
+  .ld :where(h2) { font-size: 32px; line-height: 40px; }
+  .ld-wrap, .ld-nav { padding-inline: 16px; }
+  .ld-hero { padding-block: 48px 32px; }
+  .ld-hero .ld-btn { flex: 1 1 auto; }
+  .ld-sec { padding-top: 88px; }
+  .ld-sec-head { margin-bottom: 32px; }
+  .ld-btn { height: 44px; }
+
+  .ld-demo-top { padding: 16px; }
+  .ld-demo-controls, .ld-seg { width: 100%; }
+  .ld-seg button { flex: 1; height: 38px; }
+  .ld-play { flex: 1; }
+  /* 이름과 BPM을 클립 위로 올려 시간 축이 폭을 다 쓰게 한다. */
+  .ld-lanes { --lane: 80px; grid-template: auto var(--ruler) var(--lane) var(--lane) / minmax(0, 1fr) minmax(0, 1fr); }
+  .ld-lane-head.ld-v, .ld-lane-head.ld-b { grid-row: 1; padding: 12px 16px 16px; border-top: 0; }
+  .ld-lane-head.ld-b { grid-column: 2; }
+  .ld-bpm input { height: 40px; }
+  .ld-time { grid-area: 2 / 1 / 5 / 3; border-left: 0; border-top: 1px solid var(--ld-gray-400); }
+  .ld-result { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+
+  .ld-stage { padding: 24px 16px; }
+  .ld-bento { grid-template-columns: minmax(0, 1fr); }
+  .ld-cell { min-height: 220px; padding: 24px; }
+  .ld-cell-phone { grid-template-columns: minmax(0, 1fr); gap: 0; padding-bottom: 0; }
+  .ld-cell-phone img { max-width: 280px; height: 420px; margin-inline: auto; }
+  .ld-cell .ld-big { font-size: 56px; line-height: 64px; }
+  .ld-limits dl > div { grid-template-columns: minmax(0, 1fr); }
+  .ld-get > div { padding: 24px; }
+  .ld-get .ld-btn, .ld-footer-apps .ld-btn { width: 100%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(> .ld) { scroll-behavior: smooth; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-clip-v, .ld-btn, .ld-nav > a { transition: none; }
+}

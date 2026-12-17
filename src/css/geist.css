@@ -1,0 +1,3 @@
+/* 소개 페이지 글꼴 Geist를 프로젝트 안에 포함한다. Vercel 디자인 시스템의 글꼴이다.
+   라틴, 키릴 문자만 담겨 있어서 한글은 Pretendard(fonts.css)로, 일본어와 중국어는 운영체제 고딕으로 나온다. */
+@import '@fontsource-variable/geist';

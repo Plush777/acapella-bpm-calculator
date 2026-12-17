@@ -70,7 +70,14 @@
 
 .loading .pg-app { visibility: hidden; }
 
-.pg-app { height: 100%; display: flex; flex-direction: column; }
+/* 앱은 이 화면이 첫 화면이다. 폰의 상태 표시줄, 카메라 구멍, 아래 막대와 겹치지 않게 그만큼 비운다(웹과 PC에서는 0). */
+.pg-app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  box-sizing: border-box;
+}
 
 .pg-app > * { flex: none; }
 
@@ -497,7 +504,7 @@ select.lcd-input option { color: #000; }
 
 .mb-logo { width: 16px; height: 16px; }
 
-.mb-app:hover { background: rgb(255 255 255 / 0.08); }
+.mb-app[href]:hover { background: rgb(255 255 255 / 0.08); }
 
 .mb-item { position: relative; }
 
