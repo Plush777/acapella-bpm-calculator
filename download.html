@@ -20,7 +20,8 @@
   <meta property="og:image:height" content="756">
   <meta name="twitter:card" content="summary_large_image">
   <script>
-    // 다른 언어를 골라 둔 사람에게 한국어가 먼저 비쳤다가 바뀌지 않게, 글을 바꿀 때까지 잠깐 숨긴다(lang.js가 푼다).
+    // 아래 모듈의 blocking="render"를 모르는 옛 브라우저에서 다른 언어를 골라 둔 사람에게 한국어가 먼저 비치지 않게,
+    // 글을 바꿀 때까지 숨긴다(lang.js가 푼다). 아는 브라우저는 글을 바꾼 다음에 처음 그리므로 숨긴 화면이 보이지 않는다.
     try {
       if ((localStorage.getItem('wavmix-lang') || 'ko') !== 'ko') {
         document.documentElement.classList.add('ld-wait');
@@ -33,7 +34,8 @@
   <link rel="stylesheet" href="/src/css/geist.css">
   <link rel="stylesheet" href="/src/css/fonts.css">
   <link rel="stylesheet" href="/src/css/landing.css">
-  <script type="module" src="/src/js/landing/download.js"></script>
+  <!-- blocking="render": 고른 언어로 글을 바꿀 때까지 첫 화면을 그리지 않는다. 그동안 브라우저는 앞의 화면을 그대로 둔다. 빌드할 때는 vite.config.js가 붙인다. -->
+  <script type="module" blocking="render" src="/src/js/landing/download.js"></script>
 </head>
 <!-- 다운로드 페이지. 웹에만 있고 앱에는 들어가지 않는다. 머리글, 바닥글, 모양(landing.css), 번역(src/js/landing/i18n)은 소개 페이지와 같이 쓴다.
      머리글이나 바닥글을 고치면 index.html도 함께 고친다. 한국어 글을 고치면 글꼴도 다시 만든다(npm run landing:fonts). data-meta는 이 페이지의 탭 제목과 설명을 찾는 번역 이름이다. -->
