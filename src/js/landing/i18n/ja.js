@@ -21,7 +21,6 @@ export default {
   'cta.android': 'Androidアプリを入手',
   'hero.title': '[v:アカペラ]のBPM計算から\n[b:ビート]に乗せて完成まで',
   'hero.lead': 'リミックスを始める前に、用意したビートにアカペラが自然に合うにはBPMをどれだけ調整すればいいか、まず確認しましょう。インストールなしで、DAWに近い環境ですぐに整えて仕上げられます。',
-  'hero.note': '無料です · インストールなしでWebからすぐ使えます(Windows · Android対応)',
   'demo.title': '合わせる前と合わせた後を、すぐに聴いてみてください',
   'demo.mode': 'アカペラの長さ',
   'demo.before': '合わせる前',
@@ -34,7 +33,6 @@ export default {
   'demo.same': '2つのBPMが同じなので、そのまま合わせられます。',
   'demo.ahead': 'そのまま合わせると、{bars}小節の終わりでアカペラが{sec}秒早く終わります。',
   'demo.behind': 'そのまま合わせると、{bars}小節の終わりでアカペラが{sec}秒遅く終わります。',
-  'demo.note': 'ここで直接作ったサンプル音源です。',
   'flow.title': '使い方',
   'flow.shot': 'プレイグラウンドの画面。73 BPMのアカペラのクリップを108.96%に伸ばし、67 BPMのドラム、ベース、キーボードと一緒に再生している。',
   'flow.s1.title': 'まずBPMを測ります',
@@ -68,5 +66,4 @@ export default {
   'download.web.body': 'インストールなしでブラウザから開けます。クラウド保存はWebだけで使えます。',
   'download.windows.body': 'Spliceがアプリの画面内で開き、入手したサンプルは自動でリストに集まります。',
   'download.android.body': 'スマホとタブレットで使えます。Android 7以降にAPKファイルでインストールします。',
-  'download.note': 'アプリのファイルとインストール方法はGitHubのリリースページにあります。',
 };

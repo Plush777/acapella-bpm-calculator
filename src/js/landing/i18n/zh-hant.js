@@ -21,7 +21,6 @@ export default {
   'cta.android': '取得 Android 應用程式',
   'hero.title': '從[v:人聲] BPM 計算\n到[b:伴奏]混音，一次完成',
   'hero.lead': '開始混音之前，先看看 BPM 要調整多少，人聲才能自然地貼合你帶來的伴奏。不用安裝，在類似 DAW 的環境裡就能直接琢磨並完成。',
-  'hero.note': '免費使用 · 不用安裝，打開網頁就能用（支援 Windows · Android）',
   'demo.title': '馬上聽聽對齊前和對齊後',
   'demo.mode': '人聲長度',
   'demo.before': '對齊前',
@@ -34,7 +33,6 @@ export default {
   'demo.same': '兩個 BPM 相同，直接合在一起就可以。',
   'demo.ahead': '如果直接合在一起，到 {bars} 小節結束時，人聲會早 {sec} 秒結束。',
   'demo.behind': '如果直接合在一起，到 {bars} 小節結束時，人聲會晚 {sec} 秒結束。',
-  'demo.note': '這是在這裡直接製作的範例音訊。',
   'flow.title': '使用步驟',
   'flow.shot': '創作台畫面。73 BPM 的人聲片段被拉長到 108.96%，與 67 BPM 的鼓、貝斯和鍵盤一起播放。',
   'flow.s1.title': '先測 BPM',
@@ -68,5 +66,4 @@ export default {
   'download.web.body': '不用安裝，在瀏覽器中開啟。雲端儲存僅限網頁版。',
   'download.windows.body': 'Splice 在應用程式視窗內開啟，下載的取樣會自動加入清單。',
   'download.android.body': '適用於手機和平板。在 Android 7 以上的系統透過 APK 檔安裝。',
-  'download.note': '應用程式檔案和安裝方法在 GitHub 發布頁面。',
 };

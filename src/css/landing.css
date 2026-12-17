@@ -162,7 +162,6 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 
 .ld-lede { color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
 .ld-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
-.ld-actions + .ld-note { margin-top: 16px; }
 
 /* ---------- 맞춰 보기 ---------- */
 
@@ -260,7 +259,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 
 .ld-result {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 8px 24px;
   padding: 20px 24px;
@@ -268,7 +267,6 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 }
 .ld-ratio { min-width: 4.4em; font-size: 40px; font-weight: 600; line-height: 48px; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
 .ld-say { font-weight: 500; }
-.ld-demo-foot { align-self: end; }
 
 /* ---------- 구역 ---------- */
 
@@ -323,7 +321,6 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-get h3 { font-size: 24px; line-height: 32px; letter-spacing: -0.03em; }
 .ld-get p { color: var(--ld-gray-900); }
 .ld-get .ld-btn { margin-top: 24px; }
-.ld-get + .ld-note { margin-top: 16px; }
 
 /* ---------- 공통 푸터 ---------- */
 
@@ -391,9 +388,6 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 
 /* 메뉴는 단추를 누르면 헤더 아래로 펼친다. */
 @media (max-width: 760px) {
-  /* 예시 안내를 아래 줄로 내려 설명 글의 칸이 좁아지지 않게 한다. */
-  .ld-result { grid-template-columns: auto minmax(0, 1fr); }
-  .ld-demo-foot { grid-column: 1 / -1; justify-self: end; }
   .ld-menu-btn { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; border-radius: 6px; }
   .ld-menu-btn .ld-icon { width: 22px; height: 22px; }
   .ld-menu-btn[aria-expanded='false'] .ld-menu-close, .ld-menu-btn[aria-expanded='true'] .ld-menu-open { display: none; }
@@ -433,7 +427,6 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-bpm input { height: 40px; }
   .ld-time { grid-area: 2 / 1 / 5 / 3; border-left: 0; border-top: 1px solid var(--ld-gray-400); }
   .ld-result { grid-template-columns: minmax(0, 1fr); padding: 16px; }
-  .ld-demo-foot { justify-self: start; }
 
   .ld-stage { padding: 24px 16px; }
   .ld-bento { grid-template: none / minmax(0, 1fr); }

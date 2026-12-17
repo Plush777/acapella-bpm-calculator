@@ -21,7 +21,6 @@ export default {
   'cta.android': 'Get the Android app',
   'hero.title': 'From [v:acapella] BPM\nto a remix on the [b:beat]',
   'hero.lead': 'Before you start a remix, check how much to adjust the BPM so the acapella sits naturally on the beat you brought in. Then shape it and finish it right away in a DAW-like environment, with nothing to install.',
-  'hero.note': 'Free to use · Runs on the web with nothing to install (Windows · Android supported)',
   'demo.title': 'Hear it right away, before and after matching',
   'demo.mode': 'Acapella length',
   'demo.before': 'Before',
@@ -34,7 +33,6 @@ export default {
   'demo.same': 'The two BPMs are equal, so you can combine them as is.',
   'demo.ahead': 'Combined as is, the acapella ends {sec} seconds early over {bars} bars.',
   'demo.behind': 'Combined as is, the acapella ends {sec} seconds late over {bars} bars.',
-  'demo.note': 'Example audio made right here.',
   'flow.title': 'How it works',
   'flow.shot': 'The playground. A 73 BPM acapella clip stretched to 108.96% plays along with 67 BPM drums, bass, and keys.',
   'flow.s1.title': 'Measure the BPM first',
@@ -68,5 +66,4 @@ export default {
   'download.web.body': 'Opens in your browser with nothing to install. Cloud saving works on the web only.',
   'download.windows.body': 'Splice opens inside the app window, and downloaded samples are added to your list automatically.',
   'download.android.body': 'For phones and tablets. Installs from an APK file on Android 7 or later.',
-  'download.note': 'App files and installation steps are on the GitHub releases page.',
 };
