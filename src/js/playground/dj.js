@@ -472,7 +472,7 @@ export const createDj = (host) => {
 
   const statusText = () => {
     if (mode === 'play') {
-      if (play.taped() !== null) return '녹음 중: 들리는 믹스를 그대로 담고 있습니다. REC를 다시 누르면 WAV로 저장할 수 있습니다.';
+      if (play.taped() !== null) return '녹음 중: 들리는 믹스를 그대로 담고 있습니다. REC를 다시 누르면 WAV나 MP3로 저장할 수 있습니다.';
       if (play.isArmed()) return '녹음 대기: 재생하면 그때부터 믹스를 담습니다.';
       return '두 덱에 곡을 올려 따로 재생하고 크로스페이더로 넘어갑니다. 믹스를 남기려면 REC를 켭니다.';
     }
@@ -484,7 +484,7 @@ export const createDj = (host) => {
   // 녹음은 타임라인에서는 그래프로, 플레이에서는 소리로 남는다.
   const REC_TIPS = {
     timeline: "녹화: 켜고 재생하면 노브 움직임은 대상 트랙의 오토메이션 그래프로, 패드는 'DJ 효과음' 트랙의 클립으로 남습니다.",
-    play: '녹음: 켜고 재생하면 들리는 믹스가 그대로 담깁니다. 다시 누르면 녹음을 마치고 WAV로 저장할 수 있습니다.',
+    play: '녹음: 켜고 재생하면 들리는 믹스가 그대로 담깁니다. 다시 누르면 녹음을 마치고 WAV나 MP3로 저장할 수 있습니다.',
   };
 
   /** 녹화 단추와 상태 글. 두 모드가 함께 쓴다. */

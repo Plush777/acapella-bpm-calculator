@@ -1520,6 +1520,9 @@ select.lcd-input option { color: #000; }
 
 .take-acts .icon { width: 12px; height: 12px; }
 
+/* 바꾸는 동안 숫자가 바뀌어도 단추 폭이 흔들리지 않게 한다. */
+.take-mp3 { font-variant-numeric: tabular-nums; }
+
 .take-save { color: #fff; background: linear-gradient(#5b9ff5, #2f6fd6); }
 
 .take-save:hover { background: linear-gradient(#6dabf8, #3a7be2); }
