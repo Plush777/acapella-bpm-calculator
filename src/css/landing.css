@@ -189,9 +189,23 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 /* 왼쪽은 이름과 BPM, 오른쪽은 시간 축. 두 클립과 마디 선이 같은 축을 쓴다. */
 .ld-lanes {
   --lane: 96px;
-  --ruler: 32px;
+  --ruler: 40px;
   display: grid;
   grid-template: var(--ruler) var(--lane) var(--lane) / 168px minmax(0, 1fr);
+}
+
+/* 들려주는 소리가 예시라는 표시. 마디 번호 줄과 이름 칸이 만나는 모서리를 빈틈없이 채운다. */
+.ld-sample {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 0 24px;
+  background: var(--ld-gray-300);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
 }
 
 .ld-lane-head {
@@ -234,7 +248,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 
 /* 마디 선은 비트를 따른다. 맞추면 아카펠라 클립 안의 선과 한 줄이 된다. */
 .ld-bars { position: absolute; inset: 0 auto 0 0; display: flex; width: var(--beat-width); }
-.ld-bars i { flex: 1; padding: 6px 0 0 8px; border-left: 1px solid var(--ld-gray-500); color: var(--ld-gray-900); font: 500 12px/20px var(--ld-font); }
+.ld-bars i { flex: 1; padding: 10px 0 0 8px; border-left: 1px solid var(--ld-gray-500); color: var(--ld-gray-900); font: 500 12px/20px var(--ld-font); }
 .ld-bars i:first-child { border-left-color: transparent; }
 
 .ld-clip { position: absolute; left: 0; height: calc(var(--lane) - 16px); border-radius: 6px; overflow: hidden; }
@@ -421,11 +435,12 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-seg button { flex: 1; height: 38px; }
   .ld-play { flex: 1; }
   /* 이름과 BPM을 클립 위로 올려 시간 축이 폭을 다 쓰게 한다. */
-  .ld-lanes { --lane: 80px; grid-template: auto var(--ruler) var(--lane) var(--lane) / minmax(0, 1fr) minmax(0, 1fr); }
-  .ld-lane-head.ld-v, .ld-lane-head.ld-b { grid-row: 1; padding: 12px 16px 16px; border-top: 0; }
+  .ld-lanes { --lane: 80px; grid-template: var(--ruler) auto var(--ruler) var(--lane) var(--lane) / minmax(0, 1fr) minmax(0, 1fr); }
+  .ld-sample { grid-column: 1 / -1; padding-inline: 16px; }
+  .ld-lane-head.ld-v, .ld-lane-head.ld-b { grid-row: 2; padding: 12px 16px 16px; border-top: 0; }
   .ld-lane-head.ld-b { grid-column: 2; }
   .ld-bpm input { height: 40px; }
-  .ld-time { grid-area: 2 / 1 / 5 / 3; border-left: 0; border-top: 1px solid var(--ld-gray-400); }
+  .ld-time { grid-area: 3 / 1 / 6 / 3; border-left: 0; border-top: 1px solid var(--ld-gray-400); }
   .ld-result { grid-template-columns: minmax(0, 1fr); padding: 16px; }
 
   .ld-stage { padding: 24px 16px; }

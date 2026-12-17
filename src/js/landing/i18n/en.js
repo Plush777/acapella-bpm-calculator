@@ -25,6 +25,7 @@ export default {
   'demo.mode': 'Acapella length',
   'demo.before': 'Before',
   'demo.after': 'Matched',
+  'demo.sample': 'Sample tracks',
   'demo.vocal': 'Acapella',
   'demo.beat': 'Beat',
   'demo.play': 'Listen',

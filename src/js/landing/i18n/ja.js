@@ -25,6 +25,7 @@ export default {
   'demo.mode': 'アカペラの長さ',
   'demo.before': '合わせる前',
   'demo.after': '合わせた後',
+  'demo.sample': 'サンプルトラック',
   'demo.vocal': 'アカペラ',
   'demo.beat': 'ビート',
   'demo.play': '聴いてみる',
