@@ -6,17 +6,21 @@
 // - 패드를 누르면 효과음이 바로 나고, 녹화 중이면 'DJ 효과음' 트랙의 그 자리에 클립으로 놓인다.
 // - 녹화 한 번(재생부터 정지까지)은 실행 취소 한 번으로 되돌린다.
 // - 패드 소리는 기본으로 합성한 소리(dj-sounds.js)이고, 오디오 파일을 끌어 놓으면 이 브라우저에 기억해 두고 그 소리로 바꾼다.
+// - '크게 보기'를 누르면 덱 두 개와 믹서가 있는 큰 화면(dj-booth.js)을 편다. 덱 A는 이 칸의 '대상' 트랙이고, 덱 B는 다른 트랙이다.
+//   녹화 단추, 상태 글, 패드는 하나뿐이라 큰 화면으로 옮겨 갔다가 돌아온다. 재생, 붙잡은 값, 녹화는 그대로 이어진다.
 
 import { knobSvg } from './console.js';
 import { PAD_SOUNDS } from './dj-sounds.js';
-import { DJ_PARAMS, dbAt, pasteRange, paramOf, pointsOf, readMap, readPoints, lanesOf } from './envelope.js';
+import { createBooth } from './dj-booth.js';
+import { CROSS, DJ_PARAMS, dbAt, pasteRange, paramOf, pointsOf, readMap, readPoints, lanesOf } from './envelope.js';
 import { SAMPLE_TYPE } from './samples.js';
-import { createClip, createTrack } from './project.js';
+import { createClip, createTrack, MIN_DB } from './project.js';
 import { encodeWav } from './wav.js';
 
 const PAD_TRACK_NAME = 'DJ 효과음';
 const PAD_TYPE = 'dj-pad=1';     // 패드 소리임을 알리는 표시. library.js가 템포와 키를 찾지 않는다.
 const KNOB_TRAVEL = 150;         // 노브를 끝에서 끝까지 돌리는 데 드는 픽셀(콘솔 노브와 같다)
+const LIVE_KEYS = [CROSS, ...DJ_PARAMS].map(({ key }) => key);   // 재생 중에 붙잡고 녹화하는 항목: 크로스페이더와 디제잉 효과
 const JUMP = 0.5;                // 재생 위치가 이보다 크게 건너뛰면(반복, 재생선 옮기기) 기록을 새 구간으로 나눈다(초).
 const SIMPLIFY = 0.004;          // 녹화한 점을 줄일 때 그래프 높이(0~1)로 이만큼 안 차이는 점은 뺀다.
 const HOLD = 0.1;                // 노브를 이보다 오래 멈춰 두었으면 그동안을 평평하게 남긴다(초). 짧으면 이어 돌린 것으로 보고 비스듬히 잇는다.
@@ -81,9 +85,10 @@ const simplify = (points, scale, eps = SIMPLIFY) => {
 
 /**
  * @param {object} host main.js가 넘기는 것들
- *   getProject(), view, engine, library, toast(text, ms), menu(html, x, y, label, onPick),
+ *   getProject(), view, engine, library, actions(콘솔과 같은 조작), levelOf(id), seek(t), togglePlay(),
+ *   toast(text, ms), menu(html, x, y, label, onPick),
  *   sampleFile(id): 받은 샘플을 File로, apply(next): 실행 취소 기록 없이 바꾸기,
- *   finishTake(base, next, info): 녹화 한 번을 실행 취소 한 번으로 남기기, isVisible(): DJ 칸이 보이는지
+ *   finishTake(base, next, info): 녹화 한 번을 실행 취소 한 번으로 남기기, isVisible(): 인스펙터의 DJ 칸이 보이는지
  */
 export const createDj = (host) => {
   const { engine, library, view } = host;
@@ -96,9 +101,13 @@ export const createDj = (host) => {
   const fileInput = document.getElementById('dj-pad-file');
 
   let armed = false;      // 녹화 단추를 켰는지. 켠 채로 재생하는 동안 기록한다.
-  let take = null;        // 기록 중인 녹화 { base, trackId, segs: Map(항목 → 구간들), clips }
-  let chosen = null;      // 사용자가 고른 대상 트랙 id. 없거나 지워졌으면 알아서 고른다.
-  let locked = null;      // 재생하는 동안 고정한 대상 트랙 id. 재생 중에 다른 트랙을 눌러도 효과와 녹화가 옮겨 가지 않게 한다.
+  let take = null;        // 기록 중인 녹화 { base, segs: Map(트랙 id → Map(항목 → 구간들)), clips }
+  let chosen = null;      // 사용자가 고른 대상(덱 A) 트랙 id. 없거나 지워졌으면 알아서 고른다.
+  let chosenB = null;     // 크게 보기에서 고른 덱 B 트랙 id
+  let locked = null;      // 재생하는 동안 고정한 두 덱의 트랙 { a, b }. 재생 중에 다른 트랙을 눌러도 효과와 녹화가 옮겨 가지 않게 한다.
+  let booth = null;       // 크게 보기 화면(dj-booth.js). 처음 열 때 만든다.
+  let big = false;        // 크게 보고 있는지
+  let pinned = null;      // 크게 보는 동안 덱 A에 둘 트랙 id. 아래 트랙 화면에서 다른 트랙을 눌러도 덱이 바뀌지 않게 한다.
 
   /* ---------- 대상 트랙 ---------- */
 
@@ -108,12 +117,42 @@ export const createDj = (host) => {
   const target = () => {
     const { tracks, clips } = host.getProject();
     const byId = (id) => tracks.find((track) => track.id === id);
-    return byId(locked)
+    return byId(locked?.a)
       || byId(chosen)
+      || (big && byId(pinned))
       || (byId(view.track)?.djPads ? null : byId(view.track))
       || tracks.find((track) => !track.djPads && clips.some((clip) => clip.trackId === track.id))
       || tracks[0]
       || null;
+  };
+
+  /** 덱 B에 올릴 트랙. 고른 트랙이 없으면 덱 A가 아닌 트랙 가운데 클립이 있는 첫 트랙, 그것도 없으면 빈 트랙. 트랙이 하나뿐이면 null */
+  const deckB = () => {
+    const { tracks, clips } = host.getProject();
+    const a = target();
+    const free = tracks.filter((track) => track.id !== a?.id);
+    const byId = (id) => free.find((track) => track.id === id);
+    return byId(locked?.b)
+      || byId(chosenB)
+      || free.find((track) => !track.djPads && clips.some((clip) => clip.trackId === track.id))
+      || free.find((track) => !track.djPads)
+      || null;
+  };
+
+  const deckTrack = (side) => (side === 'b' ? deckB() : target());
+
+  /** 덱에 트랙을 올린다. 다른 덱에 있던 트랙을 고르면 두 덱을 서로 바꾼다. */
+  const setDeck = (side, id) => {
+    if (engine.isPlaying()) return;
+    const [a, b] = [target()?.id ?? null, deckB()?.id ?? null];
+    if (side === 'b') {
+      if (id === a) chosen = b;
+      chosenB = id;
+    } else {
+      if (id === b) chosenB = a;
+      chosen = id;
+    }
+    render();
   };
 
   /* ---------- 노브 ---------- */
@@ -134,23 +173,6 @@ export const createDj = (host) => {
       <span class="knob-lab">${label}</span>
       <output class="dj-knob-out" data-k="${key}">${scale.text(0)}</output>
     </div>`;
-  knobsEl.innerHTML = DJ_PARAMS.map(knobHtml).join('');
-
-  const knobOf = (key) => knobsEl.querySelector(`.dj-knob[data-k="${key}"]`);
-
-  /** 노브 하나의 모양을 값에 맞춘다. latched면 재생 중에 붙잡은 값이라 표시를 바꾼다. */
-  const showKnob = (key, value, latched) => {
-    const knob = knobOf(key);
-    const { scale } = paramOf(key);
-    const rounded = scale.fit(value);
-    knob.classList.toggle('latched', latched);
-    if (knob.dataset.value === String(rounded)) return;
-    knob.dataset.value = String(rounded);
-    knob.innerHTML = knobSvg(rounded, scale.min, scale.max);
-    knob.setAttribute('aria-valuenow', String(rounded));
-    knob.setAttribute('aria-valuetext', scale.text(rounded));
-    knobsEl.querySelector(`.dj-knob-out[data-k="${key}"]`).textContent = scale.text(rounded);
-  };
 
   /** 노브에 보일 값: 붙잡은 값이 있으면 그 값, 없으면 재생선 자리의 그래프 값 */
   const valueOf = (track, key) => {
@@ -159,73 +181,102 @@ export const createDj = (host) => {
     return { value: dbAt(readPoints(track, key), view.playhead, paramOf(key).scale), latched: false };
   };
 
-  const drawKnobs = () => {
-    const track = target();
-    DJ_PARAMS.forEach(({ key }) => {
-      const { value, latched } = track ? valueOf(track, key) : { value: 0, latched: false };
-      showKnob(key, value, latched);
-    });
-  };
-
   let warned = false;
-  /** 노브를 돌렸다. 재생 중일 때만 소리에 걸고, 녹화 중이면 기록한다. */
-  const turn = (key, value) => {
-    const track = target();
-    if (!track) return;
+  /** track의 항목 key를 value로 움직인다. 재생 중일 때만 소리에 걸고, 녹화 중이면 기록한다. 움직였으면 true */
+  const turn = (track, key, value) => {
+    if (!track) return false;
     if (!engine.isPlaying()) {
-      if (!warned) host.toast('효과 노브는 재생하는 동안 돌립니다. 녹화(REC)를 켜고 재생하면 움직임이 그래프로 남습니다.', 4000);
+      if (!warned) host.toast(`효과 노브${big ? ', 터치 패드, 크로스페이더' : ''}는 재생하는 동안 움직입니다. 녹화(REC)를 켜고 재생하면 움직임이 그래프로 남습니다.`, 4000);
       warned = true;
-      return;
+      return false;
     }
     const fitted = paramOf(key).scale.fit(value);
-    engine.latchEffect(track.id, key, fitted);
-    showKnob(key, fitted, true);
-    if (take) record(key, engine.position(), fitted);
+    engine.latch(track.id, key, fitted);
+    recordLive(track, key, engine.position(), fitted);
+    return true;
   };
 
-  const turnKnob = (event, knob) => {
-    event.preventDefault();
-    knob.focus();
-    knob.setPointerCapture(event.pointerId);
-    knob.classList.add('turning');
-    const { scale } = paramOf(knob.dataset.k);
-    const startY = event.clientY;
-    const start = Number(knob.dataset.value);
-    const onMove = (ev) => {
-      const travel = ev.shiftKey ? KNOB_TRAVEL * 4 : KNOB_TRAVEL;
-      const value = scale.fit(start + ((startY - ev.clientY) * (scale.max - scale.min)) / travel);
-      if (value !== Number(knob.dataset.value)) turn(knob.dataset.k, value);
+  /**
+   * 효과 노브 다섯 개를 el 안에 만든다. getTrack이 주는 트랙에 건다. 이 칸과 크게 보기의 두 덱이 함께 쓴다.
+   * draw()는 노브를 그 트랙의 지금 값에 맞춘다.
+   */
+  const createKnobs = (el, getTrack) => {
+    el.innerHTML = DJ_PARAMS.map(knobHtml).join('');
+
+    /** 노브 하나의 모양을 값에 맞춘다. latched면 재생 중에 붙잡은 값이라 표시를 바꾼다. */
+    const show = (key, value, latched) => {
+      const knob = el.querySelector(`.dj-knob[data-k="${key}"]`);
+      const { scale } = paramOf(key);
+      const rounded = scale.fit(value);
+      knob.classList.toggle('latched', latched);
+      if (knob.dataset.value === String(rounded)) return;
+      knob.dataset.value = String(rounded);
+      knob.innerHTML = knobSvg(rounded, scale.min, scale.max);
+      knob.setAttribute('aria-valuenow', String(rounded));
+      knob.setAttribute('aria-valuetext', scale.text(rounded));
+      el.querySelector(`.dj-knob-out[data-k="${key}"]`).textContent = scale.text(rounded);
     };
-    const onUp = () => {
-      knob.removeEventListener('pointermove', onMove);
-      knob.removeEventListener('pointerup', onUp);
-      knob.removeEventListener('pointercancel', onUp);
-      knob.classList.remove('turning');
+
+    const draw = () => {
+      const track = getTrack();
+      DJ_PARAMS.forEach(({ key }) => {
+        const { value, latched } = track ? valueOf(track, key) : { value: 0, latched: false };
+        show(key, value, latched);
+      });
     };
-    knob.addEventListener('pointermove', onMove);
-    knob.addEventListener('pointerup', onUp);
-    knob.addEventListener('pointercancel', onUp);
+
+    const move = (key, value) => {
+      if (turn(getTrack(), key, value)) show(key, value, true);
+    };
+
+    const turnKnob = (event, knob) => {
+      event.preventDefault();
+      knob.focus();
+      knob.setPointerCapture(event.pointerId);
+      knob.classList.add('turning');
+      const { scale } = paramOf(knob.dataset.k);
+      const startY = event.clientY;
+      const start = Number(knob.dataset.value);
+      const onMove = (ev) => {
+        const travel = ev.shiftKey ? KNOB_TRAVEL * 4 : KNOB_TRAVEL;
+        const value = scale.fit(start + ((startY - ev.clientY) * (scale.max - scale.min)) / travel);
+        if (value !== Number(knob.dataset.value)) move(knob.dataset.k, value);
+      };
+      const onUp = () => {
+        knob.removeEventListener('pointermove', onMove);
+        knob.removeEventListener('pointerup', onUp);
+        knob.removeEventListener('pointercancel', onUp);
+        knob.classList.remove('turning');
+      };
+      knob.addEventListener('pointermove', onMove);
+      knob.addEventListener('pointerup', onUp);
+      knob.addEventListener('pointercancel', onUp);
+    };
+
+    el.addEventListener('pointerdown', (event) => {
+      const knob = event.target.closest('.dj-knob');
+      if (knob && event.button === 0) turnKnob(event, knob);
+    });
+    // 더블클릭하면 효과를 끈다(0).
+    el.addEventListener('dblclick', (event) => {
+      const knob = event.target.closest('.dj-knob');
+      if (knob) move(knob.dataset.k, 0);
+    });
+    // 키보드: 위, 오른쪽은 올리고 아래, 왼쪽은 내린다. Shift를 누르면 10씩, Home은 끔(0)
+    el.addEventListener('keydown', (event) => {
+      const knob = event.target.closest('.dj-knob');
+      if (!knob) return;
+      const dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
+      if (!dir && event.key !== 'Home') return;
+      event.preventDefault();
+      event.stopPropagation();
+      move(knob.dataset.k, dir ? Number(knob.dataset.value) + dir * (event.shiftKey ? 10 : 2) : 0);
+    });
+
+    return { draw };
   };
 
-  knobsEl.addEventListener('pointerdown', (event) => {
-    const knob = event.target.closest('.dj-knob');
-    if (knob && event.button === 0) turnKnob(event, knob);
-  });
-  // 더블클릭하면 효과를 끈다(0).
-  knobsEl.addEventListener('dblclick', (event) => {
-    const knob = event.target.closest('.dj-knob');
-    if (knob) turn(knob.dataset.k, 0);
-  });
-  // 키보드: 위, 오른쪽은 올리고 아래, 왼쪽은 내린다. Shift를 누르면 10씩, Home은 끔(0)
-  knobsEl.addEventListener('keydown', (event) => {
-    const knob = event.target.closest('.dj-knob');
-    if (!knob) return;
-    const dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
-    if (!dir && event.key !== 'Home') return;
-    event.preventDefault();
-    event.stopPropagation();
-    turn(knob.dataset.k, dir ? Number(knob.dataset.value) + dir * (event.shiftKey ? 10 : 2) : 0);
-  });
+  const knobs = createKnobs(knobsEl, target);
 
   /* ---------- 녹화: 노브 움직임을 구간마다 점으로 모은다 ---------- */
 
@@ -238,13 +289,15 @@ export const createDj = (host) => {
   };
 
   /**
-   * 항목 key가 프로젝트 시간 t에 value였다고 적는다. 값이 그대로면 점을 더하지 않고 시간만 늘린다.
+   * 트랙의 항목 key가 프로젝트 시간 t에 value였다고 적는다. 값이 그대로면 점을 더하지 않고 시간만 늘린다.
    * 재생 위치가 뒤로 가거나 크게 건너뛰면(반복 구간, 재생선 옮기기) 앞 구간을 닫고 새 구간을 연다.
    */
-  const record = (key, t, value) => {
+  const record = (trackId, key, t, value) => {
     if (!take || t === null) return;
-    if (!take.segs.has(key)) take.segs.set(key, []);
-    const list = take.segs.get(key);
+    if (!take.segs.has(trackId)) take.segs.set(trackId, new Map());
+    const byKey = take.segs.get(trackId);
+    if (!byKey.has(key)) byKey.set(key, []);
+    const list = byKey.get(key);
     const pass = engine.passBounds();
     let seg = list[list.length - 1];
     if (!seg || seg.closed || t < seg.lastT - 0.005 || t - seg.lastT > JUMP) {
@@ -272,36 +325,47 @@ export const createDj = (host) => {
     seg.lastV = value;
   };
 
-  /** 매 화면마다: 붙잡은 효과는 손을 떼고 있어도 그 값을 계속 적는다(정지하거나 녹화를 끌 때까지). */
+  /** 붙잡은 값을 적는다. 크로스페이더는 그 자리의 볼륨 그래프에 더해, 들리는 크기 그대로 볼륨 그래프로 남긴다. */
+  const recordLive = (track, key, t, value) => {
+    if (!take || t === null) return;
+    if (key !== CROSS.key) {
+      record(track.id, key, t, value);
+      return;
+    }
+    const { scale } = CROSS;
+    const db = value <= MIN_DB ? MIN_DB : scale.fit(value + dbAt(readPoints(track, 'volume'), t, scale));
+    record(track.id, 'volume', t, db);
+  };
+
+  /** 매 화면마다: 붙잡은 값은 손을 떼고 있어도 계속 적는다(정지하거나 녹화를 끌 때까지). */
   const sample = () => {
     if (!take || !engine.isPlaying()) return;
     const t = engine.position();
-    DJ_PARAMS.forEach(({ key }) => {
-      const value = engine.latchedValue(take.trackId, key);
-      if (value !== null) record(key, t, value);
-    });
+    host.getProject().tracks.forEach((track) => LIVE_KEYS.forEach((key) => {
+      const value = engine.latchedValue(track.id, key);
+      if (value !== null) recordLive(track, key, t, value);
+    }));
   };
 
   const startTake = () => {
-    const track = target();
-    if (!track || take) return;
-    take = { base: host.getProject(), trackId: track.id, segs: new Map(), clips: 0 };
+    if (take || !target()) return;
+    take = { base: host.getProject(), segs: new Map(), clips: 0 };
     render();
   };
 
-  /** 녹화를 마친다. 모은 움직임을 대상 트랙의 그래프에 넣고, 녹화 한 번을 실행 취소 한 번으로 남긴다. */
+  /** 녹화를 마친다. 모은 움직임을 움직인 트랙의 그래프에 넣고, 녹화 한 번을 실행 취소 한 번으로 남긴다. */
   const finishTake = () => {
     if (!take) return;
     sample();   // 마지막 순간까지 적고 마친다
     const done = take;
     take = null;
     let next = host.getProject();
-    const exists = next.tracks.some((track) => track.id === done.trackId);
-    const written = [];
-    if (exists) {
-      done.segs.forEach((list, key) => {
+    const written = [];   // 그래프를 남긴 트랙마다 { trackId, keys }
+    done.segs.forEach((byKey, trackId) => {
+      if (!next.tracks.some((track) => track.id === trackId)) return;
+      byKey.forEach((list, key) => {
         const { scale } = paramOf(key);
-        const track = next.tracks.find((t) => t.id === done.trackId);
+        const track = next.tracks.find((t) => t.id === trackId);
         let points = pointsOf(track, key);
         list.forEach((seg) => {
           closeSeg(seg);
@@ -314,11 +378,10 @@ export const createDj = (host) => {
           };
           points = pasteRange(points, copied, start, scale);
         });
-        written.push(key);
         const lanes = lanesOf(track);
         next = {
           ...next,
-          tracks: next.tracks.map((t) => (t.id === done.trackId ? {
+          tracks: next.tracks.map((t) => (t.id === trackId ? {
             ...t,
             automation: {
               ...t.automation,
@@ -329,10 +392,11 @@ export const createDj = (host) => {
           } : t)),
         };
       });
-    }
+      written.push({ trackId, keys: [...byKey.keys()] });
+    });
     render();
     if (!written.length && !done.clips) return;
-    host.finishTake(done.base, next, { trackId: done.trackId, written, clips: done.clips });
+    host.finishTake(done.base, next, { written, clips: done.clips });
   };
 
   /** 녹화 단추. 재생 중에 켜면 그때부터 기록하고, 끄면 그때까지 기록한 것을 남긴다. */
@@ -347,10 +411,7 @@ export const createDj = (host) => {
   };
   recButton.addEventListener('click', toggleRec);
 
-  trackSelect.addEventListener('change', () => {
-    chosen = trackSelect.value;
-    drawKnobs();
-  });
+  trackSelect.addEventListener('change', () => setDeck('a', trackSelect.value));
 
   /* ---------- 패드 ---------- */
 
@@ -546,38 +607,68 @@ export const createDj = (host) => {
   /* ---------- 그리기 ---------- */
 
   const statusText = () => {
-    if (take) return '녹화 중: 노브 움직임과 패드를 기록합니다. 정지하면 그래프와 클립으로 남습니다.';
+    if (take) return `녹화 중: ${big ? '두 덱의 ' : ''}노브${big ? ', 크로스페이더' : ''} 움직임과 패드를 기록합니다. 정지하면 그래프와 클립으로 남습니다.`;
     if (armed) return '녹화 대기: 재생하면 기록을 시작합니다.';
-    return '재생하면서 노브를 돌리고 패드를 누릅니다. 남기려면 녹화를 켭니다.';
+    return `재생하면서 노브${big ? '와 크로스페이더를 움직이고' : '를 돌리고'} 패드를 누릅니다. 남기려면 녹화를 켭니다.`;
+  };
+
+  /** 트랙 고르기 칸을 트랙 목록으로 채우고 current 트랙을 고른 것으로 보인다. 이 칸의 '대상'과 두 덱이 함께 쓴다. */
+  const fillTracks = (select, current) => {
+    const { tracks } = host.getProject();
+    select.innerHTML = (current ? '' : '<option value="" selected>트랙 없음</option>')
+      + tracks.map((track, i) => `<option value="${track.id}"${track.id === current?.id ? ' selected' : ''}>${
+        i + 1}. ${escape(track.name)}</option>`).join('');
+    // 효과를 붙잡은 채 대상을 바꾸면 어느 트랙 효과인지 헷갈리므로 재생하는 동안에는 바꾸지 않는다.
+    select.disabled = engine.isPlaying() || !tracks.length;
   };
 
   /** 대상 트랙 목록, 녹화 단추, 노브를 다시 그린다. 프로젝트가 바뀔 때마다 부른다. */
   function render() {
-    const project = host.getProject();
-    const current = target();
-    trackSelect.innerHTML = project.tracks.map((track, i) => `<option value="${track.id}"${track.id === current?.id ? ' selected' : ''}>${
-      i + 1}. ${escape(track.name)}</option>`).join('') || '<option value="">트랙 없음</option>';
-    // 효과를 붙잡은 채 대상을 바꾸면 어느 트랙 효과인지 헷갈리므로 재생하는 동안에는 바꾸지 않는다.
-    trackSelect.disabled = engine.isPlaying() || !project.tracks.length;
+    // 크게 보는 동안 다른 탭의 프로젝트로 바꿨으면 덱 A에 둘 트랙을 다시 정한다.
+    if (big && !host.getProject().tracks.some((track) => track.id === pinned)) pinned = target()?.id ?? null;
+    fillTracks(trackSelect, target());
     recButton.setAttribute('aria-pressed', String(armed));
     recButton.classList.toggle('live', Boolean(take));
     status.textContent = statusText();
     root.classList.toggle('playing', engine.isPlaying());
-    drawKnobs();
+    knobs.draw();
+    if (big) booth.render();
   }
 
   renderPads();
+
+  /* ---------- 크게 보기 ---------- */
+
+  // 하나뿐인 것들. 크게 보는 동안 큰 화면의 자리로 옮기고, 닫으면 표시해 둔 원래 자리로 돌려놓는다.
+  const moved = [[recButton, 'booth-rec'], [status, 'booth-status'], [padsEl, 'booth-pads']].map(([el, slot]) => {
+    const home = document.createComment(slot);
+    el.before(home);
+    return { el, home, slot };
+  });
+
+  /** 덱 두 개와 믹서가 있는 큰 화면을 펴거나 접는다. 소리, 붙잡은 값, 녹화는 건드리지 않는다. 배치는 main.js가 바꾼다. */
+  const setBig = (open) => {
+    if (open === big) return;
+    pinned = open ? target()?.id ?? null : null;
+    big = open;
+    booth ??= createBooth({ host, deckTrack, setDeck, fillTracks, createKnobs, turn, valueOf });
+    booth.show(open);
+    moved.forEach(({ el, home, slot }) => (open ? document.getElementById(slot).append(el) : home.after(el)));
+    if (open) preparePads();
+    render();
+  };
 
   return {
     render,
     /** 매 화면마다: 녹화 기록과 노브 표시 */
     frame: () => {
       sample();
-      if (host.isVisible()) drawKnobs();
+      if (big) booth.frame();
+      else if (host.isVisible()) knobs.draw();
     },
     /** 재생을 시작한 뒤. 녹화를 켜 두었으면 기록을 시작한다. */
     onPlay: () => {
-      locked = target()?.id ?? null;
+      locked = { a: target()?.id, b: deckB()?.id };
       if (armed) startTake();
       render();
     },
@@ -592,5 +683,7 @@ export const createDj = (host) => {
     /** DJ 칸을 열 때 패드 소리를 미리 만든다. */
     prepare: preparePads,
     isRecording: () => Boolean(take),
+    setBig,
+    isBig: () => big,
   };
 };

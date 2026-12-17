@@ -205,8 +205,14 @@ export const AUTO_PARAMS = [
 /** 디제잉 효과 항목들(DJ 칸의 노브 순서) */
 export const DJ_PARAMS = AUTO_PARAMS.filter((param) => param.dj);
 
+/**
+ * 크로스페이더(DJ 크게 보기). 재생하는 동안만 트랙 소리를 줄이는 항목이라 레인이 없다.
+ * 볼륨 그래프와 따로 곱해지고, 녹화하면 볼륨 그래프에 더해 넣는다(dj.js).
+ */
+export const CROSS = { key: 'cross', scale: VOLUME };
+
 /** 항목 이름(key)으로 항목 정보 */
-export const paramOf = (key) => AUTO_PARAMS.find((param) => param.key === key) || AUTO_PARAMS[0];
+export const paramOf = (key) => [...AUTO_PARAMS, CROSS].find((param) => param.key === key) || AUTO_PARAMS[0];
 
 /**
  * 트랙에 둔 오토메이션 레인의 항목들(위에서부터). 레인 목록이 없던 예전 파일은 볼륨 하나다.
