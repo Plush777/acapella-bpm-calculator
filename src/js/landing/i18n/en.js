@@ -47,7 +47,7 @@ export default {
   'dj.title': 'DJ effects, right on your audio files',
   'dj.body': 'While it plays, turn the filter, echo, reverb, flanger, and phaser knobs and hit the sound effect pads. Switch on recording and those moves stay on the track.',
   'dj.note': 'You don’t need to install Rekordbox or Virtual DJ.',
-  'dj.shot': 'The DJ timeline in the playground. Below the track’s waveform are five knobs for filter, echo, reverb, flanger, and phaser, a touch pad, a turntable, and a volume fader, with eight sound effect pads such as air horn and siren at the bottom.',
+  'dj.shot': 'The DJ timeline in the playground. Below the track’s waveform are five knobs for filter, echo, reverb, flanger, and phaser, a touch pad, a turntable, and a volume fader, with nine sound effect pads such as air horn and siren at the bottom.',
   'samples.title': 'From downloaded sample to track',
   'samples.body': 'Open Splice and SampleFocus from the playground. Samples you download show up in a list, and dragging one onto a track turns it into a clip.',
   'samples.note': 'You need your own accounts for both sites. On the web, use Chrome or Edge and connect your sample download folder once.',

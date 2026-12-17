@@ -13,6 +13,7 @@ import { beatNear } from './dj-beats.js';
 import { loadDjFx } from './dj-fx.js';
 import { createChannel, createReturns, effectOf, LIVE_SMOOTH } from './engine.js';
 import { DJ_PARAMS } from './envelope.js';
+import { startShot } from './one-shot.js';
 import { clamp, dbToGain, gainToDb } from './project.js';
 import { createHandPace, RECORD } from './turntable.js';
 import { wavHeader } from './wav.js';
@@ -360,13 +361,8 @@ export const createPlayEngine = ({ engine }) => {
       master.apply({ volume: db }, true, { smooth: true });
     },
     masterLevels: () => master.meter.read().peaks,
-    /** 효과음 패드. 크로스페이더와 상관없이 마스터로 바로 나가고 녹음에도 담긴다. */
-    playOneShot: (buffer) => {
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.connect(master.input);
-      source.start();
-    },
+    /** 효과음 패드. 크로스페이더와 상관없이 마스터로 바로 나가고 녹음에도 담긴다. 멈추는 함수를 돌려준다. */
+    playOneShot: (buffer, onEnd) => startShot(context, buffer, master.input, onEnd),
     startTape,
     stopTape,
     /** 녹음한 시간(초). 녹음 중이 아니면 null */
