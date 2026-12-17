@@ -486,10 +486,9 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 /* 소개 페이지를 열 때와 스크롤할 때 구역이 한 번씩 차례로 나타난다(reveal.js). data-reveal의 값이 모양이다:
    값 없음은 아래에서 올라오기, fade는 제자리에서 밝아지기, zoom은 조금 작은 데서 커지기, clips는 클립이 왼쪽부터 그려지기.
    ld-motion은 index.html의 시작 스크립트가 붙인다. 투명도와 위치만 바꾸므로 다른 내용이 밀리지 않는다. 인쇄할 때는 숨기지 않는다.
-   --ld-time과 --ld-ease가 빠르기다. 스크롤해서 나타나는 것(ld-in-scroll)은 열 때보다 천천히 움직인다. */
+   --ld-time과 --ld-ease가 빠르기다. 열 때와 스크롤할 때가 같다. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  .ld-motion .ld-in { --ld-time: 800ms; --ld-ease: cubic-bezier(0.16, 1, 0.3, 1); }
-  .ld-motion .ld-in-scroll { --ld-time: 1200ms; --ld-ease: cubic-bezier(0.22, 0.61, 0.36, 1); }
+  .ld-motion { --ld-time: 1200ms; --ld-ease: cubic-bezier(0.22, 0.61, 0.36, 1); }
   /* 브라우저는 새로고침할 때 보고 있던 글의 자리를 기억했다가 맞춘다. 움직이는 글을 기억하면 새로고침할 때마다 스크롤이 조금씩 밀리므로,
      움직이지 않는 바깥 구역을 기억하게 한다. */
   .ld-motion [data-reveal] { overflow-anchor: none; }
