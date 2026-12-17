@@ -1,6 +1,7 @@
 // DJ 타임라인 모드의 덱. 가져온 곡에 디제잉 효과를 입히는 곳이라 덱은 하나다. 두 곡을 섞는 것은 플레이 모드(dj-play.js)가 맡는다.
 //
 // - 덱에는 프로젝트의 트랙 하나를 올리고, 재생하면 그 트랙만 들린다. 트랙 화면의 M, S는 따르지 않는다.
+//   '함께 듣기'를 켜면 다른 트랙도 M, S대로 같이 들린다. 반주에 맞춰 효과를 넣을 때 쓰고, 효과와 녹화는 그대로 덱의 트랙에만 걸린다.
 // - 재생, 자리, 반복 구간은 덱이 따로 가진다. 컨트롤 바(프로젝트 재생)와 서로 건드리지 않는다.
 //   소리가 겹치지 않도록, 한쪽을 재생하면 다른 쪽은 멈춘다.
 // - 정지하면 판이 느려지며 선 자리에 그대로 선다. 트랙 끝에 닿으면 스스로 멈춘다.
@@ -22,10 +23,12 @@ import { barSeconds, beatSeconds, clamp, clipEnd, dbToGain, formatDb, MAX_DB } f
 const deckHtml = () => `<section class="deck" data-side="a" aria-label="덱">
     <div class="deck-top">
       <label class="dj-lab" for="booth-track">트랙</label>
-      <select class="dj-track" id="booth-track" title="덱에 올릴 트랙. 재생하면 이 트랙만 들립니다. 덱을 재생하는 동안에는 바꿀 수 없습니다."></select>
+      <select class="dj-track" id="booth-track" title="덱에 올릴 트랙. 효과와 녹화는 이 트랙에 걸립니다. 덱을 재생하는 동안에는 바꿀 수 없습니다."></select>
+      <button type="button" class="cbtn booth-with" data-act="others" aria-pressed="false"
+        title="켜면 다른 트랙도 함께 들립니다(트랙 화면의 M, S대로). 반주에 맞춰 효과를 넣을 때 씁니다. 효과와 녹화는 덱에 올린 트랙에만 걸립니다.">함께 듣기</button>
       <span class="booth-transport" role="group" aria-label="덱 재생">
         <button type="button" class="cbtn" data-act="start" title="트랙의 소리가 시작하는 곳으로 (Home)" aria-label="덱 처음으로">${icon('rewind')}</button>
-        <button type="button" class="cbtn play booth-play" data-act="play" title="덱 재생 / 정지 (Space). 이 트랙만 들립니다.">${icon('play')}</button>
+        <button type="button" class="cbtn play booth-play" data-act="play" title="덱 재생 / 정지 (Space)">${icon('play')}</button>
       </span>
       ${loopHtml('덱')}
       <output class="deck-time"></output>
@@ -71,9 +74,10 @@ const waveOf = (clips, library, span, width) => {
 /**
  * @param {object} deps dj.js가 넘기는 것들. host는 createDj가 받은 것 그대로다.
  *   root: 덱을 그릴 곳, fx: 효과 노브와 터치 패드가 쓸 { read, write, live, how },
- *   onStart(): 재생을 시작했다, onStopping(): 곧 멈춘다(붙잡은 효과 값을 아직 읽을 수 있다), onStopped(): 멈췄다
+ *   onStart(): 재생을 시작했다, onStopping(): 곧 멈춘다(붙잡은 효과 값을 아직 읽을 수 있다), onStopped(): 멈췄다,
+ *   onOthers(): 함께 듣기를 켜거나 껐다
  */
-export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) => {
+export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped, onOthers }) => {
   const { engine, library, view, actions } = host;
   root.innerHTML = deckHtml();
 
@@ -87,6 +91,7 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) 
   const timeOut = at('.deck-time');
   const playButton = at('.booth-play');
   const loopButton = at('[data-act="loop"]');
+  const othersButton = at('[data-act="others"]');
   const knobs = createKnobs(at('.deck-knobs'), fx);
   const drawWave = createWave(wave);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -153,11 +158,12 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) 
   let scrub = null;      // 파형을 끄는 동안의 자리(초). 재생 중에는 손을 뗄 때 한 번만 옮겨 소리가 잘게 끊기지 않게 한다.
   let loopFrom = null;   // 반복 구간이 시작하는 자리(초). 반복을 껐으면 null
   let beats = 4;         // 반복 길이(박)
+  let others = false;    // 다른 트랙도 함께 들을지(함께 듣기). 페이지를 다시 열면 꺼진다.
 
   const loopNow = () => ({
     on: loopFrom !== null, start: loopFrom ?? 0, end: (loopFrom ?? 0) + beats * beatSeconds(host.getProject()),
   });
-  const owner = () => ({ trackId: loaded, loop: loopNow });
+  const owner = () => ({ trackId: loaded, loop: loopNow, others: () => others });
 
   /** 덱의 지금 자리(초). 판이 서는 동안에는 빠르기가 곧게 줄어드니 나아간 거리는 t - t²/2T다. */
   const head = () => {
@@ -261,7 +267,14 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) 
     applyLoop();
   };
 
-  const acts = { start: toStart, play: toggle, loop: toggleLoop, shorter: () => resizeLoop(-1), longer: () => resizeLoop(1) };
+  const toggleOthers = () => {
+    others = !others;
+    if (engine.isDeckPlaying()) engine.refresh();   // 다른 트랙의 소리를 지금 자리부터 넣거나 뺀다
+    render();
+    onOthers();
+  };
+
+  const acts = { start: toStart, play: toggle, others: toggleOthers, loop: toggleLoop, shorter: () => resizeLoop(-1), longer: () => resizeLoop(1) };
   root.addEventListener('click', (event) => acts[event.target.closest('button[data-act]')?.dataset.act]?.());
 
   /* ---------- 세로 믹서: EQ와 볼륨은 콘솔과 같은 값을 바꾼다 ---------- */
@@ -312,6 +325,7 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) 
 
     playButton.querySelector('use').setAttribute('href', `img/icons.svg#${playing ? 'stop' : 'play'}`);
     playButton.setAttribute('aria-label', playing ? '덱 정지' : '덱 재생');
+    othersButton.setAttribute('aria-pressed', String(others));
     loopButton.setAttribute('aria-pressed', String(loop.on));
     loopButton.setAttribute('aria-label', `${beats}박 반복`);
     loopButton.querySelector('b').textContent = String(beats);
@@ -350,6 +364,9 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) 
     toStart,
     toggleLoop,
     isLooping: () => loopFrom !== null,
+    withOthers: () => others,
+    /** 화면에 보이는 재생 자리(초). 파형을 끄는 동안에는 손이 있는 자리다. 올린 트랙이 없으면 null */
+    needle: () => (track() ? scrub ?? head() : null),
     /** 다른 프로젝트로 옮겨 간다. 다음에 펼 때 새로 올린다. */
     eject: () => {
       stop({ brake: false });

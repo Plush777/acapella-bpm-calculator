@@ -345,6 +345,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       <div class="thead add-row"><button type="button" class="add-track" data-act="add">${icon('plus')}<span>트랙 추가</span></button></div>
       <div class="lane drop-lane"></div>
       ${loop.on ? `<div class="loop-shade" style="left:${head() + px(loop.start)}px;width:${px(loop.end - loop.start)}px"></div>` : ''}
+      <div class="deckhead" id="deckhead" hidden><span>DJ</span></div>
       <div class="playhead" id="playhead"></div>
     `;
 
@@ -354,6 +355,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     });
     sheet.querySelectorAll('.auto-lane').forEach((lane) => drawAuto(lane));
     movePlayhead(view.playhead);
+    placeDeckHead();
   };
 
   const drawClip = (el, draft) => {
@@ -935,6 +937,35 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     if (head) head.style.transform = `translateX(${px(time)}px)`;
   };
 
+  // DJ 타임라인 덱의 재생 자리를 보여 주는 선. 프로젝트의 재생선과 따로 움직이고, 녹화한 그래프와 클립이 놓일 곳을 미리 알려 준다.
+  let deckAt = null;       // 덱의 자리(초). 덱이 없으면 null
+  let deckRun = null;      // 덱이 재생하는 동안 지난 화면의 { shown: 선이 보였는지, left: 스크롤 자리 }
+
+  const placeDeckHead = () => {
+    const line = sheet.querySelector('#deckhead');
+    if (!line) return;
+    line.hidden = deckAt === null;
+    if (deckAt !== null) line.style.transform = `translateX(${px(deckAt)}px)`;
+  };
+
+  /**
+   * 덱의 선을 time초로 옮긴다(매 화면). 덱이 재생을 시작할 때와, 보이던 선이 화면 밖으로 나갈 때만 따라간다.
+   * 덱이 도는 동안에도 트랙 화면을 다른 곳으로 스크롤해 편집할 수 있어야 하므로, 손으로 스크롤해 벗어났으면 끌고 오지 않는다.
+   */
+  const moveDeckHead = (time, playing) => {
+    if (time !== deckAt) {
+      deckAt = time;
+      placeDeckHead();
+    }
+    if (time === null || !playing) {
+      deckRun = null;
+      return;
+    }
+    const shows = () => px(time) >= root.scrollLeft && px(time) <= root.scrollLeft + root.clientWidth - head() - 40;
+    if (!deckRun || (deckRun.shown && deckRun.left === root.scrollLeft && !shows())) follow(time);
+    deckRun = { shown: shows(), left: root.scrollLeft };
+  };
+
   /** 재생선이 화면 끝에 다가가면 오른쪽을 넓힌다. */
   const extend = (time) => {
     if (px(time) > parseFloat(sheet.style.getPropertyValue('--lane')) - 200) render();
@@ -1461,5 +1492,5 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   /** 화면 오른쪽 끝의 시간(초). 트랙 오토메이션 그래프를 켤 때 처음 점 한 쌍의 끝을 정한다. */
   const visibleEnd = () => (root.scrollLeft + root.clientWidth - head()) / view.pps;
 
-  return { render, movePlayhead, follow, extend, zoomAround, visibleEnd, drawMeters, drawLaneValues };
+  return { render, movePlayhead, moveDeckHead, follow, extend, zoomAround, visibleEnd, drawMeters, drawLaneValues };
 };

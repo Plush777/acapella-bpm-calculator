@@ -545,7 +545,8 @@ export const createDj = (host) => {
     }
     if (take) return '녹화 중: 노브 움직임과 패드를 기록합니다. 정지하면 그래프와 클립으로 남습니다.';
     if (armed) return '녹화 대기: 덱을 재생하면 기록을 시작합니다.';
-    return '덱에 올린 트랙만 재생합니다. 재생하면서 노브와 터치 패드를 움직이고 패드를 누릅니다. 남기려면 REC를 켭니다.';
+    return `${booth.withOthers() ? '다른 트랙도 함께 들립니다. 효과는 덱에 올린 트랙에만 걸립니다.' : '덱에 올린 트랙만 재생합니다.'}`
+      + ' 재생하면서 노브와 터치 패드를 움직이고 패드를 누릅니다. 남기려면 REC를 켭니다.';
   };
 
   // 녹음은 타임라인에서는 그래프로, 플레이에서는 소리로 남는다.
@@ -593,6 +594,7 @@ export const createDj = (host) => {
       hush();
       render();
     },
+    onOthers: () => renderRec(),
   });
   const play = createPlay({ host, root: panes.play, onChange: () => renderRec() });
 
