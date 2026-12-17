@@ -1025,9 +1025,9 @@ select.lcd-input option { color: #000; }
 
 .dj-sub small { font-size: 10px; font-weight: 500; color: var(--tx-3); }
 
-/* 효과음 패드 4 x 2. 옛 샘플러의 고무 패드처럼 검은 틀 안에 도톰하게 솟아 있다.
+/* 효과음 패드 3 x 3. 옛 샘플러의 고무 패드처럼 검은 틀 안에 도톰하게 솟아 있다.
    누르면 눌리면서 안에서 파란 불이 들어오고, 소리를 바꾼 패드는 오른쪽 위에 노란 LED가 켜진다. */
-.dj-pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.dj-pads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 
 .dj-pad {
   position: relative;
@@ -1093,6 +1093,15 @@ select.lcd-input option { color: #000; }
   -webkit-line-clamp: 2;
 }
 
+/* 패드 아래 단추: 종류 설정, 소리 멈춤 */
+.dj-pad-tools { display: flex; gap: 5px; }
+
+.dj-pad-tools .ibtn { flex: 1 1 auto; width: auto; min-width: 0; height: 22px; padding: 0 6px; font-size: 11px; white-space: nowrap; }
+
+.dj-pad-tools .icon { width: 11px; height: 11px; }
+
+.dj-pad-tools .ibtn:disabled { opacity: 0.45; cursor: default; }
+
 .dj-note { margin: 0; font-size: 10.5px; line-height: 1.45; color: var(--tx-3); word-break: keep-all; }
 
 .dj-knob-cell .knob-lab { white-space: nowrap; }
@@ -1106,6 +1115,8 @@ select.lcd-input option { color: #000; }
   .dj-pad { height: 28px; align-items: center; gap: 4px; padding: 0 4px; }
   .pg .dj-pad-key { position: static; flex: none; }
   .dj-pad-name { -webkit-line-clamp: 1; }
+  .dj-pad-tools { flex-direction: column; }
+  .dj-pad-tools .ibtn { flex: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1481,10 +1492,14 @@ select.lcd-input option { color: #000; }
 
 .deck-loops .cbtn:disabled { cursor: default; }
 
-/* 효과음 패드는 한 줄로 놓는다. */
-.booth-pads { padding: 8px; }
+/* 효과음 패드는 한 줄로 놓고, 오른쪽 끝에 종류 설정과 소리 멈춤 단추를 위아래로 둔다. */
+.booth-pads { display: flex; gap: 8px; padding: 8px; }
 
-.booth-pads .dj-pads { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; }
+.booth-pads .dj-pads { flex: 1; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 7px; }
+
+.booth-pads .dj-pad-tools { flex: none; flex-direction: column; justify-content: center; gap: 2px; }
+
+.booth-pads .dj-pad-tools .ibtn { flex: none; height: 21px; padding: 0 10px; }
 
 .booth-pads .dj-pad { font-size: 11px; }
 
@@ -1639,7 +1654,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
   #booth-play .booth-master { align-self: start; }
 
-  .booth-pads .dj-pads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .booth-pads .dj-pads { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
 /* 휴대폰 폭: 덱과 믹서를 위아래로 쌓고 스크롤한다. */
@@ -1655,6 +1670,14 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   .deck .deck-knobs { display: flex; flex: 1 0 100%; order: 1; gap: 4px; }
 
   .deck-knobs .dj-knob, .deck-knobs .dj-knob-cell:first-child .dj-knob { width: 34px; }
+
+  .booth-pads { flex-direction: column; }
+
+  .booth-pads .dj-pads { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+  .booth-pads .dj-pad-tools { flex-direction: row; }
+
+  .booth-pads .dj-pad-tools .ibtn { flex: 1; height: 26px; }
 
   .booth-title, .booth-status { display: none; }
 
@@ -3562,6 +3585,111 @@ select.np-input { width: 132px; }
 .np-templates:focus-within .np-template:has(input:checked) { color: #fff; background: #2f6fd6; }
 
 .np-template:has(input:checked) .np-template-note { color: inherit; opacity: 0.75; }
+
+/* ---------- 대화상자: DJ FX 종류 설정 (dj-kinds.js) ----------
+   패드마다 한 줄. 왼쪽에 패드 번호와 이름, 오른쪽에 고를 소리 네 칸. 칸마다 재생 단추와 이름, 길이가 있고 고른 칸은 파랗다. */
+
+.win-dialog.fxk { width: min(780px, calc(100vw - 24px)); }
+
+.fxk-note { margin: 0; padding: 12px 16px 10px; color: var(--tx-3); word-break: keep-all; }
+
+.fxk-list {
+  min-height: 0;
+  margin: 0 16px;
+  overflow-y: auto;
+  background: #1e1e20;
+  border: 1px solid #111;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4);
+}
+
+.fxk-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 8px; padding: 6px 8px 6px 10px; }
+
+.fxk-row + .fxk-row { border-top: 1px solid rgb(255 255 255 / 0.06); }
+
+.fxk-pad { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 12px; font-weight: 600; color: var(--tx-1); white-space: nowrap; }
+
+.pg .fxk-pad kbd {
+  flex: none;
+  width: 16px;
+  padding: 0;
+  font: 600 10px/16px var(--num);
+  color: var(--tx-2);
+  text-align: center;
+  background: #39393c;
+  border: 0;
+  border-radius: 3px;
+}
+
+.fxk-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+
+.fxk-kind {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 30px;
+  overflow: hidden;
+  background: linear-gradient(#47474b, #3b3b3f);
+  border: 1px solid #111;
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+/* 사용자가 넣은 파일은 이름이 길어 두 칸을 쓴다. */
+.fxk-kind[data-id="own"] { grid-column: span 2; }
+
+.fxk-kind:hover { background: linear-gradient(#505055, #444448); }
+
+.fxk-kind:has(input:checked) { color: #fff; background: linear-gradient(#4b95f5, #2f78e0); border-color: #1d4f99; }
+
+.fxk-kind:has(input:focus-visible) { outline: 2px solid #fff; outline-offset: -1px; }
+
+.fxk-play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  padding: 0;
+  color: var(--tx-1);
+  background: rgb(0 0 0 / 0.16);
+  border: 0;
+  border-right: 1px solid rgb(0 0 0 / 0.28);
+  cursor: pointer;
+}
+
+.fxk-play:hover { color: #fff; background: rgb(0 0 0 / 0.28); }
+
+.win-dialog .fxk-play:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+
+.fxk-kind:has(input:checked) .fxk-play:focus-visible { outline-color: #fff; }
+
+.fxk-play .icon { width: 11px; height: 11px; }
+
+.fxk-kind.playing .fxk-play { color: #fff; background: rgb(0 0 0 / 0.4); }
+
+.fxk-pick { display: flex; flex: 1; align-items: center; gap: 4px; min-width: 0; padding: 0 7px; cursor: pointer; }
+
+.fxk-pick input { position: absolute; opacity: 0; pointer-events: none; }
+
+.fxk-name { flex: 1; min-width: 0; overflow: hidden; font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+
+.fxk-pick small { flex: none; font: 500 10px var(--num); font-variant-numeric: tabular-nums; color: var(--tx-3); }
+
+.fxk-kind:has(input:checked) small { color: rgb(255 255 255 / 0.8); }
+
+.fxk-foot { align-items: center; }
+
+.fxk-msg { flex: 1; min-width: 0; margin: 0; color: #ff8a80; word-break: keep-all; }
+
+@media (max-width: 700px) {
+  .fxk-row { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+
+  .fxk-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .fxk-kind { height: 34px; }
+
+  .fxk-play { width: 34px; }
+}
 
 .ask-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 14px 18px 16px; }
 
