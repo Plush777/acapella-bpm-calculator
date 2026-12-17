@@ -32,7 +32,7 @@
 <!-- 모양은 플레이그라운드와 함께 쓰는 studio.css(단추, LCD, 대화상자, 목록, 입력칸)와 calculator.css(calc-)에 있다. -->
 <body class="calc">
   <!-- main.js가 실행되면 사라진다. 파일을 더블클릭해 열었을 때만 보인다. -->
-  <p class="calc-warn calc-boot" id="boot">계산기를 불러오지 못했습니다. 파일을 직접 열지 말고 웹사이트 주소로 접속해 주세요.</p>
+  <p class="calc-boot" id="boot">계산기를 불러오지 못했습니다. 파일을 직접 열지 말고 웹사이트 주소로 접속해 주세요.</p>
 
   <div class="calc-app">
 
@@ -55,7 +55,7 @@
             </button>
           </div>
           <div class="calc-body">
-            <div class="calc-pair">
+            <div class="calc-pair calc-bpms">
               <div>
                 <label class="calc-label inst" for="bi">반주 BPM</label>
                 <input class="lcd lcd-val calc-bpm" id="bi" type="number" inputmode="decimal" min="20" max="400" step="any" value="67">
@@ -64,8 +64,8 @@
                 <label class="calc-label voc" for="bv">아카펠라 BPM</label>
                 <input class="lcd lcd-val calc-bpm" id="bv" type="number" inputmode="decimal" min="20" max="400" step="any" value="73">
               </div>
+              <p class="calc-err" id="err" role="alert" hidden></p>
             </div>
-            <p class="calc-err" id="err" role="alert" hidden></p>
 
             <!-- 넓은 화면에서는 여기, 좁은 화면에서는 설정 창 안에 놓인다 -->
             <div class="calc-options-home" id="options-home">
@@ -88,7 +88,6 @@
                     <button type="button" class="cbtn" data-v="1">그대로<small></small></button>
                     <button type="button" class="cbtn" data-v="2">2배<small></small></button>
                   </div>
-                  <p class="calc-note">입력한 BPM이 실제보다 2배 빠르거나 느리게 잡혔을 때 고릅니다.</p>
                 </fieldset>
               </div>
             </div>
@@ -104,7 +103,7 @@
             </button>
           </div>
           <div class="calc-body">
-            <div class="lcd calc-result">
+            <div class="lcd calc-result" id="result">
               <div class="lcd-val calc-ratio">
                 <span id="ratio" aria-hidden="true">108.96</span><small aria-hidden="true">%</small>
                 <span class="calc-sr" id="ratio-sr" aria-live="polite">108.96%</span>
@@ -119,15 +118,14 @@
               <p class="calc-verdict" id="say">아카펠라 길이를 8.96% 늘려야 반주와 맞습니다.</p>
               <p class="calc-note" id="say2">아카펠라가 73 BPM에서 67 BPM으로 느려집니다.</p>
             </div>
-            <p class="calc-warn" id="half" hidden></p>
-            <div class="calc-pair">
+            <div class="calc-pair calc-len">
               <div>
                 <label class="calc-label" for="olen">원본 길이(초)</label>
                 <input class="np-input" id="olen" type="text" inputmode="decimal" value="10">
               </div>
               <div>
                 <p class="calc-label">조절 후 길이</p>
-                <p class="calc-out" id="nlen">10.90초</p>
+                <p class="lcd calc-out" id="nlen">10.90초</p>
               </div>
             </div>
             <textarea class="np-input calc-copybox" id="copybox" rows="1" readonly hidden aria-label="복사할 값"></textarea>
@@ -146,14 +144,13 @@
               <button type="button" class="cbtn calc-play" id="play">
                 <svg class="icon" aria-hidden="true"><use id="playicon" href="img/icons.svg#play"/></svg><span id="playlabel">메트로놈 재생</span>
               </button>
-              <fieldset aria-describedby="modenote">
+              <fieldset>
                 <legend class="calc-label">재생할 아카펠라</legend>
                 <div class="seg-group calc-seg" id="mode">
                   <button type="button" class="cbtn" data-v="fit">길이 조절 후</button>
                   <button type="button" class="cbtn" data-v="raw">원본</button>
                 </div>
               </fieldset>
-              <p class="calc-note" id="modenote" aria-live="polite"></p>
               <fieldset>
                 <legend class="calc-label">구간</legend>
                 <div class="seg-group calc-seg" id="bars">
@@ -205,7 +202,7 @@
             <li>
               <svg class="icon" aria-hidden="true"><use href="img/icons.svg#metronome"/></svg>
               <h3>메트로놈</h3>
-              <p>왼쪽에서 반주, 오른쪽에서 아카펠라의 박자가 들립니다. 재생하는 동안 그래프에 지금 위치가 표시됩니다.</p>
+              <p>왼쪽의 낮은 소리가 반주, 오른쪽의 높은 소리가 아카펠라입니다. 재생하는 동안 그래프에 지금 위치가 표시됩니다.</p>
             </li>
             <li>
               <svg class="icon" aria-hidden="true"><use href="img/icons.svg#chart"/></svg>
@@ -223,6 +220,9 @@
 
     </main>
   </div>
+
+  <!-- 알림. 입력한 BPM이 절반이나 2배로 잡힌 것 같을 때 잠깐 뜬다. -->
+  <p class="toast" id="toast" role="status" aria-live="polite"></p>
 
   <!-- 설정 (좁은 화면에서만 쓴다) -->
   <dialog class="win-dialog calc-sheet" id="sheet" aria-labelledby="sheet-title">

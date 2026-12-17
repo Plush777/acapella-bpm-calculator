@@ -6,12 +6,13 @@ import { dehydrate, hydrate, reducer } from './core/state.js';
 import { createStore } from './core/store.js';
 import { createClickPlayer } from './features/click-player.js';
 import { attachCopy } from './features/clipboard.js';
+import { createHintToast } from './features/hint-toast.js';
 import { attachSheet } from './features/sheet.js';
 import { load, save } from './features/storage.js';
 import { byId, on, onButton, setHidden, setText } from './views/dom.js';
 import { renderDrift } from './views/drift.js';
 import { renderPlayButton } from './views/player.js';
-import { renderRatio, renderTempo } from './views/tempo.js';
+import { halfOrDoubleHint, renderRatio, renderTempo } from './views/tempo.js';
 import { hidePlayhead, renderTimeline, showPlayhead } from './views/timeline.js';
 
 const INPUTS = ['bi', 'bv', 'olen'];
@@ -19,7 +20,12 @@ const VIEWS = [renderTempo, renderRatio, renderDrift, renderTimeline];
 
 const { dispatch, getState, subscribe } = createStore(reducer, hydrate(load()));
 
-const render = (state) => VIEWS.forEach((view) => view(state));
+const hintToast = createHintToast(byId('toast'), byId('sheet'));
+
+const render = (state) => {
+  VIEWS.forEach((view) => view(state));
+  hintToast(halfOrDoubleHint(state));
+};
 
 /* ---------- 메트로놈 ---------- */
 
