@@ -2,6 +2,7 @@
 // 맨 아래 이름표를 두고 오른쪽 마스터 칸에 마스터와 메트로놈을 둔다. 두 칸 사이 경계(main.js)를 끌어 마스터 칸 폭을 바꾼다.
 
 import { formatDb, formatPan, gainToDb, MAX_DB, MIN_DB } from './project.js';
+import { createVu, vuHtml } from './vu.js';
 
 const BANDS = [['low', 'LO'], ['mid', 'MID'], ['high', 'HI']];
 const SCALE = [6, 0, -6, -12, -18, -24, -36, -60];      // 페이더 왼쪽 dB 눈금
@@ -211,14 +212,14 @@ const stripHtml = (track, i) => {
 };
 
 /**
- * 마스터, 메트로놈 칸에는 EQ가 없다. 팬은 맨 위에 두고, 팬과 페이더 사이를 EQ만큼 비워
- * 페이더 길이와 높이를 트랙 칸과 같게 한다(빈 자리는 팬 아래에 남는다).
+ * 마스터, 메트로놈 칸에는 EQ가 없다. 팬은 맨 위에 두고, 팬과 페이더 사이에 EQ만큼 자리를 두어
+ * 페이더 길이와 높이를 트랙 칸과 같게 한다. 마스터는 그 자리에 VU 미터를 놓고, 메트로놈은 비워 둔다.
  */
 const busGap = '<div class="bus-gap" aria-hidden="true"></div>';
 
 const masterHtml = (master) => `<div class="strip master" data-id="master">
     ${panHtml('마스터', master.pan)}
-    ${busGap}
+    ${vuHtml()}
     ${faderHtml('마스터', master.volume)}
     <div class="strip-btns">
       ${button('mute', 'M', !!master.mute, '마스터 뮤트')}${button('solo', 'S', !!master.solo, '마스터 솔로 (메트로놈을 끕니다)')}
@@ -241,6 +242,7 @@ const metronomeHtml = (bus, on) => `<div class="strip master strip-metro" data-i
 
 export const createConsole = ({ root, getProject, actions }) => {
   const holds = new Map();
+  const moveVu = createVu();
 
   const render = () => {
     const project = getProject();
@@ -406,8 +408,9 @@ export const createConsole = ({ root, getProject, actions }) => {
     }
   };
 
-  /** @param {{ master: number[], tracks: Map<string, number[]> } | null} levels */
+  /** @param {{ master: number[], masterAverage: number, metronome: number[], tracks: Map<string, number[]> } | null} levels */
   const drawMeters = (levels) => {
+    moveVu(root.querySelector('.vu'), levels?.masterAverage ?? 0);
     root.querySelectorAll('.strip').forEach((strip) => {
       const { id } = strip.dataset;
       const peaks = (id === 'master' || id === 'metronome' ? levels?.[id] : levels?.tracks.get(id)) || [0, 0];

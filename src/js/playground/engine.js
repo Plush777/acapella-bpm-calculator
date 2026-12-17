@@ -26,7 +26,10 @@ const EQ_BANDS = {
 
 /* ---------- 채널 ---------- */
 
-/** 소리 크기를 재는 장치. 왼쪽과 오른쪽을 따로 잰다. */
+/**
+ * 소리 크기를 재는 장치. read()는 왼쪽과 오른쪽의 가장 큰 값(peaks)과 두 쪽을 합친 평균 크기(average)를 준다.
+ * 평균은 VU 미터가 쓴다. 사인파를 재면 그 사인파의 꼭대기 값이 나오도록 π/2를 곱한다.
+ */
 const createMeter = (context, node) => {
   const splitter = context.createChannelSplitter(2);
   const analysers = [0, 1].map((channel) => {
@@ -37,15 +40,20 @@ const createMeter = (context, node) => {
   });
   node.connect(splitter);
   const data = new Float32Array(1024);
-  const read = () => analysers.map((analyser) => {
-    analyser.getFloatTimeDomainData(data);
-    let peak = 0;
-    for (let i = 0; i < data.length; i += 1) {
-      const value = Math.abs(data[i]);
-      if (value > peak) peak = value;
-    }
-    return peak;
-  });
+  const read = () => {
+    let sum = 0;
+    const peaks = analysers.map((analyser) => {
+      analyser.getFloatTimeDomainData(data);
+      let peak = 0;
+      for (let i = 0; i < data.length; i += 1) {
+        const value = Math.abs(data[i]);
+        if (value > peak) peak = value;
+        sum += value;
+      }
+      return peak;
+    });
+    return { peaks, average: ((sum / (data.length * analysers.length)) * Math.PI) / 2 };
+  };
   return { read };
 };
 
@@ -508,10 +516,12 @@ export const createEngine = ({ getProject, library }) => {
 
   const levels = () => {
     if (!context) return null;
+    const { peaks, average } = master.meter.read();
     return {
-      master: master.meter.read(),
-      metronome: metronome.meter.read(),
-      tracks: new Map([...channels].map(([id, channel]) => [id, channel.meter.read()])),
+      master: peaks,
+      masterAverage: average,
+      metronome: metronome.meter.read().peaks,
+      tracks: new Map([...channels].map(([id, channel]) => [id, channel.meter.read().peaks])),
     };
   };
 
