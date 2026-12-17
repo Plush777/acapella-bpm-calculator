@@ -57,7 +57,8 @@ const levelToDb = (level) => {
 };
 
 const FADER_STEPS = 1000;
-const faderValue = (db) => String(Math.round(meterLevel(db) * FADER_STEPS));
+/** 페이더(0~1000) 값과 dB. DJ 크게 보기의 페이더도 같은 곡선을 쓴다. */
+export const faderValue = (db) => String(Math.round(meterLevel(db) * FADER_STEPS));
 const faderDb = (fader) => levelToDb(Number(fader.value) / FADER_STEPS);
 
 /* ---------- 노브 ---------- */
@@ -116,12 +117,13 @@ export const knobSvg = (value, min, max) => {
   </svg>`;
 };
 
-const knobHtml = ({ key, min, max, step, value, label, size }) =>
+/** 값을 바꾸는 노브. DJ 크게 보기의 EQ 노브(dj-booth.js)도 함께 쓴다. */
+export const knobHtml = ({ key, min, max, step, value, label, size }) =>
   `<div class="knob ${size}" role="slider" tabindex="0" aria-label="${label}"
     aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${value}" aria-valuetext="${display(key, value)}"
     data-k="${key}" data-min="${min}" data-max="${max}" data-step="${step}" data-value="${value}">${knobSvg(value, min, max)}</div>`;
 
-const setKnob = (knob, value) => {
+export const setKnob = (knob, value) => {
   const { min, max } = knob.dataset;
   knob.dataset.value = String(value);
   knob.innerHTML = knobSvg(value, Number(min), Number(max));
@@ -158,6 +160,38 @@ export const drawLevelBar = (canvas, state) => {
   state.shown.forEach((db, c) => ctx.fillRect(0, c * (row + 1), meterLevel(db) * width, row));
   ctx.fillStyle = state.peak > 0 ? '#ff5a4f' : '#f2f2f2';
   if (state.peak > MIN_DB) ctx.fillRect(Math.floor((meterLevel(state.peak) * (width - 1)) / LED) * LED, 0, LED, height);
+};
+
+// LED 한 칸이 캔버스에서 차지하는 높이. 캔버스는 화면에 놓인 높이에 맞춰 조금 줄어들므로,
+// 매 화면마다 재지 않게 처음 보일 때 한 번 재어 둔다.
+const leds = new WeakMap();
+const ledHeight = (canvas) => {
+  if (!leds.has(canvas) && canvas.clientHeight) leds.set(canvas, (LED * canvas.height) / canvas.clientHeight);
+  return leds.get(canvas) || LED;
+};
+
+/** 세로 레벨 미터. 콘솔의 스트립과 DJ 크게 보기의 믹서가 함께 쓴다. */
+export const drawVertical = (canvas, state) => {
+  const ctx = canvas.getContext('2d');
+  const { width, height } = canvas;
+  const bar = (width - 1) / 2;
+  const led = ledHeight(canvas);
+  // 꺼진 LED에도 제 색이 희미하게 비친다. 칸 사이 틈과 윤기는 CSS(.vmeter::after)가 얹는다.
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = ledColors(ctx, 0, height);
+  ctx.globalAlpha = METER_OFF;
+  [0, 1].forEach((c) => ctx.fillRect(c * (bar + 1), 0, bar, height));
+  ctx.globalAlpha = 1;
+  state.shown.forEach((db, c) => {
+    const h = Math.round((meterLevel(db) * height) / led) * led;   // LED는 한 칸씩 켜진다.
+    ctx.fillRect(c * (bar + 1), height - h, bar, h);
+  });
+
+  if (state.peak > MIN_DB) {
+    ctx.fillStyle = state.peak > 0 ? '#ff4a3d' : '#e9e9e9';
+    const at = Math.floor((meterLevel(state.peak) * (height - 1)) / led);   // 미터 피크가 있는 LED 한 칸
+    ctx.fillRect(0, height - (at + 1) * led, width, led);
+  }
 };
 
 /* ---------- 채널 스트립 ---------- */
@@ -238,35 +272,13 @@ const metronomeHtml = (bus, on, beatsPerBar) => `<div class="strip master strip-
     <div class="strip-name">메트로놈</div>
   </div>`;
 
-/* ---------- 콘솔 ---------- */
+/* ---------- 노브와 페이더 다루기 ---------- */
 
-export const createConsole = ({ root, getProject, actions }) => {
-  const holds = new Map();
-  const moveVu = createVu();
-
-  const render = () => {
-    const project = getProject();
-    // 두 칸과 그 사이 경계는 playground.html에 있다. 경계에 붙은 끌기 처리가 사라지지 않게 칸 안만 바꾼다.
-    root.querySelector('.strip-list').innerHTML = project.tracks.map(stripHtml).join('');
-    root.querySelector('.bus-pane').innerHTML = masterHtml(project.master)
-      + metronomeHtml(project.metronomeBus ?? { volume: 0, pan: 0 }, project.metronome, project.beatsPerBar);
-  };
-
-  const stripOf = (el) => el.closest('.strip');
-
-  const showValue = (strip, key, value) => {
-    const out = strip.querySelector(`[data-out="${key}"]`);
-    if (out) out.textContent = display(key, value);
-  };
-
-  /** 노브나 페이더 값을 바꾼다. value는 화면 단위다. */
-  const change = (el, value, final) => {
-    const strip = stripOf(el);
-    const { k: key } = el.dataset;
-    showValue(strip, key, value);
-    actions.mix(strip.dataset.id, key, toModel(key, value), final);
-  };
-
+/**
+ * root 안의 노브(.knob)와 페이더(.fader)를 끌기, 방향키, 더블클릭으로 다룬다. 콘솔과 DJ 크게 보기의 믹서가 함께 쓴다.
+ * @param {(el: Element, value: number, final: boolean) => void} change 값이 바뀔 때. value는 화면 단위, final은 손을 뗐을 때 true
+ */
+export const bindMixControls = (root, change) => {
   /* ----- 페이더 (기본 입력 칸) ----- */
 
   root.addEventListener('input', ({ target }) => {
@@ -337,10 +349,42 @@ export const createConsole = ({ root, getProject, actions }) => {
 
   root.addEventListener('pointerdown', (event) => {
     const knob = event.target.closest('.knob');
-    if (knob) {
-      turnKnob(event, knob);
-      return;
-    }
+    if (knob) turnKnob(event, knob);
+  });
+};
+
+/* ---------- 콘솔 ---------- */
+
+export const createConsole = ({ root, getProject, actions }) => {
+  const holds = new Map();
+  const moveVu = createVu();
+
+  const render = () => {
+    const project = getProject();
+    // 두 칸과 그 사이 경계는 playground.html에 있다. 경계에 붙은 끌기 처리가 사라지지 않게 칸 안만 바꾼다.
+    root.querySelector('.strip-list').innerHTML = project.tracks.map(stripHtml).join('');
+    root.querySelector('.bus-pane').innerHTML = masterHtml(project.master)
+      + metronomeHtml(project.metronomeBus ?? { volume: 0, pan: 0 }, project.metronome, project.beatsPerBar);
+  };
+
+  const stripOf = (el) => el.closest('.strip');
+
+  const showValue = (strip, key, value) => {
+    const out = strip.querySelector(`[data-out="${key}"]`);
+    if (out) out.textContent = display(key, value);
+  };
+
+  /** 노브나 페이더 값을 바꾼다. value는 화면 단위다. */
+  const change = (el, value, final) => {
+    const strip = stripOf(el);
+    const { k: key } = el.dataset;
+    showValue(strip, key, value);
+    actions.mix(strip.dataset.id, key, toModel(key, value), final);
+  };
+
+  bindMixControls(root, change);
+
+  root.addEventListener('pointerdown', (event) => {
     // 미터나 미터 피크를 누르면 넘침 표시를 지운다.
     if (event.target.closest('.vmeter, .peak')) clearPeak(stripOf(event.target).dataset.id);
   });
@@ -375,37 +419,6 @@ export const createConsole = ({ root, getProject, actions }) => {
     if (top > 0) state.over = true;
     holds.set(id, state);
     return state;
-  };
-
-  // LED 한 칸이 캔버스에서 차지하는 높이. 캔버스는 화면에 놓인 높이에 맞춰 조금 줄어들므로,
-  // 매 화면마다 재지 않게 처음 보일 때 한 번 재어 둔다.
-  const leds = new WeakMap();
-  const ledHeight = (canvas) => {
-    if (!leds.has(canvas) && canvas.clientHeight) leds.set(canvas, (LED * canvas.height) / canvas.clientHeight);
-    return leds.get(canvas) || LED;
-  };
-
-  const drawVertical = (canvas, state) => {
-    const ctx = canvas.getContext('2d');
-    const { width, height } = canvas;
-    const bar = (width - 1) / 2;
-    const led = ledHeight(canvas);
-    // 꺼진 LED에도 제 색이 희미하게 비친다. 칸 사이 틈과 윤기는 CSS(.vmeter::after)가 얹는다.
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = ledColors(ctx, 0, height);
-    ctx.globalAlpha = METER_OFF;
-    [0, 1].forEach((c) => ctx.fillRect(c * (bar + 1), 0, bar, height));
-    ctx.globalAlpha = 1;
-    state.shown.forEach((db, c) => {
-      const h = Math.round((meterLevel(db) * height) / led) * led;   // LED는 한 칸씩 켜진다.
-      ctx.fillRect(c * (bar + 1), height - h, bar, h);
-    });
-
-    if (state.peak > MIN_DB) {
-      ctx.fillStyle = state.peak > 0 ? '#ff4a3d' : '#e9e9e9';
-      const at = Math.floor((meterLevel(state.peak) * (height - 1)) / led);   // 미터 피크가 있는 LED 한 칸
-      ctx.fillRect(0, height - (at + 1) * led, width, led);
-    }
   };
 
   /** @param {{ master: number[], masterAverage: number, metronome: number[], tracks: Map<string, number[]> } | null} levels */

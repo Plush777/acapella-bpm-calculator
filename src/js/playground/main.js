@@ -592,24 +592,28 @@ const mixer = createConsole({ root: byId('strips'), getProject, actions });
 
 /* ---------- DJ 칸 (dj.js) ---------- */
 
-/** 인스펙터가 열려 있고 DJ 칸을 보고 있는지. 숫자 키 1~8로 패드를 누를 수 있는 때다. */
+/** 인스펙터가 열려 있고 DJ 칸을 보고 있는지 */
 const djVisible = () => !byId('inspector').hidden && !byId('insp-dj').hidden;
 
 /**
  * DJ 칸의 녹화 한 번을 마친다. 녹화를 시작하기 전 상태(base)를 실행 취소 기록에 하나만 남겨 한 번에 되돌린다.
  * 녹화 중에 놓은 효과음 클립은 기록 없이 이미 들어가 있고, 노브 움직임(next)은 여기서 넣는다.
+ * written은 그래프를 남긴 트랙마다 { trackId, keys(남긴 항목들) }다. 크게 보기에서는 두 덱의 트랙에 남는다.
  */
-const finishDjTake = (base, next, { trackId, written, clips }) => {
+const finishDjTake = (base, next, { written, clips }) => {
   remember(base);
-  if (written.length && !view.lanes.includes(trackId)) view.lanes = [...view.lanes, trackId];   // 남긴 그래프가 보이게 레인을 편다
+  view.lanes = [...new Set([...view.lanes, ...written.map(({ trackId }) => trackId)])];   // 남긴 그래프가 보이게 레인을 편다
   if (next !== project) commit(next, { clips: true, record: false });
   else {
     markDirty();
     renderAll();
   }
-  const track = project.tracks.find((t) => t.id === trackId);
   const parts = [];
-  if (written.length) parts.push(`'${track?.name}' 트랙에 ${written.map((key) => paramOf(key).name).join(', ')} 움직임을 그래프로 남겼습니다.`);
+  if (written.length) {
+    const where = written.map(({ trackId, keys }) => (
+      `'${project.tracks.find((t) => t.id === trackId)?.name}' 트랙에 ${keys.map((key) => paramOf(key).name).join(', ')}`));
+    parts.push(`${where.join(', ')} 움직임을 그래프로 남겼습니다.`);
+  }
   if (clips) parts.push(`효과음 클립 ${clips}개를 'DJ 효과음' 트랙에 놓았습니다.`);
   toast(`${parts.join(' ')} Ctrl+Z로 한 번에 되돌릴 수 있습니다.`, 5000);
 };
@@ -619,6 +623,15 @@ const dj = createDj({
   view,
   engine,
   library,
+  actions,
+  levelOf: mixer.levelOf,
+  togglePlay: () => togglePlay(),
+  // 덱의 파형이나 레코드판으로 옮기면 아래 트랙 화면도 그 자리를 보인다.
+  seek: (time) => {
+    seek(time);
+    arranger.extend(view.playhead);
+    arranger.follow(view.playhead);
+  },
   toast,
   menu: (html, x, y, label, onPick) => openCustomMenu(html, x, y, label, onPick),
   sampleFile: (id) => samples.fileOf(id),
@@ -1474,6 +1487,8 @@ const renderTabs = () => {
   const empty = !tabs.length;
   byId('no-project').hidden = !empty;
   document.body.classList.toggle('no-tabs', empty);
+  // 크게 본 DJ 화면도 접어, 다음에 연 프로젝트가 느닷없이 큰 화면으로 열리지 않게 한다.
+  if (empty) showDjBig(false);
 };
 
 /**
@@ -1815,10 +1830,17 @@ const bindBar = () => {
 
 };
 
-/** 콘솔을 보이고 숨긴다. 경계 손잡이도 함께 숨긴다. 메뉴(보기 > 콘솔)와 X 키로 쓴다. */
+/** 콘솔과 경계 손잡이를 함께 보이거나 숨긴다. */
+const showConsole = (open) => {
+  byId('console').hidden = !open;
+  byId('split-console').hidden = !open;
+};
+
+/** 콘솔을 보이고 숨긴다. 메뉴(보기 > 콘솔)와 X 키로 쓴다. DJ를 크게 보는 중이면 콘솔 자리가 없으므로 원래 배치로 돌아가 콘솔을 보인다. */
 const toggleConsole = () => {
-  const hidden = byId('console').toggleAttribute('hidden');
-  byId('split-console').hidden = hidden;
+  const open = byId('console').hidden;
+  if (dj.isBig()) showDjBig(false);
+  showConsole(open);
 };
 
 /* ---------- 샘플 브라우저 ---------- */
@@ -1828,6 +1850,9 @@ let layoutSamples = () => {};
 
 // 인스펙터를 열고 클립 내용을 보인다(클립 더블클릭). 실제 내용은 bindLayout에서 채운다.
 let showClipInspector = () => {};
+
+// DJ를 크게 보거나 원래 배치로 돌아간다(DJ 칸의 크게 보기, 보기 메뉴). 실제 내용은 bindLayout에서 채운다.
+let showDjBig = () => {};
 
 const samples = createSamples({
   toast,
@@ -1875,6 +1900,7 @@ const bindMenubar = () => {
     inspector: () => byId('show-inspector').click(),
     console: toggleConsole,
     samples: samples.toggle,
+    'dj-big': () => showDjBig(!dj.isBig()),
     'zoom-in': () => zoomBy(1.25),
     'zoom-out': () => zoomBy(0.8),
     'add-track': actions.addTrack,
@@ -1946,6 +1972,7 @@ const bindMenubar = () => {
       inspector: !byId('inspector').hidden,
       console: !byId('console').hidden,
       samples: samples.isOpen(),
+      'dj-big': dj.isBig(),
       loop: project.loop.on,
       metronome: project.metronome,
     },
@@ -2026,12 +2053,12 @@ const bindLayout = () => {
   let inspectorPane = inspectorTabs.some((tab) => tab.dataset.insp === localStorage.getItem(INSPECTOR_PANE_KEY))
     ? localStorage.getItem(INSPECTOR_PANE_KEY) : 'clip';
 
-  /** 세로 단추 줄의 표시를 인스펙터 상태에 맞춘다. 고른 단추는 인스펙터가 열려 있을 때만 표시한다. */
+  /** 세로 단추 줄의 표시를 인스펙터 상태에 맞춘다. 고른 단추는 인스펙터가 열려 있거나 DJ를 크게 볼 때만 표시한다. */
   const renderInspectorBar = () => {
     const open = !inspector.hidden;
     inspectorTabs.forEach((tab) => {
       const current = tab.dataset.insp === inspectorPane;
-      tab.setAttribute('aria-selected', String(open && current));
+      tab.setAttribute('aria-selected', String((open || dj.isBig()) && current));
       tab.tabIndex = current ? 0 : -1;
       byId(tab.getAttribute('aria-controls')).hidden = !current;
     });
@@ -2064,7 +2091,10 @@ const bindLayout = () => {
    * 키보드로 옮길 때(toggle: false)는 닫지 않는다.
    */
   const pickInspectorPane = (key, { toggle = true } = {}) => {
-    const same = key === inspectorPane && !inspector.hidden;
+    // DJ를 크게 보는 중에 누르면 원래 배치로 돌아가 그 내용을 보인다. DJ 단추면 작은 DJ 칸으로 돌아간다.
+    const wasBig = dj.isBig();
+    if (wasBig) showDjBig(false);
+    const same = key === inspectorPane && !inspector.hidden && !wasBig;
     inspectorPane = key;
     try { localStorage.setItem(INSPECTOR_PANE_KEY, key); } catch { /* 기억하지 못해도 괜찮다 */ }
     if (key === 'dj') dj.prepare();   // 패드 소리를 미리 만들어 처음 누를 때 늦지 않게
@@ -2074,10 +2104,42 @@ const bindLayout = () => {
   };
 
   // 닫혀 있으면 열고, 다른 내용(확장, 사용법)을 보고 있으면 클립으로 바꾼다. 이미 클립을 보고 있으면 그대로 둔다.
-  showClipInspector = () => pickInspectorPane('clip', { toggle: false });
+  // DJ를 크게 보는 중에는 트랙 화면을 더블클릭했다고 큰 화면이 닫히지 않게 아무것도 하지 않는다.
+  showClipInspector = () => {
+    if (!dj.isBig()) pickInspectorPane('clip', { toggle: false });
+  };
+
+  // DJ 크게 보기. 인스펙터와 콘솔을 잠시 접고 트랙 화면 위에 편다. 접은 것은 돌아올 때 그대로 되돌린다.
+  // 다음에 열 때 이어서 크게 열지 않는다. 화면이 크게 바뀌는 일은 늘 사용자가 눌렀을 때만 일어나게 한다.
+  let before = null;   // 크게 보기 전 배치 { pane, inspector, console }
+  showDjBig = (open) => {
+    if (open === dj.isBig()) return;
+    if (open) {
+      before = { pane: inspectorPane, inspector: !inspector.hidden, console: !consolePanel.hidden };
+      inspectorPane = 'dj';
+      dj.setBig(true);
+      showConsole(false);
+      showInspector(false);
+      byId('dj-booth').focus({ preventScroll: true });   // 키보드로도 바로 큰 화면 안을 옮겨 다닐 수 있게
+      return;
+    }
+    inspectorPane = before.pane;
+    dj.setBig(false);
+    mixer.render();   // 크게 보는 동안 덱에서 바꾼 볼륨과 EQ를 콘솔에도 보인다.
+    showConsole(before.console);
+    showInspector(before.inspector);
+    if (djVisible()) byId('dj-big').focus({ preventScroll: true });
+  };
+  on('dj-big', 'click', () => showDjBig(true));
+  on('dj-small', 'click', () => showDjBig(false));
 
   // 맨 위 ◀◀ / ▶▶ 단추는 인스펙터를 열고 닫는다. 메뉴와 I 키도 이 단추를 누른다.
-  inspectorButton.addEventListener('click', () => showInspector(inspector.hidden));
+  // DJ를 크게 보는 중이면 원래 배치로 돌아가 인스펙터를 연다.
+  inspectorButton.addEventListener('click', () => {
+    const open = inspector.hidden;
+    showDjBig(false);
+    showInspector(open);
+  });
   inspectorTabs.forEach((tab) => tab.addEventListener('click', () => pickInspectorPane(tab.dataset.insp)));
   // 내용 단추 사이는 위아래 화살표와 Home, End로 옮긴다. 옮기면 바로 그 내용을 보인다(닫혀 있으면 연다).
   byId('insp-bar').querySelector('[role="tablist"]').addEventListener('keydown', (event) => {
@@ -2389,8 +2451,8 @@ const bindKeys = () => {
     }
     if (mod || event.altKey) return;
 
-    // DJ 칸을 보고 있으면 숫자 키 1~8이 효과음 패드다. 누르고 있어 되풀이되는 입력은 받지 않는다.
-    if (/^Digit[1-8]$/.test(event.code) && djVisible()) {
+    // DJ 칸을 보고 있거나 크게 보는 중이면 숫자 키 1~8이 효과음 패드다. 누르고 있어 되풀이되는 입력은 받지 않는다.
+    if (/^Digit[1-8]$/.test(event.code) && (djVisible() || dj.isBig())) {
       event.preventDefault();
       if (!event.repeat) dj.trigger(Number(event.code.slice(5)) - 1);
       return;
@@ -2406,7 +2468,11 @@ const bindKeys = () => {
       Home: () => seek(0),
       Delete: deleteSelected,
       Backspace: deleteSelected,
-      Escape: () => actions.select(null),
+      // 고른 것이 있으면 먼저 풀고, 없으면 DJ 크게 보기에서 원래 배치로 돌아간다.
+      Escape: () => {
+        if (dj.isBig() && !view.selection.length && !view.envSel) showDjBig(false);
+        else actions.select(null);
+      },
     };
     const handle = handlers[event.code];
     if (!handle) return;

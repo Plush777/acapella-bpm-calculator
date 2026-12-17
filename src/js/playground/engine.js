@@ -5,6 +5,7 @@
 // 모든 트랙이 함께 쓰는 에코, 리버브 장치(리턴)로 보낸다. 리턴은 마스터로 나가므로 내보내기에도 들어간다.
 // 플랜저, 페이저, 에코, 리버브의 소리는 AudioWorklet 처리기가 만든다(dj-fx.js, dj-worklet.js).
 // 효과 값은 오토메이션 그래프대로 예약하고, DJ 칸에서 재생 중에 돌리면 정지할 때까지 그 값으로 붙잡는다(래치).
+// DJ 크게 보기의 크로스페이더는 볼륨 오토메이션 뒤에서 트랙 소리를 한 번 더 줄이고, 같은 방법으로 붙잡는다.
 // 마스터 끝에는 리미터를 끼워 소리가 0dBFS를 넘으려는 순간에만 줄인다(재생과 내보내기 모두). 리미터는 소리를 약 6ms 늦추므로
 // 메트로놈은 그만큼 늦게 치고, 내보낼 때는 그만큼 앞을 잘라 낸다.
 
@@ -145,7 +146,7 @@ const createDjChain = (context, returns) => {
   return { input: lp, output, params, setTempo, sync, dispose };
 };
 
-/** 효과 항목 key의 그래프 값(눈금 값, 필터는 -100~100)을 효과 값(-1~1, 0~1)으로 */
+/** 항목 key의 그래프 값(눈금 값, 필터는 -100~100, 크로스페이더는 dB)을 소리에 넣을 값(-1~1, 0~1, 크로스페이더는 배율)으로 */
 const effectOf = (key, value) => {
   const { scale } = paramOf(key);
   return scale.toParam(scale.toLevel(value));
@@ -176,12 +177,13 @@ const createChannel = (context, destination, withMeter, returns = null, { limit 
   panAuto.start();
 
   input.connect(bands.low).connect(bands.mid).connect(bands.high).connect(panner).connect(fader).connect(auto);
-  // 트랙에는 디제잉 효과를 끼운다(마스터와 메트로놈 칸에는 없다). 미터는 효과까지 거친 소리를 잰다.
+  // 트랙에는 크로스페이더와 디제잉 효과를 끼운다(마스터와 메트로놈 칸에는 없다). 미터는 효과까지 거친 소리를 잰다.
   const dj = returns ? createDjChain(context, returns) : null;
+  const cross = dj ? context.createGain() : null;
   const limiter = limit ? createLimiter(context) : null;
   let out = auto;
   if (dj) {
-    auto.connect(dj.input);
+    auto.connect(cross).connect(dj.input);
     out = dj.output;
   }
   if (limiter) {
@@ -203,20 +205,24 @@ const createChannel = (context, destination, withMeter, returns = null, { limit 
     input.disconnect();
     fader.disconnect();
     auto.disconnect();
+    cross?.disconnect();
     panAuto.stop();
     panAuto.disconnect();
     dj?.dispose();
     limiter?.dispose();
   };
 
-  // latched: DJ 칸에서 재생 중에 돌려 붙잡아 둔 효과 { 항목: 그래프 값 }. 이 항목은 그래프를 예약하지 않는다.
+  // 재생 중에 붙잡을 수 있는 항목(DJ 칸): 크로스페이더와 디제잉 효과
+  const live = dj ? { cross: [[cross.gain, (v) => v]], ...dj.params } : null;
+
+  // latched: DJ 칸에서 재생 중에 돌려 붙잡아 둔 항목 { 항목: 그래프 값 }. 이 항목은 그래프를 예약하지 않는다.
   // delay: 이 채널이 소리를 늦추는 시간(초, 리미터)
   return {
-    input, auto, panAuto, apply, dispose, meter, dj: dj?.params ?? null, fx: dj, latched: new Map(), delay: limiter?.latency ?? 0,
+    input, auto, panAuto, apply, dispose, meter, dj: live, fx: dj, latched: new Map(), delay: limiter?.latency ?? 0,
   };
 };
 
-/** 채널의 효과 항목 key를 효과 값 v로 at부터 바로 정한다(그래프를 지우거나 끌 때). */
+/** 채널의 항목 key(디제잉 효과, 크로스페이더)를 효과 값 v로 at부터 바로 정한다(그래프를 지우거나 끌 때). */
 const setEffect = (channel, key, v, at) => {
   channel.dj?.[key]?.forEach(([param, map]) => {
     param.cancelScheduledValues(0);
@@ -333,7 +339,7 @@ export const createEngine = ({ getProject, library }) => {
 
   /**
    * 트랙 하나의 오토메이션 그래프(볼륨, 팬, 디제잉 효과)를 예약한다.
-   * DJ 칸에서 붙잡아 둔 효과(channel.latched)는 그래프 대신 그 값을 그대로 둔다.
+   * DJ 칸에서 붙잡아 둔 항목(channel.latched)은 그래프 대신 그 값을 그대로 둔다.
    */
   const scheduleTrack = (channel, track, pass) => {
     scheduleEnvelope(channel.auto.gain, readPoints(track, 'volume'), VOLUME, pass);
@@ -358,7 +364,7 @@ export const createEngine = ({ getProject, library }) => {
 
   /**
    * 예약해 둔 오토메이션을 모두 지운다. 다른 위치에서 다시 재생하거나 멈출 때.
-   * 효과는 끄되, DJ 칸에서 붙잡아 둔 효과는 그 값으로 둔다(멈출 때는 stop이 먼저 붙잡은 것을 푼다).
+   * 효과는 끄고 크로스페이더는 0dB로 두되, DJ 칸에서 붙잡아 둔 항목은 그 값으로 둔다(멈출 때는 stop이 먼저 붙잡은 것을 푼다).
    */
   const clearAutomation = () => {
     if (!context) return;
@@ -368,17 +374,17 @@ export const createEngine = ({ getProject, library }) => {
       channel.auto.gain.setValueAtTime(1, now);
       channel.panAuto.offset.cancelScheduledValues(0);
       channel.panAuto.offset.setValueAtTime(0, now);
-      DJ_PARAMS.forEach(({ key }) => {
+      Object.keys(channel.dj ?? {}).forEach((key) => {
         setEffect(channel, key, channel.latched.has(key) ? effectOf(key, channel.latched.get(key)) : effectOf(key, 0), now);
       });
     });
   };
 
   /**
-   * DJ 칸에서 돌린 효과 값(그래프 값, 필터는 -100~100)을 바로 들려주고, 정지할 때까지 그 값으로 붙잡는다.
+   * DJ 칸에서 돌린 값(그래프 값, 필터는 -100~100, 크로스페이더는 dB)을 바로 들려주고, 정지할 때까지 그 값으로 붙잡는다.
    * 붙잡는 동안에는 그 항목의 그래프를 읽지 않는다. 재생 중이 아니면 아무것도 하지 않는다.
    */
-  const latchEffect = (trackId, key, value) => {
+  const latch = (trackId, key, value) => {
     const channel = channels.get(trackId);
     if (!transport || !channel?.dj?.[key]) return;
     channel.latched.set(key, value);
@@ -391,7 +397,7 @@ export const createEngine = ({ getProject, library }) => {
     });
   };
 
-  /** 붙잡아 둔 효과 값. 없으면 null */
+  /** 붙잡아 둔 값. 없으면 null */
   const latchedValue = (trackId, key) => channels.get(trackId)?.latched.get(key) ?? null;
 
   /** 효과음(DJ 패드)을 바로 낸다. trackId 트랙이 있으면 그 트랙(페이더, 효과)을 거치고, 없으면 마스터로 보낸다. */
@@ -587,7 +593,7 @@ export const createEngine = ({ getProject, library }) => {
     levels,
     renderMix,
     passBounds,
-    latchEffect,
+    latch,
     latchedValue,
     playOneShot,
   };
