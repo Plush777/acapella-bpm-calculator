@@ -43,7 +43,7 @@ export default {
   'flow.s2.title': '動手疊疊看',
   'flow.s2.body': '把音訊檔匯入創作台，填入算好的比例。邊聽邊剪、移動、加效果。',
   'flow.s3.title': '匯出',
-  'flow.s3.body': '簡單的作品匯出一個 WAV 檔就完成了。想繼續琢磨，可以依軌道匯出 WAV，在慣用的 DAW 裡接著做。',
+  'flow.s3.body': '簡單的作品匯出一個 WAV 或 MP3 檔就完成了。想繼續琢磨，可以依軌道匯出 WAV，在慣用的 DAW 裡接著做。',
   'dj.title': '把 DJ 效果直接\u200b用在音訊檔上',
   'dj.body': '播放時轉動濾波、回音、殘響、鑲邊、移相旋鈕，按下音效打擊墊。開啟錄製，這些操作就會留在軌道上。',
   'dj.note': '不需要安裝 Rekordbox 或 Virtual DJ。',

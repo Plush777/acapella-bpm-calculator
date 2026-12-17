@@ -43,7 +43,7 @@ export default {
   'flow.s2.title': 'Try it on the beat',
   'flow.s2.body': 'Bring your audio files into the playground and enter the percentage. Cut, move, and add effects while you listen.',
   'flow.s3.title': 'Export',
-  'flow.s3.body': 'For a simple remix, export one WAV file and you are done. To take it further, export a WAV per track and continue in your DAW.',
+  'flow.s3.body': 'For a simple remix, export one WAV or MP3 file and you are done. To take it further, export a WAV per track and continue in your DAW.',
   'dj.title': 'DJ effects, right on your audio files',
   'dj.body': 'While it plays, turn the filter, echo, reverb, flanger, and phaser knobs and hit the sound effect pads. Switch on recording and those moves stay on the track.',
   'dj.note': 'You don’t need to install Rekordbox or Virtual DJ.',

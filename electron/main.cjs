@@ -90,7 +90,7 @@ ipcMain.on('app:close', (event) => {
 });
 
 /**
- * 플레이그라운드의 파일 내보내기(.abpm, WAV, 스템 zip)는 웹처럼 <a download>로 받는다.
+ * 플레이그라운드의 파일 내보내기(.abpm, WAV, MP3, 스템 zip)는 웹처럼 <a download>로 받는다.
  * Electron은 저장할 곳을 묻는 창을 띄우는데, 제목에 blob:app://… 주소가 그대로 보여서 알아보기 쉬운 제목을 준다.
  * 샘플 사이트의 다운로드는 사이트별 세션(samples.cjs)에서 따로 다룬다.
  */

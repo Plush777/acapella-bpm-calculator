@@ -43,7 +43,7 @@ export default {
   'flow.s2.title': '动手叠加',
   'flow.s2.body': '把音频文件导入创作台，填入算好的比例。边听边剪切、移动、加效果。',
   'flow.s3.title': '导出',
-  'flow.s3.body': '简单的作品导出一个 WAV 文件就完成了。想继续打磨，可以按轨道导出 WAV，在常用的 DAW 里接着做。',
+  'flow.s3.body': '简单的作品导出一个 WAV 或 MP3 文件就完成了。想继续打磨，可以按轨道导出 WAV，在常用的 DAW 里接着做。',
   'dj.title': '把 DJ 效果直接\u200b用在音频文件上',
   'dj.body': '播放时转动滤波、回声、混响、镶边、移相旋钮，按下音效垫。打开录制，这些操作就会留在轨道上。',
   'dj.note': '不需要安装 Rekordbox 或 Virtual DJ。',
