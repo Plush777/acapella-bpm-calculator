@@ -1,5 +1,5 @@
-// 맞춰 보기: 보컬과 비트의 BPM을 넣고, 보컬 길이를 맞추기 전과 맞춘 뒤를 그림과 소리로 견준다.
-// 계산은 계산기와 같은 함수(core/calc.js)를 쓴다. 계산기의 '반주'가 여기의 비트, '아카펠라'가 보컬이다.
+// 맞춰 보기: 아카펠라와 비트의 BPM을 넣고, 아카펠라 길이를 맞추기 전과 맞춘 뒤를 그림과 소리로 견준다.
+// 계산은 계산기와 같은 함수(core/calc.js)를 쓴다. 계산기의 '반주'가 여기의 비트다. 코드에서 vocal은 아카펠라다.
 
 import { driftOver, spanSeconds, stretchRatio } from '../core/calc.js';
 import { BARS, renderBeat, renderVocal } from './sounds.js';
@@ -45,7 +45,7 @@ export const createDemo = () => {
     const { sec } = driftOver({ instBpm: song.beat, vocalBpm: song.vocal, ratio: 1, bars: BARS, beatsPerBar: 4 });
     const same = percent === '100.00';
     byId('demo-ratio').textContent = `${percent}%`;
-    byId('demo-say').textContent = same ? t('demo.same') : t(ratio > 1 ? 'demo.longer' : 'demo.shorter', { ratio: percent });
+    byId('demo-say').textContent = same ? t('demo.same') : t('demo.match', { ratio: percent });
     byId('demo-drift').textContent = same ? '' : t(sec > 0 ? 'demo.ahead' : 'demo.behind', { bars: BARS, sec: Math.abs(sec).toFixed(2) });
     byId('demo-play-text').textContent = t(playing ? 'demo.stop' : 'demo.play');
     byId('demo-play-icon').setAttribute('href', `img/icons.svg#${playing ? 'stop' : 'play'}`);

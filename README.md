@@ -219,7 +219,7 @@ npm run android          # Android Studio로 열기
 ### 소개 페이지
 
 - 한국어 글은 `index.html`에, 다른 언어는 `src/js/landing/i18n`에 있습니다. 한국어 글을 고치면 같은 `data-i18n` 이름의 번역도 함께 고칩니다.
-- **들어 보기**의 보컬과 비트는 `src/js/landing/sounds.js`가 합성한 소리입니다. 저작권이 있는 음원을 쓰지 않습니다.
+- **들어 보기**의 아카펠라와 비트는 `src/js/landing/sounds.js`가 합성한 소리입니다. 저작권이 있는 음원을 쓰지 않습니다.
 - 화면 그림은 실제 플레이그라운드를 찍은 것입니다. 플레이그라운드 모양을 바꿨으면 `npm run landing:images`로 다시 찍습니다(Chrome이 있어야 합니다).
 - 앱 단추는 GitHub의 최신 릴리스로 이어집니다. 앱을 새로 빌드하면 릴리스에 설치 파일을 올립니다.
 

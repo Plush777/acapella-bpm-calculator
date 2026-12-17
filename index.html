@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content=".wavmix는 노래의 보컬을 다른 노래의 비트에 얹어 아카펠라 리믹스를 만드는 무료 서비스입니다. 웹, Windows, Android에서 씁니다.">
+  <meta name="description" content="리믹스를 시작하기 전, 가져온 비트에 아카펠라가 자연스럽게 맞으려면 BPM을 얼마나 조절해야 하는지 먼저 확인하세요. 설치 없이 DAW와 비슷한 환경에서 바로 다듬고 완성할 수 있어요.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#000000">
-  <title>.wavmix: 이 노래의 보컬을 저 노래의 비트에</title>
+  <title>.wavmix: 아카펠라 BPM 계산부터 비트 위 리믹스까지 한 번에</title>
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <!-- 링크 미리보기(메신저, SNS). 이미지는 전체 주소로 적어야 읽는다. -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content=".wavmix: 이 노래의 보컬을 저 노래의 비트에">
-  <meta property="og:description" content=".wavmix는 노래의 보컬을 다른 노래의 비트에 얹어 아카펠라 리믹스를 만드는 무료 서비스입니다. 웹, Windows, Android에서 씁니다.">
+  <meta property="og:title" content=".wavmix: 아카펠라 BPM 계산부터 비트 위 리믹스까지 한 번에">
+  <meta property="og:description" content="리믹스를 시작하기 전, 가져온 비트에 아카펠라가 자연스럽게 맞으려면 BPM을 얼마나 조절해야 하는지 먼저 확인하세요. 설치 없이 DAW와 비슷한 환경에서 바로 다듬고 완성할 수 있어요.">
   <meta property="og:image" content="https://acapella-bpm-calculator.onrender.com/og-image.png">
   <meta property="og:image:width" content="1344">
   <meta property="og:image:height" content="756">
@@ -63,26 +63,27 @@
 
   <main id="main">
 
-    <!-- 첫 화면: 무엇을 하는 서비스인지 한 줄로 말하고, 바로 아래에서 들려준다. 제목의 '보컬'과 '비트' 색은 아래 클립의 색과 같다. -->
+    <!-- 첫 화면: 무엇을 하는 서비스인지 한 줄로 말하고, 바로 아래에서 들려준다. 제목의 '아카펠라'와 '비트' 색은 아래 클립의 색과 같다. -->
     <section class="ld-wrap ld-hero">
-      <h1 data-i18n="hero.title">이 노래의 <b class="ld-v">보컬</b>을
-저 노래의 <b class="ld-b">비트</b>에</h1>
+      <h1 data-i18n="hero.title"><b class="ld-v">아카펠라</b> BPM 계산부터
+<b class="ld-b">비트</b> 위 리믹스까지 한 번에</h1>
       <div class="ld-hero-side">
-        <p class="ld-lede" data-i18n="hero.lead">보컬을 다른 노래의 비트에 얹으면, 가사는 그대로인데 새로운 곡처럼 들립니다. .wavmix는 이런 아카펠라 리믹스를 만드는 무료 서비스입니다.</p>
+        <p class="ld-lede" data-i18n="hero.lead">리믹스를 시작하기 전, 가져온 비트에 아카펠라가 자연스럽게 맞으려면 BPM을 얼마나 조절해야 하는지 먼저 확인하세요. 설치 없이 DAW와 비슷한 환경에서 바로 다듬고 완성할 수 있어요.</p>
         <p class="ld-actions">
-          <a class="ld-btn ld-btn-main" href="playground.html" target="_blank" rel="noopener"><span data-i18n="cta.playground">플레이그라운드 열기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
-          <a class="ld-btn" href="calculator.html" target="_blank" rel="noopener"><span data-i18n="cta.calculator">BPM 계산하기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+          <a class="ld-btn ld-btn-main" href="calculator.html" target="_blank" rel="noopener"><span data-i18n="cta.calculator">BPM 계산하기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+          <a class="ld-btn" href="playground.html" target="_blank" rel="noopener"><span data-i18n="cta.playground">플레이그라운드 열기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
         </p>
+        <p class="ld-note" data-i18n="hero.note">무료예요 · 설치 없이 웹에서 바로 써요 (Windows · 안드로이드 지원)</p>
       </div>
     </section>
 
-    <!-- 맞춰 보기: 두 BPM을 넣고, 보컬을 맞추기 전과 맞춘 뒤를 눈과 귀로 견준다(demo.js). 처음 값은 73과 67이다. -->
+    <!-- 맞춰 보기: 두 BPM을 넣고, 아카펠라를 맞추기 전과 맞춘 뒤를 눈과 귀로 견준다(demo.js). 처음 값은 73과 67이다. -->
     <section class="ld-wrap ld-demo-sec" aria-labelledby="demo-title">
       <div class="ld-demo" id="demo" data-fit="false">
         <div class="ld-demo-top">
-          <h2 id="demo-title" data-i18n="demo.title">맞추기 전과 후를 들어 보세요</h2>
+          <h2 id="demo-title" data-i18n="demo.title">맞추기 전, 맞춘 뒤 바로 들어 보세요</h2>
           <div class="ld-demo-controls">
-            <div class="ld-seg" role="group" data-i18n-attr="aria-label:demo.mode" aria-label="보컬 길이">
+            <div class="ld-seg" role="group" data-i18n-attr="aria-label:demo.mode" aria-label="아카펠라 길이">
               <button type="button" data-fit="false" aria-pressed="true" data-i18n="demo.before">맞추기 전</button>
               <button type="button" data-fit="true" aria-pressed="false" data-i18n="demo.after">맞춘 뒤</button>
             </div>
@@ -95,7 +96,7 @@
 
         <div class="ld-lanes">
           <div class="ld-lane-head ld-v">
-            <label for="demo-vocal" data-i18n="demo.vocal">보컬</label>
+            <label for="demo-vocal" data-i18n="demo.vocal">아카펠라</label>
             <span class="ld-bpm"><input id="demo-vocal" type="number" inputmode="decimal" min="40" max="240" step="any" value="73"><span aria-hidden="true">BPM</span></span>
           </div>
           <div class="ld-lane-head ld-b">
@@ -113,44 +114,60 @@
         <div class="ld-result" aria-live="polite">
           <p class="ld-ratio" id="demo-ratio">108.96%</p>
           <div>
-            <p class="ld-say" id="demo-say">보컬을 108.96%로 늘이면 비트와 끝까지 맞습니다.</p>
-            <p class="ld-note" id="demo-drift">그대로 얹으면 4마디 끝에서 보컬이 1.18초 앞서갑니다.</p>
+            <p class="ld-say" id="demo-say">아카펠라 길이를 108.96%&NoBreak;로 맞추면 끝까지 딱 맞아요.</p>
+            <p class="ld-note" id="demo-drift">그대로 합치면 4마디 끝에서 아카펠라가 1.18초 먼저 끝나요.</p>
           </div>
-          <p class="ld-note ld-demo-foot" data-i18n="demo.note">소리는 이 페이지가 합성한 예시입니다.</p>
+          <p class="ld-note ld-demo-foot" data-i18n="demo.note">여기서 직접 만든 예시 오디오예요.</p>
         </div>
       </div>
     </section>
 
-    <!-- 쓰는 순서 -->
+    <!-- 작동 방식 -->
     <section class="ld-wrap ld-sec" aria-labelledby="flow-title">
       <div class="ld-sec-head">
-        <h2 id="flow-title" data-i18n="flow.title">BPM을 맞추고, 얹어&nbsp;보고, 내보냅니다</h2>
-        <p data-i18n="flow.lead">계산기에서 시작해 플레이그라운드에서 끝냅니다. 두 도구 모두 브라우저에서 바로 열립니다.</p>
+        <h2 id="flow-title" data-i18n="flow.title">작동 방식</h2>
       </div>
       <img class="ld-shot" src="/src/img/landing/playground.webp" width="2880" height="1620" loading="lazy" decoding="async"
-        data-i18n-attr="alt:flow.shot" alt="플레이그라운드 화면. 73 BPM 보컬 클립을 108.96%로 늘여 67 BPM 드럼, 베이스, 건반 위에 얹고 재생하고 있다.">
+        data-i18n-attr="alt:flow.shot" alt="플레이그라운드 화면. 73 BPM 아카펠라 클립을 108.96%로 늘여 67 BPM 드럼, 베이스, 건반과 함께 재생하고 있다.">
       <ol class="ld-steps">
         <li>
-          <h3 data-i18n="flow.s1.title">BPM 맞추기</h3>
-          <p data-i18n="flow.s1.body">보컬과 비트의 BPM을 넣으면, 비트를 기준으로 보컬을 몇 %로 늘이거나 줄여야 하는지 계산기가 알려 줍니다.</p>
+          <h3 data-i18n="flow.s1.title">BPM 먼저 측정해요</h3>
+          <p data-i18n="flow.s1.body">아카펠라와 비트의 BPM을 측정하고, 얼마나 조절해야 하는지 바로 확인해요.</p>
         </li>
         <li>
-          <h3 data-i18n="flow.s2.title">직접 얹어 보기</h3>
-          <p data-i18n="flow.s2.body">플레이그라운드에 오디오 파일을 가져와 계산한 비율을 넣습니다. 바로 들으면서 자르고, 옮기고, 효과를 겁니다.</p>
+          <h3 data-i18n="flow.s2.title">비트에 자연스럽게 맞춰요</h3>
+          <p data-i18n="flow.s2.body">플레이그라운드에 오디오를 올리고 계산된 BPM으로 맞춘 뒤, 아카펠라가 비트에 잘 어우러지도록 다듬어요. 기본 이펙트와 DJ 효과음도 바로 더할 수 있어요.</p>
         </li>
         <li>
-          <h3 data-i18n="flow.s3.title">내보내기</h3>
-          <p data-i18n="flow.s3.body">간단한 작업은 WAV나 MP3 파일 하나로 끝냅니다. 더 다듬으려면 트랙별 WAV로 내보내 쓰던 DAW에서 이어 갑니다.</p>
+          <h3 data-i18n="flow.s3.title">WAV나 프로젝트 파일로 저장해요</h3>
+          <p data-i18n="flow.s3.body">완성한 작업은 WAV로 바로 내보내고, 아직 손볼 부분이 남았다면 프로젝트 파일로 저장해 다음에 이어서 작업해요.</p>
         </li>
       </ol>
     </section>
 
-    <!-- 좋은 점: 디제잉 효과 -->
+    <!-- 강점: 가벼움과 무료, 어디서든. 두 글이 폰 그림 하나를 같이 쓴다. -->
+    <section class="ld-wrap ld-sec" aria-labelledby="free-title any-title">
+      <div class="ld-bento">
+        <div class="ld-cell">
+          <h2 id="free-title" data-i18n="light.free.title">가볍고 무료예요</h2>
+          <p data-i18n="light.free.body">무거운 DAW를 설치하거나 켤 필요 없어요. 웹에서 바로 열어 부담 없이 시작해요.</p>
+        </div>
+        <div class="ld-cell">
+          <h2 id="any-title" data-i18n="light.any.title">어디서든 편하게 작업해요</h2>
+          <p data-i18n="light.any.body">웹, Windows, 안드로이드를 모두 지원해요. DAW를 설치하기 어려운 환경에서도 바로 작업할 수 있어요.</p>
+        </div>
+        <div class="ld-cell ld-cell-phone">
+          <img src="/src/img/landing/phone.webp" width="800" height="1600" loading="lazy" decoding="async"
+            data-i18n-attr="alt:light.any.shot" alt="폰에서 연 플레이그라운드. 트랙과 콘솔이 위아래로 보인다.">
+        </div>
+      </div>
+    </section>
+
+    <!-- 강점: DJ 효과음 -->
     <section class="ld-wrap ld-sec ld-duo" aria-labelledby="dj-title">
       <div class="ld-duo-text">
-        <h2 id="dj-title" data-i18n="dj.title">디제잉 효과를 오디오 파일에 바로</h2>
-        <p data-i18n="dj.body">재생하면서 필터, 에코, 리버브, 플랜저, 페이저 노브를 돌리고 효과음 패드를 누릅니다. 녹화를 켜면 그 움직임이 트랙에 남습니다.</p>
-        <p data-i18n="dj.note">Rekordbox나 Virtual DJ를 설치하지 않아도 됩니다.</p>
+        <h2 id="dj-title" data-i18n="dj.title">DJ 효과음도 바로 적용해요</h2>
+        <p data-i18n="dj.body">전문 디제잉 프로그램을 따로 설치하지 않아도 돼요. 오디오 파일 자체에 효과음을 바로 입힐 수 있어요.</p>
       </div>
       <div class="ld-stage">
         <img src="/src/img/landing/dj.webp" width="987" height="1119" loading="lazy" decoding="async"
@@ -158,12 +175,11 @@
       </div>
     </section>
 
-    <!-- 좋은 점: 샘플 -->
+    <!-- 강점: 외부 샘플 -->
     <section class="ld-wrap ld-sec ld-duo ld-duo-flip" aria-labelledby="samples-title">
       <div class="ld-duo-text">
-        <h2 id="samples-title" data-i18n="samples.title">받은 샘플을 바로 트랙으로</h2>
-        <p data-i18n="samples.body">플레이그라운드에서 Splice와 SampleFocus를 열어 샘플을 받으면 목록에 올라옵니다. 트랙으로 끌어 놓으면 바로 클립이 됩니다.</p>
-        <p data-i18n="samples.note">두 사이트의 계정은 따로 필요합니다. 웹에서는 Chrome이나 Edge로 샘플을 받는 폴더를 한 번 연결해 둡니다.</p>
+        <h2 id="samples-title" data-i18n="samples.title">외부 샘플도 한 화면에서 다뤄요</h2>
+        <p data-i18n="samples.body">별도 브라우저나 프로그램을 열 필요 없어요. 쓰고 있는 Splice, Sample focus 계정 그대로, 플레이그라운드 안에서 바로 조작하고 불러올 수 있어요.</p>
       </div>
       <div class="ld-stage">
         <img src="/src/img/landing/samples.webp" width="1257" height="696" loading="lazy" decoding="async"
@@ -171,49 +187,24 @@
       </div>
     </section>
 
-    <!-- 좋은 점: 어디서나, 무료, 가벼움 -->
-    <section class="ld-wrap ld-sec" aria-labelledby="light-title">
-      <h2 class="ld-sr" id="light-title" data-i18n="light.title">어디서나 가볍게</h2>
-      <div class="ld-bento">
-        <div class="ld-cell ld-cell-phone">
-          <div>
-            <h3 data-i18n="light.any.title">DAW를 설치할 수 없는 곳에서도</h3>
-            <p data-i18n="light.any.body">내 컴퓨터가 아니면 웹으로, 밖에서는 폰으로 엽니다. 자주 쓴다면 Windows와 Android 앱도 있습니다.</p>
-          </div>
-          <img src="/src/img/landing/phone.webp" width="800" height="1600" loading="lazy" decoding="async"
-            data-i18n-attr="alt:light.any.shot" alt="폰에서 연 플레이그라운드. 트랙과 콘솔이 위아래로 보인다.">
-        </div>
-        <div class="ld-cell">
-          <p class="ld-big" data-i18n="light.free.big">0원</p>
-          <h3 data-i18n="light.free.title">무료입니다</h3>
-          <p data-i18n="light.free.body">결제도 구독도 없습니다. 로그인은 프로젝트를 클라우드에 저장할 때만 합니다.</p>
-        </div>
-        <div class="ld-cell">
-          <p class="ld-big" data-i18n="light.size.big">300KB</p>
-          <h3 data-i18n="light.size.title">DAW보다 가볍습니다</h3>
-          <p data-i18n="light.size.body">웹에서 플레이그라운드를 처음 열 때 받는 용량이 이만큼도 되지 않습니다.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- 아쉬운 점 -->
-    <section class="ld-wrap ld-sec ld-limits" aria-labelledby="limits-title">
+    <!-- 핵심 기능 -->
+    <section class="ld-wrap ld-sec ld-features" aria-labelledby="features-title">
       <div>
-        <h2 id="limits-title" data-i18n="limits.title">이런 작업은 전문&nbsp;DAW가 맞습니다</h2>
-        <p data-i18n="limits.lead">아카펠라 리믹스에 집중하려고 넣지 않은 기능이 있습니다. 시작하기 전에 확인해 주세요.</p>
+        <h2 id="features-title" data-i18n="features.title">아카펠라 리믹스를 위한 핵심 기능</h2>
+        <p data-i18n="features.lead">오디오 파일을 불러와 리믹스를 완성하는 데 꼭 필요한 기능을 깔끔하게 담았어요.</p>
       </div>
       <dl>
         <div>
-          <dt data-i18n="limits.midi.title">MIDI로 악기 만들기</dt>
-          <dd data-i18n="limits.midi.body">드럼, 피아노, 기타 같은 소리를 MIDI로 만드는 기능은 없습니다. 오디오 파일만 가져와서 씁니다.</dd>
+          <dt data-i18n="features.files.title">오디오 파일로 빠르게 시작해요</dt>
+          <dd data-i18n="features.files.body">복잡한 설정 없이 아카펠라와 비트 오디오 파일을 올리면 바로 타이밍을 맞추고 합칠 수 있어요.</dd>
         </div>
         <div>
-          <dt data-i18n="limits.vst.title">가상악기(VST)</dt>
-          <dd data-i18n="limits.vst.body">VST는 불러올 수 없습니다. EQ, 리버브, 피치 조절, 메트로놈, 스냅 같은 기본 기능은 들어 있습니다.</dd>
+          <dt data-i18n="features.tools.title">필수 편집 도구가 기본으로 들어 있어요</dt>
+          <dd data-i18n="features.tools.body">EQ, 리버브, 피치 조절, 메트로놈, 그리드 스냅까지 리믹스의 완성도를 높이는 기본 도구를 자체적으로 제공해요.</dd>
         </div>
         <div>
-          <dt data-i18n="limits.mix.title">전문 믹싱과 마스터링</dt>
-          <dd data-i18n="limits.mix.body">전문 DAW를 대신하지는 못합니다. 여기서 초안을 만들고, 트랙별 WAV로 옮겨 마무리하세요.</dd>
+          <dt data-i18n="features.save.title">원하는 형태로 깔끔하게 저장해요</dt>
+          <dd data-i18n="features.save.body">가볍게 완성한 리믹스는 WAV로 바로 저장하고, 나중에 더 다듬을 작업은 프로젝트 파일로 남겨 언제든 이어서 작업해요.</dd>
         </div>
       </dl>
     </section>
