@@ -60,10 +60,6 @@ export default {
   'features.tools.body': 'EQ、殘響、音高調整、節拍器、格線吸附，提升混音完成度的基本工具都已內建。',
   'features.save.title': '以想要的形式俐落地儲存',
   'features.save.body': '輕鬆完成的混音直接存成 WAV，以後還想琢磨的作品就留成專案檔，隨時接著做。',
-  'download.title': '在網頁上直接開啟，或安裝應用程式',
-  'download.lead': '應用程式裡只有創作台。計算機請在網頁上使用。',
-  'download.web.title': '網頁',
-  'download.web.body': '不用安裝，在瀏覽器中開啟。雲端儲存僅限網頁版。',
-  'download.windows.body': 'Splice 在應用程式視窗內開啟，下載的取樣會自動加入清單。',
-  'download.android.body': '適用於手機和平板。在 Android 7 以上的系統透過 APK 檔安裝。',
+  'download.title': '在各種環境中\u200b自由創作',
+  'download.lead': '在家用電腦，出門用手機。混音靈感一來，馬上就開始吧。',
 };

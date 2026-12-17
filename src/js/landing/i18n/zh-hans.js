@@ -60,10 +60,6 @@ export default {
   'features.tools.body': 'EQ、混响、音高调整、节拍器、网格吸附，提升混音完成度的基本工具都已自带。',
   'features.save.title': '以想要的形式干净利落地保存',
   'features.save.body': '轻松完成的混音直接存成 WAV，以后还想打磨的作品就留成项目文件，随时接着做。',
-  'download.title': '在网页上直接打开，或安装应用',
-  'download.lead': '应用里只有创作台。计算器请在网页上使用。',
-  'download.web.title': '网页',
-  'download.web.body': '无需安装，在浏览器中打开。云端保存仅限网页版。',
-  'download.windows.body': 'Splice 在应用窗口内打开，下载的采样会自动加入列表。',
-  'download.android.body': '适用于手机和平板。在 Android 7 及以上系统通过 APK 文件安装。',
+  'download.title': '在各种环境中\u200b自由创作',
+  'download.lead': '在家用电脑，出门用手机。混音灵感一来，马上就开始吧。',
 };
