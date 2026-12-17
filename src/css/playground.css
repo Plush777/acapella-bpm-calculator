@@ -1384,6 +1384,7 @@ select.lcd-input option { color: #000; }
   align-content: center;
   column-gap: 6px;
   row-gap: 4px;
+  container: thead / inline-size;   /* 폭을 줄이면 미터와 미터 피크를 쌓는다(아래 @container thead). */
   padding: 0 6px 0 4px;
   background: linear-gradient(#333336, #2c2c2f);
   border-right: 1px solid var(--line);
@@ -1485,6 +1486,22 @@ select.lcd-input option { color: #000; }
 }
 
 .tpeak.over { color: #fff; background: var(--rec); }
+
+/*
+ * 트랙 헤더가 207px보다 좁으면(안쪽 196px) 미터와 숫자가 옆으로 나란히 들어가지 않아 클립 위로 넘친다.
+ * 숫자 아래에 미터를 쌓고, 그래도 모자라면 M S R 단추를 18px까지 줄인다. 가장 좁은 160px까지 모두 들어간다.
+ */
+@container thead (max-width: 196px) {
+  .msr-row { gap: 2px; padding-left: 0; }
+
+  .msr-row .msr { flex: 0 1 22px; min-width: 18px; padding: 0; }
+
+  .tmeter-wrap { flex: 1 0 29px; flex-direction: column; align-items: stretch; gap: 1px; margin-left: 2px; }
+
+  .tmeter { flex: none; order: 1; width: 100%; max-width: none; height: 5px; }
+
+  .tpeak { min-width: 0; height: 11px; padding: 0 2px 0 0; font-size: 9px; line-height: 11px; }
+}
 
 /*
  * M S R 버튼. 트랙 헤더의 R은 오토메이션 읽기(모든 항목)다.
