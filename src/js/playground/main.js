@@ -2645,6 +2645,7 @@ const frame = () => {
   arranger.drawMeters(mixer.levelOf);
   arranger.drawLaneValues(view.playhead);   // 레인 값 상자: 재생선 자리의 실제 값(재생하면 그래프를 따라간다)
   dj.frame();   // DJ 화면: 덱의 자리, 녹화 기록, 효과 노브 표시
+  arranger.moveDeckHead(dj.mode() === 'timeline' ? dj.deck.needle() : null, engine.isDeckPlaying());
   requestAnimationFrame(frame);
 };
 
