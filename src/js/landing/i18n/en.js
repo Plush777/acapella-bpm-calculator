@@ -44,7 +44,7 @@ export default {
   'flow.s3.body': 'Export finished work straight to WAV. If there is still something to fix, save it as a project file and pick it up again next time.',
   'dj.title': 'Apply DJ sound effects right away too',
   'dj.body': 'You don’t need to install separate professional DJ software. Put sound effects straight onto the audio file itself.',
-  'dj.shot': 'The DJ panel in the playground, with five knobs for filter, echo, reverb, flanger, and phaser, and eight sound effect pads such as air horn and siren.',
+  'dj.shot': 'The DJ panel in the playground, with five knobs for filter, echo, reverb, flanger, and phaser, and nine sound effect pads such as air horn and siren.',
   'samples.title': 'Handle outside samples on one screen',
   'samples.body': 'No need to open a separate browser or program. With the Splice and Sample focus accounts you already use, you can browse and bring in samples right inside the playground.',
   'samples.shot': 'The list of downloaded samples in the playground. Each row shows the name, size, download time, and a preview button.',

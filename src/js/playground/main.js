@@ -1940,6 +1940,7 @@ const bindMenubar = () => {
     samples: samples.toggle,
     'dj-timeline': () => showDj(dj.mode() === 'timeline' ? null : 'timeline'),
     'dj-play': () => showDj(dj.mode() === 'play' ? null : 'play'),
+    'dj-kinds': dj.openKinds,
     'zoom-in': () => zoomBy(1.25),
     'zoom-out': () => zoomBy(0.8),
     'add-track': actions.addTrack,
@@ -2095,6 +2096,7 @@ const bindLayout = () => {
   // 인스펙터에 보이는 내용(clip, ext, tips). 세로 단추 줄에서 고르고, 다음에 열 때도 이어서 보인다.
   let inspectorPane = inspectorTabs.some((tab) => tab.dataset.insp === localStorage.getItem(INSPECTOR_PANE_KEY))
     ? localStorage.getItem(INSPECTOR_PANE_KEY) : 'clip';
+  if (inspectorPane === 'dj') dj.fetchPads();   // 지난번에 DJ 칸을 보고 있었으면 바로 누를 수 있게
 
   /** 세로 단추 줄의 표시를 인스펙터 상태에 맞춘다. 고른 단추는 인스펙터가 열려 있거나 DJ를 크게 볼 때만 표시한다. */
   const renderInspectorBar = () => {
@@ -2140,7 +2142,7 @@ const bindLayout = () => {
     const same = key === inspectorPane && !inspector.hidden && !wasBig;
     inspectorPane = key;
     try { localStorage.setItem(INSPECTOR_PANE_KEY, key); } catch { /* 기억하지 못해도 괜찮다 */ }
-    if (key === 'dj') dj.prepare();   // 패드 소리를 미리 만들어 처음 누를 때 늦지 않게
+    if (key === 'dj') dj.prepare();   // 패드 소리를 미리 받아 처음 누를 때 늦지 않게
     if (same && toggle) showInspector(false);
     else if (inspector.hidden) showInspector(true);
     else renderInspectorBar();
@@ -2476,7 +2478,7 @@ const playKeys = (event) => {
     KeyB: samples.toggle,
     Escape: () => showDj(null),
   };
-  const pad = /^Digit([1-8])$/.exec(event.code);
+  const pad = /^Digit([1-9])$/.exec(event.code);
   const handle = pad ? () => dj.trigger(Number(pad[1]) - 1) : handlers[event.code];
   if (!handle) return;
   event.preventDefault();
@@ -2505,7 +2507,7 @@ const bindKeys = () => {
       return;
     }
     if (isTyping(event.target) || byId('help').open || saves.isOpen() || asker.isOpen() || newProjectDialog.isOpen()
-      || transposeDialog.isOpen()) return;
+      || transposeDialog.isOpen() || dj.isPicking()) return;
     if (!tabs.length) return;   // 빈 화면에서는 재생, 편집 단축키를 받지 않는다.
     if (dj.mode() === 'play') {
       playKeys(event);
@@ -2538,8 +2540,8 @@ const bindKeys = () => {
     }
     if (mod || event.altKey) return;
 
-    // DJ 칸을 보고 있거나 크게 보는 중이면 숫자 키 1~8이 효과음 패드다. 누르고 있어 되풀이되는 입력은 받지 않는다.
-    if (/^Digit[1-8]$/.test(event.code) && (djVisible() || dj.mode())) {
+    // DJ 칸을 보고 있거나 크게 보는 중이면 숫자 키 1~9가 효과음 패드다. 누르고 있어 되풀이되는 입력은 받지 않는다.
+    if (/^Digit[1-9]$/.test(event.code) && (djVisible() || dj.mode())) {
       event.preventDefault();
       if (!event.repeat) dj.trigger(Number(event.code.slice(5)) - 1);
       return;
