@@ -1,6 +1,6 @@
 /* 소개 페이지(index.html)와 다운로드 페이지(download.html)의 모양. Vercel 디자인 시스템(Geist)의 값을 따른다.
    색은 Geist의 어두운 화면 값이고, 늘 어둡다. 무채색으로 두고 색은 뜻이 있을 때만 쓴다:
-   빨강은 아카펠라, 파랑은 비트다(계산기 그래프와 같은 짝). 장식용 그라데이션, 빛 번짐, 스크롤 효과는 쓰지 않는다.
+   빨강은 아카펠라, 파랑은 비트다(계산기 그래프와 같은 짝). 장식용 그라데이션과 빛 번짐은 쓰지 않는다.
    계산기(tokens.css 등), 플레이그라운드(.pg), 브랜드 가이드(.wm)와 섞이지 않게 모두 .ld 안에 둔다. */
 
 .ld {
@@ -480,6 +480,32 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-dl-tiles small { position: static; margin-left: auto; }
   .ld-footer-apps .ld-btn { width: 100%; }
 }
+
+/* ---------- 나타나는 움직임 ---------- */
+
+/* 소개 페이지를 열 때와 스크롤할 때 구역이 한 번씩 차례로 나타난다(reveal.js). data-reveal의 값이 모양이다:
+   값 없음은 아래에서 올라오기, fade는 제자리에서 밝아지기, zoom은 조금 작은 데서 커지기, clips는 클립이 왼쪽부터 그려지기.
+   ld-motion은 index.html의 시작 스크립트가 붙인다. 투명도와 위치만 바꾸므로 다른 내용이 밀리지 않는다. 인쇄할 때는 숨기지 않는다. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .ld-motion { --ld-ease: cubic-bezier(0.16, 1, 0.3, 1); }
+  .ld-motion [data-reveal]:not([data-reveal='clips'], .ld-in),
+  .ld-motion [data-reveal='clips']:not(.ld-in) .ld-clip { opacity: 0; }
+
+  .ld-motion .ld-in { animation: ld-rise 800ms var(--ld-ease) var(--ld-delay) backwards; }
+  .ld-motion .ld-in[data-reveal='fade'] { animation-name: ld-fade; }
+  .ld-motion .ld-in[data-reveal='zoom'] { animation-name: ld-zoom; animation-duration: 1000ms; }
+  .ld-motion .ld-in[data-reveal='clips'] { animation: none; }
+  /* 소리가 타임라인에 녹음되듯 왼쪽부터 그려진다. 비트가 조금 늦게 따라온다. */
+  .ld-motion .ld-in .ld-clip { animation: ld-draw 1100ms cubic-bezier(0.3, 0, 0.1, 1) var(--ld-delay) backwards; }
+  .ld-motion .ld-in .ld-clip-b { animation-delay: calc(var(--ld-delay) + 140ms); }
+  /* 카드 안의 화면 그림은 카드보다 조금 더 아래에서 따라 올라온다. */
+  .ld-motion .ld-in:is(.ld-stage, .ld-cell-phone) img { animation: ld-lift 1100ms var(--ld-ease) var(--ld-delay) backwards; }
+}
+@keyframes ld-rise { from { opacity: 0; translate: 0 28px; } }
+@keyframes ld-fade { from { opacity: 0; } }
+@keyframes ld-zoom { from { opacity: 0; translate: 0 28px; scale: 0.96; } }
+@keyframes ld-draw { from { clip-path: inset(0 100% 0 0 round 6px); } to { clip-path: inset(0 0 0 0 round 6px); } }
+@keyframes ld-lift { from { translate: 0 56px; } }
 
 @media (prefers-reduced-motion: no-preference) {
   html:has(> .ld) { scroll-behavior: smooth; }

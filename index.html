@@ -28,6 +28,12 @@
         setTimeout(() => document.documentElement.classList.remove('ld-wait'), 2500);
       }
     } catch {}
+    // 구역이 나타나는 움직임(reveal.js). 첫 화면을 그리기 전에 숨겨야 보였다가 사라지지 않는다.
+    // 움직임을 줄인 사람에게는 쓰지 않고, 스크립트가 오지 않으면 숨긴 것을 푼다.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.classList.add('ld-motion');
+      window.ldMotionOff = setTimeout(() => document.documentElement.classList.remove('ld-motion'), 2500);
+    }
   </script>
 
   <!-- 계산기(tokens.css 등), 플레이그라운드(.pg), 브랜드 가이드(.wm)의 CSS는 쓰지 않는다. 이 페이지의 모양은 landing.css에만 있다. -->
@@ -68,11 +74,11 @@
 
     <!-- 첫 화면: 무엇을 하는 서비스인지 한 줄로 말하고, 바로 아래에서 들려준다. 제목의 '아카펠라'와 '비트' 색은 아래 클립의 색과 같다. -->
     <section class="ld-wrap ld-hero">
-      <h1 data-i18n="hero.title"><b class="ld-v">아카펠라</b> BPM 계산부터
+      <h1 data-reveal data-i18n="hero.title"><b class="ld-v">아카펠라</b> BPM 계산부터
 <b class="ld-b">비트</b> 위 리믹스까지 한 번에</h1>
       <div class="ld-hero-side">
-        <p class="ld-lede" data-i18n="hero.lead">리믹스를 시작하기 전, 가져온 비트에 아카펠라가 자연스럽게 맞으려면 BPM을 얼마나 조절해야 하는지 먼저 확인하세요. 설치 없이 DAW와 비슷한 환경에서 바로 다듬고 완성할 수 있어요.</p>
-        <p class="ld-actions">
+        <p class="ld-lede" data-reveal data-i18n="hero.lead">리믹스를 시작하기 전, 가져온 비트에 아카펠라가 자연스럽게 맞으려면 BPM을 얼마나 조절해야 하는지 먼저 확인하세요. 설치 없이 DAW와 비슷한 환경에서 바로 다듬고 완성할 수 있어요.</p>
+        <p class="ld-actions" data-reveal>
           <a class="ld-btn ld-btn-main" href="calculator.html" target="_blank" rel="noopener"><span data-i18n="cta.calculator">BPM 계산하기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
           <a class="ld-btn" href="playground.html" target="_blank" rel="noopener"><span data-i18n="cta.playground">플레이그라운드 열기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
         </p>
@@ -81,7 +87,7 @@
 
     <!-- 맞춰 보기: 두 BPM을 넣고, 아카펠라를 맞추기 전과 맞춘 뒤를 눈과 귀로 견준다(demo.js). 처음 값은 73과 67이다. -->
     <section class="ld-wrap ld-demo-sec" aria-labelledby="demo-title">
-      <div class="ld-demo" id="demo" data-fit="false">
+      <div class="ld-demo" id="demo" data-reveal data-fit="false">
         <div class="ld-demo-top">
           <h2 id="demo-title" data-i18n="demo.title">샘플 트랙으로 미리 체험해보세요</h2>
           <div class="ld-demo-controls">
@@ -105,7 +111,7 @@
             <label for="demo-beat" data-i18n="demo.beat">비트</label>
             <span class="ld-bpm"><input id="demo-beat" type="number" inputmode="decimal" min="40" max="240" step="any" value="67"><span aria-hidden="true">BPM</span></span>
           </div>
-          <div class="ld-time" id="demo-time" aria-hidden="true">
+          <div class="ld-time" id="demo-time" data-reveal="clips" aria-hidden="true">
             <div class="ld-bars"><i></i><i></i><i></i><i></i></div>
             <div class="ld-clip ld-clip-v"><img src="/src/img/landing/wave-vocal.svg" alt="" width="419" height="100"></div>
             <div class="ld-clip ld-clip-b"><img src="/src/img/landing/wave-beat.svg" alt="" width="419" height="100"></div>
@@ -113,8 +119,9 @@
           </div>
         </div>
 
-        <div class="ld-result" aria-live="polite">
-          <p class="ld-ratio" id="demo-ratio">108.96%</p>
+        <div class="ld-result" id="demo-result" data-reveal="fade" aria-live="polite">
+          <!-- 숫자가 세며 바뀌는 동안 낭독기가 읽지 않게, 낭독기용 값은 따로 둔다. -->
+          <p class="ld-ratio"><span id="demo-ratio" aria-hidden="true">108.96%</span><span class="ld-sr" id="demo-ratio-sr">108.96%</span></p>
           <div>
             <p class="ld-say" id="demo-say">아카펠라 길이를 108.96%&NoBreak;로 맞추면 끝까지 딱 맞아요.</p>
             <p class="ld-note" id="demo-drift">그대로 합치면 4마디 끝에서 아카펠라가 1.18초 먼저 끝나요.</p>
@@ -125,21 +132,21 @@
 
     <!-- 작동 방식 -->
     <section class="ld-wrap ld-sec" aria-labelledby="flow-title">
-      <div class="ld-sec-head">
+      <div class="ld-sec-head" data-reveal>
         <h2 id="flow-title" data-i18n="flow.title">작동 방식</h2>
       </div>
-      <img class="ld-shot" src="/src/img/landing/playground.webp" width="2880" height="1620" loading="lazy" decoding="async"
+      <img class="ld-shot" data-reveal="zoom" src="/src/img/landing/playground.webp" width="2880" height="1620" loading="lazy" decoding="async"
         data-i18n-attr="alt:flow.shot" alt="플레이그라운드 화면. 73 BPM 아카펠라 클립을 108.96%로 늘여 67 BPM 드럼, 베이스, 건반과 함께 재생하고 있다.">
       <ol class="ld-steps">
-        <li>
+        <li data-reveal>
           <h3 data-i18n="flow.s1.title">BPM 먼저 측정해요</h3>
           <p data-i18n="flow.s1.body">아카펠라와 비트의 BPM을 측정하고, 얼마나 조절해야 하는지 바로 확인해요.</p>
         </li>
-        <li>
+        <li data-reveal>
           <h3 data-i18n="flow.s2.title">비트에 자연스럽게 맞춰요</h3>
           <p data-i18n="flow.s2.body">플레이그라운드에 오디오를 올리고 계산된 BPM으로 맞춘 뒤, 아카펠라가 비트에 잘 어우러지도록 다듬어요. 기본 이펙트와 DJ 효과음도 바로 더할 수 있어요.</p>
         </li>
-        <li>
+        <li data-reveal>
           <h3 data-i18n="flow.s3.title">WAV나 프로젝트 파일로 저장해요</h3>
           <p data-i18n="flow.s3.body">완성한 작업은 WAV로 바로 내보내고, 아직 손볼 부분이 남았다면 프로젝트 파일로 저장해 다음에 이어서 작업해요.</p>
         </li>
@@ -149,15 +156,15 @@
     <!-- 강점: 가벼움과 무료, 어디서든. 글 카드 둘과 폰 그림 카드 하나다. -->
     <section class="ld-wrap ld-sec" aria-labelledby="free-title any-title">
       <div class="ld-bento">
-        <div class="ld-cell">
+        <div class="ld-cell" data-reveal>
           <h2 id="free-title" data-i18n="light.free.title">가볍고 무료예요</h2>
           <p data-i18n="light.free.body">무거운 DAW를 설치하거나 켤 필요 없어요. 웹에서 바로 열어 부담 없이 시작해요.</p>
         </div>
-        <div class="ld-cell">
+        <div class="ld-cell" data-reveal>
           <h2 id="any-title" data-i18n="light.any.title">어디서든 편하게 작업해요</h2>
           <p data-i18n="light.any.body">웹, Windows, 안드로이드를 모두 지원해요. DAW를 설치하기 어려운 환경에서도 바로 작업할 수 있어요.</p>
         </div>
-        <div class="ld-cell ld-cell-phone">
+        <div class="ld-cell ld-cell-phone" data-reveal>
           <img src="/src/img/landing/phone.webp" width="800" height="1600" loading="lazy" decoding="async"
             data-i18n-attr="alt:light.any.shot" alt="폰에서 연 플레이그라운드. 트랙과 콘솔이 위아래로 보인다.">
         </div>
@@ -166,11 +173,11 @@
 
     <!-- 강점: DJ 효과음 -->
     <section class="ld-wrap ld-sec ld-duo" aria-labelledby="dj-title">
-      <div class="ld-duo-text">
+      <div class="ld-duo-text" data-reveal>
         <h2 id="dj-title" data-i18n="dj.title">DJ 효과음도 바로 적용해요</h2>
         <p data-i18n="dj.body">전문 디제잉 프로그램을 따로 설치하지 않아도 돼요. 오디오 파일 자체에 효과음을 바로 입힐 수 있어요.</p>
       </div>
-      <div class="ld-stage ld-stage-wide">
+      <div class="ld-stage ld-stage-wide" data-reveal>
         <img src="/src/img/landing/dj.webp" width="1200" height="1026" loading="lazy" decoding="async"
           data-i18n-attr="alt:dj.shot" alt="플레이그라운드의 DJ 타임라인. 트랙의 파형 아래에 필터, 에코, 리버브, 플랜저, 페이저 노브 다섯 개, 터치 패드, 레코드판, 볼륨 페이더가 있고, 맨 아래에 에어혼, 사이렌 같은 효과음 패드 아홉 개가 있다.">
       </div>
@@ -178,11 +185,11 @@
 
     <!-- 강점: 외부 샘플 -->
     <section class="ld-wrap ld-sec ld-duo ld-duo-flip" aria-labelledby="samples-title">
-      <div class="ld-duo-text">
+      <div class="ld-duo-text" data-reveal>
         <h2 id="samples-title" data-i18n="samples.title">외부 샘플도 한 화면에서 다뤄요</h2>
         <p data-i18n="samples.body">별도 브라우저나 프로그램을 열 필요 없어요. 쓰고 있는 Splice, Sample focus 계정 그대로, 플레이그라운드 안에서 바로 조작하고 불러올 수 있어요.</p>
       </div>
-      <div class="ld-stage">
+      <div class="ld-stage" data-reveal>
         <img src="/src/img/landing/samples.webp" width="1257" height="696" loading="lazy" decoding="async"
           data-i18n-attr="alt:samples.shot" alt="플레이그라운드의 받은 샘플 목록. 이름, 크기, 받은 때와 미리 듣기 단추가 줄마다 있다.">
       </div>
@@ -190,20 +197,20 @@
 
     <!-- 핵심 기능 -->
     <section class="ld-wrap ld-sec ld-features" aria-labelledby="features-title">
-      <div>
+      <div data-reveal>
         <h2 id="features-title" data-i18n="features.title">아카펠라 리믹스를 위한 핵심 기능</h2>
         <p data-i18n="features.lead">오디오 파일을 불러와 리믹스를 완성하는 데 꼭 필요한 기능을 깔끔하게 담았어요.</p>
       </div>
       <dl>
-        <div>
+        <div data-reveal>
           <dt data-i18n="features.files.title">오디오 파일로 빠르게 시작해요</dt>
           <dd data-i18n="features.files.body">복잡한 설정 없이 아카펠라와 비트 오디오 파일을 올리면 바로 타이밍을 맞추고 합칠 수 있어요.</dd>
         </div>
-        <div>
+        <div data-reveal>
           <dt data-i18n="features.tools.title">필수 편집 도구가 기본으로 들어 있어요</dt>
           <dd data-i18n="features.tools.body">EQ, 리버브, 피치 조절, 메트로놈, 그리드 스냅까지 리믹스의 완성도를 높이는 기본 도구를 자체적으로 제공해요.</dd>
         </div>
-        <div>
+        <div data-reveal>
           <dt data-i18n="features.save.title">원하는 형태로 깔끔하게 저장해요</dt>
           <dd data-i18n="features.save.body">가볍게 완성한 리믹스는 WAV로 바로 저장하고, 나중에 더 다듬을 작업은 프로젝트 파일로 남겨 언제든 이어서 작업해요.</dd>
         </div>
@@ -212,19 +219,19 @@
 
     <!-- 작업 환경. 자세한 다운로드 화면은 download.html에 있다. 앱 파일은 GitHub 릴리스의 가장 새 버전 페이지에서 받는다(버전이 바뀌어도 주소가 같다). -->
     <section class="ld-wrap ld-sec" aria-labelledby="download-title">
-      <div class="ld-sec-head">
+      <div class="ld-sec-head" data-reveal>
         <h2 id="download-title" data-i18n="download.title">다양한 환경에서 작업하세요</h2>
         <p data-i18n="download.lead">집에서는 PC로, 밖에서는 폰으로. 리믹스 아이디어가 떠오른 그 순간, 바로 시작하세요.</p>
       </div>
       <!-- 환경 이름은 어느 언어에서나 영어로 적는다. 카드를 누르면 바로 열린다.
            아직 없는 환경은 주소 없이 두고 준비 중이라고 적는다. 앱이 나오면 링크로 바꾼다(download.html도 함께). -->
       <div class="ld-get">
-        <a class="ld-tile" href="playground.html" target="_blank" rel="noopener"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#globe"/></svg>Web<span class="ld-sr"> <span data-i18n="cta.playground">플레이그라운드 열기</span> <span data-i18n="newWindow">(새 창)</span></span></a>
-        <a class="ld-tile" href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest" target="_blank" rel="noopener"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#windows"/></svg>Windows<span class="ld-sr"> <span data-i18n="cta.windows">Windows 앱 받기</span> <span data-i18n="newWindow">(새 창)</span></span></a>
-        <a class="ld-tile" href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest" target="_blank" rel="noopener"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#android"/></svg>Android<span class="ld-sr"> <span data-i18n="cta.android">Android 앱 받기</span> <span data-i18n="newWindow">(새 창)</span></span></a>
-        <a class="ld-tile ld-tile-soon" role="link" aria-disabled="true"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#apple"/></svg>macOS <small data-i18n="nav.soon">준비 중</small></a>
-        <a class="ld-tile ld-tile-soon" role="link" aria-disabled="true"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#apple"/></svg>iOS <small data-i18n="nav.soon">준비 중</small></a>
-        <a class="ld-tile ld-tile-soon" role="link" aria-disabled="true"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#linux"/></svg>Linux <small data-i18n="nav.soon">준비 중</small></a>
+        <a class="ld-tile" data-reveal href="playground.html" target="_blank" rel="noopener"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#globe"/></svg>Web<span class="ld-sr"> <span data-i18n="cta.playground">플레이그라운드 열기</span> <span data-i18n="newWindow">(새 창)</span></span></a>
+        <a class="ld-tile" data-reveal href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest" target="_blank" rel="noopener"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#windows"/></svg>Windows<span class="ld-sr"> <span data-i18n="cta.windows">Windows 앱 받기</span> <span data-i18n="newWindow">(새 창)</span></span></a>
+        <a class="ld-tile" data-reveal href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest" target="_blank" rel="noopener"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#android"/></svg>Android<span class="ld-sr"> <span data-i18n="cta.android">Android 앱 받기</span> <span data-i18n="newWindow">(새 창)</span></span></a>
+        <a class="ld-tile ld-tile-soon" data-reveal role="link" aria-disabled="true"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#apple"/></svg>macOS <small data-i18n="nav.soon">준비 중</small></a>
+        <a class="ld-tile ld-tile-soon" data-reveal role="link" aria-disabled="true"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#apple"/></svg>iOS <small data-i18n="nav.soon">준비 중</small></a>
+        <a class="ld-tile ld-tile-soon" data-reveal role="link" aria-disabled="true"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#linux"/></svg>Linux <small data-i18n="nav.soon">준비 중</small></a>
       </div>
     </section>
 

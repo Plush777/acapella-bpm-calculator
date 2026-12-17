@@ -2,6 +2,7 @@
 // 계산은 계산기와 같은 함수(core/calc.js)를 쓴다. 계산기의 '반주'가 여기의 비트다. 코드에서 vocal은 아카펠라다.
 
 import { driftOver, spanSeconds, stretchRatio } from '../core/calc.js';
+import { createCounter } from '../views/count.js';
 import { BARS, renderBeat, renderVocal } from './sounds.js';
 import { t } from './lang.js';
 
@@ -24,11 +25,17 @@ export const createDemo = () => {
   const time = byId('demo-time');
   const playhead = byId('demo-playhead');
   const button = byId('demo-play');
+  const result = byId('demo-result');
   const inputs = { vocal: byId('demo-vocal'), beat: byId('demo-beat') };
   const modes = [...byId('demo').querySelectorAll('.ld-seg button')];
 
   const song = { vocal: 73, beat: 67, fit: false };
   let playing = null;   // { context, frame }
+
+  // 비율 숫자는 계산기와 같은 방법으로 앞의 값에서 새 값까지 세며 바뀐다.
+  // 처음에는 결과 칸이 나타나기 시작할 때(reveal.js) 0부터 센다. 숨어 있는 동안 세면 다 센 뒤에야 보인다.
+  const ratioCounter = createCounter(byId('demo-ratio'), (value) => `${value.toFixed(2)}%`);
+  let counting = !document.documentElement.classList.contains('ld-motion');
 
   /** 시간 축의 길이(초). 비트와 보컬 가운데 긴 쪽에 맞춘다. 맞추기 전후로 축이 그대로여야 늘어나는 것이 보인다. */
   const axis = () => Math.max(spanSeconds(song.beat, BARS, 4), spanSeconds(song.vocal, BARS, 4));
@@ -44,7 +51,9 @@ export const createDemo = () => {
 
     const { sec } = driftOver({ instBpm: song.beat, vocalBpm: song.vocal, ratio: 1, bars: BARS, beatsPerBar: 4 });
     const same = percent === '100.00';
-    byId('demo-ratio').textContent = `${percent}%`;
+    if (counting) ratioCounter.countTo(ratio * 100);
+    else byId('demo-ratio').textContent = `${percent}%`;
+    byId('demo-ratio-sr').textContent = `${percent}%`;
     byId('demo-say').textContent = same ? t('demo.same') : t('demo.match', { ratio: percent });
     byId('demo-drift').textContent = same ? '' : t(sec > 0 ? 'demo.ahead' : 'demo.behind', { bars: BARS, sec: Math.abs(sec).toFixed(2) });
     byId('demo-play-text').textContent = t(playing ? 'demo.stop' : 'demo.play');
@@ -129,6 +138,12 @@ export const createDemo = () => {
     });
     // 쓸 수 없는 값으로 칸을 떠나면 마지막으로 쓴 값으로 돌린다.
     input.addEventListener('change', () => { if (!readable(input)) input.value = song[name]; });
+  });
+
+  result.addEventListener('animationstart', (event) => {
+    if (counting || event.target !== result) return;
+    counting = true;
+    render();
   });
 
   // 다른 탭으로 가면 멈춘다. 플레이그라운드를 새 창으로 열 때 소리가 겹치지 않게 한다.
