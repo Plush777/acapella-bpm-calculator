@@ -1,16 +1,15 @@
 // 소개 페이지와 다운로드 페이지의 언어 바꾸기. 처음은 늘 한국어이고, 고른 언어는 이 브라우저에 기억한다.
 // 한국어 글은 각 페이지의 HTML에 있다. 처음 한 번 그대로 모아 두었다가 한국어로 돌아올 때 쓴다.
+// 번역은 따로 받지 않고 모두 함께 담는다(합쳐서 9KB쯤). 따로 받으면 첫 화면보다 늦게 와서 새로고침할 때마다 빈 화면이 먼저 보인다.
 
+import en from './i18n/en.js';
+import ja from './i18n/ja.js';
 import ko from './i18n/ko.js';
+import zhHans from './i18n/zh-hans.js';
+import zhHant from './i18n/zh-hant.js';
 
 const KEY = 'wavmix-lang';
 const META = document.body.dataset.meta ?? 'meta';   // 탭 제목과 설명의 번역 이름. 페이지마다 다르다.
-const LOAD = {
-  en: () => import('./i18n/en.js'),
-  ja: () => import('./i18n/ja.js'),
-  'zh-Hans': () => import('./i18n/zh-hans.js'),
-  'zh-Hant': () => import('./i18n/zh-hant.js'),
-};
 
 const description = document.querySelector('meta[name="description"]');
 const texts = [...document.querySelectorAll('[data-i18n]')].map((el) => ({
@@ -31,6 +30,7 @@ const korean = {
   ...Object.fromEntries(attrs.map(({ el, name, key }) => [key, el.getAttribute(name)])),
 };
 
+const DICTIONARIES = { ko: korean, en, ja, 'zh-Hans': zhHans, 'zh-Hant': zhHant };
 let dictionary = korean;
 
 /** 스크립트에서 쓰는 글. {이름} 자리에 값을 넣는다. */
@@ -75,13 +75,8 @@ export const bindLanguage = ({ onChange = () => {} } = {}) => {
     items.find((item) => item.getAttribute('aria-checked') === 'true').focus();
   };
 
-  let turn = 0;   // 빠르게 여러 번 고르면 마지막에 고른 언어만 쓴다.
-  const change = async (lang) => {
-    turn += 1;
-    const mine = turn;
-    const next = lang === 'ko' ? korean : (await LOAD[lang]()).default;
-    if (mine !== turn) return;
-    dictionary = next;
+  const change = (lang) => {
+    dictionary = DICTIONARIES[lang];
     apply(lang);
     items.forEach((item) => item.setAttribute('aria-checked', String(item.dataset.lang === lang)));
     document.getElementById('lang-now').textContent = items.find((item) => item.dataset.lang === lang).textContent;
@@ -96,8 +91,8 @@ export const bindLanguage = ({ onChange = () => {} } = {}) => {
     const lang = event.target.closest('[data-lang]')?.dataset.lang;
     if (!lang) return;
     close({ focus: true });
-    // 글을 받지 못하면(인터넷이 끊긴 때) 지금 언어를 그대로 둔다.
-    change(lang).then(() => localStorage.setItem(KEY, lang)).catch(() => {});
+    change(lang);
+    try { localStorage.setItem(KEY, lang); } catch { /* 저장소를 못 쓰면 이번에만 바꾼다 */ }
   });
 
   menu.addEventListener('keydown', (event) => {
@@ -111,6 +106,6 @@ export const bindLanguage = ({ onChange = () => {} } = {}) => {
 
   let saved = null;
   try { saved = localStorage.getItem(KEY); } catch { /* 저장소를 못 쓰면 한국어 */ }
-  if (!LOAD[saved]) return;
-  change(saved).catch(() => {}).finally(() => document.documentElement.classList.remove('ld-wait'));
+  if (saved !== 'ko' && Object.hasOwn(DICTIONARIES, saved)) change(saved);
+  document.documentElement.classList.remove('ld-wait');
 };
