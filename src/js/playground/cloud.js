@@ -7,6 +7,8 @@
 //
 // Firebase 코드는 처음 쓸 때 불러온다. 설정이 없거나 앱(Android, iOS, Windows)에서 열면 켜지 않는다.
 
+import { isApp } from './platform.js';
+
 const config = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
@@ -15,10 +17,6 @@ const config = {
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
-
-// Android, iOS 앱은 Capacitor가 알려 주고, 데스크톱 앱은 app:// 주소로 연다(electron/serve.cjs).
-// 사용자 에이전트의 'Electron'으로는 가리지 않는다. Electron으로 만든 다른 브라우저도 있어서다.
-const isApp = () => Boolean(window.Capacitor?.isNativePlatform?.()) || !/^https?:$/.test(window.location.protocol);
 
 /** 클라우드 저장을 쓸 수 있는지. 웹에서, Firebase 설정이 있을 때만. */
 export const cloudEnabled = Boolean(config.apiKey && config.projectId && config.storageBucket) && !isApp();

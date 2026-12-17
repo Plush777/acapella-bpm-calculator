@@ -1,12 +1,20 @@
-# 아카펠라 박자 계산기
+# .wavmix
 
-반주 위에 아카펠라를 얹어 리믹스할 때, 아카펠라 길이를 몇 퍼센트로 조절해야 반주와 박자가 맞는지 계산하는 웹 도구입니다.
+한 노래의 보컬을 다른 노래의 비트에 얹어 새로운 곡처럼 만드는, 아카펠라 리믹스를 위한 무료 서비스입니다.
 
 **배포 주소: https://acapella-bpm-calculator.onrender.com**
 
+| 화면 | 주소 | 하는 일 |
+|---|---|---|
+| 소개 | `/` | 무엇을 하는 서비스인지 알려 주고, 앱 받는 곳과 두 도구로 이어 줍니다. 한국어, 영어, 일본어, 중국어(간체, 번체)로 볼 수 있습니다. |
+| 아카펠라 박자 계산기 | `/calculator.html` | 아카펠라 길이를 몇 퍼센트로 조절해야 반주와 박자가 맞는지 계산합니다. |
+| 플레이그라운드 | `/playground.html` | 오디오 파일을 트랙에 얹어 직접 들어 보고 만듭니다. |
+
+소개와 계산기는 웹에만 있습니다. 데스크톱 앱과 모바일 앱에는 플레이그라운드만 들어 있습니다.
+
 ## 이런 때 사용합니다
 
-반주는 67 BPM인데 아카펠라는 73 BPM이라면, 그대로 얹었을 때 아카펠라가 점점 앞서갑니다. 이 도구에 두 BPM을 입력하면 아카펠라를 108.96%로 늘려야 한다는 것과, 늘리지 않으면 8마디 뒤에 2.36초가 어긋난다는 것을 알 수 있습니다.
+반주는 67 BPM인데 아카펠라는 73 BPM이라면, 그대로 얹었을 때 아카펠라가 점점 앞서갑니다. 계산기에 두 BPM을 입력하면 아카펠라를 108.96%로 늘려야 한다는 것과, 늘리지 않으면 8마디 뒤에 2.36초가 어긋난다는 것을 알 수 있습니다.
 
 ## 기능
 
@@ -52,7 +60,7 @@ Cakewalk에서는 다음 순서로 적용합니다.
 
 **길이 조절 후**를 고르면 두 소리가 끝까지 겹치고, **원본**을 고르면 점점 벌어집니다. 실제 음원이 아니라 입력한 BPM으로 만든 메트로놈 소리입니다.
 
-사이트 맨 아래 **사용 안내**에서도 기능별 설명을 볼 수 있습니다.
+계산기 화면 맨 아래 **사용 안내**에서도 기능별 설명을 볼 수 있습니다.
 
 ## 알아 두면 좋은 점
 
@@ -77,6 +85,7 @@ npm install       # 처음 한 번만
 npm run dev       # 개발 서버 (http://localhost:5173)
 npm run build     # 배포용 파일을 dist 폴더에 만들기
 npm run preview   # 만든 배포용 파일 미리 보기
+npm run build:app # 앱에 담을 파일을 dist 폴더에 만들기 (플레이그라운드만)
 ```
 
 ## 배포 설정 (Render)
@@ -129,6 +138,10 @@ gcloud storage buckets update gs://<프로젝트 ID>.firebasestorage.app --cors-
 ## 앱으로 만들기
 
 같은 웹 코드로 PC 앱, 안드로이드 앱, iOS 앱을 만듭니다. 앱은 화면 파일을 안에 담고 있어서 인터넷 없이도 동작합니다.
+
+앱에는 **플레이그라운드만** 담습니다. 아래 앱 명령은 모두 `npm run build:app`(`vite build --mode app`)으로 먼저 빌드하고,
+이때 `dist`에는 소개와 계산기 없이 플레이그라운드가 `index.html`이라는 이름으로 들어갑니다(앱은 늘 `index.html`부터 엽니다).
+앱을 빌드한 뒤 배포용 파일을 다시 보려면 `npm run build`를 돌립니다.
 
 | 플랫폼 | 도구 | 필요한 것 |
 |---|---|---|
@@ -200,29 +213,38 @@ npm run android          # Android Studio로 열기
 - `npm run store:graphics`: 플레이스토어 아이콘과 그래픽 이미지(`store/`)를 다시 만듭니다.
 - `npm run brand:images`: `assets/brand`의 로고를 브랜드 가이드 페이지에 맞는 크기로 줄여 `public/img/brand/*.webp`로 만듭니다.
 
-`public/site.webmanifest`는 손으로 고칩니다. 네 페이지의 `<head>`가 파비콘 파일들과 링크 미리보기 이미지(`public/og-image.png`)를 가리킵니다.
+`public/site.webmanifest`는 손으로 고칩니다. 다섯 페이지의 `<head>`가 파비콘 파일들과 링크 미리보기 이미지(`public/og-image.png`)를 가리킵니다.
 메신저와 SNS는 링크 미리보기 이미지를 전체 주소로 적어야 읽으므로 `og:image`에는 배포 주소를 적습니다. 배포 주소가 바뀌면 함께 고칩니다.
+
+### 소개 페이지
+
+- 한국어 글은 `index.html`에, 다른 언어는 `src/js/landing/i18n`에 있습니다. 한국어 글을 고치면 같은 `data-i18n` 이름의 번역도 함께 고칩니다.
+- **들어 보기**의 보컬과 비트는 `src/js/landing/sounds.js`가 합성한 소리입니다. 저작권이 있는 음원을 쓰지 않습니다.
+- 화면 그림은 실제 플레이그라운드를 찍은 것입니다. 플레이그라운드 모양을 바꿨으면 `npm run landing:images`로 다시 찍습니다(Chrome이 있어야 합니다).
+- 앱 단추는 GitHub의 최신 릴리스로 이어집니다. 앱을 새로 빌드하면 릴리스에 설치 파일을 올립니다.
 
 ## 폴더 구조
 
 | 위치 | 내용 |
 |---|---|
-| `index.html` | 화면 구조와 문구 |
+| `index.html`, `src/js/landing`, `src/css/landing.css`, `src/css/geist.css` | 소개 페이지와 글꼴(Geist) |
+| `src/img/landing`, `scripts/landing-shots.mjs` | 소개 페이지 그림과 만드는 스크립트 (`npm run landing:images`) |
+| `calculator.html` | 박자 계산기의 화면 구조와 문구 |
 | `privacy.html`, `src/css/document.css` | 개인정보처리방침 페이지 |
 | `brand.html`, `src/css/brand.css`, `src/css/space-grotesk.css` | .wavmix 브랜드 가이드 페이지와 제목 글꼴(Space Grotesk) |
-| `vite.config.js` | Vite 설정 |
+| `vite.config.js` | Vite 설정. 웹용과 앱용(`--mode app`)에 담을 화면을 나눈다 |
 | `capacitor.config.json` | 앱 이름과 ID 등 모바일 앱 설정 |
 | `android`, `ios` | 모바일 앱 프로젝트 (Capacitor가 만든 것) |
 | `electron` | PC 앱 (Electron). 샘플 브라우저의 사이트 창과 다운로드는 `samples.cjs`, `preload.cjs`, 브라우저 창으로 열기는 `external-browser.cjs` |
 | `assets`, `scripts/icons.mjs`, `scripts/logo.mjs` | 앱 아이콘과 시작 화면 원본, 만드는 스크립트. 받은 로고 묶음(아이콘 원본 포함)은 `assets/brand` |
 | `store` | 플레이스토어 등록 자료 (설명 문구, 아이콘, 그래픽 이미지, 스크린샷) |
-| `scripts` | 아이콘, 스토어 이미지, 브랜드 가이드 페이지 그림, 안드로이드 빌드용 스크립트 |
+| `scripts` | 아이콘, 스토어 이미지, 소개 페이지와 브랜드 가이드 페이지 그림, 안드로이드 빌드용 스크립트 |
 | `src/css/fonts.css` | 프로젝트에 포함한 Pretendard 글꼴 |
 | `src/css/tokens.css` | 색상, 글자 크기, 둥글기, 어두운 화면 |
 | `src/css/base.css` | 기본 글자 |
 | `src/css/layout.css` | 배치 |
 | `src/css/components.css` | 카드, 버튼, 입력칸, 표, 그래프 |
-| `src/js/main.js` | 시작점 |
+| `src/js/main.js` | 계산기 시작점 |
 | `src/js/core` | 계산과 상태 관리 |
 | `src/js/features` | 메트로놈, 설정 창, 복사, 저장 |
 | `src/js/views` | 화면 그리기 |

@@ -36,6 +36,7 @@ import { attachSplitter } from './splitter.js';
 import { encodeWav } from './wav.js';
 import { createSamples } from './samples.js';
 import { createDj } from './dj.js';
+import { isApp, SITE } from './platform.js';
 
 const AUDIO_FILE = /\.(mp3|wav|wave|ogg|oga|opus|m4a|aac|flac|webm|aif|aiff)$/i;
 const HISTORY_LIMIT = 100;
@@ -1858,7 +1859,9 @@ const bindMenubar = () => {
     import: () => byId('file-audio').click(),
     export: exportWav,
     'export-stems': exportStems,
-    home: () => { window.location.href = 'index.html'; },
+    home: () => { window.location.href = 'calculator.html'; },
+    // 작업 중인 화면을 떠나지 않게 새 창으로 연다. 앱에는 이 페이지가 없어 웹사이트를 기본 브라우저로 연다.
+    privacy: () => window.open(isApp() ? `${SITE}privacy.html` : 'privacy.html', '_blank', 'noopener'),
     undo,
     redo,
     delete: deleteSelected,
@@ -1888,7 +1891,15 @@ const bindMenubar = () => {
     help: openHelp,
   };
   // 열린 탭이 없는 빈 화면에서도 쓸 수 있는 명령. 나머지는 프로젝트가 있어야 하므로 끈다.
-  const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'import', 'home', 'help']);
+  const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'import', 'home', 'help', 'privacy']);
+
+  // 앱에는 플레이그라운드만 있다. 계산기로 가는 길(로고 링크, 파일 메뉴 항목)을 없앤다.
+  if (isApp()) {
+    const home = document.querySelector('.mb-menu [data-act="home"]');
+    home.previousElementSibling.remove();
+    home.remove();
+    ['href', 'title', 'aria-label'].forEach((name) => byId('mb-app').removeAttribute(name));
+  }
 
   // 빈 화면의 단추는 메뉴와 같은 명령을 부른다.
   byId('no-project').addEventListener('click', (event) => {

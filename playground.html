@@ -40,7 +40,7 @@
 
     <!-- 메뉴 줄: 데스크톱 프로그램처럼 맨 위 왼쪽에 둔다 -->
     <nav class="menubar" id="menubar" role="menubar" aria-label="메뉴">
-      <a class="mb-app" href="index.html" title="계산기로 돌아가기" aria-label="계산기로 돌아가기">
+      <a class="mb-app" id="mb-app" href="calculator.html" title="계산기로 돌아가기" aria-label="계산기로 돌아가기">
         <img class="mb-logo" src="/img/logo.png" alt="" width="16" height="16">
       </a>
       <div class="mb-item">
@@ -60,6 +60,7 @@
           <button type="button" role="menuitem" data-act="import"><span>오디오 파일 가져오기…</span></button>
           <button type="button" role="menuitem" data-act="export"><span>WAV로 내보내기…</span></button>
           <button type="button" role="menuitem" data-act="export-stems"><span>트랙별 WAV(스템)로 내보내기…</span></button>
+          <!-- 앱에는 계산기가 없어서 구분선과 함께 숨긴다(main.js). -->
           <hr role="separator">
           <button type="button" role="menuitem" data-act="home"><span>계산기로 돌아가기</span></button>
         </div>
@@ -120,6 +121,7 @@
         <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-help">도움말</button>
         <div class="mb-menu" role="menu" aria-labelledby="mb-help" hidden>
           <button type="button" role="menuitem" data-act="help"><span>단축키와 사용법</span><kbd>F1</kbd></button>
+          <button type="button" role="menuitem" data-act="privacy"><span>개인정보처리방침</span></button>
         </div>
       </div>
       <!-- 메뉴 줄 오른쪽: 클라우드 계정. Firebase 설정이 있는 웹에서만 보인다(main.js). -->
