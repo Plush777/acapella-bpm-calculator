@@ -99,7 +99,7 @@ description: .wavmix 브랜드를 쓰는 곳(로고, 앱 아이콘, 파비콘, �
     `git checkout -- android/app/src/main/AndroidManifest.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml ios/App/App/Assets.xcassets/AppIcon.appiconset/Contents.json ios/App/App/Assets.xcassets/Splash.imageset/Contents.json`
 - [ ] **페이지 그림**: `assets/brand`의 그림을 바꿨으면 `npm run brand:images`를 돌리고, `brand.html`의 `<img>` `width`, `height`를 명령이 찍어 준 크기로 맞췄다.
 - [ ] **소개 페이지 로고**: 풀 로고를 바꿨으면 `npm run brand:images` 다음에 `npm run landing:images`를 돌려 `src/img/landing/logo.webp`를 다시 만들었다.
-- [ ] **링크 미리보기**: `og-image.png`를 바꿨으면 `public/og-image.png`에 복사하고, 크기가 달라졌으면 다섯 페이지의 `og:image:width`, `og:image:height`를 고쳤다.
+- [ ] **링크 미리보기**: `og-image.png`를 바꿨으면 `public/og-image.png`에 복사하고, 크기가 달라졌으면 여섯 페이지의 `og:image:width`, `og:image:height`를 고쳤다.
 - [ ] **남색 확인**: 바탕을 깐 아이콘(`assets/icon-only.png`, `public/apple-touch-icon.png`, `store/icon-512.png`, 맥 아이콘 가운데)의 바탕 픽셀이 `#16192b`인지 sharp로 읽어 확인했다.
 - [ ] **빌드와 화면**: `npx vite build`가 통과하고, 브라우저에서 `brand.html`(넓은 화면, 좁은 화면), 소개 페이지 헤더와 푸터 로고, 계산기 머리 로고, 플레이그라운드 메뉴 줄 로고를 확인했다.
   파비콘은 스크린샷에 안 나오니 `curl`로 내려받아 `public/` 파일과 비교한다.

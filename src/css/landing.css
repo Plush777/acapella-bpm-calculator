@@ -1,4 +1,4 @@
-/* 소개 페이지(index.html)의 모양. Vercel 디자인 시스템(Geist)의 값을 따른다.
+/* 소개 페이지(index.html)와 다운로드 페이지(download.html)의 모양. Vercel 디자인 시스템(Geist)의 값을 따른다.
    색은 Geist의 어두운 화면 값이고, 늘 어둡다. 무채색으로 두고 색은 뜻이 있을 때만 쓴다:
    빨강은 아카펠라, 파랑은 비트다(계산기 그래프와 같은 짝). 장식용 그라데이션, 빛 번짐, 스크롤 효과는 쓰지 않는다.
    계산기(tokens.css 등), 플레이그라운드(.pg), 브랜드 가이드(.wm)와 섞이지 않게 모두 .ld 안에 둔다. */
@@ -166,7 +166,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 /* ---------- 둥근 카드 ---------- */
 
 /* 들어 보기, 강점, 화면 그림, 핵심 기능, 다운로드가 같은 카드를 쓴다. 테두리 없이 바탕만 칠하고, 카드끼리는 띄워 둔다. */
-.ld-demo, .ld-cell, .ld-stage, .ld-features dl > div, .ld-get > a { background: var(--ld-gray-100); border-radius: 12px; }
+.ld-demo, .ld-cell, .ld-stage, .ld-features dl > div, .ld-tile { background: var(--ld-gray-100); border-radius: 12px; }
 .ld-bento, .ld-features dl, .ld-get { display: grid; gap: 16px; }
 
 /* ---------- 맞춰 보기 ---------- */
@@ -313,7 +313,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 
 /* 작업 환경. 아이콘과 이름만 있는 카드이고, 카드 전체가 링크다. */
 .ld-get { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.ld-get > a {
+.ld-tile {
   position: relative;
   display: grid;
   justify-items: center;
@@ -326,8 +326,33 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   text-decoration: none;
   transition: background-color 120ms;
 }
-.ld-get > a:hover { background: var(--ld-gray-300); }
-.ld-get .ld-icon { width: 44px; height: 44px; }
+.ld-tile:hover { background: var(--ld-gray-300); }
+.ld-tile .ld-icon { width: 44px; height: 44px; }
+
+/* ---------- 다운로드 페이지 ---------- */
+
+/* 가운데로 모은 제목 아래에 묶음(이름, 화면 그림, 카드)을 차례로 둔다. */
+.ld-dl { padding-top: 88px; text-align: center; }
+.ld-dl h1 { font-size: min(8.4vw, 60px); line-height: 1.15; letter-spacing: var(--ld-tight); }
+.ld-dl .ld-lede { max-width: 640px; margin: 24px auto 0; }
+.ld-dl .ld-lede > * { display: block; text-wrap: balance; }   /* 두 문장을 줄을 나눠 적는다 */
+.ld-dl .ld-lede b { color: var(--ld-gray-1000); font-weight: 500; }
+.ld-dl-groups { display: grid; gap: 88px; margin-top: 80px; }
+.ld-dl-group { display: grid; justify-items: center; gap: 24px; }
+.ld-dl-group h2 { font-size: 20px; line-height: 28px; letter-spacing: -0.02em; }
+
+.ld-dl-shot { position: relative; width: min(400px, 100%); aspect-ratio: 16 / 9; background: var(--ld-gray-100); border: 1px solid var(--ld-gray-400); border-radius: 12px; overflow: hidden; }
+.ld-dl-shot-phone img { position: absolute; top: 24px; left: 50%; width: 184px; border: 1px solid var(--ld-gray-500); border-radius: 16px 16px 0 0; transform: translateX(-50%); }
+.ld-dl-shot-browser img { width: 190%; max-width: none; }
+.ld-dl-bar { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; background: var(--ld-gray-300); }
+.ld-dl-bar i { width: 8px; height: 8px; background: var(--ld-gray-700); border-radius: 50%; }
+.ld-dl-bar span { flex: 1; margin-left: 8px; padding: 0 10px; background: var(--ld-gray-100); border-radius: 100px; color: var(--ld-gray-900); font-size: 12px; line-height: 20px; text-align: left; }
+
+.ld-dl-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; width: 100%; }
+.ld-dl-tiles .ld-tile { width: 280px; }
+/* 웹 카드는 이름이 길어 아이콘을 글 옆에 둔다. */
+.ld-dl-tiles .ld-tile-wide { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 36px 16px; }
+.ld-tile-wide .ld-icon { width: 28px; height: 28px; }
 
 /* ---------- 공통 푸터 ---------- */
 
@@ -442,8 +467,15 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-cell-phone { grid-area: auto; height: 400px; }
   .ld-cell-phone img { top: 24px; width: 280px; }
   .ld-features dl > div { padding: 24px; }
-  .ld-get > a { gap: 12px; padding: 28px 4px 24px; font-size: 16px; line-height: 24px; }
+  .ld-get .ld-tile { gap: 12px; padding: 28px 4px 24px; font-size: 16px; line-height: 24px; }
   .ld-get .ld-icon { width: 36px; height: 36px; }
+
+  .ld-dl { padding-top: 48px; }
+  .ld-dl .ld-lede { margin-top: 16px; }
+  .ld-dl-groups { gap: 64px; margin-top: 56px; }
+  .ld-dl-mobile { order: -1; }   /* 폰으로 온 사람에게 필요한 것을 먼저 보인다 */
+  .ld-dl-tiles { gap: 12px; }
+  .ld-dl-tiles .ld-tile { width: 100%; }
   .ld-footer-apps .ld-btn { width: 100%; }
 }
 
@@ -451,5 +483,5 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   html:has(> .ld) { scroll-behavior: smooth; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ld-clip-v, .ld-btn, .ld-nav > a, .ld-get > a { transition: none; }
+  .ld-clip-v, .ld-btn, .ld-nav > a, .ld-tile { transition: none; }
 }

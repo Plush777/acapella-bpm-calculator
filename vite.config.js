@@ -4,9 +4,10 @@ import { defineConfig } from 'vite';
 
 const page = (file) => resolve(import.meta.dirname, file);
 
-// 웹: 소개(첫 화면), 계산기, 플레이그라운드, 개인정보처리방침, 브랜드 가이드
+// 웹: 소개(첫 화면), 다운로드, 계산기, 플레이그라운드, 개인정보처리방침, 브랜드 가이드
 const WEB = {
   main: page('index.html'),
+  download: page('download.html'),
   calculator: page('calculator.html'),
   playground: page('playground.html'),
   privacy: page('privacy.html'),
