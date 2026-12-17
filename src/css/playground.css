@@ -1,38 +1,5 @@
-/* 플레이그라운드. 데스크톱 DAW처럼 보이도록 회색 톤의 작업 화면을 쓴다.
-   밝기 설정과 상관없이 항상 어두운 화면이다. */
+/* 플레이그라운드에만 있는 부품과 배치. 색 변수와 단추, LCD, 대화상자, 목록, 입력칸의 공통 모양은 계산기와 함께 쓰는 studio.css에 있다. */
 .pg {
-  /* 바탕 */
-  --bg-1: #262628;        /* 콘솔, 인스펙터 */
-  --bg-2: #2e2e30;        /* 트랙 헤더 */
-  --bg-3: #39393c;        /* 트랙 영역 */
-  --line: #18181a;
-  --edge-hi: rgb(255 255 255 / 0.09);   /* 위쪽 하이라이트 */
-
-  /* 글자 */
-  --tx-1: #e6e6e8;
-  --tx-2: #a9a9ae;
-  --tx-3: #7c7c82;
-
-  /* 강조 */
-  --blue: #3f8cf0;
-  --mute: #4aa3f5;
-  --solo: #4ccf6a;
-  --rec: #ec3d32;
-  --cycle: #e8c547;
-  --lcd: #d7e3f2;
-
-  /* 글꼴은 Inter. 한글은 Inter에 없으므로 운영체제 고딕(맥은 애플 SD 산돌고딕 Neo, 윈도우는 맑은 고딕)으로 나온다. */
-  --pg-font: "Inter Variable", Inter, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
-  /* LCD와 수치 표시도 Inter의 고정폭 숫자를 쓴다. */
-  --num: "Inter Variable", Inter, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
-
-  /* 장비 단추의 질감: 튀어나온 단추(--key-up), 눌린 단추(--key-down), 불이 켜진 채 눌려 있는 단추(--lamp-on) */
-  --key: linear-gradient(#6a6a6f, #515155 45%, #414145);
-  --key-hover: linear-gradient(#76767b, #5c5c61 45%, #4b4b50);
-  --key-up: inset 0 1px 0 rgb(255 255 255 / 0.22), inset 0 -1px 1px rgb(0 0 0 / 0.3), 0 1px 1px rgb(0 0 0 / 0.45);
-  --key-down: inset 0 2px 3px rgb(0 0 0 / 0.5);
-  --lamp-on: inset 0 1px 2px rgb(0 0 0 / 0.45), inset 0 0 0 0.5px rgb(255 255 255 / 0.25);
-
   --head: 232px;   /* arranger.js의 HEAD와 같아야 한다 */
   --ruler: 30px;
   --row: 76px;
@@ -40,29 +7,17 @@
   --env: #f2c94c;     /* 볼륨 오토메이션 그래프 */
   --gain-env: #ff5d52;   /* 클립 게인 그래프 */
 
-  color-scheme: dark;
   height: 100dvh;
   overflow: hidden;
-  background: var(--bg-1);
-  color: var(--tx-1);
-  font: 400 12px/1.35 var(--pg-font);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
-  /* 줄바꿈은 단어 단위로 한다(한글도 낱자에서 끊지 않는다). 이메일처럼 한 단어가 칸보다 길 때만 아무 데서나 끊는다. */
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-  -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
 }
 
 .pg input[type="text"], .pg input[type="number"] { user-select: text; -webkit-user-select: text; }
 
-.pg :focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
-
 /*
  * 스크립트가 못 돌았을 때만 보이는 안내. 정상으로 열리면 main.js가 지우기 전에 잠깐 깜빡이지 않게
- * 2초 동안 숨겨 두고(계산기의 .boot와 같은 방식), 화면 위에 띄워 사라져도 다른 내용이 움직이지 않게 한다.
+ * 2초 동안 숨겨 두고(계산기의 .calc-boot와 같은 방식), 화면 위에 띄워 사라져도 다른 내용이 움직이지 않게 한다.
  */
 .boot {
   position: fixed;
@@ -87,83 +42,6 @@
 }
 
 .pg-app > * { flex: none; }
-
-.pg .icon { width: 16px; height: 16px; flex: none; }
-
-.pg kbd {
-  padding: 0 4px;
-  font: 600 10px/16px var(--pg-font);
-  color: var(--tx-1);
-  background: #4a4a4e;
-  border: 0;
-  border-bottom: 1px solid #222;
-  border-radius: 3px;
-}
-
-/* ---------- 버튼 (금속 느낌) ---------- */
-
-.cbtn {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 26px;
-  padding: 0;
-  color: #d4d4d8;
-  background: linear-gradient(#68686d, #525256 45%, #434347);
-  border: 1px solid #141415;
-  border-radius: 5px;
-  box-shadow: var(--key-up);
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.cbtn:hover { background: linear-gradient(#727277, #5b5b60 45%, #4b4b50); }
-
-.cbtn:active { background: linear-gradient(#37373a, #434347); box-shadow: var(--key-down); }
-
-.cbtn:disabled { opacity: 0.45; cursor: progress; }
-
-.cbtn[aria-pressed="true"] { color: #7fb6ff; }
-
-.cbtn.small { width: 22px; height: 20px; border-radius: 4px; font: 700 13px/1 var(--pg-font); }
-
-.cbtn.small .icon { width: 12px; height: 12px; }
-
-/* 붙어 있는 버튼 묶음 */
-.seg-group { display: inline-flex; }
-
-.seg-group .cbtn { border-radius: 0; margin-left: -1px; }
-
-.seg-group .cbtn:first-child { border-radius: 5px 0 0 5px; margin-left: 0; }
-
-.seg-group .cbtn:last-child { border-radius: 0 5px 5px 0; }
-
-.seg-group .cbtn:only-child { border-radius: 5px; }
-
-/* 인스펙터, 대화상자 버튼 */
-.ibtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 10px;
-  font: 500 11px/1 var(--pg-font);
-  color: var(--tx-1);
-  background: linear-gradient(#56565a, #47474b);
-  border: 1px solid #1d1d1f;
-  border-radius: 5px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
-  cursor: pointer;
-}
-
-.ibtn:hover { background: linear-gradient(#606065, #505055); }
-
-.ibtn.accent { color: #fff; background: linear-gradient(#4b95f5, #2f78e0); border-color: #1d4f99; }
-
-.ibtn.danger:hover { color: #fff; background: linear-gradient(#d4463c, #b8352d); }
-
-.ibtn .icon { width: 13px; height: 13px; }
 
 /* ---------- 컨트롤 바 ---------- */
 
@@ -194,18 +72,7 @@
 
 .cbtn.cycle[aria-pressed="true"] { color: #2b2306; background: radial-gradient(ellipse at 50% 45%, #ffe99a, #f0cf55 45%, #d0a82e); box-shadow: var(--lamp-on); }
 
-/* LCD */
-.lcd {
-  display: flex;
-  align-items: stretch;
-  height: 46px;
-  padding: 0 4px;
-  background: linear-gradient(#202124, #17181a);
-  border: 1px solid #0b0b0c;
-  border-radius: 7px;
-  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.6), 0 1px 0 rgb(255 255 255 / 0.08);
-}
-
+/* LCD의 칸. 바탕과 글자 모양은 studio.css에 있다. */
 /* 칸마다 폭을 정해 두어 숫자가 바뀌어도 LCD와 양옆 버튼이 움직이지 않는다. */
 .lcd-cell {
   display: flex;
@@ -221,15 +88,6 @@
 
 .lcd-cell:first-child { border-left: 0; }
 
-.lcd-val, .lcd-input {
-  font: 300 21px/1 var(--num);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-  color: var(--lcd);
-  white-space: pre;
-  text-shadow: 0 0 8px rgb(150 190 255 / 0.25);
-}
-
 /* 주로 보는 시간을 크게, 마디 박 틱은 작게 보여 준다. */
 .lcd-cell.lcd-clock { width: 160px; }
 
@@ -244,7 +102,6 @@
 /* 값 줄의 높이를 칸마다 같게 고정한다. 글자 크기가 달라도 라벨 위치가 흔들리지 않는다. */
 /* 값 26 + 간격 2 + 라벨 12 + 아래 여백 3 = 43px. LCD 안쪽 높이(44px)를 넘지 않아야 위가 잘리지 않는다. */
 .lcd-val, .lcd-input { height: 26px; line-height: 26px; }
-
 
 .lcd-input {
   width: 64px;
@@ -263,15 +120,6 @@ select.lcd-input { width: 52px; font-size: 17px; cursor: pointer; appearance: no
 select.lcd-input option { color: #000; }
 
 .lcd-input:focus { outline: 0; background: rgb(255 255 255 / 0.06); border-radius: 3px; }
-
-.lcd-lab {
-  margin-top: 2px;
-  font-size: 10px;
-  line-height: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--tx-3);
-}
 
 /* 컨트롤 바 마스터 미터 */
 .master-view { display: flex; align-items: center; gap: 6px; }
@@ -1122,7 +970,7 @@ select.lcd-input option { color: #000; }
 
 .booth-modes .cbtn { width: auto; height: 22px; padding: 0 11px; font: 600 11px/1 var(--pg-font); }
 
-.booth-modes .cbtn[aria-pressed="true"] { color: #fff; background: linear-gradient(#5b9ff5, #2f6fd6); box-shadow: var(--key-down); }
+.booth-modes .cbtn[aria-pressed="true"] { color: #fff; background: var(--pick); box-shadow: var(--key-down); }
 
 .booth-head .dj-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -1160,7 +1008,7 @@ select.lcd-input option { color: #000; }
 /* 함께 듣기: 켜면 모드 단추처럼 파랗게 눌린다. */
 .booth-with { flex: none; width: auto; height: 28px; padding: 0 10px; font: 700 11px/1 var(--pg-font); white-space: nowrap; }
 
-.booth-with[aria-pressed="true"] { color: #fff; background: linear-gradient(#5b9ff5, #2f6fd6); box-shadow: var(--key-down); }
+.booth-with[aria-pressed="true"] { color: #fff; background: var(--pick); box-shadow: var(--key-down); }
 
 .booth-transport { display: inline-flex; flex: none; gap: 6px; }
 
@@ -1494,7 +1342,7 @@ select.lcd-input option { color: #000; }
 /* 바꾸는 동안 숫자가 바뀌어도 단추 폭이 흔들리지 않게 한다. */
 .take-mp3 { font-variant-numeric: tabular-nums; }
 
-.take-save { color: #fff; background: linear-gradient(#5b9ff5, #2f6fd6); }
+.take-save { color: #fff; background: var(--pick); }
 
 .take-save:hover { background: linear-gradient(#6dabf8, #3a7be2); }
 
@@ -1738,7 +1586,6 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 /* 웹은 사이트를 옆 창으로만 열어 사이트 칸이 없다. 받은 샘플 칸이 패널을 다 쓰고, 높이 손잡이도 없다. */
 .sb-panel:not(.desktop) .sb-head, .sb-panel:not(.desktop) .sb-view, .sb-panel:not(.desktop) #split-sample-list { display: none; }
-
 
 .sb-panel:not(.desktop) .sb-shelf { flex: 1 1 auto; height: auto !important; }
 
@@ -2151,7 +1998,6 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 /* 게인을 고른 트랙은 글자를 게인 그래프 색으로 */
 .tedit.gain { color: var(--gain-env); }
 
-
 /*
  * 오토메이션 레인(항목마다 하나): 트랙 바로 아래에 펼친다. 왼쪽 칸은 트랙 헤더처럼 가로로 스크롤해도 남는다.
  * Cakewalk의 레인 머리처럼 나눈다. 왼쪽 끝 세로 줄: -, +. 가운데 윗줄: R, 초기화.
@@ -2424,7 +2270,6 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   background: var(--bg-3);
   color: #8a8a90;
 }
-
 
 /* 클립: 트랙 색으로 채우고 위쪽에 이름 줄 */
 .clip {
@@ -3182,67 +3027,6 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
    구성은 시스템 대화상자(제목 줄, 구역 머리, 목록과 오른쪽 세로 단추)를 따르고,
    색과 질감은 플레이그라운드의 나머지처럼 Logic Pro를 따른다: 어두운 회색 창, 위쪽 하이라이트,
    은은한 그라데이션 단추, 파란 선택 줄. */
-.win-dialog {
-  --win-text: var(--tx-1);
-  --win-muted: var(--tx-3);
-  width: min(760px, calc(100vw - 24px));
-  max-height: calc(100dvh - 32px);
-  padding: 0;
-  overflow: hidden;
-  font: 12px/1.4 var(--pg-font);
-  color: var(--win-text);
-  background: #2c2c2f;
-  border: 1px solid #111;
-  border-radius: 10px;
-  box-shadow: 0 20px 60px rgb(0 0 0 / 0.6), inset 0 1px 0 var(--edge-hi);
-}
-
-.win-dialog[open] { display: flex; flex-direction: column; }
-
-.win-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
-
-.win-dialog:focus { outline: none; }
-
-/* 제목 줄: Logic 창처럼 가운데 제목, 아래 어두운 선 */
-.win-titlebar {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  height: 30px;
-  background: linear-gradient(#3a3a3d, #323235);
-  border-bottom: 1px solid var(--line);
-  box-shadow: inset 0 1px 0 var(--edge-hi);
-}
-
-.win-titlebar h2 { margin: 0; font-size: 12px; font-weight: 600; color: var(--tx-2); }
-
-.win-close {
-  position: absolute;
-  top: 50%;
-  right: 8px;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  color: var(--tx-3);
-  background: none;
-  border: 0;
-  border-radius: 5px;
-  transform: translateY(-50%);
-  cursor: pointer;
-}
-
-.win-close:hover { color: var(--tx-1); background: rgb(255 255 255 / 0.1); }
-
-.win-close:active { background: rgb(255 255 255 / 0.16); }
-
-.win-close .icon { width: 13px; height: 13px; }
-
-.win-body { display: grid; gap: 16px; padding: 12px 14px 16px; overflow-y: auto; }
-
 /* 구역 머리: 인스펙터 머리처럼 작은 굵은 글씨와 아래 선 */
 .win-group-head {
   margin: 0 0 6px;
@@ -3263,44 +3047,10 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 /* 목록과 오른쪽 단추 */
 .win-pane { display: flex; gap: 10px; align-items: stretch; }
 
-.win-list {
-  flex: 1;
-  min-width: 0;
-  height: 156px;
-  overflow: auto;
-  background: #1e1e20;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4);
-  outline: none;
-}
-
 #cloud-list-wrap { height: 130px; }
 
 /* 플레이그라운드 공통 포커스 테두리(.pg :focus-visible)를 끈다. 목록의 포커스는 고른 줄 색(파랑/회색)으로 보인다. */
 .win-dialog .win-list:focus-visible, .win-dialog .win-input:focus-visible { outline: none; }
-
-.win-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-
-.win-table th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  height: 22px;
-  padding: 0 8px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--tx-3);
-  text-align: left;
-  white-space: nowrap;
-  background: linear-gradient(#36363a, #2f2f32);
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-.win-table th:last-child { border-right: 0; }
-
-.win-table td { height: 22px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .win-table tbody tr[data-id]:nth-child(even) td { background: rgb(255 255 255 / 0.025); }
 
@@ -3321,9 +3071,6 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 .win-table tbody tr[data-id]:hover td { background: rgb(255 255 255 / 0.05); }
 
 /* 고른 줄: 목록에 포커스가 있으면 Logic 파랑, 없으면 회색 */
-.win-table tbody tr.selected td,
-.win-table tbody tr.selected:nth-child(even) td { color: var(--tx-1); background: #47474c; }
-
 .win-list:focus-within .win-table tbody tr.selected td { color: #fff; background: #2f6fd6; }
 
 .win-table tr.current .name { font-weight: 700; }
@@ -3428,46 +3175,6 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .win-side-gap { flex: 1; min-height: 4px; }
 
-/* 단추: 인스펙터 단추(.ibtn)와 같은 질감 */
-.win-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 75px;
-  height: 24px;
-  padding: 0 10px;
-  font: 500 11.5px/1 var(--pg-font);
-  color: var(--tx-1);
-  white-space: nowrap;
-  background: linear-gradient(#56565a, #47474b);
-  border: 1px solid #1d1d1f;
-  border-radius: 5px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
-  cursor: pointer;
-}
-
-.win-btn:hover { background: linear-gradient(#606065, #505055); }
-
-.win-btn:active { background: linear-gradient(#444448, #3c3c40); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35); }
-
-.win-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
-
-/* 기본 단추(Enter): Logic 파랑 */
-.win-btn.default { color: #fff; background: linear-gradient(#4b95f5, #2f78e0); border-color: #1d4f99; }
-
-.win-btn.default:hover { background: linear-gradient(#5aa0f7, #3a82e8); }
-
-.win-btn:disabled,
-.win-btn:disabled:hover { color: var(--tx-3); background: linear-gradient(#3e3e42, #37373a); border-color: #1d1d1f; box-shadow: none; opacity: 0.6; cursor: default; }
-
-.win-btn.wide { padding: 0 14px; }
-
-/* 되돌릴 수 없는 일(지우기 등)의 단추: 빨강 */
-.win-btn.danger { color: #fff; background: linear-gradient(#d4463c, #b8352d); border-color: #6e1d17; }
-
-.win-btn.danger:hover { background: linear-gradient(#de5147, #c23c33); }
-
 /* 확인 창 (ask.js) */
 .win-dialog.ask { width: min(440px, calc(100vw - 24px)); }
 
@@ -3504,22 +3211,6 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 .np-fields { display: grid; grid-template-columns: 64px 1fr; gap: 8px 12px; align-items: center; }
 
 .np-label { font-size: 12px; color: var(--tx-2); }
-
-.np-input {
-  width: 100%;
-  height: 24px;
-  padding: 0 7px;
-  font: 12px var(--pg-font);
-  color: var(--tx-1);
-  background: #1e1e20;
-  border: 1px solid #111;
-  border-radius: 5px;
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4);
-}
-
-.np-input::placeholder { color: var(--tx-3); }
-
-.np-input:focus { border-color: var(--blue); outline: none; }
 
 select.np-input { width: 132px; }
 
@@ -3678,8 +3369,6 @@ select.np-input { width: 132px; }
 }
 
 .ask-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 14px 18px 16px; }
-
-.win-btn .icon { width: 14px; height: 14px; }
 
 .win-input {
   width: 100%;
