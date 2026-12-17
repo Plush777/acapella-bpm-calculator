@@ -1,268 +1,75 @@
-// DJ 패드의 기본 효과음. 오디오 파일 없이 Web Audio로 합성해 만든다(OfflineAudioContext).
-// 실제 DJ 기기 소리와 똑같지는 않다. 더 비슷한 소리를 쓰려면 패드에 오디오 파일을 끌어 놓아 바꾼다(dj.js).
+// DJ 효과음 패드의 기본 소리. 패드마다 네 가지가 있고, 'DJ FX 종류 설정' 창(dj-kinds.js)에서 하나를 고른다.
+// 파일(src/audio/dj)은 scripts/dj-sounds.mjs가 만든다. 모두 가장 큰 소리를 -6dB에 맞춰 두었다.
 
-const RATE = 44100;
-const PEAK = 0.5;   // 가장 큰 소리를 -6dB에 맞춘다. 음악 위에 얹어도 마스터가 넘치지 않게
-
-/** 가장 큰 소리가 PEAK가 되게 크기를 맞춘다. */
-const normalize = (buffer) => {
-  let peak = 0;
-  for (let c = 0; c < buffer.numberOfChannels; c += 1) {
-    const data = buffer.getChannelData(c);
-    for (let i = 0; i < data.length; i += 1) peak = Math.max(peak, Math.abs(data[i]));
-  }
-  if (peak > 0) {
-    for (let c = 0; c < buffer.numberOfChannels; c += 1) {
-      const data = buffer.getChannelData(c);
-      for (let i = 0; i < data.length; i += 1) data[i] *= PEAK / peak;
-    }
-  }
-  return buffer;
-};
-
-/** 길이 seconds초짜리 빈 무대를 만들고 build(ctx, out)로 소리를 그린 뒤 만든 소리를 돌려준다. */
-const render = async (seconds, build) => {
-  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
-  const out = ctx.createGain();
-  out.connect(ctx.destination);
-  build(ctx, out, seconds);
-  return ctx.startRendering();
-};
-
-/** 흰 잡음 소리 */
-const noiseBuffer = (ctx, seconds) => {
-  const buffer = ctx.createBuffer(1, Math.ceil(seconds * ctx.sampleRate), ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
-  return buffer;
-};
-
-const noise = (ctx, seconds) => {
-  const source = ctx.createBufferSource();
-  source.buffer = noiseBuffer(ctx, seconds);
-  return source;
-};
-
-/** 소리를 거칠게 찌그러뜨리는 곡선(에어혼, 임팩트) */
-const drive = (ctx, amount) => {
-  const shaper = ctx.createWaveShaper();
-  const curve = new Float32Array(1024);
-  for (let i = 0; i < curve.length; i += 1) {
-    const x = (i / (curve.length - 1)) * 2 - 1;
-    curve[i] = Math.tanh(x * amount) / Math.tanh(amount);
-  }
-  shaper.curve = curve;
-  return shaper;
-};
-
-/** 에어혼: 톱니파 여러 개를 화음으로 겹쳐 '빠- 빠 빠아-' 세 번 분다. */
-const airHorn = () => render(1.7, (ctx, out) => {
-  const shape = drive(ctx, 3);
-  const band = ctx.createBiquadFilter();
-  band.type = 'bandpass';
-  band.frequency.value = 1400;
-  band.Q.value = 0.7;
-  const level = ctx.createGain();
-  level.gain.value = 0;
-  shape.connect(band).connect(level).connect(out);
-  [466, 470, 587, 698].forEach((frequency) => {
-    const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(frequency * 0.94, 0);
-    osc.frequency.exponentialRampToValueAtTime(frequency, 0.06);
-    const gain = ctx.createGain();
-    gain.gain.value = 0.22;
-    osc.connect(gain).connect(shape);
-    osc.start(0);
-    osc.stop(1.7);
-  });
-  [[0, 0.32], [0.42, 0.56], [0.66, 1.55]].forEach(([from, to]) => {
-    level.gain.setValueAtTime(0, from);
-    level.gain.linearRampToValueAtTime(0.9, from + 0.02);
-    level.gain.setValueAtTime(0.9, to - 0.05);
-    level.gain.linearRampToValueAtTime(0, to);
-  });
-});
-
-/** 사이렌: 높낮이가 오르내리는 덥(dub) 사이렌 */
-const siren = () => render(2.4, (ctx, out) => {
-  const osc = ctx.createOscillator();
-  osc.type = 'square';
-  osc.frequency.value = 700;
-  const lfo = ctx.createOscillator();
-  lfo.type = 'triangle';
-  lfo.frequency.value = 2.2;
-  const depth = ctx.createGain();
-  depth.gain.value = 320;
-  lfo.connect(depth).connect(osc.frequency);
-  const tone = ctx.createBiquadFilter();
-  tone.type = 'lowpass';
-  tone.frequency.value = 2600;
-  const level = ctx.createGain();
-  level.gain.setValueAtTime(0, 0);
-  level.gain.linearRampToValueAtTime(0.35, 0.03);
-  level.gain.setValueAtTime(0.35, 2.1);
-  level.gain.linearRampToValueAtTime(0, 2.4);
-  osc.connect(tone).connect(level).connect(out);
-  [osc, lfo].forEach((node) => { node.start(0); node.stop(2.4); });
-});
-
-/** 레이저: 높은 음이 순식간에 떨어지는 '퓨웅'을 세 번 */
-const laser = () => render(0.9, (ctx, out) => {
-  [0, 0.24, 0.48].forEach((at) => {
-    const osc = ctx.createOscillator();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(2400, at);
-    osc.frequency.exponentialRampToValueAtTime(140, at + 0.22);
-    const level = ctx.createGain();
-    level.gain.setValueAtTime(0.3, at);
-    level.gain.exponentialRampToValueAtTime(0.001, at + 0.24);
-    osc.connect(level).connect(out);
-    osc.start(at);
-    osc.stop(at + 0.25);
-  });
-});
+const FILES = import.meta.glob('../../audio/dj/*/*.mp3', { eager: true, query: '?url', import: 'default' });
 
 /**
- * 스크래치: 판을 앞뒤로 문지를 때처럼 소리를 읽는 자리를 앞뒤로 흔든다.
- * Web Audio는 거꾸로 재생을 하지 못해, 소리 조각을 직접 계산해 채운다.
- */
-const scratch = async () => {
-  const seconds = 1.1;
-  const length = Math.ceil(seconds * RATE);
-  // 문지르는 '판 위 소리': 목소리처럼 들리게 톱니파 화음에 잡음을 조금 섞는다.
-  const grain = new Float32Array(RATE);
-  for (let i = 0; i < grain.length; i += 1) {
-    const t = i / RATE;
-    const saw = (f) => 2 * ((t * f) % 1) - 1;
-    grain[i] = 0.5 * saw(180) + 0.3 * saw(271) + 0.2 * (Math.random() * 2 - 1);
-  }
-  const ctx = new OfflineAudioContext(2, length, RATE);
-  const buffer = ctx.createBuffer(2, length, RATE);
-  const left = buffer.getChannelData(0);
-  const right = buffer.getChannelData(1);
-  // 앞뒤로 네 번 문지르고(빠르게, 빠르게, 길게) 사이마다 잠깐 손을 뗀다.
-  const strokes = [[0, 0.16], [0.18, 0.34], [0.4, 0.56], [0.58, 0.95]];
-  let smooth = 0;
-  for (let i = 0; i < length; i += 1) {
-    const t = i / RATE;
-    const stroke = strokes.find(([a, b]) => t >= a && t < b);
-    let value = 0;
-    if (stroke) {
-      const [a, b] = stroke;
-      const u = (t - a) / (b - a);
-      const position = 0.15 + 0.12 * Math.sin(Math.PI * u) ** 2;   // 판 위의 자리(초): 앞으로 갔다가 돌아온다
-      const index = position * RATE;
-      const k = Math.floor(index);
-      const frac = index - k;
-      value = grain[k] * (1 - frac) + grain[k + 1] * frac;
-      value *= Math.sin(Math.PI * u) ** 0.5;   // 손을 대고 떼는 순간을 부드럽게
-    }
-    smooth += (value - smooth) * 0.35;   // 바늘이 긁는 거친 맛은 남기고 귀에 거슬리는 높은 소리만 줄인다
-    left[i] = smooth * 0.7;
-    right[i] = smooth * 0.7;
-  }
-  return buffer;
-};
-
-/** 라이저: 잡음과 음이 함께 올라가며 커지는 소리. 마디 끝에서 다음 마디로 넘어갈 때 쓴다. */
-const riser = () => render(3, (ctx, out, seconds) => {
-  const source = noise(ctx, seconds);
-  const band = ctx.createBiquadFilter();
-  band.type = 'bandpass';
-  band.Q.value = 3;
-  band.frequency.setValueAtTime(300, 0);
-  band.frequency.exponentialRampToValueAtTime(9000, seconds);
-  const osc = ctx.createOscillator();
-  osc.type = 'sawtooth';
-  osc.frequency.setValueAtTime(110, 0);
-  osc.frequency.exponentialRampToValueAtTime(880, seconds);
-  const oscLevel = ctx.createGain();
-  oscLevel.gain.value = 0.12;
-  const level = ctx.createGain();
-  level.gain.setValueAtTime(0.02, 0);
-  level.gain.exponentialRampToValueAtTime(0.7, seconds - 0.05);
-  level.gain.linearRampToValueAtTime(0, seconds);
-  source.connect(band).connect(level);
-  osc.connect(oscLevel).connect(level);
-  level.connect(out);
-  source.start(0);
-  osc.start(0);
-  osc.stop(seconds);
-});
-
-/** 다운스윕(다운리프터): 잡음이 점점 어두워지며 사라지는 소리. 큰 소리가 터진 뒤에 쓴다. */
-const downlifter = () => render(2.5, (ctx, out, seconds) => {
-  const source = noise(ctx, seconds);
-  const low = ctx.createBiquadFilter();
-  low.type = 'lowpass';
-  low.Q.value = 6;
-  low.frequency.setValueAtTime(12000, 0);
-  low.frequency.exponentialRampToValueAtTime(150, seconds);
-  const level = ctx.createGain();
-  level.gain.setValueAtTime(0.6, 0);
-  level.gain.exponentialRampToValueAtTime(0.001, seconds);
-  source.connect(low).connect(level).connect(out);
-  source.start(0);
-});
-
-/** 임팩트: 낮게 쿵 울리는 소리와 짧은 잡음 */
-const impact = () => render(2.2, (ctx, out) => {
-  const osc = ctx.createOscillator();
-  osc.frequency.setValueAtTime(90, 0);
-  osc.frequency.exponentialRampToValueAtTime(32, 1.6);
-  const body = ctx.createGain();
-  body.gain.setValueAtTime(1, 0);
-  body.gain.exponentialRampToValueAtTime(0.001, 2.1);
-  const shape = drive(ctx, 2);
-  osc.connect(body).connect(shape);
-  const hit = noise(ctx, 0.3);
-  const hitTone = ctx.createBiquadFilter();
-  hitTone.type = 'lowpass';
-  hitTone.frequency.value = 3000;
-  const hitLevel = ctx.createGain();
-  hitLevel.gain.setValueAtTime(0.6, 0);
-  hitLevel.gain.exponentialRampToValueAtTime(0.001, 0.25);
-  hit.connect(hitTone).connect(hitLevel).connect(shape);
-  const level = ctx.createGain();
-  level.gain.value = 0.8;
-  shape.connect(level).connect(out);
-  osc.start(0);
-  osc.stop(2.2);
-  hit.start(0);
-});
-
-/** 박수: 잡음을 아주 짧게 세 번 친 뒤 퍼지게 */
-const clap = () => render(0.6, (ctx, out) => {
-  const band = ctx.createBiquadFilter();
-  band.type = 'bandpass';
-  band.frequency.value = 1300;
-  band.Q.value = 1.2;
-  const level = ctx.createGain();
-  band.connect(level).connect(out);
-  const source = noise(ctx, 0.6);
-  source.connect(band);
-  level.gain.setValueAtTime(0, 0);
-  [0, 0.012, 0.024].forEach((at) => {
-    level.gain.setValueAtTime(0.9, at);
-    level.gain.exponentialRampToValueAtTime(0.1, at + 0.01);
-  });
-  level.gain.setValueAtTime(0.7, 0.034);
-  level.gain.exponentialRampToValueAtTime(0.001, 0.5);
-  source.start(0);
-});
-
-/**
- * 기본 패드 8개. key는 패드 자리를 기억하는 이름, name은 화면과 클립에 보이는 이름이다.
- * make()는 소리(AudioBuffer)를 만든다.
+ * 패드 아홉 개. key는 패드 자리를 기억하는 이름, name은 화면과 클립에 보이는 이름이다.
+ * kinds는 고를 수 있는 소리 [id(파일 이름), 화면에 보이는 이름, 길이(초)]이고 첫 번째가 기본이다.
  */
 export const PAD_SOUNDS = [
-  { key: 'horn', name: '에어혼', make: airHorn },
-  { key: 'siren', name: '사이렌', make: siren },
-  { key: 'laser', name: '레이저', make: laser },
-  { key: 'scratch', name: '스크래치', make: scratch },
-  { key: 'riser', name: '라이저', make: riser },
-  { key: 'down', name: '다운스윕', make: downlifter },
-  { key: 'impact', name: '임팩트', make: impact },
-  { key: 'clap', name: '박수', make: clap },
-].map((sound) => ({ ...sound, make: () => sound.make().then(normalize) }));
+  {
+    key: 'horn',
+    name: '에어혼',
+    kinds: [['classic', '기본 에어혼', 2.8], ['long', '길게 울리는', 8.4], ['synth', '신시사이저', 2.5], ['alarm', '알람', 6.3]],
+  },
+  {
+    key: 'siren',
+    name: '사이렌',
+    kinds: [['military', '군용 사이렌', 6.9], ['basic', '기본 사이렌', 5.6], ['tornado', '토네이도', 120.1], ['trap', '트랩', 5.5]],
+  },
+  {
+    key: 'laser',
+    name: '레이저',
+    kinds: [['bubble', '버블', 1.7], ['shot', '레이저 샷', 8.5], ['zap-hiphop', '힙합 잽', 0.2], ['zap-toksin', '톡신 잽', 0.1]],
+  },
+  {
+    key: 'scratch',
+    name: '스크래치',
+    kinds: [['strong', '강하게', 0.3], ['quirky', '장난스럽게', 0.8], ['vinyl', '길게 긁기', 1.3], ['downward', '빠른 내림', 0.9]],
+  },
+  {
+    key: 'riser',
+    name: '라이저',
+    kinds: [['noise', '기본 노이즈', 3.9], ['hard', '하드', 6.9], ['long', '길게 오르기', 7.6], ['tense', '팽팽하게', 6.9]],
+  },
+  {
+    key: 'down',
+    name: '다운스윕',
+    kinds: [['hit', '타격과 스윕', 6], ['futuristic', '미래 느낌', 10.1], ['granular', '거친 알갱이', 3.5], ['basic', '기본 스윕', 7.5]],
+  },
+  {
+    key: 'impact',
+    name: '임팩트',
+    kinds: [['clap', '박수', 10.5], ['futuristic', '미래 느낌', 4], ['kick', '킥', 13.8], ['glass', '드럼과 유리', 3]],
+  },
+  {
+    key: 'clap',
+    name: '박수',
+    kinds: [['808', '808', 0.2], ['slap-house', '슬랩 하우스', 0.6], ['trap', '트랩', 0.1], ['snap', '울리는 스냅', 0.7]],
+  },
+  {
+    key: 'backspin',
+    name: '백스핀',
+    kinds: [['turntable', '턴테이블', 3.3], ['jersey', '저지 1', 1.3], ['jersey-2', '저지 2', 2.7], ['record', '레코드판', 1.8]],
+  },
+].map(({ key, name, kinds }) => ({
+  key,
+  name,
+  kinds: kinds.map(([id, label, seconds]) => ({ id, name: label, seconds, url: FILES[`../../audio/dj/${key}/${id}.mp3`] })),
+}));
+
+const loading = new Map();   // 주소 → 파일 내용(Promise)
+
+/** 소리 파일의 내용(ArrayBuffer)을 받는다. 한 번 받은 것은 다시 쓰고, 받지 못했으면 다음에 다시 받는다. */
+export const loadKind = ({ url }) => {
+  if (!loading.has(url)) {
+    const job = fetch(url).then((response) => {
+      if (!response.ok) throw new Error(`효과음을 받지 못했습니다 (${response.status})`);
+      return response.arrayBuffer();
+    });
+    job.catch(() => loading.delete(url));
+    loading.set(url, job);
+  }
+  return loading.get(url);
+};
