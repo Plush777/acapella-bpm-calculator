@@ -60,10 +60,6 @@ export default {
   'features.tools.body': 'EQ, reverb, pitch adjustment, a metronome, and grid snap: the basic tools that raise the quality of a remix are all included.',
   'features.save.title': 'Save it cleanly in the form you want',
   'features.save.body': 'Save a quick remix straight to WAV, and keep work you want to refine later as a project file so you can continue anytime.',
-  'download.title': 'Open it on the web or install the app',
-  'download.lead': 'The apps contain the playground only. The calculator is on the web.',
-  'download.web.title': 'Web',
-  'download.web.body': 'Opens in your browser with nothing to install. Cloud saving works on the web only.',
-  'download.windows.body': 'Splice opens inside the app window, and downloaded samples are added to your list automatically.',
-  'download.android.body': 'For phones and tablets. Installs from an APK file on Android 7 or later.',
+  'download.title': 'Work in the setup that suits you',
+  'download.lead': 'On your PC at home, on your phone when you’re out. Start the moment a remix idea hits you.',
 };
