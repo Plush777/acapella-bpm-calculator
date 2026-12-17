@@ -293,6 +293,7 @@ const startPlay = () => {
 const stopTransport = () => {
   if (!engine.isPlaying()) return;
   engine.stop();
+  dj.hush();
   view.playhead = view.playFrom;
   renderTransport();
   arranger.movePlayhead(view.playhead);
@@ -1571,7 +1572,7 @@ const restore = (tab) => {
 /** 탭을 바꾸거나 닫기 전에 재생 중이면 멈추고, DJ 덱에 올린 트랙도 내린다. */
 const leaveTab = async () => {
   stopTransport();
-  dj.deck.eject();
+  dj.leave();
   return true;
 };
 
@@ -1659,7 +1660,7 @@ const loadProject = async (blob) => {
   const { project: loaded, sources } = await unpackProject(blob);
   adoptTab();   // 빈 화면에서 열었으면 이 프로젝트를 탭으로 올린다.
   stopTransport();
-  dj.deck.eject();
+  dj.leave();
   // 소리는 모든 탭이 함께 쓰므로 비우지 않는다. 안 쓰는 소리는 탭을 닫을 때 지운다.
   const context = engine.ensureContext();
   const failed = [];
@@ -1950,6 +1951,7 @@ const bindMenubar = () => {
     samples: samples.toggle,
     'dj-timeline': () => showDj(dj.mode() === 'timeline' ? null : 'timeline'),
     'dj-play': () => showDj(dj.mode() === 'play' ? null : 'play'),
+    'dj-kinds': dj.openKinds,
     'zoom-in': () => zoomBy(1.25),
     'zoom-out': () => zoomBy(0.8),
     'add-track': actions.addTrack,
@@ -2509,7 +2511,7 @@ const playKeys = (event) => {
     KeyB: samples.toggle,
     Escape: () => showDj(null),
   };
-  const pad = /^Digit([1-8])$/.exec(event.code);
+  const pad = /^Digit([1-9])$/.exec(event.code);
   const handle = pad ? () => dj.trigger(Number(pad[1]) - 1) : handlers[event.code];
   if (!handle) return;
   event.preventDefault();
@@ -2538,7 +2540,7 @@ const bindKeys = () => {
       return;
     }
     if (isTyping(event.target) || byId('help').open || saves.isOpen() || asker.isOpen() || newProjectDialog.isOpen()
-      || transposeDialog.isOpen()) return;
+      || transposeDialog.isOpen() || dj.isPicking()) return;
     if (!tabs.length) return;   // 빈 화면에서는 재생, 편집 단축키를 받지 않는다.
     if (dj.mode() === 'play') {
       playKeys(event);
@@ -2571,8 +2573,8 @@ const bindKeys = () => {
     }
     if (mod || event.altKey) return;
 
-    // DJ 화면을 열어 두었으면 숫자 키 1~8이 효과음 패드다. 누르고 있어 되풀이되는 입력은 받지 않는다.
-    if (/^Digit[1-8]$/.test(event.code) && dj.mode()) {
+    // DJ 화면을 열어 두었으면 숫자 키 1~9이 효과음 패드다. 누르고 있어 되풀이되는 입력은 받지 않는다.
+    if (/^Digit[1-9]$/.test(event.code) && dj.mode()) {
       event.preventDefault();
       if (!event.repeat) dj.trigger(Number(event.code.slice(5)) - 1);
       return;

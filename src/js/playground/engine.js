@@ -17,6 +17,7 @@ import { CLIP_GAIN, DJ_PARAMS, isFlat, levelAt, PAN, paramOf, readPoints, schedu
 import {
   createEcho, createFlanger, createLimiter, createPhaser, createReverb, djFxReady, echoTail, limiterLatency, loadDjFx, reverbTail,
 } from './dj-fx.js';
+import { startShot } from './one-shot.js';
 import { createRecord, RECORD } from './turntable.js';
 
 const START_DELAY = 0.06;   // 재생 버튼을 누르고 실제로 소리가 나기까지 둘 여유
@@ -415,15 +416,14 @@ export const createEngine = ({ getProject, library }) => {
   /** 붙잡아 둔 값. 없으면 null */
   const latchedValue = (trackId, key) => channels.get(trackId)?.latched.get(key) ?? null;
 
-  /** 효과음(DJ 패드)을 바로 낸다. trackId 트랙이 있으면 그 트랙(페이더, 효과)을 거치고, 없으면 마스터로 보낸다. */
-  const playOneShot = (buffer, trackId = null) => {
+  /**
+   * 효과음(DJ 패드)을 바로 내고, 멈추는 함수를 돌려준다.
+   * trackId 트랙이 있으면 그 트랙(페이더, 효과)을 거치고, 없으면 마스터로 보낸다. onEnd는 소리가 끝나거나 멈췄을 때 부른다.
+   */
+  const playOneShot = (buffer, trackId = null, onEnd = undefined) => {
     ensureContext();
     syncMix();
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.connect(channels.get(trackId)?.input ?? master.input);
-    source.start();
-    return source;
+    return startShot(context, buffer, channels.get(trackId)?.input ?? master.input, onEnd);
   };
 
   const schedulePass = (pass) => {
