@@ -2,7 +2,8 @@
 //
 // 보통 재생은 클립마다 정해진 빠르기로 예약해 두는 방식이라 거꾸로 돌리거나 손을 따라갈 수 없다. 그래서 판을 잡는 동안에는
 // 예약한 소리를 멈추고, 여기서 트랙마다 소리를 짧은 토막으로 섞어 처리기(dj-worklet.js의 dj-record)에 보낸다.
-// 토막은 트랙 채널의 입력으로 들어가므로 EQ, 페이더, 크로스페이더, 디제잉 효과가 그대로 걸린다.
+// 토막은 트랙 채널의 입력으로 들어가므로 EQ, 페이더, 디제잉 효과가 그대로 걸린다.
+// 플레이 모드의 덱(play-engine.js)은 곡 전체를 처리기에 넘겨 두고 돌려서 토막을 쓰지 않는다. 판이 서는 시간과 손을 따라가는 빠르기만 함께 쓴다.
 
 import { CLIP_GAIN, dbAt, isFlat } from './envelope.js';
 import { clipEnd, dbToGain } from './project.js';
@@ -23,6 +24,22 @@ const GAIN_STEP = 64;   // 클립 게인 그래프는 이만큼(샘플)마다 �
 // 처리기가 샘플 사이를 네 점으로 이을 때 토막 바깥을 보지 않게, 토막 앞에 1개, 뒤에 2개를 겹쳐 둔다.
 const BEFORE = 1;
 const AFTER = 2;
+
+/**
+ * 손의 자리가 올 때마다 부르면, 그 자리까지 몇 초에 걸쳐 옮겨 갈지 알려 준다. 손의 자리가 오는 간격의 평균에 맞춘다.
+ * 두 개가 한꺼번에 오거나 하나가 늦어도 빠르기가 튀지 않게 한다.
+ */
+export const createHandPace = () => {
+  let last = -Infinity;
+  let every = 1 / 60;
+  return () => {
+    const now = performance.now();
+    const gap = (now - last) / 1000;
+    last = now;
+    if (gap < PAUSE) every += (gap - every) * 0.2;
+    return every * 1.2;
+  };
+};
 
 /**
  * 트랙 하나의 소리를 first번째 샘플부터 frames개 섞는다. 채널 수가 1이면 모노 하나, 2면 왼쪽과 오른쪽이다. 소리가 없으면 null.
@@ -122,19 +139,12 @@ export const createRecord = ({ context, library, project, inputs, near }) => {
     waiting.splice(0).forEach(([message, transfer]) => post(message, transfer));
   };
 
-  let turnedAt = -Infinity;
-  let every = 1 / 60;   // 손의 자리가 오는 간격(초)의 평균. 두 개가 한꺼번에 오거나 하나가 늦어도 빠르기가 튀지 않게 한다.
+  const pace = createHandPace();
   return {
     spin,
     feed,
     /** 손이 판을 at(초)으로 옮겼다. 손의 자리가 오는 사이만큼에 걸쳐 옮겨 가게 해서 빠르기가 출렁이지 않게 한다. */
-    turn: (at) => {
-      const now = performance.now();
-      const gap = (now - turnedAt) / 1000;
-      turnedAt = now;
-      if (gap < PAUSE) every += (gap - every) * 0.2;
-      post({ type: 'turn', to: at * rate, seconds: every * 1.2 });
-    },
+    turn: (at) => post({ type: 'turn', to: at * rate, seconds: pace() }),
     /** 판을 놓아둔 채 멈춘다. */
     brake: () => post({ type: 'brake', seconds: RECORD.brake }),
     /** 오디오 시각 when에 at(초)을 제 빠르기로 지나도록 이어 돌고, 그때 보통 재생에 넘긴다. */

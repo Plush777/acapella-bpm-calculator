@@ -8,21 +8,20 @@ const IEEE_FLOAT = 3;
 const clip = (value) => Math.max(-1, Math.min(1, value));
 
 /**
- * @param {AudioBuffer} buffer
- * @param {16 | 24 | 32} bitDepth 32는 float
+ * WAV 파일의 머리(소리 앞에 붙는 정보). 이 뒤에 frames개의 소리를 그대로 이어 붙이면 파일이 된다.
+ * DJ 플레이 모드의 녹음(play-engine.js)은 소리를 토막으로 받아 두었다가 이 머리를 붙인다.
+ * @param {{ channels: number, frames: number, sampleRate: number, bitDepth: 16 | 24 | 32 }} format
+ * @returns {ArrayBuffer}
  */
-export const encodeWav = (buffer, bitDepth = 16) => {
+export const wavHeader = ({ channels, frames, sampleRate, bitDepth }) => {
   const float = bitDepth === 32;
-  const channels = buffer.numberOfChannels;
-  const frames = buffer.length;
-  const bytesPerSample = bitDepth / 8;
-  const bytesPerFrame = channels * bytesPerSample;
+  const bytesPerFrame = (channels * bitDepth) / 8;
   const dataSize = frames * bytesPerFrame;
   // float는 규격대로 fmt를 18바이트(cbSize 포함)로 쓰고 fact 칸(프레임 수)을 더한다.
   const fmtSize = float ? 18 : 16;
   const factSize = float ? 12 : 0;
   const headerSize = 12 + 8 + fmtSize + factSize + 8;
-  const view = new DataView(new ArrayBuffer(headerSize + dataSize));
+  const view = new DataView(new ArrayBuffer(headerSize));
 
   const text = (offset, value) => [...value].forEach((ch, i) => view.setUint8(offset + i, ch.charCodeAt(0)));
   let p = 0;
@@ -34,8 +33,8 @@ export const encodeWav = (buffer, bitDepth = 16) => {
   view.setUint32(p + 4, fmtSize, true);
   view.setUint16(p + 8, float ? IEEE_FLOAT : PCM, true);
   view.setUint16(p + 10, channels, true);
-  view.setUint32(p + 12, buffer.sampleRate, true);
-  view.setUint32(p + 16, buffer.sampleRate * bytesPerFrame, true);
+  view.setUint32(p + 12, sampleRate, true);
+  view.setUint32(p + 16, sampleRate * bytesPerFrame, true);
   view.setUint16(p + 20, bytesPerFrame, true);
   view.setUint16(p + 22, bitDepth, true);
   if (float) view.setUint16(p + 24, 0, true);   // cbSize
@@ -48,7 +47,21 @@ export const encodeWav = (buffer, bitDepth = 16) => {
   }
   text(p, 'data');
   view.setUint32(p + 4, dataSize, true);
-  p += 8;
+  return view.buffer;
+};
+
+/**
+ * @param {AudioBuffer} buffer
+ * @param {16 | 24 | 32} bitDepth 32는 float
+ */
+export const encodeWav = (buffer, bitDepth = 16) => {
+  const float = bitDepth === 32;
+  const channels = buffer.numberOfChannels;
+  const frames = buffer.length;
+  const bytesPerSample = bitDepth / 8;
+  const header = wavHeader({ channels, frames, sampleRate: buffer.sampleRate, bitDepth });
+  const view = new DataView(new ArrayBuffer(frames * channels * bytesPerSample));
+  let p = 0;
 
   const data = Array.from({ length: channels }, (_, c) => buffer.getChannelData(c));
   for (let i = 0; i < frames; i += 1) {
@@ -67,5 +80,5 @@ export const encodeWav = (buffer, bitDepth = 16) => {
       p += bytesPerSample;
     }
   }
-  return new Blob([view], { type: 'audio/wav' });
+  return new Blob([header, view], { type: 'audio/wav' });
 };

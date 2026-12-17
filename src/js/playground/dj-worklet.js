@@ -6,6 +6,8 @@
 //   마디 눈금의 0박에서 시작하고 반복할 때마다 같은 자리에서 같은 소리가 난다.
 // - dj-echo, dj-reverb: 모든 트랙이 함께 쓰는 리턴. 들어온 소리의 메아리와 울림만 낸다(원래 소리는 트랙이 그대로 낸다).
 // - dj-record: 레코드판. 곡의 토막을 받아 두고 손이 돌리는 빠르기대로 앞뒤로 읽는다(turntable.js가 토막을 보낸다). 트랙마다 출력 하나를 쓴다.
+// - dj-deck: 플레이 모드의 덱. 곡 전체를 받아 두고 따로 재생한다. 템포, 반복, 자리 옮기기, 레코드판을 모두 여기서 한다(play-engine.js).
+// - dj-tape: 플레이 모드의 녹음. 들어온 소리를 16비트로 바꿔 토막으로 보낸다.
 // - master-limiter: 마스터 끝에 끼워 소리가 0dBFS를 넘으려는 순간에만 줄인다.
 // 귀로 맞추는 값은 dj-fx.js의 FX에 있고 processorOptions로 받는다.
 // 이 파일은 따로 불러오는 모듈이라(audioWorklet.addModule) 다른 파일을 import하지 않는다.
@@ -694,9 +696,245 @@ class RecordProcessor extends AudioWorkletProcessor {
   }
 }
 
+/* ---------- 플레이 모드의 덱 ---------- */
+
+const EASE = 0.01;     // 손에서 떼거나 템포를 바꿨을 때 새 빠르기로 옮겨 가는 시간(초)
+const REPORT = 8;      // 지금 자리를 알리는 간격(128 샘플 덩어리 수). 48kHz에서 약 21ms
+
+/** 곡의 at번째 샘플(소수도 된다). 곡 밖은 무음이다. */
+const readAt = (data, at) => {
+  const k = Math.floor(at);
+  if (k < 1 || k + 2 >= data.length) return 0;
+  return hermite(data[k - 1], data[k], data[k + 1], data[k + 2], at - k);
+};
+
+/**
+ * 덱 하나. 곡 전체(왼쪽, 오른쪽)를 갖고 있다가 빠르기(rate)대로 읽어 낸다. 자리는 모두 곡 처음부터 센 샘플 수다.
+ * 하는 일(mode): stop(서 있음), play(rate로 감), brake(판이 느려지며 섬), hand(손을 따라감), cut(짧게 잦아들고 섬)
+ * 자리를 건너뛸 때(옮기기, 반복)는 떠나는 자리의 소리를 짧게 겹쳐(tail) 딱 소리가 나지 않게 한다.
+ */
+class DeckProcessor extends AudioWorkletProcessor {
+  constructor({ processorOptions: o }) {
+    super();
+    this.follow = 1 - Math.exp(-1 / (o.hand * sampleRate));
+    this.stopIn = o.brake * sampleRate;   // 판이 서기까지의 샘플 수
+    this.ease = 1 - Math.exp(-1 / (EASE * sampleRate));
+    this.fade = 1 / (SWITCH * sampleRate);
+    this.data = [silence, silence];
+    this.length = 0;
+    this.pos = 0;
+    this.speed = 0;
+    this.rate = 1;
+    this.mode = 'stop';
+    this.playing = false;   // 손을 떼면 이어서 재생할지
+    this.wait = 0;          // 이 시각(샘플)까지 기다렸다가 재생한다
+    this.loop = null;
+    this.loud = 0;          // 지금 소리 크기. 크기가 바뀔 일이 있으면 늘 짧게 이어서 옮긴다.
+    this.fresh = 1;         // 새 자리의 소리가 들어오는 정도
+    this.tail = null;       // 떠나는 자리 { pos, left(남은 크기) }
+    this.serial = 0;        // 마지막으로 받은 명령의 번호. 자리를 알릴 때 함께 보내 옛 자리와 구별하게 한다.
+    this.count = 0;
+    this.changed = false;
+    this.alive = true;
+    this.port.onmessage = ({ data }) => this.take(data);
+  }
+
+  take(data) {
+    this.serial = data.serial ?? this.serial;
+    this.changed = true;
+    if (data.type === 'load') {
+      this.data = [data.channels[0], data.channels[1] ?? data.channels[0]];
+      this.length = data.channels[0].length;
+      Object.assign(this, { pos: 0, speed: 0, mode: 'stop', playing: false, loop: null, loud: 0, tail: null });
+    } else if (data.type === 'play') {
+      this.playing = true;
+      if (this.mode === 'hand') return;
+      if (data.from !== null) this.jump(data.from);
+      if (this.mode === 'stop') {
+        this.speed = this.rate;
+        this.wait = data.when === null ? 0 : Math.round(data.when * sampleRate);
+      }
+      this.mode = 'play';
+    } else if (data.type === 'stop') {
+      this.playing = false;
+      this.wait = 0;
+      if (this.mode !== 'play') return;
+      if (this.speed <= 0) {   // 거꾸로 돌리다 막 놓은 판은 곧게 느려질 것이 없어 바로 세운다
+        this.mode = 'cut';
+        return;
+      }
+      this.mode = 'brake';
+      this.top = this.speed;
+      this.slow = this.speed / this.stopIn;
+    } else if (data.type === 'cut') {
+      this.playing = false;
+      if (this.mode !== 'stop') this.mode = 'cut';
+    } else if (data.type === 'seek') this.jump(data.to);
+    else if (data.type === 'nudge') this.jump(this.pos + data.by);
+    else if (data.type === 'loop') this.loop = data.loop;
+    else if (data.type === 'rate') this.rate = data.rate;
+    else if (data.type === 'grab') {
+      // 이미 돌던 판이면 그 빠르기에서 멈춰 가도록, 손을 조금 앞에 둔 것으로 시작한다.
+      this.mode = 'hand';
+      this.mid = this.pos + this.speed / this.follow;
+      this.to = this.mid + this.speed / this.follow;
+      this.goal = this.to;
+      this.over = 0;
+      this.wait = 0;
+    } else if (data.type === 'turn') {
+      this.goal = Math.max(0, Math.min(this.length, this.goal + data.by));
+      this.over = Math.max(1, Math.round(data.seconds * sampleRate));
+    } else if (data.type === 'release') {
+      if (this.mode === 'hand') this.mode = this.playing ? 'play' : 'cut';
+    } else if (data.type === 'dispose') this.alive = false;
+  }
+
+  /** 자리를 건너뛴다. 소리가 나고 있었으면 떠나는 자리를 짧게 겹친다. */
+  jump(to) {
+    if (this.loud > 0) {
+      this.tail = { pos: this.pos, left: this.fresh };
+      this.fresh = 0;
+    }
+    this.pos = to;
+  }
+
+  /** 하는 일에 맞춰 빠르기를 정하고, 그때의 소리 크기를 돌려준다. */
+  step() {
+    const { mode } = this;
+    if (mode === 'hand') {
+      if (this.over > 0) {
+        this.to += (this.goal - this.to) / this.over;
+        this.over -= 1;
+      }
+      this.mid += (this.to - this.mid) * this.follow;
+      this.speed = (this.mid - this.pos) * this.follow;
+    } else if (mode === 'play') {
+      this.speed += (this.rate - this.speed) * this.ease;
+    } else if (mode === 'brake') {
+      this.speed = Math.max(0, this.speed - this.slow);
+      if (this.speed === 0) this.mode = 'stop';
+    }
+    if (mode === 'cut' || mode === 'stop') return 0;
+    const pace = Math.abs(this.speed);
+    const slow = Math.min(1, pace / SLOW);
+    return mode === 'brake' ? (pace / this.top) ** FADING * slow : slow;
+  }
+
+  process(_, outputs) {
+    if (!this.alive) return false;
+    const [left, right] = outputs[0];
+    const frames = left.length;
+    const idle = this.mode === 'stop' && this.loud === 0 && !this.tail;
+    for (let i = 0; i < frames && !idle; i += 1) {
+      if (currentFrame + i < this.wait) continue;
+      const aim = this.step();
+      this.loud += Math.max(-this.fade, Math.min(this.fade, aim - this.loud));
+      const from = this.pos;
+      const to = from + this.speed;
+      this.pos = to;
+
+      const gain = this.loud * this.fresh;
+      if (gain > 0) {
+        // 빠르게 돌리면 지나간 자리를 여러 번 읽어 평균 낸다. 한 점만 읽으면 높은 소리가 거칠게 접힌다.
+        const pace = Math.abs(this.speed);
+        const count = pace < 1.5 ? 1 : Math.min(FINEST, Math.round(pace));
+        for (let n = 0; n < count; n += 1) {
+          const at = from + ((to - from) * n) / count;
+          left[i] += (readAt(this.data[0], at) * gain) / count;
+          right[i] += (readAt(this.data[1], at) * gain) / count;
+        }
+      }
+      if (this.tail) {
+        const { tail } = this;
+        left[i] += readAt(this.data[0], tail.pos) * this.loud * tail.left;
+        right[i] += readAt(this.data[1], tail.pos) * this.loud * tail.left;
+        tail.pos += this.speed;
+        tail.left -= this.fade;
+        if (tail.left <= 0) this.tail = null;
+      }
+      this.fresh = Math.min(1, this.fresh + this.fade);
+
+      if (this.mode === 'play') {
+        const { loop } = this;
+        if (loop && from < loop.end && to >= loop.end) this.jump(to - (loop.end - loop.start));
+        else if (to >= this.length) {
+          // 곡이 끝났다. 판을 끝 자리에 세운다.
+          Object.assign(this, { pos: this.length, speed: 0, mode: 'stop', playing: false, loud: 0, tail: null });
+          this.changed = true;
+          break;
+        }
+      } else if (this.mode === 'cut' && this.loud <= 0) {
+        Object.assign(this, { speed: 0, mode: 'stop', loud: 0, tail: null });
+        this.changed = true;
+      } else if (this.mode === 'stop' && this.loud <= 0) {
+        this.changed = true;
+        break;
+      }
+    }
+    this.count += 1;
+    if (this.changed || (!idle && this.count % REPORT === 0)) {
+      this.changed = false;
+      this.port.postMessage({
+        pos: this.pos, speed: this.speed, mode: this.mode, playing: this.playing, serial: this.serial,
+        frame: Math.max(currentFrame + frames, this.wait),
+      });
+    }
+    return true;
+  }
+}
+
+/* ---------- 플레이 모드의 녹음 ---------- */
+
+/**
+ * 들어온 소리(마스터에서 나가는 소리 그대로)를 16비트로 바꿔 토막(size 샘플)마다 보낸다.
+ * last는 소리가 들리는 마지막 샘플까지의 수다. 멈춘 뒤의 긴 무음을 잘라 낼 때 쓴다.
+ */
+class TapeProcessor extends AudioWorkletProcessor {
+  constructor({ processorOptions: o }) {
+    super();
+    this.size = o.size;
+    this.quiet = o.quiet;
+    this.box = new Int16Array(o.size * 2);
+    this.at = 0;
+    this.frames = 0;
+    this.last = 0;
+    this.done = false;
+    this.port.onmessage = () => { this.done = true; };
+  }
+
+  send(done) {
+    const data = done ? this.box.slice(0, this.at * 2) : this.box;
+    this.port.postMessage({ data: data.buffer, frames: this.frames, last: this.last, done }, [data.buffer]);
+    if (!done) this.box = new Int16Array(this.size * 2);
+    this.at = 0;
+  }
+
+  process(inputs) {
+    if (this.done) {
+      this.send(true);
+      return false;
+    }
+    const frames = 128;
+    const [left, right] = stereoOf(inputs[0], inputs[0][0]?.length ?? frames);
+    for (let i = 0; i < left.length; i += 1) {
+      const l = Math.max(-1, Math.min(1, left[i]));
+      const r = Math.max(-1, Math.min(1, right[i]));
+      this.box[this.at * 2] = Math.round(l < 0 ? l * 0x8000 : l * 0x7fff);
+      this.box[this.at * 2 + 1] = Math.round(r < 0 ? r * 0x8000 : r * 0x7fff);
+      this.at += 1;
+      this.frames += 1;
+      if (Math.abs(l) > this.quiet || Math.abs(r) > this.quiet) this.last = this.frames;
+      if (this.at === this.size) this.send(false);
+    }
+    return true;
+  }
+}
+
 registerProcessor('dj-flanger', FlangerProcessor);
 registerProcessor('dj-phaser', PhaserProcessor);
 registerProcessor('dj-echo', EchoProcessor);
 registerProcessor('dj-reverb', ReverbProcessor);
 registerProcessor('dj-record', RecordProcessor);
+registerProcessor('dj-deck', DeckProcessor);
+registerProcessor('dj-tape', TapeProcessor);
 registerProcessor('master-limiter', LimiterProcessor);

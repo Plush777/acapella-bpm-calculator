@@ -57,9 +57,9 @@ const levelToDb = (level) => {
 };
 
 const FADER_STEPS = 1000;
-/** 페이더(0~1000) 값과 dB. DJ 크게 보기의 페이더도 같은 곡선을 쓴다. */
+/** 페이더(0~1000) 값과 dB. DJ 큰 화면의 페이더도 같은 곡선을 쓴다. */
 export const faderValue = (db) => String(Math.round(meterLevel(db) * FADER_STEPS));
-const faderDb = (fader) => levelToDb(Number(fader.value) / FADER_STEPS);
+export const faderDb = (fader) => levelToDb(Number(fader.value) / FADER_STEPS);
 
 /* ---------- 노브 ---------- */
 
@@ -117,7 +117,7 @@ export const knobSvg = (value, min, max) => {
   </svg>`;
 };
 
-/** 값을 바꾸는 노브. DJ 크게 보기의 EQ 노브(dj-booth.js)도 함께 쓴다. */
+/** 값을 바꾸는 노브. DJ 큰 화면의 EQ 노브(dj-deck.js)도 함께 쓴다. */
 export const knobHtml = ({ key, min, max, step, value, label, size }) =>
   `<div class="knob ${size}" role="slider" tabindex="0" aria-label="${label}"
     aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${value}" aria-valuetext="${display(key, value)}"
@@ -170,7 +170,7 @@ const ledHeight = (canvas) => {
   return leds.get(canvas) || LED;
 };
 
-/** 세로 레벨 미터. 콘솔의 스트립과 DJ 크게 보기의 믹서가 함께 쓴다. */
+/** 세로 레벨 미터. 콘솔의 스트립과 DJ 큰 화면의 믹서가 함께 쓴다. */
 export const drawVertical = (canvas, state) => {
   const ctx = canvas.getContext('2d');
   const { width, height } = canvas;
@@ -275,7 +275,7 @@ const metronomeHtml = (bus, on, beatsPerBar) => `<div class="strip master strip-
 /* ---------- 노브와 페이더 다루기 ---------- */
 
 /**
- * root 안의 노브(.knob)와 페이더(.fader)를 끌기, 방향키, 더블클릭으로 다룬다. 콘솔과 DJ 크게 보기의 믹서가 함께 쓴다.
+ * root 안의 노브(.knob)와 페이더(.fader)를 끌기, 방향키, 더블클릭으로 다룬다. 콘솔과 DJ 큰 화면의 믹서가 함께 쓴다.
  * @param {(el: Element, value: number, final: boolean) => void} change 값이 바뀔 때. value는 화면 단위, final은 손을 뗐을 때 true
  */
 export const bindMixControls = (root, change) => {
@@ -355,8 +355,31 @@ export const bindMixControls = (root, change) => {
 
 /* ---------- 콘솔 ---------- */
 
-export const createConsole = ({ root, getProject, actions }) => {
+/**
+ * 왼쪽, 오른쪽 소리 크기(배율)를 받아 dB로 바꾸고, 미터가 떨어지는 빠르기와 붙잡아 둘 피크를 정한다.
+ * 콘솔과 DJ 플레이 모드의 미터가 함께 쓴다. id마다 따로 기억한다.
+ */
+export const createHolds = () => {
   const holds = new Map();
+  const hold = (id, peaks) => {
+    const now = performance.now();
+    const state = holds.get(id) || { shown: [MIN_DB, MIN_DB], peak: MIN_DB, peakAt: 0, over: false, max: MIN_DB };
+    state.shown = peaks.map((gain, c) => Math.max(gainToDb(gain), state.shown[c] - FALL_DB_PER_FRAME, MIN_DB));
+    const top = Math.max(...peaks.map(gainToDb));
+    if (top >= state.peak || now - state.peakAt > HOLD_MS) {
+      state.peak = Math.max(top, MIN_DB);
+      state.peakAt = now;
+    }
+    state.max = Math.max(state.max ?? MIN_DB, top);
+    if (top > 0) state.over = true;
+    holds.set(id, state);
+    return state;
+  };
+  return { hold, get: (id) => holds.get(id) };
+};
+
+export const createConsole = ({ root, getProject, actions }) => {
+  const { hold, get: levelOf } = createHolds();   // levelOf: 칸 하나(트랙 id, 'master', 'metronome')의 지금 소리 크기와 미터 피크
   const moveVu = createVu();
 
   const render = () => {
@@ -396,29 +419,13 @@ export const createConsole = ({ root, getProject, actions }) => {
 
   /* ---------- 레벨 미터 ---------- */
 
-  /** 왼쪽, 오른쪽 소리 크기(배율)를 받아 dB로 바꾸고 붙잡아 둘 값을 정한다. */
   /** 미터 피크(지금까지 가장 컸던 값)와 넘침 표시를 지운다. 콘솔과 트랙 헤더의 숫자가 함께 지워진다. */
   const clearPeak = (id) => {
-    const state = holds.get(id);
+    const state = levelOf(id);
     if (state) {
       state.over = false;
       state.max = MIN_DB;
     }
-  };
-
-  const hold = (id, peaks) => {
-    const now = performance.now();
-    const state = holds.get(id) || { shown: [MIN_DB, MIN_DB], peak: MIN_DB, peakAt: 0, over: false, max: MIN_DB };
-    state.shown = peaks.map((gain, c) => Math.max(gainToDb(gain), state.shown[c] - FALL_DB_PER_FRAME, MIN_DB));
-    const top = Math.max(...peaks.map(gainToDb));
-    if (top >= state.peak || now - state.peakAt > HOLD_MS) {
-      state.peak = Math.max(top, MIN_DB);
-      state.peakAt = now;
-    }
-    state.max = Math.max(state.max ?? MIN_DB, top);
-    if (top > 0) state.over = true;
-    holds.set(id, state);
-    return state;
   };
 
   /** @param {{ master: number[], masterAverage: number, metronome: number[], tracks: Map<string, number[]> } | null} levels */
@@ -440,9 +447,6 @@ export const createConsole = ({ root, getProject, actions }) => {
   const drawBeat = (position) => {
     drawBeatLamps(root.querySelector('.beat-panel'), position === null ? null : beatAt(getProject(), position));
   };
-
-  /** 칸 하나(트랙 id, 'master', 'metronome')의 지금 소리 크기와 미터 피크. 컨트롤 바와 트랙 헤더 미터가 쓴다. */
-  const levelOf = (id) => holds.get(id);
 
   return { render, drawMeters, drawBeat, levelOf, clearPeak };
 };

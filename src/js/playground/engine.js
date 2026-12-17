@@ -5,8 +5,8 @@
 // 모든 트랙이 함께 쓰는 에코, 리버브 장치(리턴)로 보낸다. 리턴은 마스터로 나가므로 내보내기에도 들어간다.
 // 플랜저, 페이저, 에코, 리버브의 소리는 AudioWorklet 처리기가 만든다(dj-fx.js, dj-worklet.js).
 // 효과 값은 오토메이션 그래프대로 예약하고, DJ 칸에서 재생 중에 돌리면 정지할 때까지 그 값으로 붙잡는다(래치).
-// DJ 크게 보기의 레코드판을 잡으면(grab) 예약한 소리를 멈추고 손이 돌리는 빠르기대로 곡을 읽어 낸다(turntable.js). 떼면 그 자리에서 이어 재생한다.
-// DJ 크게 보기의 크로스페이더는 볼륨 오토메이션 뒤에서 트랙 소리를 한 번 더 줄이고, 같은 방법으로 붙잡는다.
+// DJ 타임라인 모드의 레코드판을 잡으면(grab) 예약한 소리를 멈추고 손이 돌리는 빠르기대로 곡을 읽어 낸다(turntable.js). 떼면 그 자리에서 이어 재생한다.
+// DJ 플레이 모드의 두 덱은 여기 재생과 따로 돈다(play-engine.js). 트랙과 같은 소리가 나도록 채널(createChannel)만 함께 쓴다.
 // 마스터 끝에는 리미터를 끼워 소리가 0dBFS를 넘으려는 순간에만 줄인다(재생과 내보내기 모두). 리미터는 소리를 약 6ms 늦추므로
 // 메트로놈은 그만큼 늦게 치고, 내보낼 때는 그만큼 앞을 잘라 낸다.
 
@@ -69,7 +69,7 @@ const LP_BOTTOM = 120;     // LP 100의 주파수
 const HP_BOTTOM = 10;      // 필터를 끈 자리의 하이패스 주파수
 const HP_TOP = 8000;       // HP 100의 주파수
 const FILTER_Q = 3;        // 필터 끝의 울림(dB). DJ 믹서 필터처럼 조금 솟게 한다.
-const LIVE_SMOOTH = 0.015;     // DJ 칸에서 돌린 값으로 옮겨 가는 시간(초). 딱딱 끊기는 소리를 막는다.
+export const LIVE_SMOOTH = 0.015;     // DJ 칸에서 돌린 값으로 옮겨 가는 시간(초). 딱딱 끊기는 소리를 막는다.
 
 // 효과 값(필터 -1~1, 나머지 0~1)을 실제 소리 값으로 바꾼다.
 const lpFrequency = (v) => (v < 0 ? LP_TOP * (LP_BOTTOM / LP_TOP) ** -v : LP_TOP);
@@ -79,7 +79,7 @@ const hpFrequency = (v) => (v > 0 ? HP_BOTTOM * (HP_TOP / HP_BOTTOM) ** v : HP_B
  * 모든 트랙이 함께 쓰는 에코와 리버브(리턴). 트랙은 보내는 양(echo, reverb 노드의 입력)만 정한다.
  * 그래서 노브를 내려도 이미 나간 메아리와 울림은 자연스럽게 사라진다. 에코 간격은 프로젝트 템포에 맞춘다(setTempo).
  */
-const createReturns = (context, destination) => {
+export const createReturns = (context, destination) => {
   const echo = createEcho(context);
   const reverb = createReverb(context);
   echo.output.connect(destination);
@@ -150,8 +150,8 @@ const createDjChain = (context, returns) => {
   return { input: lp, output, params, setTempo, sync, dispose };
 };
 
-/** 항목 key의 그래프 값(눈금 값, 필터는 -100~100, 크로스페이더는 dB)을 소리에 넣을 값(-1~1, 0~1, 크로스페이더는 배율)으로 */
-const effectOf = (key, value) => {
+/** 항목 key의 그래프 값(눈금 값, 필터는 -100~100)을 소리에 넣을 값(-1~1, 0~1)으로 */
+export const effectOf = (key, value) => {
   const { scale } = paramOf(key);
   return scale.toParam(scale.toLevel(value));
 };
@@ -160,7 +160,7 @@ const effectOf = (key, value) => {
  * 트랙 하나의 경로: 위상 → EQ 3대역 → 팬(노브 + 팬 오토메이션) → 볼륨(페이더) → 볼륨 오토메이션 → (디제잉 효과)
  * limit이면 끝에 리미터를 끼운다(마스터). 미터는 리미터를 거친, 실제로 나가는 소리를 잰다.
  */
-const createChannel = (context, destination, withMeter, returns = null, { limit = false } = {}) => {
+export const createChannel = (context, destination, withMeter, returns = null, { limit = false } = {}) => {
   const input = context.createGain();
   const bands = Object.fromEntries(Object.entries(EQ_BANDS).map(([key, spec]) => {
     const filter = context.createBiquadFilter();
@@ -181,13 +181,12 @@ const createChannel = (context, destination, withMeter, returns = null, { limit 
   panAuto.start();
 
   input.connect(bands.low).connect(bands.mid).connect(bands.high).connect(panner).connect(fader).connect(auto);
-  // 트랙에는 크로스페이더와 디제잉 효과를 끼운다(마스터와 메트로놈 칸에는 없다). 미터는 효과까지 거친 소리를 잰다.
+  // 트랙에는 디제잉 효과를 끼운다(마스터와 메트로놈 칸에는 없다). 미터는 효과까지 거친 소리를 잰다.
   const dj = returns ? createDjChain(context, returns) : null;
-  const cross = dj ? context.createGain() : null;
   const limiter = limit ? createLimiter(context) : null;
   let out = auto;
   if (dj) {
-    auto.connect(cross).connect(dj.input);
+    auto.connect(dj.input);
     out = dj.output;
   }
   if (limiter) {
@@ -197,36 +196,39 @@ const createChannel = (context, destination, withMeter, returns = null, { limit 
   out.connect(destination);
   const meter = withMeter ? createMeter(context, out) : null;
 
-  /** audible이 false면 뮤트나 다른 트랙의 솔로 때문에 소리를 끈다. */
-  const apply = (track, audible = true) => {
+  /**
+   * audible이 false면 뮤트나 다른 트랙의 솔로 때문에 소리를 끈다.
+   * smooth면 EQ와 볼륨을 계단 없이 옮긴다. 플레이 모드는 손으로 돌린 것이 그대로 녹음되므로 이렇게 한다.
+   */
+  const apply = (track, audible = true, { smooth = false } = {}) => {
+    const set = (param, value) => {
+      if (smooth) param.setTargetAtTime(value, context.currentTime, LIVE_SMOOTH);
+      else param.value = value;
+    };
     input.gain.value = track.phase ? -1 : 1;
-    Object.keys(EQ_BANDS).forEach((key) => { bands[key].gain.value = track.eq?.[key] ?? 0; });
+    Object.keys(EQ_BANDS).forEach((key) => set(bands[key].gain, track.eq?.[key] ?? 0));
     panner.pan.value = track.pan ?? 0;
-    fader.gain.value = audible ? dbToGain(track.volume) : 0;
+    set(fader.gain, audible ? dbToGain(track.volume) : 0);
   };
 
   const dispose = () => {
     input.disconnect();
     fader.disconnect();
     auto.disconnect();
-    cross?.disconnect();
     panAuto.stop();
     panAuto.disconnect();
     dj?.dispose();
     limiter?.dispose();
   };
 
-  // 재생 중에 붙잡을 수 있는 항목(DJ 칸): 크로스페이더와 디제잉 효과
-  const live = dj ? { cross: [[cross.gain, (v) => v]], ...dj.params } : null;
-
   // latched: DJ 칸에서 재생 중에 돌려 붙잡아 둔 항목 { 항목: 그래프 값 }. 이 항목은 그래프를 예약하지 않는다.
   // delay: 이 채널이 소리를 늦추는 시간(초, 리미터)
   return {
-    input, auto, panAuto, apply, dispose, meter, dj: live, fx: dj, latched: new Map(), delay: limiter?.latency ?? 0,
+    input, output: out, auto, panAuto, apply, dispose, meter, dj: dj?.params ?? null, fx: dj, latched: new Map(), delay: limiter?.latency ?? 0,
   };
 };
 
-/** 채널의 항목 key(디제잉 효과, 크로스페이더)를 효과 값 v로 at부터 바로 정한다(그래프를 지우거나 끌 때). */
+/** 채널의 항목 key(디제잉 효과)를 효과 값 v로 at부터 바로 정한다(그래프를 지우거나 끌 때). */
 const setEffect = (channel, key, v, at) => {
   channel.dj?.[key]?.forEach(([param, map]) => {
     param.cancelScheduledValues(0);
@@ -372,7 +374,7 @@ export const createEngine = ({ getProject, library }) => {
 
   /**
    * 예약해 둔 오토메이션을 모두 지운다. 다른 위치에서 다시 재생하거나 멈출 때.
-   * 효과는 끄고 크로스페이더는 0dB로 두되, DJ 칸에서 붙잡아 둔 항목은 그 값으로 둔다(멈출 때는 stop이 먼저 붙잡은 것을 푼다).
+   * 효과는 끄되, DJ 칸에서 붙잡아 둔 항목은 그 값으로 둔다(멈출 때는 stop이 먼저 붙잡은 것을 푼다).
    */
   const clearAutomation = () => {
     if (!context) return;
@@ -389,7 +391,7 @@ export const createEngine = ({ getProject, library }) => {
   };
 
   /**
-   * DJ 칸에서 돌린 값(그래프 값, 필터는 -100~100, 크로스페이더는 dB)을 바로 들려주고, 정지할 때까지 그 값으로 붙잡는다.
+   * DJ 칸에서 돌린 값(그래프 값, 필터는 -100~100)을 바로 들려주고, 정지할 때까지 그 값으로 붙잡는다.
    * 붙잡는 동안에는 그 항목의 그래프를 읽지 않는다. 재생 중이 아니면 아무것도 하지 않는다.
    */
   const latch = (trackId, key, value) => {
@@ -539,7 +541,7 @@ export const createEngine = ({ getProject, library }) => {
     passes.forEach((pass) => scheduleClicks(pass, now + LOOKAHEAD));
   };
 
-  /* ----- 레코드판(DJ 크게 보기) ----- */
+  /* ----- 레코드판(DJ 타임라인 모드) ----- */
 
   /**
    * 그래프를 at(초) 자리의 값에 세워 둔다. 판을 잡고 있거나 판이 서는 동안에는 시간이 곧게 흐르지 않아 미리 예약할 수 없다.
