@@ -5,8 +5,8 @@
 
 .ld {
   --ld-bg: #000;               /* background-100 */
-  --ld-surface: #0a0a0a;       /* 화면 그림과 체험 칸이 놓이는 면 */
-  --ld-gray-100: #1a1a1a;
+  --ld-surface: #0a0a0a;       /* 언어 목록처럼 위에 뜨는 면 */
+  --ld-gray-100: #1a1a1a;      /* 둥근 카드 */
   --ld-gray-200: #1f1f1f;
   --ld-gray-300: #292929;
   --ld-gray-400: #2e2e2e;      /* 테두리 */
@@ -163,9 +163,15 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-lede { color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
 .ld-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 
+/* ---------- 둥근 카드 ---------- */
+
+/* 들어 보기, 강점, 화면 그림, 핵심 기능, 다운로드가 같은 카드를 쓴다. 테두리 없이 바탕만 칠하고, 카드끼리는 띄워 둔다. */
+.ld-demo, .ld-cell, .ld-stage, .ld-features dl > div, .ld-get > div { background: var(--ld-gray-100); border-radius: 12px; }
+.ld-bento, .ld-features dl, .ld-get { display: grid; gap: 16px; }
+
 /* ---------- 맞춰 보기 ---------- */
 
-.ld-demo { background: var(--ld-surface); border: 1px solid var(--ld-gray-400); border-radius: 12px; overflow: hidden; }
+.ld-demo { overflow: hidden; }
 
 .ld-demo-top {
   display: flex;
@@ -286,13 +292,13 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-duo-text { display: grid; gap: 16px; }
 .ld-duo-flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .ld-duo-flip .ld-duo-text { order: 2; }
-.ld-stage { display: grid; place-items: center; padding: 56px 40px; background: var(--ld-surface); border: 1px solid var(--ld-gray-400); border-radius: 12px; }
+.ld-stage { display: grid; place-items: center; padding: 56px 40px; }
 .ld-stage img { width: 100%; max-width: 460px; border: 1px solid var(--ld-gray-400); border-radius: 8px; }
 
 /* 따로 떨어진 둥근 카드 셋: 왼쪽에 글 둘, 오른쪽에 폰 그림.
    높이는 글이 정한다. 폰 그림은 높이에 끼지 않고 카드에 맞춰 아래가 잘리므로, 글 카드에 빈 곳이 생기지 않는다. */
-.ld-bento { display: grid; grid-template: auto auto / minmax(0, 7fr) minmax(0, 5fr); gap: 16px; }
-.ld-cell { display: grid; align-content: center; gap: 12px; padding: 32px; background: var(--ld-gray-100); border-radius: 12px; }
+.ld-bento { grid-template: auto auto / minmax(0, 7fr) minmax(0, 5fr); }
+.ld-cell { display: grid; align-content: center; gap: 12px; padding: 32px; }
 .ld-cell h2 { font-size: 32px; line-height: 40px; }
 .ld-cell p { max-width: 520px; color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
 .ld-cell-phone { grid-area: 1 / 2 / 3 / 3; position: relative; overflow: hidden; }
@@ -301,18 +307,17 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 /* 핵심 기능 */
 .ld-features { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px 72px; }
 .ld-features > div { display: grid; align-content: start; gap: 16px; }
-.ld-features dl > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px 24px; padding: 24px 0; border-top: 1px solid var(--ld-gray-400); }
-.ld-features dl > div:last-child { border-bottom: 1px solid var(--ld-gray-400); }
-.ld-features dt { font-weight: 500; text-wrap: balance; }
+.ld-features dl > div { display: grid; gap: 8px; padding: 24px 32px; }
+.ld-features dt { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.02em; text-wrap: balance; }
 .ld-features dd { color: var(--ld-gray-900); }
 
 /* 다운로드 */
-.ld-get { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--ld-gray-400); border-radius: 12px; }
+.ld-get { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ld-get > div { display: grid; grid-template-rows: auto 1fr auto; justify-items: start; gap: 8px; padding: 32px; }
-.ld-get > div + div { border-left: 1px solid var(--ld-gray-400); }
 .ld-get h3 { font-size: 24px; line-height: 32px; letter-spacing: -0.03em; }
 .ld-get p { color: var(--ld-gray-900); }
 .ld-get .ld-btn { margin-top: 24px; }
+.ld-get .ld-btn:not(.ld-btn-main):hover { background: var(--ld-gray-300); }   /* 카드와 같은 색이 되어 묻히지 않게 한다 */
 
 /* ---------- 공통 푸터 ---------- */
 
@@ -373,7 +378,6 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-duo, .ld-duo-flip, .ld-features { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .ld-duo-flip .ld-duo-text { order: 0; }
   .ld-get { grid-template-columns: minmax(0, 1fr); }
-  .ld-get > div + div { border-left: 0; border-top: 1px solid var(--ld-gray-400); }
   .ld-footer { margin-top: 104px; }
   .ld-footer-in { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 }
@@ -421,14 +425,14 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-result { grid-template-columns: minmax(0, 1fr); padding: 16px; }
 
   .ld-stage { padding: 24px 16px; }
-  .ld-bento { grid-template: none / minmax(0, 1fr); gap: 12px; }
+  .ld-bento, .ld-features dl, .ld-get { gap: 12px; }
+  .ld-bento { grid-template: none / minmax(0, 1fr); }
   .ld-cell { padding: 24px; }
   .ld-cell h2 { font-size: 28px; line-height: 36px; }
   .ld-cell p { font-size: 16px; line-height: 24px; }
   .ld-cell-phone { grid-area: auto; height: 400px; }
   .ld-cell-phone img { top: 24px; width: 280px; }
-  .ld-features dl > div { grid-template-columns: minmax(0, 1fr); }
-  .ld-get > div { padding: 24px; }
+  .ld-features dl > div, .ld-get > div { padding: 24px; }
   .ld-get .ld-btn, .ld-footer-apps .ld-btn { width: 100%; }
 }
 
