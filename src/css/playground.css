@@ -2218,11 +2218,68 @@ select.lcd-input option { color: #000; }
 .pan-out { font: 500 10px var(--num); color: var(--tx-2); }
 
 /*
- * 마스터, 메트로놈 칸의 팬 아래 빈 자리. 트랙 칸의 EQ 이름표(19.5px) + EQ 노브 칸(38.5px) + 줄 사이 5px 두 번에서
+ * 마스터, 메트로놈 칸의 팬 아래 자리. 마스터는 VU 미터를 놓고 메트로놈은 비워 둔다. 트랙 칸의 EQ 이름표(19.5px) + EQ 노브 칸(38.5px) + 줄 사이 5px 두 번에서
  * 이 칸 자신이 만드는 줄 사이 5px를 뺀 높이라, 페이더 길이와 높이가 트랙 칸과 같아진다.
  * EQ 이름표나 노브 크기를 바꾸면 이 값도 맞춘다.
  */
-.bus-gap { flex: none; height: 63px; }
+.bus-gap, .vu { flex: none; height: 63px; }
+
+/*
+ * 바늘 VU 미터: 검은 플라스틱 틀 안에 전구가 아래에서 비추는 누런 눈금판이 있고, 그 위를 유리(::after)가 덮는다.
+ * 눈금은 vu.js가 그리고, 바늘 각도는 --vu로 받는다. 바늘과 그림자의 축(42px 64px)은 vu.js의 CX, CY와 같다.
+ */
+.vu {
+  position: relative;
+  width: 100%;
+  padding: 2px;
+  background: linear-gradient(#47474b, #1c1c1e 30%, #121213);
+  border: 1px solid #0a0a0b;
+  border-radius: 4px;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.12);
+}
+
+.vu svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(ellipse 75% 105% at 50% 100%, #fff3cf, #efd9a2 50%, #c8a768);
+  border-radius: 2px;
+}
+
+.vu::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+  background: linear-gradient(168deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.08) 34%, transparent 35%);
+  border-radius: 2px;
+  box-shadow: inset 0 2px 4px rgb(40 22 0 / 0.65), inset 0 0 2px rgb(0 0 0 / 0.6);
+}
+
+.vu path { fill: none; }
+
+.vu-arc, .vu-tick { stroke: #1f1712; stroke-width: 1; }
+
+.vu-arc.red { stroke: #bf2a1d; stroke-width: 2.6; }
+
+.vu-tick.red { stroke: #bf2a1d; }
+
+.vu-num, .vu-name { fill: #1f1712; font-family: var(--num); text-anchor: middle; dominant-baseline: central; }
+
+.vu-num { font-size: 8px; font-weight: 700; }
+
+.vu-num.red { fill: #a81c10; }
+
+.vu-name { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; }
+
+.vu-turn { transform: rotate(var(--vu, -40deg)); transform-origin: 42px 64px; }
+
+.vu-needle { stroke: #120c08; stroke-width: 1.4; }
+
+/* 바늘이 눈금판에서 조금 떠 있어 그림자가 오른쪽 아래로 비껴 진다. */
+.vu-shade { stroke: rgb(60 35 5 / 0.3); stroke-width: 1.4; transform: translate(1.6px, 1.4px); }
+
+.vu-hub { fill: #1b1b1d; stroke: #55555a; stroke-width: 0.8; }
 
 .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 100%; }
 
