@@ -69,7 +69,6 @@ export default {
   'dl.lead1': '.wavmix 不僅能在網頁上使用，也支援 Windows 和 Android。',
   'dl.lead2': '全部免費。選擇你的環境，馬上開始吧。',
   'dl.desktop': '桌面應用程式',
-  'dl.desktop.shot': '寬螢幕上的創作台，上方是軌道，下方是混音台。',
   'dl.mobile': '行動應用程式',
   'dl.browser': '網頁瀏覽器',
 };
