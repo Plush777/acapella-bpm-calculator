@@ -1,4 +1,4 @@
-/* 플레이그라운드에만 있는 부품과 배치. 색 변수와 단추, LCD, 대화상자, 목록, 입력칸의 공통 모양은 계산기와 함께 쓰는 studio.css에 있다. */
+/* 플레이그라운드에만 있는 부품과 배치. 색 변수와 단추, LCD, 대화상자, 목록, 입력칸, 알림의 공통 모양은 계산기와 함께 쓰는 studio.css에 있다. */
 .pg {
   --head: 232px;   /* arranger.js의 HEAD와 같아야 한다 */
   --ruler: 30px;
@@ -2974,29 +2974,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .master .strip-name { color: #111; background: #c8c8cc; }
 
-/* ---------- 알림과 도움말 ---------- */
-
-.toast {
-  position: fixed;
-  left: 50%;
-  top: 62px;
-  z-index: 50;
-  max-width: min(560px, calc(100vw - 32px));
-  padding: 8px 14px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--tx-1);
-  background: rgb(44 44 47 / 0.96);
-  border: 1px solid #111;
-  border-radius: 8px;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5), inset 0 1px 0 var(--edge-hi);
-  opacity: 0;
-  transform: translate(-50%, -6px);
-  transition: opacity 0.18s, transform 0.18s;
-  pointer-events: none;
-}
-
-.toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* ---------- 도움말 ---------- */
 
 .help {
   width: min(600px, calc(100vw - 32px));
