@@ -99,6 +99,9 @@ export const loadDjFx = (context) => {
   return loading.get(context);
 };
 
+/** 처리기를 이미 다 불러와 바로 쓸 수 있는지(레코드판은 기다렸다가 낼 수 없다) */
+export const djFxReady = (context) => loaded.get(context) === true;
+
 /* ---------- 처리기를 쓸 수 없을 때 대신 쓰는 효과(Web Audio 기본 노드) ---------- */
 
 /**

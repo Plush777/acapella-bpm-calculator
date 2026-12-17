@@ -4,7 +4,9 @@
 // - 효과 노브, 터치 패드, 크로스페이더는 재생하는 동안 움직이고 정지할 때까지 붙잡는다. 녹화하면 그래프로 남는다(dj.js의 turn).
 //   크로스페이더는 두 트랙의 볼륨 그래프와 따로 소리를 줄이고, 녹화할 때만 볼륨 그래프에 더해 남긴다.
 // - 믹서의 EQ와 볼륨 페이더, 덱의 M/S는 콘솔에 있는 것과 같은 값이다. 녹화에는 남지 않는다.
-// - 레코드판을 돌리거나 파형을 누르면 재생선을 옮긴다. 재생 중에는 손을 뗄 때 옮긴다(스크래치 소리는 나지 않는다).
+// - 레코드판을 잡으면 음악이 멈추고, 돌리면 그 빠르기대로 곡 소리가 앞뒤로 나며 재생선이 따라 움직인다. 떼면 그 자리에서 이어 재생한다.
+//   정지하면 판이 느려지며 선다. 소리는 engine.js와 turntable.js가 낸다.
+// - 파형을 누르거나 끌면 재생선을 그 자리로 옮긴다. 재생 중에는 손을 뗄 때 옮긴다.
 
 import { bindMixControls, drawVertical, faderValue, knobHtml, setKnob } from './console.js';
 import { CLIP_GAIN, CROSS, dbAt, DJ_PARAMS, isFlat, paramOf } from './envelope.js';
@@ -50,7 +52,7 @@ const deckHtml = (side) => {
         <label class="deck-fx"><span>FX</span><select class="dj-track" aria-label="덱 ${name} 터치 패드 효과">${
   fx.map(({ key, label }) => `<option value="${key}">${label}</option>`).join('')}</select></label>
       </div>
-      <div class="deck-platter" title="돌려서 재생선을 앞뒤로 옮깁니다. 재생 중에는 손을 뗄 때 옮깁니다.">
+      <div class="deck-platter" title="잡으면 음악이 멈추고, 돌리면 판 돌아가는 소리와 함께 재생 위치가 앞뒤로 움직입니다. 놓으면 그 자리에서 이어 재생합니다.">
         <svg class="deck-disc" viewBox="0 0 180 180" aria-hidden="true">
           <circle cx="90" cy="90" r="90" fill="#0c0c0d"/>
           ${[86, 81, 76, 71, 66, 61, 56, 51, 46, 41].map((r) => `<circle class="deck-groove" cx="90" cy="90" r="${r}"/>`).join('')}
@@ -175,13 +177,14 @@ export const createBooth = ({ host, deckTrack, setDeck, fillTracks, createKnobs,
       drawn: null,   // 마지막에 그린 파형의 조건. 같으면 다시 그리지 않는다.
     }];
   }));
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
   const eachDeck = (run) => SIDES.forEach((side) => run(decks[side], deckTrack(side)));
   const sideOf = (el) => el.closest('[data-side]').dataset.side;
 
   /** 덱의 파형과 레코드판이 보이는 전체 길이(초). 클립이 없으면 네 마디 */
   const span = () => projectEnd(host.getProject()) || barSeconds(host.getProject()) * 4;
 
-  /* ---------- 재생선 옮기기: 파형과 레코드판 ---------- */
+  /* ---------- 재생선 옮기기: 파형 ---------- */
 
   let scrub = null;   // 끄는 동안의 자리(초). 재생 중에는 손을 뗄 때 한 번만 옮겨 소리가 잘게 끊기지 않게 한다.
   const playhead = () => scrub ?? view.playhead;
@@ -216,21 +219,66 @@ export const createBooth = ({ host, deckTrack, setDeck, fillTracks, createKnobs,
     return ((ev.clientX - left) / width) * span();
   });
 
+  /* ---------- 레코드판 ---------- */
+
+  let slip = 0;        // 판의 각도가 재생선보다 앞서 있는 만큼(초). 정지하면 재생선은 시작한 자리로 가도 판은 돌던 데서 이어 선다.
+  let spin = null;     // 정지한 뒤 판이 느려지며 서는 동안 { from(그때의 slip), since(ms), seconds }
+
+  /** 정지했다. 판은 at(초)에서 seconds초 동안 느려지며 선다. 재생선은 이미 시작한 자리로 돌아가 있다. */
+  const coast = (at, seconds) => {
+    if (at === null || still.matches) return;
+    slip += at - view.playhead;
+    spin = seconds ? { from: slip, since: performance.now(), seconds } : null;
+  };
+
+  /** 판의 각도(초로 센 것). 빠르기가 곧게 줄어드는 동안 나아간 거리는 t - t²/2T다. */
+  const platterTime = (at) => {
+    if (engine.isPlaying()) spin = null;   // 서기 전에 다시 재생하면 바로 제 빠르기로 돈다
+    if (spin) {
+      const t = Math.min((performance.now() - spin.since) / 1000, spin.seconds);
+      slip = spin.from + t - (t * t) / (2 * spin.seconds);
+      if (t >= spin.seconds) spin = null;
+    }
+    return at + slip;
+  };
+
+  /**
+   * 판을 잡아 돌린다. 재생 중이면 잡는 순간 음악이 멈추고, 돌리는 빠르기대로 곡 소리가 앞뒤로 나고, 떼면 그 자리에서 이어 재생한다.
+   * 정지 중에는 소리를 들으며 재생선만 옮긴다.
+   */
   const grabPlatter = (event, { platter }) => {
+    if (event.button !== 0 || engine.isHeld()) return;
+    event.preventDefault();
+    platter.setPointerCapture(event.pointerId);
+    platter.classList.add('held');
+    spin = null;
     const { left, top, width } = platter.getBoundingClientRect();
     const angle = (ev) => Math.atan2(ev.clientY - (top + width * 0.53), ev.clientX - (left + width * 0.47));
+    const playing = engine.isPlaying();
+    let to = engine.grab(view.playhead);
     let last = angle(event);
-    let to = null;
-    dragTime(event, platter, (ev) => {
+    const move = (ev) => {
       const now = angle(ev);
       let by = now - last;
       if (by > Math.PI) by -= 2 * Math.PI;
       if (by < -Math.PI) by += 2 * Math.PI;
-      if (!by) return to;   // 누르기만 하고 돌리지 않았으면 그대로 둔다
       last = now;
-      to = clamp((to ?? view.playhead) + (by / (2 * Math.PI)) * TURN, 0, span());
-      return to;
-    });
+      if (!by || !engine.isHeld()) return;   // 잡고 있는 사이 정지하거나 다른 자리로 옮겼으면 판을 놓친 것이다
+      to = clamp(to + (by / (2 * Math.PI)) * TURN, 0, span());
+      engine.turn(to);
+      if (!playing) host.seek(to);   // 재생 중에는 화면을 그릴 때마다 재생선이 따라온다(main.js의 frame)
+    };
+    const end = () => {
+      platter.removeEventListener('pointermove', move);
+      platter.removeEventListener('pointerup', end);
+      platter.removeEventListener('pointercancel', end);
+      platter.classList.remove('held');
+      const from = engine.release();
+      if (from !== null) view.playFrom = from;   // 정지하면 돌아올 자리. 재생 중에 재생선을 옮겼을 때와 같다.
+    };
+    platter.addEventListener('pointermove', move);
+    platter.addEventListener('pointerup', end);
+    platter.addEventListener('pointercancel', end);
   };
 
   /* ---------- 터치 패드: 누르는 동안만 필터와 고른 효과를 건다 ---------- */
@@ -431,7 +479,6 @@ export const createBooth = ({ host, deckTrack, setDeck, fillTracks, createKnobs,
     mixer.querySelector('[data-act="longer"]').disabled = length >= LOOPS[LOOPS.length - 1];
   }
 
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
   const set = (el, name, value) => { if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value); };
 
   /** 매 화면마다: 레코드판, 바늘, 파형의 재생선, 노브, 미터, 크로스페이더 */
@@ -440,7 +487,8 @@ export const createBooth = ({ host, deckTrack, setDeck, fillTracks, createKnobs,
     const total = span();
     const ratio = clamp(at / total, 0, 1);
     // 움직임을 줄이면 판이 저절로 돌지 않는다. 손으로 돌릴 때만 따라온다.
-    const turned = still.matches && engine.isPlaying() && scrub === null ? null : `${(((at / TURN) * 360) % 360).toFixed(1)}deg`;
+    const turned = still.matches && engine.isPlaying() && !engine.isHeld() && scrub === null
+      ? null : `${(((platterTime(at) / TURN) * 360) % 360).toFixed(1)}deg`;
     eachDeck((deck, track) => {
       if (turned) set(deck.el, '--turn', turned);
       set(deck.el, '--arm', `${(ARM[0] + (ARM[1] - ARM[0]) * ratio).toFixed(2)}deg`);
@@ -464,5 +512,5 @@ export const createBooth = ({ host, deckTrack, setDeck, fillTracks, createKnobs,
     if (!root.hidden) eachDeck(drawWave);
   }).observe(decksEl);
 
-  return { render, frame, show: (open) => { root.hidden = !open; } };
+  return { render, frame, coast, show: (open) => { root.hidden = !open; } };
 };

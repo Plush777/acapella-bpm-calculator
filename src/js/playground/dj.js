@@ -327,7 +327,8 @@ export const createDj = (host) => {
 
   /** 붙잡은 값을 적는다. 크로스페이더는 그 자리의 볼륨 그래프에 더해, 들리는 크기 그대로 볼륨 그래프로 남긴다. */
   const recordLive = (track, key, t, value) => {
-    if (!take || t === null) return;
+    // 레코드판을 잡고 있는 동안은 위치가 앞뒤로 오가므로 적지 않는다. 손을 떼면 그 자리부터 다시 적는다.
+    if (!take || t === null || engine.isHeld()) return;
     if (key !== CROSS.key) {
       record(track.id, key, t, value);
       return;
@@ -339,7 +340,7 @@ export const createDj = (host) => {
 
   /** 매 화면마다: 붙잡은 값은 손을 떼고 있어도 계속 적는다(정지하거나 녹화를 끌 때까지). */
   const sample = () => {
-    if (!take || !engine.isPlaying()) return;
+    if (!take || !engine.isPlaying() || engine.isHeld()) return;
     const t = engine.position();
     host.getProject().tracks.forEach((track) => LIVE_KEYS.forEach((key) => {
       const value = engine.latchedValue(track.id, key);
@@ -654,7 +655,10 @@ export const createDj = (host) => {
     booth ??= createBooth({ host, deckTrack, setDeck, fillTracks, createKnobs, turn, valueOf });
     booth.show(open);
     moved.forEach(({ el, home, slot }) => (open ? document.getElementById(slot).append(el) : home.after(el)));
-    if (open) preparePads();
+    if (open) {
+      preparePads();
+      engine.ensureContext();   // 레코드판 소리를 내는 처리기를 미리 불러, 정지한 채 처음 돌려도 소리가 나게 한다
+    }
     render();
   };
 
@@ -674,8 +678,10 @@ export const createDj = (host) => {
     },
     /** 정지하기 전. 기록한 것을 남긴다. */
     onStop: () => finishTake(),
-    afterStop: () => {
+    /** 정지한 뒤. at은 정지한 자리(초), seconds는 레코드판이 느려지며 서는 시간(소리 없이 바로 섰으면 0)이다. */
+    afterStop: (at, seconds) => {
       locked = null;
+      if (big) booth.coast(at, seconds);
       render();
     },
     /** 숫자 키 1~8로 패드를 누른다. */

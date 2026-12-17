@@ -5,6 +5,7 @@
 //   템포(bpm)와 재생 위치 기준점(at: 오디오 시각, from: 그때의 재생 위치)에 맞춰 휩쓸어,
 //   마디 눈금의 0박에서 시작하고 반복할 때마다 같은 자리에서 같은 소리가 난다.
 // - dj-echo, dj-reverb: 모든 트랙이 함께 쓰는 리턴. 들어온 소리의 메아리와 울림만 낸다(원래 소리는 트랙이 그대로 낸다).
+// - dj-record: 레코드판. 곡의 토막을 받아 두고 손이 돌리는 빠르기대로 앞뒤로 읽는다(turntable.js가 토막을 보낸다). 트랙마다 출력 하나를 쓴다.
 // - master-limiter: 마스터 끝에 끼워 소리가 0dBFS를 넘으려는 순간에만 줄인다.
 // 귀로 맞추는 값은 dj-fx.js의 FX에 있고 processorOptions로 받는다.
 // 이 파일은 따로 불러오는 모듈이라(audioWorklet.addModule) 다른 파일을 import하지 않는다.
@@ -547,8 +548,155 @@ class LimiterProcessor extends AudioWorkletProcessor {
   }
 }
 
+/* ---------- 레코드판 ---------- */
+
+const SLOW = 0.25;       // 이보다 느리면 소리를 줄여 판이 서면 조용해지게 한다(빠르기, 1이 제 빠르기).
+const FINEST = 8;        // 빠르게 돌릴 때 샘플 하나에 겹쳐 읽는 가장 많은 수
+const FADING = 0.84;     // 판이 느려지며 설 때 소리 크기가 빠르기를 따라 주는 정도(빠르기의 거듭제곱). YOUDJ를 재서 맞췄다.
+const SWITCH = 0.004;    // 보통 재생과 주고받을 때 겹치는 시간(초). 클립 앞뒤 페이드와 같다.
+
+/**
+ * 바늘이 판 위를 지나는 대로 소리를 낸다. 위치는 모두 프로젝트 처음부터 센 샘플 수다.
+ * - hand: 손이 준 자리까지 곧게 옮겨 가며(over) 두 번 걸러 따라간다. 화면이 손의 자리를 띄엄띄엄 알려 줘도 빠르기가 고르다.
+ * - brake: 빠르기가 곧게 줄어 선다. 소리 크기도 빠르기를 따라 준다.
+ * - end: 그 빠르기 그대로 아주 짧게 잦아든다.
+ * - join: 정한 시각에 정한 자리를 제 빠르기로 지나게 이어 간 뒤, 그때 시작하는 보통 재생과 겹치며 빠진다.
+ */
+class RecordProcessor extends AudioWorkletProcessor {
+  constructor({ processorOptions: o }) {
+    super();
+    this.size = o.size;
+    this.before = o.before;
+    this.start = Math.round(o.when * sampleRate);
+    this.pos = o.from;
+    this.speed = o.speed;
+    // 이미 돌던 판이면 그 빠르기에서 멈춰 가도록, 손을 조금 앞에 둔 것으로 시작한다.
+    this.follow = 1 - Math.exp(-1 / (o.hand * sampleRate));
+    this.mid = this.pos + o.speed / this.follow;
+    this.to = this.mid + o.speed / this.follow;
+    this.goal = this.to;   // 손이 있는 자리. to가 over 샘플에 걸쳐 여기로 간다.
+    this.over = 0;
+    this.mode = 'hand';
+    this.loud = 0;         // 마지막 소리 크기
+    this.level = 0;        // 늦게 시작했을 때(토막을 섞느라) 딱 소리가 나지 않게 올리는 크기
+    this.began = false;
+    this.chunks = new Map();
+    this.alive = true;
+    this.port.onmessage = ({ data }) => this.take(data);
+  }
+
+  take(data) {
+    if (data.type === 'audio') this.chunks.set(data.index, data.data);
+    else if (data.type === 'drop') this.chunks.delete(data.index);
+    else if (data.type === 'turn') {
+      this.goal = data.to;
+      this.over = Math.max(1, Math.round(data.seconds * sampleRate));
+    } else if (data.type === 'brake') {
+      this.mode = 'brake';
+      this.slow = 1 / (data.seconds * sampleRate);
+    } else if (data.type === 'join') {
+      this.mode = 'join';
+      const until = Math.round(data.when * sampleRate);
+      // 지금 자리와 빠르기에서, until에 data.to를 빠르기 1로 지나는 부드러운 길(에르미트 곡선)
+      this.path = { from: this.pos, speed: this.speed, at: null, until, to: data.to };
+    } else if (data.type === 'end') {
+      this.mode = 'end';
+      this.out = 1;
+    }
+  }
+
+  /** 샘플 하나만큼 바늘을 옮긴다. frame은 지금 샘플의 시각이다. */
+  next(frame) {
+    if (this.mode === 'brake') {
+      this.speed = Math.max(0, this.speed - this.slow);
+    } else if (this.mode === 'join') {
+      const { path } = this;
+      if (path.at === null) path.at = Math.min(frame, path.until - 1);
+      const length = path.until - path.at;
+      const u = (frame + 1 - path.at) / length;
+      const at = u >= 1
+        ? path.to + (frame + 1 - path.until)
+        : ((2 * u - 3) * u * u + 1) * path.from + ((u - 2) * u + 1) * u * length * path.speed
+          + (3 - 2 * u) * u * u * path.to + (u - 1) * u * u * length;
+      this.speed = at - this.pos;
+    } else if (this.mode === 'hand') {
+      if (this.over > 0) {
+        this.to += (this.goal - this.to) / this.over;
+        this.over -= 1;
+      }
+      this.mid += (this.to - this.mid) * this.follow;
+      this.speed = (this.mid - this.pos) * this.follow;
+    }
+    return this.pos + this.speed;
+  }
+
+  /** 지금 빠르기와 하는 일에 맞는 소리 크기. 다 끝났으면 -1 */
+  gain(frame) {
+    const pace = Math.abs(this.speed);
+    const slow = Math.min(1, pace / SLOW);
+    if (this.mode === 'brake') return this.speed > 0 ? pace ** FADING * slow : -1;
+    if (this.mode === 'join') {
+      const left = 1 - (frame - this.path.until) / (SWITCH * sampleRate);
+      return left > 0 ? Math.min(1, left) * (left < 1 ? 1 : slow) : -1;
+    }
+    if (this.mode === 'end') {
+      this.out -= 1 / (SWITCH * sampleRate);
+      return this.out > 0 ? this.out * this.loud : -1;   // 끝내라고 한 때의 크기에서 잦아든다
+    }
+    return slow;
+  }
+
+  process(_, outputs) {
+    if (!this.alive) return false;
+    const frames = outputs[0][0].length;
+    const { size, before, chunks } = this;
+    for (let i = 0; i < frames; i += 1) {
+      const frame = currentFrame + i;
+      if (frame < this.start) continue;
+      if (!this.began) {
+        this.began = true;
+        this.level = frame > this.start ? 0 : 1;
+      }
+      const from = this.pos;
+      const to = this.next(frame);
+      const loud = this.gain(frame);
+      if (loud < 0) {
+        this.alive = false;
+        return false;
+      }
+      if (this.mode !== 'end') this.loud = loud;
+      const gain = loud * this.level;
+      this.level = Math.min(1, this.level + 1 / (SWITCH * sampleRate));
+      this.pos = to;
+      if (!gain) continue;
+      // 빠르게 돌리면 지나간 자리를 여러 번 읽어 평균 낸다. 한 점만 읽으면 높은 소리가 거칠게 접힌다.
+      const pace = Math.abs(to - from);
+      const count = pace < 1.5 ? 1 : Math.min(FINEST, Math.round(pace));
+      for (let n = 0; n < count; n += 1) {
+        const at = from + ((to - from) * n) / count;
+        const index = Math.floor(at / size);
+        const chunk = chunks.get(index);
+        if (!chunk) continue;   // 곡 앞이거나 아직 토막을 받지 못했다
+        const k = Math.floor(at - index * size);
+        const f = at - index * size - k;
+        const p = k + before;
+        for (let t = 0; t < outputs.length; t += 1) {
+          const list = chunk[t];
+          if (!list) continue;
+          for (let c = 0; c < list.length; c += 1) {
+            const data = list[c];
+            outputs[t][c][i] += (hermite(data[p - 1], data[p], data[p + 1], data[p + 2], f) * gain) / count;
+          }
+        }
+      }
+    }
+    return true;
+  }
+}
+
 registerProcessor('dj-flanger', FlangerProcessor);
 registerProcessor('dj-phaser', PhaserProcessor);
 registerProcessor('dj-echo', EchoProcessor);
 registerProcessor('dj-reverb', ReverbProcessor);
+registerProcessor('dj-record', RecordProcessor);
 registerProcessor('master-limiter', LimiterProcessor);
