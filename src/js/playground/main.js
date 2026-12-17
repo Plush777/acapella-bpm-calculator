@@ -2449,6 +2449,7 @@ const frame = () => {
   }
   renderLcd(view.playhead);
   mixer.drawMeters(engine.levels());
+  mixer.drawBeat(position);
   drawMasterBar();
   arranger.drawMeters(mixer.levelOf);
   arranger.drawLaneValues(view.playhead);   // 레인 값 상자: 재생선 자리의 실제 값(재생하면 그래프를 따라간다)

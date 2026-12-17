@@ -2235,11 +2235,11 @@ select.lcd-input option { color: #000; }
 .pan-out { font: 500 10px var(--num); color: var(--tx-2); }
 
 /*
- * 마스터, 메트로놈 칸의 팬 아래 자리. 마스터는 VU 미터를 놓고 메트로놈은 비워 둔다. 트랙 칸의 EQ 이름표(19.5px) + EQ 노브 칸(38.5px) + 줄 사이 5px 두 번에서
+ * 마스터, 메트로놈 칸의 팬 아래 자리. 마스터는 VU 미터를, 메트로놈은 박자 램프를 놓는다. 트랙 칸의 EQ 이름표(19.5px) + EQ 노브 칸(38.5px) + 줄 사이 5px 두 번에서
  * 이 칸 자신이 만드는 줄 사이 5px를 뺀 높이라, 페이더 길이와 높이가 트랙 칸과 같아진다.
  * EQ 이름표나 노브 크기를 바꾸면 이 값도 맞춘다.
  */
-.bus-gap, .vu { flex: none; height: 63px; }
+.vu, .beat-panel { flex: none; height: 63px; }
 
 /*
  * 바늘 VU 미터: 검은 플라스틱 틀 안에 전구가 아래에서 비추는 누런 눈금판이 있고, 그 위를 유리(::after)가 덮는다.
@@ -2297,6 +2297,69 @@ select.lcd-input option { color: #000; }
 .vu-shade { stroke: rgb(60 35 5 / 0.3); stroke-width: 1.4; transform: translate(1.6px, 1.4px); }
 
 .vu-hub { fill: #1b1b1d; stroke: #55555a; stroke-width: 0.8; }
+
+/*
+ * 박자 램프: 옛 장비의 유리 램프. 금속 테(.beat-lens) 안의 유리(::before)는 꺼져도 제 색이 어둡게 비치고,
+ * 켜진 불빛(::after)의 진하기를 beat-lamp.js가 --glow로 정한다.
+ */
+.beat-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  background: linear-gradient(#1a1a1c, #222224);
+  border: 1px solid #0f0f10;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.6), 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+.beat-name { font-size: 8px; font-weight: 700; line-height: 1; letter-spacing: 0.14em; color: var(--tx-3); }
+
+.beat-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+
+.beat-lamp {
+  --lens: #6b430c;          /* 꺼진 유리 */
+  --light: #ffb638;         /* 켜진 유리 */
+  --core: #fff4cf;          /* 켜진 전구 가운데 */
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font: 600 9px/1 var(--num);
+  color: var(--tx-3);
+}
+
+.beat-lamp.first { --lens: #6a1a14; --light: #ff4a36; --core: #ffe0d2; }
+
+.beat-lens {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  background: conic-gradient(from 20deg, #d9d9dc, #77777c 20%, #bdbdc1 40%, #5f5f64 60%, #c4c4c8 80%, #d9d9dc);
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.5px #050506, 0 1px 2px rgb(0 0 0 / 0.7);
+}
+
+.beat-lens::before, .beat-lens::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; }
+
+.beat-lens::before {
+  background:
+    radial-gradient(circle at 35% 28%, rgb(255 255 255 / 0.5), transparent 28%),
+    radial-gradient(circle at 50% 60%, var(--lens), color-mix(in srgb, var(--lens), #000 55%));
+  box-shadow: inset 0 0 1px 0.5px rgb(0 0 0 / 0.7);
+}
+
+.beat-lens::after {
+  background: radial-gradient(circle at 50% 45%, var(--core), var(--light) 55%, color-mix(in srgb, var(--light), #000 25%));
+  box-shadow: 0 0 7px 2px color-mix(in srgb, var(--light), transparent 35%);
+  opacity: var(--glow, 0);
+}
+
+/* 움직임을 줄이면 번쩍이지 않고, 지금 박의 램프가 같은 밝기로 켜져 있다. */
+@media (prefers-reduced-motion: reduce) {
+  .beat-lens::after { opacity: calc(var(--glow, 0) * 100); }
+}
 
 .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 100%; }
 

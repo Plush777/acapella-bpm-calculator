@@ -1,7 +1,8 @@
 // 맨 아래 콘솔. 트랙마다 EQ 노브 3개, 팬 노브, 볼륨 페이더와 dB 눈금, 레벨 미터, M/S/R/Ø 버튼,
 // 맨 아래 이름표를 두고 오른쪽 마스터 칸에 마스터와 메트로놈을 둔다. 두 칸 사이 경계(main.js)를 끌어 마스터 칸 폭을 바꾼다.
 
-import { formatDb, formatPan, gainToDb, MAX_DB, MIN_DB } from './project.js';
+import { beatLampsHtml, drawBeatLamps } from './beat-lamp.js';
+import { beatAt, formatDb, formatPan, gainToDb, MAX_DB, MIN_DB } from './project.js';
 import { createVu, vuHtml } from './vu.js';
 
 const BANDS = [['low', 'LO'], ['mid', 'MID'], ['high', 'HI']];
@@ -211,11 +212,10 @@ const stripHtml = (track, i) => {
   </div>`;
 };
 
-/**
+/*
  * 마스터, 메트로놈 칸에는 EQ가 없다. 팬은 맨 위에 두고, 팬과 페이더 사이에 EQ만큼 자리를 두어
- * 페이더 길이와 높이를 트랙 칸과 같게 한다. 마스터는 그 자리에 VU 미터를 놓고, 메트로놈은 비워 둔다.
+ * 페이더 길이와 높이를 트랙 칸과 같게 한다. 마스터는 그 자리에 VU 미터를, 메트로놈은 박자 램프를 놓는다.
  */
-const busGap = '<div class="bus-gap" aria-hidden="true"></div>';
 
 const masterHtml = (master) => `<div class="strip master" data-id="master">
     ${panHtml('마스터', master.pan)}
@@ -228,9 +228,9 @@ const masterHtml = (master) => `<div class="strip master" data-id="master">
   </div>`;
 
 /** 메트로놈 칸. M은 메트로놈 끄기(컨트롤 바의 메트로놈 단추와 같은 값), S는 마스터를 끄고 메트로놈만 듣기다. */
-const metronomeHtml = (bus, on) => `<div class="strip master strip-metro" data-id="metronome">
+const metronomeHtml = (bus, on, beatsPerBar) => `<div class="strip master strip-metro" data-id="metronome">
     ${panHtml('메트로놈', bus.pan)}
-    ${busGap}
+    ${beatLampsHtml(beatsPerBar)}
     ${faderHtml('메트로놈', bus.volume)}
     <div class="strip-btns">
       ${button('mute', 'M', !on, '메트로놈 끄기')}${button('solo', 'S', !!bus.solo, '메트로놈 솔로 (마스터를 끕니다)')}
@@ -249,7 +249,7 @@ export const createConsole = ({ root, getProject, actions }) => {
     // 두 칸과 그 사이 경계는 playground.html에 있다. 경계에 붙은 끌기 처리가 사라지지 않게 칸 안만 바꾼다.
     root.querySelector('.strip-list').innerHTML = project.tracks.map(stripHtml).join('');
     root.querySelector('.bus-pane').innerHTML = masterHtml(project.master)
-      + metronomeHtml(project.metronomeBus ?? { volume: 0, pan: 0 }, project.metronome);
+      + metronomeHtml(project.metronomeBus ?? { volume: 0, pan: 0 }, project.metronome, project.beatsPerBar);
   };
 
   const stripOf = (el) => el.closest('.strip');
@@ -423,8 +423,13 @@ export const createConsole = ({ root, getProject, actions }) => {
     });
   };
 
+  /** 메트로놈 칸의 박자 램프. position은 재생 위치(초)이고, 멈춰 있으면 null이다. */
+  const drawBeat = (position) => {
+    drawBeatLamps(root.querySelector('.beat-panel'), position === null ? null : beatAt(getProject(), position));
+  };
+
   /** 칸 하나(트랙 id, 'master', 'metronome')의 지금 소리 크기와 미터 피크. 컨트롤 바와 트랙 헤더 미터가 쓴다. */
   const levelOf = (id) => holds.get(id);
 
-  return { render, drawMeters, levelOf, clearPeak };
+  return { render, drawMeters, drawBeat, levelOf, clearPeak };
 };
