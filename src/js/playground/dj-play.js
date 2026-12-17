@@ -1,4 +1,4 @@
-// DJ 플레이 모드의 큰 화면. 덱 두 개에 곡을 하나씩 올려 따로 재생하며 이어 섞는다. 프로젝트의 재생선과는 상관없다.
+// DJ 플레이 모드. 덱 두 개에 곡을 하나씩 올려 따로 재생하며 이어 섞는다. 프로젝트의 재생선과는 상관없다.
 // 왼쪽부터 덱 A, 믹서, 덱 B이고 그 아래에 효과음 패드와 곡 목록이 있다. 소리는 play-engine.js가 낸다.
 //
 // - 덱마다 재생 / 정지, 자리, 템포, 반복, 효과가 따로다. 정지하면 멈춘 자리에 그대로 선다.
@@ -100,7 +100,7 @@ const waveOf = (song, width) => {
   return heights;
 };
 
-/* ---------- 큰 화면 ---------- */
+/* ---------- 화면 ---------- */
 
 /**
  * @param {object} deps host: createDj가 받은 것(getProject, engine, library, toast, confirmAsk, sampleFile, placeFile),

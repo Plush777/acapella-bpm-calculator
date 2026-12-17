@@ -126,7 +126,7 @@ class FlangerProcessor extends InsertProcessor {
     const out = outputs[0];
     const frames = out[0].length;
     const [inL, inR] = stereoOf(inputs[0], frames);
-    const control = inputs[1]?.[0];   // 노브 값. 예약한 그래프와 DJ 칸 노브가 여기로 들어온다.
+    const control = inputs[1]?.[0];   // 노브 값. 예약한 그래프와 덱의 노브가 여기로 들어온다.
     const { mask, lineL, lineR, o, tone } = this;
     let w = this.write;
     let { softL, softR } = this;
