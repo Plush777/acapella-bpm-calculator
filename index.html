@@ -47,6 +47,12 @@
      한국어 글은 이 파일에 있고, 다른 언어는 src/js/landing/i18n에 data-i18n 이름으로 들어 있다. 글을 고치면 다섯 언어를 함께 고치고,
      쓰인 글자만 담은 글꼴도 다시 만든다(npm run landing:fonts). -->
 <body class="ld">
+  <script>
+    // 글꼴은 CSS 안에 함께 오지만(geist.css), 브라우저는 글을 처음 놓아 볼 때에야 글꼴을 풀기 시작한다. 그러면 첫 화면보다 조금 늦어서
+    // 처음 방문했을 때 제목의 줄 수가 바뀌며 아래 내용이 밀린다. CSS가 온 바로 다음인 여기서 미리 풀게 한다.
+    document.fonts?.load('16px "Landing Latin"');
+    document.fonts?.load('16px "Landing Korean"', '가');
+  </script>
   <a class="ld-skip" href="#main" data-i18n="skip">본문으로 바로 가기</a>
 
   <!-- 공통 헤더 -->
