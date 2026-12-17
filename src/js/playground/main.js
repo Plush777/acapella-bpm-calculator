@@ -1195,18 +1195,16 @@ const uploadAgain = new Set();    // 올리는 동안 다시 저장해서, 끝�
 const failedUploads = new Set();  // 올리지 못한 칸. 목록에 '다시 시도'를 보인다.
 
 /**
- * 메뉴 줄 오른쪽 계정 메뉴. 지금 어디에 저장되는지 늘 보이게 한다.
- * 로그인 전: '이 브라우저에만 저장됨 · 로그인'. 뒤: 클라우드 상태 아이콘(저장됨/올리는 중/실패), 사진(없으면 첫 글자), 이름.
+ * 메뉴 줄 오른쪽 계정 메뉴. 지금 어디에 저장되는지는 툴팁과 펼친 메뉴에서 알린다.
+ * 로그인 전: '로그인'. 뒤: 클라우드 상태 아이콘(저장됨/올리는 중/실패), 사진(없으면 첫 글자), 이름.
  */
 const renderAccount = () => {
   const avatar = byId('mb-avatar');
   const top = byId('mb-user');
-  const where = byId('mb-where');
   const icon = byId('mb-cloud-icon');
   let state = 'local';
   if (cloudUser) state = uploads.size ? 'busy' : failedUploads.size ? 'fail' : 'ok';
   top.dataset.state = state;
-  where.hidden = Boolean(cloudUser);
   icon.querySelector('use').setAttribute('href', `img/icons.svg#${{ ok: 'cloud-check', busy: 'cloud-up', fail: 'alert' }[state] ?? 'cloud-up'}`);
   icon.style.display = cloudUser ? '' : 'none';
   byId('mb-user-name').textContent = cloudUser ? cloudUser.name : '로그인';
