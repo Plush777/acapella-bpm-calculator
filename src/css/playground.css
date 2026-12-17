@@ -1158,6 +1158,11 @@ select.lcd-input option { color: #000; }
 
 .booth-one .deck-touch { max-width: 600px; }
 
+/* 함께 듣기: 켜면 모드 단추처럼 파랗게 눌린다. */
+.booth-with { flex: none; width: auto; height: 28px; padding: 0 10px; font: 700 11px/1 var(--pg-font); white-space: nowrap; }
+
+.booth-with[aria-pressed="true"] { color: #fff; background: linear-gradient(#5b9ff5, #2f6fd6); box-shadow: var(--key-down); }
+
 .booth-transport { display: inline-flex; flex: none; gap: 6px; }
 
 .booth-transport .cbtn { height: 28px; }
@@ -1619,7 +1624,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
   .booth-one .deck-top { flex-wrap: wrap; }
 
-  .booth-one .deck-top .dj-track { flex: 1 1 calc(100% - 50px); }
+  .booth-one .deck-top .dj-track { flex: 1 1 calc(100% - 140px); }
 
   .deck-body { flex-wrap: wrap; justify-content: center; }
 
@@ -2576,6 +2581,32 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   border: 6px solid transparent;
   border-top: 9px solid #f4f4f6;
   border-bottom: 0;
+}
+
+/* DJ 타임라인 덱의 재생 자리: 파란 선과 눈금자 위의 'DJ' 표. 같은 파란색 클립 위에서도 보이게 어두운 테를 두른다.
+   재생선과 겹치면 흰 선이 위에 온다. */
+.deckhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--head);
+  z-index: 5;
+  width: 1px;
+  background: #6fb1ff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+
+.deckhead span {
+  position: sticky;
+  top: 1px;
+  display: block;
+  width: 19px;
+  font: 800 9px/12px var(--pg-font);
+  text-align: center;
+  color: #0d2038;
+  background: #6fb1ff;
+  border-radius: 0 3px 3px 0;
 }
 
 /* ---------- 패널 경계 손잡이 ---------- */

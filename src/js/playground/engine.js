@@ -308,7 +308,8 @@ export const createEngine = ({ getProject, library }) => {
   let returns = null;     // 모든 트랙이 함께 쓰는 에코, 리버브
   const channels = new Map();
   let transport = null;   // 재생 중일 때만 있다.
-  // DJ 타임라인 덱이 소리를 내는 동안(재생, 판을 잡거나 판이 서는 동안) { trackId, loop(): 덱의 반복 구간 }. 프로젝트를 재생하면 null이다.
+  // DJ 타임라인 덱이 소리를 내는 동안(재생, 판을 잡거나 판이 서는 동안) { trackId, loop(): 덱의 반복 구간, others(): 다른 트랙도 함께 들을지 }.
+  // 프로젝트를 재생하면 null이다.
   let deck = null;
   let held = null;        // 레코드판을 손으로 잡고 있는 동안 { record(소리, 처리기를 쓸 수 없으면 null), at(손이 둔 자리), shown }
   let coasting = null;    // 정지한 뒤 판이 느려지며 서는 동안, 또는 정지 중에 손을 뗀 직후 { record, until(오디오 시각) }
@@ -329,6 +330,13 @@ export const createEngine = ({ getProject, library }) => {
     return context;
   };
 
+  /**
+   * 덱이 소리를 내는 동안 이 트랙이 들리는지. 덱의 트랙은 M, S와 상관없이 늘 들리고, 다른 트랙은 '함께 듣기'를 켰을 때만 M, S대로 들린다.
+   * 덱의 트랙을 솔로해 두었어도 반주가 꺼지지 않게, 솔로는 다른 트랙끼리만 따진다.
+   */
+  const deckHears = (project, track) => track.id === deck.trackId
+    || (deck.others() && !track.mute && (track.solo || !project.tracks.some(({ id, solo }) => solo && id !== deck.trackId)));
+
   /** 프로젝트의 트랙과 오디오 경로를 맞춘다. 볼륨, 팬, EQ도 여기서 반영한다. */
   const syncMix = () => {
     if (!context) return;
@@ -342,8 +350,11 @@ export const createEngine = ({ getProject, library }) => {
     });
     project.tracks.forEach((track) => {
       if (!channels.has(track.id)) channels.set(track.id, createChannel(context, master.input, true, returns));
-      // 덱은 올린 트랙만 내므로 트랙 화면의 M, S와 상관없이 들린다. 다른 트랙은 예약하지 않아 조용하고, 효과음 트랙의 패드 소리만 함께 난다.
-      channels.get(track.id).apply(track, Boolean(deck) || isAudible(project, track));
+      // 덱이 재생하는 동안 효과음 트랙은 늘 열어 둔다. 누른 패드 소리가 이 길로 나기 때문이다. 거기 놓인 클립은 padGate가 따로 여닫는다.
+      channels.get(track.id).apply(track, deck ? track.djPads || deckHears(project, track) : isAudible(project, track));
+      if (deck && track.djPads && transport?.padGate) {
+        transport.padGate.gain.setTargetAtTime(deckHears(project, track) ? 1 : 0, context.currentTime, LIVE_SMOOTH);
+      }
     });
     master.apply(project.master, busAudible(project, 'master'));
     metronome.apply(project.metronomeBus ?? { volume: 0, pan: 0 }, busAudible(project, 'metronome'));
@@ -426,17 +437,29 @@ export const createEngine = ({ getProject, library }) => {
     return startShot(context, buffer, channels.get(trackId)?.input ?? master.input, onEnd);
   };
 
+  /** 덱이 재생하는 동안 효과음 트랙에 놓인 클립이 지나는 문. 트랙은 패드 소리 때문에 열어 두므로 클립만 M, S대로 여닫는다. */
+  const padGateOf = (project, track) => {
+    if (!transport.padGate) {
+      transport.padGate = new GainNode(context, { gain: deckHears(project, track) ? 1 : 0 });
+      transport.padGate.connect(channels.get(track.id).input);
+    }
+    return transport.padGate;
+  };
+
   const schedulePass = (pass) => {
     const project = getProject();
     scheduleAutomation(project, pass);
     // 플랜저와 페이저의 휩쓸기를 이 재생 구간의 위치에 맞춘다. 반복할 때마다 같은 자리에서 같은 소리가 난다.
     channels.forEach((channel) => channel.fx?.sync(pass.at, pass.from));
+    const pads = deck && project.tracks.find((track) => track.djPads && track.id !== deck.trackId);
     project.clips.forEach((clip) => {
-      if (deck && clip.trackId !== deck.trackId) return;
+      // 함께 듣기를 켰으면 꺼 둔 트랙도 예약해 둔다. 재생 중에 M, S를 바꾸면 바로 들리게 하려는 것이다.
+      if (deck && clip.trackId !== deck.trackId && !deck.others()) return;
       const channel = channels.get(clip.trackId);
       const audio = library.bufferFor(clip);
       if (!channel || !audio) return;
-      const source = scheduleClip(context, { clip, ...audio }, channel.input, pass);
+      const input = clip.trackId === pads?.id ? padGateOf(project, pads) : channel.input;
+      const source = scheduleClip(context, { clip, ...audio }, input, pass);
       if (source) transport.sources.add(source);
     });
     pass.beat = Math.ceil(pass.from / beatSeconds(project) - 1e-6);
@@ -496,11 +519,11 @@ export const createEngine = ({ getProject, library }) => {
   /** 오디오 시각 at부터 프로젝트 위치 from을 재생한다. */
   const start = (from, at) => {
     const pass = { at, from, to: loopRange(from) };
-    transport = { passes: [pass], sources: new Set() };
+    transport = { passes: [pass], sources: new Set(), padGate: null };
     schedulePass(pass);
   };
 
-  /** from(초)부터 재생한다. owner는 덱이 재생할 때 { trackId, loop() }, 프로젝트를 재생할 때 null이다. */
+  /** from(초)부터 재생한다. owner는 덱이 재생할 때 { trackId, loop(), others() }, 프로젝트를 재생할 때 null이다. */
   const begin = (from, owner) => {
     ensureContext();
     stopSources();
@@ -605,9 +628,12 @@ export const createEngine = ({ getProject, library }) => {
   };
 
   /** near(초) 둘레의 레코드판 소리를 만든다. 처리기를 쓸 수 없거나 소리가 없으면 null이고, 그때는 소리 없이 자리만 옮긴다. */
-  const putRecord = (near) => (djFxReady(context) ? createRecord({
-    context, library, project: getProject(), inputs: new Map([[deck.trackId, channels.get(deck.trackId)?.input]]), near,
-  }) : null);
+  const putRecord = (near) => {
+    if (!djFxReady(context)) return null;
+    const project = getProject();
+    const heard = project.tracks.filter((track) => deckHears(project, track));   // 함께 듣던 트랙은 판과 함께 돌고 함께 선다
+    return createRecord({ context, library, project, inputs: new Map(heard.map(({ id }) => [id, channels.get(id).input])), near });
+  };
 
   /** 재생하던 소리를 멈추고 같은 자리에서 돌고 있는 레코드판에 넘긴다. 넘긴 자리(초)를 함께 돌려준다. */
   const handOver = () => {
