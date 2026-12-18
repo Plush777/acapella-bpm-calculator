@@ -308,9 +308,22 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 /* 핵심 기능 */
 .ld-features { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px 72px; }
 .ld-features > div { display: grid; align-content: start; gap: 16px; }
-.ld-features dl > div { display: grid; gap: 8px; padding: 24px 32px; }
+/* 카드 왼쪽에 아이콘 칸을 두고 제목과 설명은 그 오른쪽에 쌓는다. 아이콘은 dt 안에 있지만 카드 왼쪽 위에 놓는다. */
+.ld-features dl > div { --ld-feature-icon: 40px; position: relative; display: grid; gap: 8px; padding: 24px 32px 24px calc(32px + var(--ld-feature-icon) + 20px); }
 .ld-features dt { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.02em; text-wrap: balance; }
 .ld-features dd { color: var(--ld-gray-900); }
+/* 검은 바탕의 작은 칸 안에 아이콘. 칸 안의 것이라 둥글기는 8px. 색은 무채색 그대로 둔다. */
+.ld-feature-icon {
+  position: absolute;
+  top: 24px;
+  left: 32px;
+  width: var(--ld-feature-icon);
+  height: var(--ld-feature-icon);
+  padding: 10px;
+  background: var(--ld-bg);
+  border: 1px solid var(--ld-gray-400);
+  border-radius: 8px;
+}
 
 /* 작업 환경. 아이콘과 이름만 있는 카드이고, 카드 전체가 링크다. */
 .ld-get { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -464,7 +477,8 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-cell p { font-size: 16px; line-height: 24px; }
   .ld-cell-phone { grid-area: auto; height: 400px; }
   .ld-cell-phone img { top: 24px; width: 280px; }
-  .ld-features dl > div { padding: 24px; }
+  .ld-features dl > div { --ld-feature-icon: 36px; padding: 24px 24px 24px calc(24px + var(--ld-feature-icon) + 16px); }
+  .ld-feature-icon { left: 24px; padding: 8px; }
   .ld-get { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ld-get .ld-tile { gap: 12px; padding: 40px 8px 24px; font-size: 16px; line-height: 24px; }
   .ld-get .ld-icon { width: 36px; height: 36px; }
