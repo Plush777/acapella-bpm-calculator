@@ -171,7 +171,10 @@ const openPlayground = async ({ pane, layout }) => {
   await send('Page.navigate', { url: `${base}privacy.html` });   // 같은 출처의 가벼운 페이지에서 화면 배치를 먼저 정해 둔다.
   await wait(1200);
   await run('localStorage.clear()');
-  await remember({ 'acapella-playground-inspector-pane': pane, 'acapella-playground-layout': JSON.stringify(layout) });
+  // 시작 화면은 끈다. 켜 두면 처음 들어온 것으로 보고 탭 줄 맨 앞에 시작 화면 탭이 열려 그림에 찍힌다.
+  await remember({
+    'acapella-playground-inspector-pane': pane, 'acapella-playground-layout': JSON.stringify(layout), 'acapella-playground-welcome': 'off',
+  });
   await send('Page.navigate', { url: `${base}playground.html` });
   await wait(2500);
   const { root } = await send('DOM.getDocument');
