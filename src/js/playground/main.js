@@ -1046,8 +1046,10 @@ const renderInspector = () => {
   const tempo = clipTempo(project, clip, library.get(clip.sourceId));
   const bpmInput = byId('ins-bpm');
   if (document.activeElement !== bpmInput) bpmInput.value = tempo ? bpmText(tempo.source) : '';
-  bpmInput.title = tempo ? `${TEMPO_FROM[tempo.from]}. 값을 고치면 이 소리의 원본 템포로 씁니다.` : '원본 템포를 넣으면 늘인 뒤의 템포를 보여 줍니다.';
-  byId('ins-bpm-from').textContent = tempo ? TEMPO_FROM[tempo.from] : '모름';
+  // 원본 템포를 어디서 얻었는지(파일 이름, 자동 추정 등)는 칸 아래에 적지 않고 마우스를 올리면 보인다.
+  bpmInput.title = tempo
+    ? `어디서 얻었는지: ${TEMPO_FROM[tempo.from]}. 값을 고치면 이 소리의 원본 템포로 씁니다.`
+    : '원본 템포를 넣으면 늘인 뒤의 템포를 보여 줍니다.';
   const now = byId('ins-tempo');
   now.textContent = tempo ? `${bpmText(tempo.bpm)} BPM\n${tempo.match ? '프로젝트와 같음' : '프로젝트와 다름'}` : '-';
   now.classList.toggle('match', Boolean(tempo?.match));
