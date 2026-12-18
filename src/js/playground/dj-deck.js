@@ -260,11 +260,22 @@ export const bindTouch = (el, { read, write, live }) => {
   const showFx = () => { pad.querySelector('.deck-pad-fx').textContent = paramOf(fx.value).label; };
   const isOn = (key = fx.value) => read(key).value > 0;
 
+  /**
+   * ON/OFF 단추와 패드의 켜짐 표시를 지금 값에 맞춘다.
+   * 켜져 있으면 손을 떼고 있어도 패드에 불빛 점이 효과가 걸린 자리(좌우는 Filter, 높이는 고른 효과 값)에 남는다.
+   */
   const draw = () => {
     const on = isOn();
-    if (onButton.getAttribute('aria-pressed') === String(on)) return;
-    onButton.setAttribute('aria-pressed', String(on));
-    onButton.textContent = on ? 'ON' : 'OFF';
+    if (onButton.getAttribute('aria-pressed') !== String(on)) {
+      onButton.setAttribute('aria-pressed', String(on));
+      onButton.textContent = on ? 'ON' : 'OFF';
+      pad.classList.toggle('on', on);
+    }
+    if (!on || pad.classList.contains('held')) return;   // 누르는 동안은 손끝이 점을 옮긴다
+    const left = `${(read('filter').value + 100) / 2}%`;
+    const top = `${100 - read(fx.value).value}%`;
+    if (dot.style.left !== left) dot.style.left = left;
+    if (dot.style.top !== top) dot.style.top = top;
   };
 
   onButton.addEventListener('click', () => {
