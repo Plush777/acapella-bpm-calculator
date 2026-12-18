@@ -330,15 +330,32 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-features dl > div { --ld-feature-icon: 40px; position: relative; display: grid; gap: 8px; padding: 24px 32px 24px calc(32px + var(--ld-feature-icon) + 20px); }
 .ld-features dt { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.02em; text-wrap: balance; }
 .ld-features dd { color: var(--ld-gray-900); }
-/* 카드마다 다른 색. 위쪽 들어 보기의 아카펠라(빨강), 비트(파랑)와 같은 짝에 초록을 더했다.
-   바탕은 들어 보기 클립 바탕보다 밝고 맑은 색이고, 셋이 비슷한 밝기로 보이게 골랐다. 아이콘은 클립 글자색(--ld-vocal, --ld-beat)과 Geist green-900.
-   바탕이 밝아 회색 보조 글자(--ld-gray-900)는 대비가 4:1 아래로 떨어지므로, 색 카드의 설명은 흰색 85%로 쓴다(대비 6:1 이상).
+/* 카드마다 다른 색. 위쪽 들어 보기의 아카펠라 클립(빨강)과 비트 클립(파랑)과 같은 짝이다:
+   바탕은 클립 바탕(.ld-clip-v, .ld-clip-b)과 같은 어두운 색, 아이콘은 클립 글자색(--ld-vocal, --ld-beat).
+   초록은 들어 보기에 없어서 Geist의 green-900(#62c073)을 쓰고, 바탕은 빨강, 파랑 바탕과 같은 밝기로 골랐다.
    카드 순서가 바뀌어도 색이 따라가도록 nth-child가 아니라 클래스로 정한다. */
-.ld-tint-red { --ld-tint: var(--ld-vocal); --ld-tint-bg: #8a2a2e; }
-.ld-tint-blue { --ld-tint: var(--ld-beat); --ld-tint-bg: #1b4f8f; }
-.ld-tint-green { --ld-tint: #62c073; --ld-tint-bg: #1e5a31; }
-.ld-features dl > [class*="ld-tint-"] { background: var(--ld-tint-bg); }
-.ld-features dl > [class*="ld-tint-"] dd { color: rgb(255 255 255 / 0.85); }
+.ld-tint-red { --ld-tint: var(--ld-vocal); --ld-tint-bg: #3c1618; }
+.ld-tint-blue { --ld-tint: var(--ld-beat); --ld-tint-bg: #0f2a47; }
+.ld-tint-green { --ld-tint: #62c073; --ld-tint-bg: #0f2e18; }
+.ld-features dl > [class*="ld-tint-"] { isolation: isolate; background: var(--ld-tint-bg); }
+/* 카드 오른쪽의 흐릿한 무늬. 카드가 무엇을 하는지 그림으로 한 번 더 보여 준다: 오디오 파일은 파형, 편집 도구는 믹서 페이더, 저장은 트랙의 클립.
+   무늬 그림(pattern-*.svg)은 모양만 가진 mask이고 색은 카드의 색(--ld-tint)으로 칠한다. 폭은 카드의 60%로 오른쪽 아래에 두고(넓은 화면에서는 카드 높이와 같다), 왼쪽은 비우고 오른쪽으로 갈수록 진해진다.
+   글 뒤에 깔리므로 가장 진한 곳도 12%로 둔다(그 위의 회색 설명 글 대비 4.5:1 이상). 글보다 뒤에 그리려고 z-index를 -1로 두고 카드는 isolation으로 묶는다. */
+.ld-features dl > [class*="ld-tint-"]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--ld-tint);
+  opacity: 0.12;
+  -webkit-mask: var(--ld-pattern) right bottom / 60% auto no-repeat;
+  mask: var(--ld-pattern) right bottom / 60% auto no-repeat;
+  pointer-events: none;
+}
+.ld-tint-red::before { --ld-pattern: url('../img/landing/pattern-wave.svg'); }
+.ld-tint-blue::before { --ld-pattern: url('../img/landing/pattern-faders.svg'); }
+.ld-tint-green::before { --ld-pattern: url('../img/landing/pattern-clips.svg'); }
 /* 검은 바탕의 작은 칸 안에 아이콘. 색 카드 위에서 칸이 또렷하게 보이도록 테두리는 흰색이다. 칸 안의 것이라 둥글기는 8px.
    아이콘은 카드의 색(--ld-tint)이고, 없으면 글자색이다. */
 .ld-feature-icon {
