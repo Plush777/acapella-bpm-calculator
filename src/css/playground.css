@@ -1086,8 +1086,8 @@ select.lcd-input option { color: #000; }
   align-items: flex-end;
   min-width: 0;
   height: 44px;
-  padding: 0 5px 5px;
-  font: 600 11px/1.15 var(--pg-font);
+  padding: 0 5px 4px;
+  font: 600 11px/1.05 var(--pg-font);   /* 이름이 두 줄이어도 위의 번호에 닿지 않게 줄 간격을 좁힌다 */
   color: var(--tx-1);
   text-align: left;
   background:
@@ -1176,6 +1176,41 @@ select.lcd-input option { color: #000; }
 
 /* 패드 줄의 오른쪽 끝에 종류 설정과 소리 멈춤 단추를 위아래로 둔다. */
 .booth-pads { display: flex; gap: 8px; padding: 8px; }
+
+.dj-pads[hidden], .booth-pad-deck[hidden] { display: none; }
+
+/*
+ * 플레이 모드(.two): DJ 컨트롤러처럼 덱 A 아래에 A의 패드, 덱 B 아래에 B의 패드를 두고, 믹서 아래에 단추를 둔다.
+ * 칸 너비는 위의 덱 줄(.booth-decks)과 같다. 패드 판 바깥쪽에 덱 글자 칸을 세워 두고,
+ * 숫자 키 1~9가 누를 덱(.keys, 마지막에 만진 덱)만 덱의 색으로 불을 켠다.
+ */
+.booth-pads.two { display: grid; grid-template-columns: minmax(0, 1fr) 264px minmax(0, 1fr); }
+
+.booth-pad-deck { display: flex; gap: 6px; min-width: 0; container: pads / inline-size; }
+
+/* 덱 하나의 폭에 아홉 개를 한 줄로 두면 이름이 잘리므로 다섯 개씩 두 줄로 둔다. 아주 넓을 때만 한 줄이다. */
+.booth-pad-deck .dj-pads { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+@container pads (min-width: 780px) {
+  .booth-pad-deck .dj-pads { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+}
+
+.booth-pad-deck[data-side="b"] { flex-direction: row-reverse; }
+
+.booth-pad-deck .deck-letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  color: var(--tx-3);
+  background: color-mix(in srgb, var(--c), #1c1c1f 78%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: color 0.12s, background-color 0.12s;
+}
+
+.booth-pad-deck.keys .deck-letter { color: rgb(0 0 0 / 0.8); background: var(--c); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3); }
+
+.booth-pads.two .dj-pad-tools { align-items: center; }
 
 .dj-pad-tools { display: flex; flex: none; flex-direction: column; justify-content: center; gap: 2px; }
 
@@ -1718,7 +1753,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 /* 자리가 좁으면(작은 창, 샘플 브라우저를 함께 열었을 때) 노브를 패드와 레코드판 아래 한 줄로 내린다. */
 @container booth (max-width: 1150px) {
-  .booth-decks { grid-template-columns: minmax(0, 1fr) 244px minmax(0, 1fr); }
+  .booth-decks, .booth-pads.two { grid-template-columns: minmax(0, 1fr) 244px minmax(0, 1fr); }
 
   #booth-play .deck-body { flex-wrap: wrap; justify-content: center; }
 
@@ -1754,6 +1789,11 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   #booth-play .booth-master { align-self: start; }
 
   .dj-pads { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+  /* 덱 둘의 패드를 나란히 두고, 단추는 그 아래 오른쪽에 눕힌다. */
+  .booth-pads.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+
+  .booth-pads.two .dj-pad-tools { grid-row: 2; grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; }
 }
 
 /* 휴대폰 폭: 덱과 믹서를 위아래로 쌓고 스크롤한다. */
@@ -1775,6 +1815,14 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   .deck-knobs .dj-knob, .deck-knobs .dj-knob-cell:first-child .dj-knob { width: 34px; }
 
   .booth-pads { flex-direction: column; }
+
+  .booth-pads.two { grid-template-columns: minmax(0, 1fr); }
+
+  .booth-pads.two .dj-pad-tools { grid-row: 3; grid-column: auto; }
+
+  .booth-pad-deck .dj-pads { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+  .booth-pad-deck[data-side="b"] { flex-direction: row; }
 
   .dj-pads { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
