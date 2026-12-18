@@ -285,6 +285,9 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
    구역은 글 폭(.ld-wrap)이라 바탕만 ::before로 화면 폭까지 넓히고, 스크롤 막대만큼 넘치는 폭은 #main이 자른다(overflow-x: clip).
    띠 안의 글은 비스듬한 끝(--ld-slant)에 닿지 않게 위아래 여백에 그 높이를 더한다. */
 #main { overflow-x: clip; }
+/* 첫 화면과 들어 보기를 감싼 띠. 위는 머리글에 붙어 곧고, 아래 끝은 오른쪽이 낮아(\) 다음 띠(작동 방식)의 위 끝(/)과 지그재그를 이룬다. */
+.ld-top { position: relative; isolation: isolate; padding-bottom: calc(120px + var(--ld-slant)); }
+.ld-top::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--ld-band); clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
 .ld-sec.ld-band { position: relative; isolation: isolate; margin-top: 112px; padding-block: calc(120px + var(--ld-slant)); }
 .ld-band::before { content: ''; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: var(--ld-band); clip-path: polygon(0 var(--ld-slant), 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
 .ld-sec-head { display: grid; gap: 16px; max-width: 760px; margin-bottom: 48px; }
@@ -506,6 +509,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-hero-side { max-width: 560px; }
   .ld-sec { padding-top: 128px; }
   .ld-sec.ld-band { margin-top: 88px; padding-block: calc(96px + var(--ld-slant)); }
+  .ld-top { padding-bottom: calc(96px + var(--ld-slant)); }
   .ld-steps { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .ld-duo, .ld-duo-flip, .ld-features { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .ld-duo-flip .ld-duo-text { order: 0; }
@@ -545,6 +549,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld { --ld-slant: 32px; }
   .ld-sec { padding-top: 104px; }
   .ld-sec.ld-band { margin-top: 64px; padding-block: calc(72px + var(--ld-slant)); }
+  .ld-top { padding-bottom: calc(72px + var(--ld-slant)); }
   .ld-sec-head { margin-bottom: 32px; }
   .ld-end { --ld-end-x: 16px; margin-top: 64px; min-height: 400px; padding: calc(72px + var(--ld-slant)) 16px; }
   .ld-end h2 { font-size: 32px; line-height: 40px; }
