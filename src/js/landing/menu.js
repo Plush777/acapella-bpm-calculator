@@ -1,4 +1,5 @@
-// 소개 페이지와 다운로드 페이지가 같이 쓰는 머리글 메뉴. 좁은 화면에서 단추로 펼치고 접는다.
+// 소개, 다운로드, 개인정보처리방침 페이지가 같이 쓰는 머리글 메뉴. 좁은 화면에서 단추로 펼치고 접는다.
+// 개인정보처리방침은 이 파일만 불러온다(번역이 없다).
 
 const menuButton = document.getElementById('menu-btn');
 const nav = document.getElementById('nav');
