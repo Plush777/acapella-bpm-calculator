@@ -295,13 +295,13 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-stage { display: grid; place-items: center; padding: 56px 40px; }
 .ld-stage img { width: 100%; max-width: 460px; border: 1px solid var(--ld-gray-400); border-radius: 8px; }
 .ld-stage-wide img { max-width: 560px; }
-/* 외부 샘플: 화면 그림 대신 두 회사 로고를 나란히 둔 카드, 그 밖 바로 아래에 제휴가 아니라는 작은 글을 세로로 쌓는다.
-   좁으면 로고가 위아래로 쌓인다. 로고는 그림이 아니므로 테두리와 둥글기를 빼고, 글자 크기가 비슷해 보이게 높이를 따로 맞춘다. */
-.ld-logos-col { display: grid; gap: 24px; }
+/* 외부 샘플: 화면 그림 대신 두 회사 로고를 나란히 둔 카드. 좁으면 로고가 위아래로 쌓인다.
+   로고는 그림이 아니므로 테두리와 둥글기를 빼고, 글자 크기가 비슷해 보이게 높이를 따로 맞춘다. */
 .ld-logos { min-height: 280px; }
 .ld-logos-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 40px 64px; }
-/* 가운데 맞춤 글은 줄이 길면 읽기 어려우므로 폭을 줄여 카드 가운데에 둔다. */
-.ld-logos-note { justify-self: center; max-width: 560px; color: var(--ld-gray-700); font-size: 13px; line-height: 20px; text-align: center; }
+/* 제휴가 아니라는 작은 글은 두 칸 아래 줄을 다 쓰고 섹션 가운데에 둔다. 카드와는 섹션의 줄 간격(48px)만큼 띄운다.
+   글(order 2)보다 뒤에 오도록 order를 3으로 둔다. 가운데 맞춤 글은 줄이 길면 읽기 어려우므로 폭을 560px까지로 줄인다. */
+.ld-logos-note { grid-column: 1 / -1; order: 3; justify-self: center; max-width: 560px; color: var(--ld-gray-700); font-size: 13px; line-height: 20px; text-align: center; }
 .ld-stage.ld-logos img { width: auto; max-width: 100%; border: 0; border-radius: 0; }
 .ld-logo-splice { height: 52px; }
 .ld-logo-samplefocus { height: 42px; }
@@ -433,6 +433,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-steps { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .ld-duo, .ld-duo-flip, .ld-features { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .ld-duo-flip .ld-duo-text { order: 0; }
+  .ld-logos-note { margin-top: 8px; }   /* 줄 간격 32px에 더해 카드와 40px 띄운다. */
   .ld-footer { margin-top: 104px; }
   .ld-footer-in { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 }
@@ -482,7 +483,6 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-stage { padding: 24px 16px; }
   .ld-logos { min-height: 240px; }
   .ld-logos-row { gap: 32px; }
-  .ld-logos-col { gap: 20px; }
   .ld-bento, .ld-features dl, .ld-get { gap: 12px; }
   .ld-bento { grid-template: none / minmax(0, 1fr); }
   .ld-cell { padding: 24px; }
