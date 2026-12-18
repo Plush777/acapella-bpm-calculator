@@ -448,7 +448,7 @@ PC 앱에서 사이트를 패널 안에 띄우지 못할 때는 안내 카드가
 | 터치 패드 | **누르고 있는 동안만** 효과가 걸린다. 좌우는 Filter(왼쪽 LP, 오른쪽 HP), 위로 갈수록 아래 **FX**에서 고른 효과(Echo, Reverb, Flanger, Phaser)가 세진다. 떼면 누르기 전 값으로 돌아간다 |
 | 레코드판 | 재생하면 돌고(한 바퀴 1.8초) 바늘이 안쪽으로 들어온다. 잡으면 음악이 멈추고, 돌리면 판 돌아가는 소리와 함께 덱의 재생 위치가 앞뒤로 움직인다. 떼면 그 자리에서 이어 재생한다(아래 '레코드판 소리') |
 | 세로 믹서 | 콘솔의 그 트랙 칸과 같은 모양과 값이다. 위에서부터 EQ(LO, MID, HI), 볼륨 페이더와 미터, 볼륨 값과 미터 피크. 어느 쪽에서 바꿔도 함께 바뀐다. M, S는 트랙 화면에 있으므로 두지 않는다 |
-| 효과음 패드 | 에어혼, 사이렌, 레이저, 스크래치, 라이저, 다운스윕, 임팩트, 박수, 백스핀. 숫자 키 `1`~`9`도 같다. 오른쪽 끝에 **DJ FX 종류 설정**(패드마다 낼 소리 고르기)과 **소리 멈춤**(나는 소리가 없으면 꺼져 있다)이 있다(아래 '효과음 패드') |
+| 효과음 패드 | Air Horn, Siren, Laser, Scratch, Riser, Downsweep, Impact, Clap, Backspin(패드 이름은 늘 영어). 숫자 키 `1`~`9`도 같다. 오른쪽 끝에 **DJ FX 종류 설정**(패드마다 낼 소리 고르기)과 **소리 멈춤**(나는 소리가 없으면 꺼져 있다)이 있다(아래 '효과음 패드') |
 
 #### 함께 듣기
 
@@ -608,15 +608,15 @@ YOUDJ에서 나가는 소리를 시험음으로 재서 맞췄다(`turntable.js`�
 
 | 패드 | 첫 번째(기본) | 두 번째 | 세 번째 | 네 번째 |
 |---|---|---|---|---|
-| 1 에어혼 `horn` | 기본 에어혼 `classic` | 길게 울리는 `long` | 신시사이저 `synth` | 알람 `alarm` |
-| 2 사이렌 `siren` | 군용 사이렌 `military` | 기본 사이렌 `basic` | 토네이도 `tornado` (2분) | 트랩 `trap` |
-| 3 레이저 `laser` | 버블 `bubble` | 레이저 샷 `shot` | 힙합 잽 `zap-hiphop` | 톡신 잽 `zap-toksin` |
-| 4 스크래치 `scratch` | 강하게 `strong` | 장난스럽게 `quirky` | 길게 긁기 `vinyl` | 빠른 내림 `downward` |
-| 5 라이저 `riser` | 기본 노이즈 `noise` | 하드 `hard` | 길게 오르기 `long` | 팽팽하게 `tense` |
-| 6 다운스윕 `down` | 타격과 스윕 `hit` | 미래 느낌 `futuristic` | 거친 알갱이 `granular` | 기본 스윕 `basic` |
-| 7 임팩트 `impact` | 박수 `clap` | 미래 느낌 `futuristic` | 킥 `kick` | 드럼과 유리 `glass` |
-| 8 박수 `clap` | 808 `808` | 슬랩 하우스 `slap-house` | 트랩 `trap` | 울리는 스냅 `snap` |
-| 9 백스핀 `backspin` | 턴테이블 `turntable` | 저지 1 `jersey` | 저지 2 `jersey-2` | 레코드판 `record` |
+| 1 Air Horn `horn` | 기본 에어혼 `classic` | 길게 울리는 `long` | 신시사이저 `synth` | 알람 `alarm` |
+| 2 Siren `siren` | 군용 사이렌 `military` | 기본 사이렌 `basic` | 토네이도 `tornado` (2분) | 트랩 `trap` |
+| 3 Laser `laser` | 버블 `bubble` | 레이저 샷 `shot` | 힙합 잽 `zap-hiphop` | 톡신 잽 `zap-toksin` |
+| 4 Scratch `scratch` | 강하게 `strong` | 장난스럽게 `quirky` | 길게 긁기 `vinyl` | 빠른 내림 `downward` |
+| 5 Riser `riser` | 기본 노이즈 `noise` | 하드 `hard` | 길게 오르기 `long` | 팽팽하게 `tense` |
+| 6 Downsweep `down` | 타격과 스윕 `hit` | 미래 느낌 `futuristic` | 거친 알갱이 `granular` | 기본 스윕 `basic` |
+| 7 Impact `impact` | 박수 `clap` | 미래 느낌 `futuristic` | 킥 `kick` | 드럼과 유리 `glass` |
+| 8 Clap `clap` | 808 `808` | 슬랩 하우스 `slap-house` | 트랩 `trap` | 울리는 스냅 `snap` |
+| 9 Backspin `backspin` | 턴테이블 `turntable` | 저지 1 `jersey` | 저지 2 `jersey-2` | 레코드판 `record` |
 
 소리 파일은 `src/audio/dj/<패드>/<소리>.mp3`에 있다. 원본 WAV(모두 38MB)는 저장소에 두지 않고, `npm run dj:sounds -- <WAV 폴더>`가 MP3(모두 4.8MB)로 바꿔 넣는다.
 어느 WAV가 어느 소리인지는 `scripts/dj-sounds.mjs`의 `SOUNDS`에 적혀 있다. 이 스크립트는 들리지 않는 끝을 자르고, 크기를 맞추고, MP3 앞뒤에 붙는 빈 소리의 길이를 파일에 적어 패드를 눌렀을 때 늦지 않게 한다.
