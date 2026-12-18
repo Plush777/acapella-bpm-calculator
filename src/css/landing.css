@@ -18,6 +18,7 @@
   --ld-vocal: #ff6166;         /* red-900 */
   --ld-beat: #52a8ff;          /* blue-900. 포커스 테두리에도 쓴다 */
   --ld-band: #111;             /* 지그재그 띠의 바탕. 검은 바탕과 카드(--ld-gray-100) 사이 밝기 */
+  --ld-top-bg: #11162a;        /* 첫 화면 띠 그림의 둘레 남색. 띠 맨 위와 그 위의 헤더를 이 색으로 이어 칠한다 */
   --ld-slant: 48px;            /* 띠 끝이 비스듬한 높이. 600px 이하 32px */
   --ld-font: 'Landing Latin', 'Landing Korean', 'Geist Variable', 'Pretendard Variable', Pretendard, system-ui, sans-serif;
   --ld-tight: -0.045em;        /* 제목 글자 사이. 한글은 라틴 문자(-0.06em)보다 덜 좁힌다 */
@@ -116,13 +117,20 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 /* ---------- 공통 헤더 ---------- */
 
 .ld-header {
+  --ld-head-bg: var(--ld-bg);  /* 좁은 화면에서 펼친 메뉴판도 이 색을 따른다 */
   position: sticky;
   z-index: 20;
   top: 0;
   padding-top: env(safe-area-inset-top, 0px);
-  background: var(--ld-bg);
+  background: var(--ld-head-bg);
   border-bottom: 1px solid var(--ld-gray-400);
+  transition: background-color 200ms, border-color 200ms;
 }
+/* 소개 페이지: 첫 화면 띠 위에 있는 동안은 헤더를 띠 맨 위와 같은 남색으로 칠하고 테두리를 숨겨 띠와 한 덩어리로 보이게 한다.
+   띠가 헤더 아래로 다 지나가면 header.js가 ld-header-past를 붙여, 검정 바탕에 다음 띠(작동 방식)의 색으로 테두리가 보인다.
+   테두리는 늘 1px 자리를 두고 색만 바꾼다. 없앴다 만들면 헤더 높이가 1px 바뀌어 아래 내용이 밀린다. */
+.ld:has(.ld-top) .ld-header { --ld-head-bg: var(--ld-top-bg); border-bottom-color: transparent; }
+.ld:has(.ld-top) .ld-header.ld-header-past { --ld-head-bg: var(--ld-bg); border-bottom-color: var(--ld-band); }
 .ld-header-in { display: flex; align-items: center; justify-content: space-between; height: 64px; }
 .ld-logo { display: block; flex: none; border-radius: 6px; }
 .ld-logo img { width: 116px; }
@@ -174,7 +182,18 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 
 /* ---------- 맞춰 보기 ---------- */
 
-.ld-demo { overflow: hidden; }
+/* 들어 보기는 첫 화면 띠의 그림 위에 놓이므로 반투명 유리로 만들어 뒤의 빛이 흐리게 비치게 하고, 그림과 나뉘게 희미한 흰 테두리를 두른다.
+   투명도를 줄여 달라고 한 사람에게는 보통 카드처럼 불투명하게 둔다. */
+.ld-demo {
+  overflow: hidden;
+  background: rgb(26 26 26 / 0.72);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ld-demo { background: var(--ld-gray-100); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 
 .ld-demo-top {
   display: flex;
@@ -287,10 +306,10 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 #main { overflow-x: clip; }
 /* 첫 화면과 들어 보기를 감싼 띠. 위는 머리글에 붙어 곧고, 아래 끝은 오른쪽이 낮아(\) 다음 띠(작동 방식)의 위 끝(/)과 지그재그를 이룬다.
    바탕은 브랜드 그림(hero-bg.webp: 남색 바탕에 유리와 금속 파형 리본, 시안에서 마젠타 빛)을 파일에서 미리 흐리게 한 것이다.
-   리본이 또렷하면 글과 다투므로 빛 번짐처럼 풀어 두고, 위에서 아래로 옅어지는 검은 그라데이션을 덮어 머리글의 검정과 이어지며 아래로 갈수록 빛이 살아나게 한다.
-   리본이 오른쪽에 있어 오른쪽에 맞춰 채운다. 그림 둘레와 같은 남색(#11162a)을 깔아 그림이 오기 전에도 띠가 보인다. */
+   리본이 또렷하면 글과 다투므로 빛 번짐처럼 풀어 두고, 위에서 아래로 옅어지는 남색(--ld-top-bg) 그라데이션을 덮어 같은 색으로 칠한 헤더와 이어지며 아래로 갈수록 빛이 살아나게 한다.
+   리본이 오른쪽에 있어 오른쪽에 맞춰 채운다. 그림 둘레와 같은 남색을 깔아 그림이 오기 전에도 띠가 보인다. */
 .ld-top { position: relative; isolation: isolate; padding-bottom: calc(120px + var(--ld-slant)); }
-.ld-top::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#000 0%, rgb(0 0 0 / 0) 40%), #11162a url('../img/landing/hero-bg.webp') right center / cover no-repeat; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
+.ld-top::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--ld-top-bg) 0%, rgb(17 22 42 / 0) 40%), var(--ld-top-bg) url('../img/landing/hero-bg.webp') right center / cover no-repeat; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
 .ld-sec.ld-band { position: relative; isolation: isolate; margin-top: 112px; padding-block: calc(120px + var(--ld-slant)); }
 .ld-band::before { content: ''; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: var(--ld-band); clip-path: polygon(0 var(--ld-slant), 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
 .ld-sec-head { display: grid; gap: 16px; max-width: 760px; margin-bottom: 48px; }
@@ -554,7 +573,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
     align-items: stretch;
     gap: 0;
     padding: 8px 24px 16px;
-    background: var(--ld-bg);
+    background: var(--ld-head-bg);
     border-bottom: 1px solid var(--ld-gray-400);
   }
   .ld-menu-btn[aria-expanded='true'] + .ld-nav { display: flex; }
