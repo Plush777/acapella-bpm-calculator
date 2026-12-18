@@ -1,6 +1,7 @@
 /* 소개 페이지(index.html)와 다운로드 페이지(download.html)의 모양. Vercel 디자인 시스템(Geist)의 값을 따른다.
    색은 Geist의 어두운 화면 값이고, 늘 어둡다. 무채색으로 두고 색은 뜻이 있을 때만 쓴다:
    빨강은 아카펠라, 파랑은 비트다(계산기 그래프와 같은 짝). 장식용 그라데이션과 빛 번짐은 쓰지 않는다.
+   다만 핵심 기능 카드는 항목을 쉽게 나누려고 보라, 초록, 주황으로 바탕을 옅게 물들인다(.ld-tint-*). 빨강과 파랑은 뜻이 있어 여기에 쓰지 않는다.
    계산기와 플레이그라운드(studio.css 등), 브랜드 가이드(.wm)와 섞이지 않게 모두 .ld 안에 둔다. */
 
 .ld {
@@ -329,7 +330,13 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-features dl > div { --ld-feature-icon: 40px; position: relative; display: grid; gap: 8px; padding: 24px 32px 24px calc(32px + var(--ld-feature-icon) + 20px); }
 .ld-features dt { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.02em; text-wrap: balance; }
 .ld-features dd { color: var(--ld-gray-900); }
-/* 검은 바탕의 작은 칸 안에 아이콘. 칸 안의 것이라 둥글기는 8px. 색은 무채색 그대로 둔다. */
+/* 카드마다 다른 색. 바탕은 카드 회색(--ld-gray-100)에 그 색을 14% 섞은 값이고(보조 글자 대비 5:1 이상), 아이콘은 그 색으로 그린다.
+   카드 순서가 바뀌어도 색이 따라가도록 nth-child가 아니라 클래스로 정한다. */
+.ld-tint-purple { --ld-tint: #bf7af0; --ld-tint-bg: #312738; }
+.ld-tint-green { --ld-tint: #62c073; --ld-tint-bg: #243126; }
+.ld-tint-amber { --ld-tint: #ffb224; --ld-tint-bg: #3a2f1b; }
+.ld-features dl > [class*="ld-tint-"] { background: var(--ld-tint-bg); }
+/* 검은 바탕의 작은 칸 안에 아이콘. 칸 안의 것이라 둥글기는 8px. 아이콘은 카드의 색(--ld-tint)이고, 없으면 글자색이다. */
 .ld-feature-icon {
   position: absolute;
   top: 24px;
@@ -340,6 +347,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   background: var(--ld-bg);
   border: 1px solid var(--ld-gray-400);
   border-radius: 8px;
+  color: var(--ld-tint, currentColor);
 }
 
 /* 작업 환경. 아이콘과 이름만 있는 카드이고, 카드 전체가 링크다. */
