@@ -64,6 +64,8 @@ export default {
   'features.save.body': '轻松完成的混音直接存成 WAV，以后还想打磨的作品就留成项目文件，随时接着做。',
   'download.title': '在各种环境中\u200b自由创作',
   'download.lead': '在家用电脑，出门用手机。混音灵感一来，马上就开始吧。',
+  'end.title': '准备好开始创作了吗？',
+  'end.body': '打开创作台，马上开始混音吧。',
   // 다운로드 페이지
   'dl.meta.title': '下载 .wavmix 应用',
   'dl.meta.description': '.wavmix 不仅能在网页上使用，也支持 Windows 和 Android。全部免费。选择你的环境，马上开始吧。',

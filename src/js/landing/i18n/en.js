@@ -64,6 +64,8 @@ export default {
   'features.save.body': 'Save a quick remix straight to WAV, and keep work you want to refine later as a project file so you can continue anytime.',
   'download.title': 'Work in the setup that suits you',
   'download.lead': 'On your PC at home, on your phone when you’re out. Start the moment a remix idea hits you.',
+  'end.title': 'Ready to get to work?',
+  'end.body': 'Open the playground and start your remix right away.',
   // 다운로드 페이지
   'dl.meta.title': 'Download the .wavmix app',
   'dl.meta.description': '.wavmix runs on the web, and on Windows and Android too. It’s all free. Pick your platform and start right away.',
