@@ -564,7 +564,7 @@ export const createDj = (host) => {
     if (mode === 'play') {
       if (play.taped() !== null) return '녹음 중: 들리는 믹스를 그대로 담고 있습니다. REC를 다시 누르면 WAV나 MP3로 저장할 수 있습니다.';
       if (play.isArmed()) return '녹음 대기: 재생하면 그때부터 믹스를 담습니다.';
-      return '두 덱에 곡을 올려 따로 재생하고 크로스페이더로 넘어갑니다. 믹스를 남기려면 REC를 켭니다.';
+      return '';   // 녹음하지 않을 때는 머리 줄에 안내 글을 두지 않는다(타임라인과 같다)
     }
     if (take) return '녹화 중: 노브 움직임과 패드를 기록합니다. 정지하면 그래프와 클립으로 남습니다.';
     if (armed) return '녹화 대기: 덱을 재생하면 기록을 시작합니다.';
