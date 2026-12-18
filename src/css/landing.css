@@ -445,8 +445,10 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 /* 페이지 끝에서 플레이그라운드로 한 번 더 이끄는 띠. 화면 폭을 다 쓰고, 가운데에 제목과 흰 단추 하나만 둔다.
    바탕은 위에서 이미 받은 플레이그라운드 그림이라 더 받는 파일이 없다. 그림의 작은 글자가 제목과 부딪히지 않게 흐리게 하고(가장자리가 비지 않게 조금 키운다),
    덮개(검정 64%)로 어둡게 한다. 덮개는 한 색이고 그라데이션이 아니다.
-   아래 끝은 오른쪽으로 내려가게 비스듬히 잘라(clip-path) 바닥글로 넘어간다. 띠 바로 뒤의 바닥글은 위 여백과 테두리를 없앤다. */
-.ld-end { --ld-end-slant: 48px; position: relative; isolation: isolate; display: grid; place-items: center; min-height: 560px; margin-top: 144px; padding: 96px 24px calc(96px + var(--ld-end-slant)); overflow: hidden; text-align: center; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--ld-end-slant))); }
+   아래 끝은 오른쪽으로 내려가게 비스듬히 잘린 것처럼 보이게, 바탕색 삼각형(::before)을 덮는다. clip-path로 자르지 않는 것은 clip-path를 들어올 때의 움직임에 쓰기 때문이다.
+   띠 바로 뒤의 바닥글은 위 여백과 테두리를 없앤다. --ld-end-x는 위 구역들의 글 폭에 맞춘 좌우 여백이고, 들어올 때 띠가 이 폭에서 펼쳐진다. */
+.ld-end { --ld-end-slant: 48px; --ld-end-x: max(24px, (100% - 1200px) / 2); position: relative; isolation: isolate; display: grid; place-items: center; min-height: 560px; margin-top: 144px; padding: 96px 24px calc(96px + var(--ld-end-slant)); overflow: hidden; text-align: center; }
+.ld-end::before { content: ''; position: absolute; inset: auto 0 -1px; height: calc(var(--ld-end-slant) + 1px); background: var(--ld-bg); clip-path: polygon(0 0, 0 100%, 100% 100%); }
 .ld-end-bg { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; filter: blur(6px); scale: 1.08; }
 .ld-end::after { content: ''; position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / 0.64); }
 .ld-end-in { display: grid; justify-items: center; gap: 16px; max-width: 720px; }
@@ -548,7 +550,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-hero .ld-btn { flex: 1 1 auto; }
   .ld-sec { padding-top: 88px; }
   .ld-sec-head { margin-bottom: 32px; }
-  .ld-end { --ld-end-slant: 32px; margin-top: 88px; min-height: 400px; padding: 72px 16px calc(72px + var(--ld-end-slant)); }
+  .ld-end { --ld-end-slant: 32px; --ld-end-x: 16px; margin-top: 88px; min-height: 400px; padding: 72px 16px calc(72px + var(--ld-end-slant)); }
   .ld-end h2 { font-size: 32px; line-height: 40px; }
   .ld-end p { font-size: 16px; line-height: 24px; }
   .ld-btn { height: 44px; }
@@ -627,6 +629,26 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 @keyframes ld-zoom { from { opacity: 0; translate: 0 28px; scale: 0.96; } }
 @keyframes ld-draw { from { clip-path: inset(0 100% 0 0 round 6px); } to { clip-path: inset(0 0 0 0 round 6px); } }
 @keyframes ld-lift { from { translate: 0 56px; } }
+
+/* 마무리 띠에 들어올 때의 움직임. 시간이 아니라 스크롤에 묶여 있어(animation-timeline) 스크롤을 멈추면 같이 멈춘다.
+   띠는 위 구역들의 글 폭에 둥근 카드처럼 시작해 화면 폭으로 펼쳐진다. 바탕 그림은 띠보다 느리게 움직이고(패럴랙스) 조금 크게 시작해 물러나며, 덮개는 들어올수록 옅어진다.
+   제목, 글, 단추는 아래 것일수록 더 멀리서 와서 겹이 진 것처럼 보인다(--ld-end-depth). 띠가 화면 가운데에 오면 모두 제자리다.
+   스크롤 움직임을 모르는 브라우저와 움직임 줄이기에서는 움직이지 않는 띠 그대로다. */
+@supports (animation-timeline: view()) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .ld-end { view-timeline: --ld-end block; animation: ld-end-open linear both; animation-timeline: --ld-end; animation-range: cover 0% cover 50%; }
+    .ld-end-bg { top: -15%; height: 130%; animation: ld-end-drift linear both, ld-end-zoom linear both; animation-timeline: --ld-end, --ld-end; animation-range: cover 0% cover 100%, cover 0% cover 50%; }
+    .ld-end::after { animation: ld-end-dim linear both; animation-timeline: --ld-end; animation-range: cover 0% cover 50%; }
+    .ld-end-in > * { animation: ld-end-layer linear both; animation-timeline: --ld-end; animation-range: cover 0% cover 100%; }
+    .ld-end-in > :nth-child(2) { --ld-end-depth: 48px; }
+    .ld-end-in > :nth-child(3) { --ld-end-depth: 64px; }
+  }
+}
+@keyframes ld-end-open { from { clip-path: inset(0 var(--ld-end-x) round 12px); } to { clip-path: inset(0 0 round 0); } }
+@keyframes ld-end-drift { from { translate: 0 -10%; } to { translate: 0 10%; } }
+@keyframes ld-end-zoom { from { scale: 1.3; } to { scale: 1.08; } }
+@keyframes ld-end-dim { from { background-color: rgb(0 0 0 / 0.88); } }
+@keyframes ld-end-layer { from { transform: translateY(var(--ld-end-depth, 32px)); } to { transform: translateY(calc(var(--ld-end-depth, 32px) * -1)); } }
 
 @media (prefers-reduced-motion: no-preference) {
   html:has(> .ld) { scroll-behavior: smooth; }
