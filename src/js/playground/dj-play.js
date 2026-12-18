@@ -407,7 +407,7 @@ export const createPlay = ({ host, root, onChange }) => {
       const playing = deck.isPlaying();
       const name = nameOf(side);
       view.el.classList.toggle('empty', !song);
-      view.song.textContent = loading[side] ? `'${loading[side].name}' 올리는 중…` : song?.name ?? '';   // 빈 덱에는 안내 글을 두지 않는다
+      view.song.textContent = loading[side] ? `'${loading[side].name}' 올리는 중…` : song?.name ?? '곡을 끌어 놓거나 아래 목록에서 올립니다';   // 빈 덱은 곡을 어떻게 올리는지 흐린 글로 알린다
       view.song.title = song?.name ?? '';
       view.play.querySelector('use').setAttribute('href', `img/icons.svg#${playing ? 'stop' : 'play'}`);
       view.play.setAttribute('aria-label', `${name} ${playing ? '정지' : '재생'}`);
