@@ -36,7 +36,7 @@ import { attachSplitter } from './splitter.js';
 import { encodeMp3, MP3_KBPS } from './mp3.js';
 import { encodeWav } from './wav.js';
 import { createSamples } from './samples.js';
-import { createDj } from './dj.js';
+import { createDj, playPadOf } from './dj.js';
 import { isApp, SITE } from './platform.js';
 import { createWelcome, rememberWelcome, welcomeAtStart } from './welcome.js';
 
@@ -2613,8 +2613,9 @@ const playKeys = (event) => {
     KeyB: samples.toggle,
     Escape: () => showDj(null),
   };
-  const pad = /^Digit([1-9])$/.exec(event.code);
-  const handle = pad ? () => dj.trigger(Number(pad[1]) - 1) : handlers[event.code];
+  // 효과음 패드: 덱 A는 숫자 키 1~9, 덱 B는 A S D F G H J K L
+  const pad = playPadOf(event.code);
+  const handle = pad ? () => dj.trigger(pad.i, pad.side) : handlers[event.code];
   if (!handle) return;
   event.preventDefault();
   if (!event.repeat) handle();
