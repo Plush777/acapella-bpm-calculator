@@ -345,19 +345,14 @@
             <div><dt>템포</dt><dd class="insp-tempo" id="ins-tempo"></dd></div>
             <div>
               <dt><label for="ins-pitch">피치</label></dt>
-              <!-- 피치 조절 창처럼 카멜롯 휠 칸이 기본이고 '반음'을 켜면 반음으로 보인다. 두 곳의 '반음'은 같은 설정이다(key.js). -->
-              <dd class="insp-ratio">
-                <input id="ins-pitch" type="number" inputmode="numeric" min="-6" max="6" step="1" title="길이는 그대로 두고 키만 바꿉니다(-6 ~ +6). 기본은 카멜롯 휠 칸(한 칸이 한 키)이고, '반음'을 켜면 반음 단위입니다."><span id="ins-pitch-unit">칸</span>
-                <label class="insp-check" title="켜면 피치를 반음 단위로 보고 넣습니다. 피치 조절 창의 '반음'과 같은 설정입니다."><input type="checkbox" id="ins-pitch-semitone"><span>반음</span></label>
-                <small class="insp-from" id="ins-pitch-other" hidden></small>
-              </dd>
+              <dd class="insp-ratio"><input id="ins-pitch" type="number" min="-12" max="12" step="1" title="원래 음에서 몇 반음 옮겼는지입니다. 숫자를 넣으면 그만큼 음이 오르내리고 길이는 그대로입니다(-12 ~ +12)."><span>반음</span></dd>
             </div>
             <div><dt>키</dt><dd class="insp-key" id="ins-key"></dd></div>
           </dl>
           <div class="insp-actions">
             <button type="button" class="ibtn accent" id="ins-fit" hidden></button>
             <button type="button" class="ibtn" id="ins-reset">100%로 되돌리기</button>
-            <button type="button" class="ibtn" id="ins-pitch-reset" hidden>피치 되돌리기 (0칸)</button>
+            <button type="button" class="ibtn" id="ins-pitch-reset" hidden>피치 되돌리기 (0반음)</button>
             <button type="button" class="ibtn" id="ins-gain-reset" hidden>게인 초기화 (0dB)</button>
             <button type="button" class="ibtn danger" id="ins-delete">
               <svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg>클립 지우기
@@ -402,7 +397,7 @@
           <li><kbd>Ctrl</kbd>/<kbd>Shift</kbd> + 클릭: <b>여러 개 고르기</b>, 끌면 함께 옮기기</li>
           <li><kbd>Ctrl</kbd><kbd>J</kbd>: 자른 클립 <b>합치기</b></li>
           <li><kbd>Ctrl</kbd><kbd>Shift</kbd> + 오른쪽 끝 끌기: <b>타임 스트레치</b></li>
-          <li>클립 오른쪽 클릭, <b>피치 조절…</b>: 길이는 두고 키만 카멜롯 휠 칸(또는 반음)으로 옮기기</li>
+          <li>클립 오른쪽 클릭, <b>피치 조절…</b>: 길이는 두고 넣은 숫자(반음)만큼 음을 올리거나 내리기</li>
           <li>끝 끌기: 자르기</li>
           <li><kbd>Ctrl</kbd><kbd>C</kbd> 복사, 트랙을 누르고 <kbd>Ctrl</kbd><kbd>V</kbd> 붙여넣기</li>
           <li><kbd>Alt</kbd> + 클립 누르기: <b>클립 자르기</b></li>
@@ -666,7 +661,7 @@
     </div>
   </dialog>
 
-  <!-- 피치 조절 창 (transpose.js). 피치 막대로 클립의 키를 카멜롯 휠 칸(또는 반음) 단위로 옮긴다. 길이는 그대로다 -->
+  <!-- 피치 조절 창 (transpose.js). 넣은 숫자(반음)만큼 고른 클립의 지금 피치에 더한다. 길이는 그대로다 -->
   <dialog class="win-dialog tp" id="transpose" aria-labelledby="tp-title">
     <div class="win-titlebar">
       <h2 id="tp-title">피치 조절</h2>
@@ -675,10 +670,10 @@
       </button>
     </div>
     <form class="tp-form" id="tp-form" novalidate>
-      <!-- 원본 키와 바꾼 키를 나란히(before → after). 화살표 아래에 옮기는 양 -->
+      <!-- 지금 키와 바꾼 키를 나란히(before → after). 화살표 아래에 옮기는 양, 카드 아래에 원래 음에서 모두 얼마인지 -->
       <div class="tp-compare" aria-live="polite">
         <div class="tp-card">
-          <span class="tp-label">원본 키</span>
+          <span class="tp-label">지금 키</span>
           <strong class="tp-key-code" id="tp-before-code"></strong>
           <span class="tp-key-name" id="tp-before-name"></span>
           <small class="tp-from" id="tp-from"></small>
@@ -691,17 +686,19 @@
           <span class="tp-label">바꾼 키</span>
           <strong class="tp-key-code" id="tp-key-code"></strong>
           <span class="tp-key-name" id="tp-key-name"></span>
-          <small class="tp-from">&nbsp;</small>
+          <small class="tp-from" id="tp-after-from"></small>
         </div>
       </div>
+      <!-- 옮길 양: 숫자 칸에 바로 넣거나 막대를 끈다. 둘은 늘 같은 값이다 -->
       <div class="tp-panel">
         <div class="tp-head">
-          <label class="tp-label" for="tp-range">피치</label>
-          <label class="tp-check"><input type="checkbox" id="tp-semitone"><span>반음</span></label>
-          <output class="tp-amount" id="tp-amount" for="tp-range"></output>
+          <label class="tp-label" for="tp-amount">피치</label>
+          <span class="tp-amount">
+            <input class="np-input tp-amount-input" id="tp-amount" type="number" min="-12" max="12" step="1" aria-describedby="tp-change"><small>반음</small>
+          </span>
         </div>
-        <input class="tp-range" id="tp-range" type="range" min="-6" max="6" step="1" aria-describedby="tp-change">
-        <div class="tp-scale" aria-hidden="true"><span>-6</span><span>0</span><span>+6</span></div>
+        <input class="tp-range" id="tp-range" type="range" min="-12" max="12" step="1" aria-label="피치 막대" aria-describedby="tp-change">
+        <div class="tp-scale" aria-hidden="true"><span>-12</span><span>0</span><span>+12</span></div>
       </div>
       <!-- 키 재설정: 원본 키가 실제와 다를 때 고친다. 설명은 이름 옆 ⓘ에 마우스를 올리거나 누르면 보인다. -->
       <div class="tp-origin">

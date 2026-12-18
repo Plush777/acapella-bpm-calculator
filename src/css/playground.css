@@ -899,14 +899,6 @@ select.lcd-input option { color: #000; }
 
 .insp-ratio #ins-bpm { width: 58px; }
 
-/* 피치는 -6 ~ +6 두 글자라 칸을 좁히고, 그 옆에 단위와 '반음' 칸을 한 줄로 둔다. */
-.insp-ratio #ins-pitch { width: 52px; }
-
-/* 피치의 '반음' 칸. 피치 조절 창의 '반음'(.tp-check)과 같은 모양을 인스펙터 글 크기에 맞춘다. */
-.insp-check { display: flex; align-items: center; gap: 4px; margin-left: auto; color: var(--tx-2); cursor: pointer; }
-
-.insp-check input { width: 13px; height: 13px; margin: 0; accent-color: var(--blue); }
-
 /* 원본 템포를 어디서 읽었는지. 좁은 인스펙터에서도 꺾이지 않게 다음 줄에 둔다. */
 .insp-ratio:has(.insp-from) { flex-wrap: wrap; row-gap: 2px; }
 
@@ -916,8 +908,7 @@ select.lcd-input option { color: #000; }
 
 .insp-tempo.off { color: #ffad66; }
 
-/* 숫자 칸만. 피치 줄의 '반음' 체크 칸(.insp-check)에는 입히지 않는다. */
-.insp-ratio input[type="number"] {
+.insp-ratio input {
   width: 76px;
   height: 22px;
   padding: 0 6px;
@@ -3678,7 +3669,7 @@ select.np-input { width: 132px; }
 .ibtn:disabled { opacity: 0.55; cursor: default; }
 
 /* ---------- 대화상자: 피치 조절 창 ---------- */
-/* 위: 원본 키 → 바꾼 키 카드 두 장(before / after). 아래: 어두운 판 안의 피치 막대와 '반음' 칸.
+/* 위: 지금 키 → 바꾼 키 카드 두 장(before / after). 아래: 어두운 판 안의 숫자 칸과 피치 막대.
    막대는 가운데(0)에서 손잡이까지 보라로 채운다. */
 
 .win-dialog.tp { width: min(480px, calc(100vw - 24px)); }
@@ -3733,17 +3724,25 @@ select.np-input { width: 132px; }
   box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.45);
 }
 
-.tp-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; }
+.tp-head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
 
 .tp-head .tp-amount { margin-left: auto; }
 
 .tp-label { font-size: 11.5px; color: var(--tx-2); }
 
-.tp-amount { font-family: var(--num); font-variant-numeric: tabular-nums; color: var(--tx-1); }
+.tp-amount { display: flex; align-items: baseline; gap: 4px; }
 
-.tp-amount b { font-size: 17px; font-weight: 600; }
+/* 옮길 반음을 바로 쳐 넣는 숫자 칸. 판보다 어두운 홈에 크게 쓴다. */
+.pg .tp-amount-input {
+  width: 64px;
+  height: 28px;
+  font: 600 17px var(--num);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  background: #141416;
+}
 
-.tp-amount small { margin-left: 2px; font-size: 11px; color: var(--tx-3); }
+.tp-amount small { font-size: 11px; color: var(--tx-3); }
 
 .tp-range {
   --from: 50%;
@@ -3760,8 +3759,8 @@ select.np-input { width: 132px; }
   width: 100%;
   height: 30px;
   margin: 0;
-  /* 반음마다 패널에 인쇄한 눈금 13개. 손잡이 가운데가 지나는 자리(양 끝 8px 안쪽)에 맞춘다. */
-  background: linear-gradient(90deg, #6d6d73 1px, transparent 1px) 8px 100% / calc((100% - 16.5px) / 12) 4px repeat-x;
+  /* 반음마다 패널에 인쇄한 눈금 25개(-12 ~ +12). 손잡이 가운데가 지나는 자리(양 끝 8px 안쪽)에 맞춘다. */
+  background: linear-gradient(90deg, #6d6d73 1px, transparent 1px) 8px 100% / calc((100% - 16.5px) / 24) 4px repeat-x;
   cursor: pointer;
   appearance: none;
 }
@@ -3807,10 +3806,6 @@ select.np-input { width: 132px; }
 .tp-card.after .tp-key-code { color: #c9a2ff; }
 
 .tp-key-name { font-size: 12px; color: var(--tx-1); text-align: center; word-break: keep-all; }
-
-.tp-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tx-1); cursor: pointer; }
-
-.tp-check input { width: 14px; height: 14px; margin: 0; accent-color: var(--blue); }
 
 .tp-origin { display: flex; align-items: center; gap: 10px; margin: 12px 0 14px; }
 
