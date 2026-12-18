@@ -301,9 +301,6 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-duo-flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .ld-duo-flip .ld-duo-text { order: 2; }
 .ld-stage { display: grid; place-items: center; padding: 56px 40px; }
-/* 카드 안의 창은 칸 안의 것이라 둥글기 8px, 제목 줄도 조금 낮춘다. */
-.ld-stage .ld-mac { --ld-mac-bar: 28px; --ld-mac-dot: 11px; max-width: 460px; border-radius: 8px; }
-.ld-stage-wide .ld-mac { max-width: 560px; }
 /* 외부 샘플: 화면 그림 대신 두 회사 로고를 나란히 둔 카드. 좁으면 로고가 위아래로 쌓인다.
    로고는 그림이 아니므로 테두리와 둥글기를 빼고, 글자 크기가 비슷해 보이게 높이를 따로 맞춘다. */
 .ld-logos { min-height: 280px; }
@@ -558,7 +555,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-cell p { font-size: 16px; line-height: 24px; }
   .ld-cell-phone { grid-area: auto; height: 400px; }
   .ld-phone { top: 24px; width: 280px; }
-  .ld-mac, .ld-stage .ld-mac { --ld-mac-bar: 22px; --ld-mac-dot: 8px; }
+  .ld-mac { --ld-mac-bar: 22px; --ld-mac-dot: 8px; }
   .ld-features dl > div { --ld-feature-icon: 36px; padding: 24px 24px 24px calc(24px + var(--ld-feature-icon) + 16px); }
   .ld-feature-icon { left: 24px; padding: 8px; }
   .ld-get { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -602,7 +599,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-motion .ld-in .ld-clip { animation: ld-draw calc(var(--ld-time) * 1.4) cubic-bezier(0.3, 0, 0.1, 1) var(--ld-delay) backwards; }
   .ld-motion .ld-in .ld-clip-b { animation-delay: calc(var(--ld-delay) + 140ms); }
   /* 카드 안의 화면 그림은 카드보다 조금 더 아래에서 따라 올라온다. */
-  .ld-motion .ld-in:is(.ld-stage, .ld-cell-phone) :is(.ld-mac, .ld-phone),
+  .ld-motion .ld-in.ld-cell-phone .ld-phone,
   .ld-motion .ld-in.ld-logos img { animation: ld-lift calc(var(--ld-time) * 1.4) var(--ld-ease) var(--ld-delay) backwards; }
 }
 @keyframes ld-rise { from { opacity: 0; translate: 0 28px; } }
