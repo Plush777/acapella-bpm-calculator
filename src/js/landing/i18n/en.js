@@ -20,7 +20,7 @@ export default {
   'cta.windows': 'Get the Windows app',
   'cta.android': 'Get the Android app',
   'hero.title': 'From [v:acapella] BPM\nto a remix on the [b:beat]',
-  'hero.lead': 'Before you start a remix, check how much to adjust the BPM so the acapella sits naturally on the beat you brought in. Then shape it and finish it right away in a DAW-like environment, with nothing to install.',
+  'hero.lead': 'Find the ratio that fits your acapella to the beat, then polish it like in a DAW and finish your remix.',
   'demo.title': 'Try it out with sample tracks',
   'demo.mode': 'Acapella length',
   'demo.before': 'Before',
