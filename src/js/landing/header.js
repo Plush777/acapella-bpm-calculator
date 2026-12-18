@@ -1,20 +1,41 @@
-// 소개 페이지의 헤더를 첫 화면 띠(.ld-top)와 이어 보이게 한다.
-// 띠 위에 있는 동안은 landing.css가 헤더를 띠와 같은 남색으로 칠하고, 띠가 헤더 아래로 다 지나가면 ld-header-past를 붙여 검정 바탕과 테두리로 돌린다.
+// 소개 페이지의 헤더 바탕을 헤더 바로 아래에 있는 구역의 색으로 칠해, 헤더와 구역이 한 덩어리로 보이게 한다.
+// 스크롤할 때마다 헤더 아래 끝 선이 어느 구역 위에 있는지 찾아 헤더의 data-under에 적고, 색은 landing.css가 정한다:
+// 첫 화면 띠(.ld-top)는 top, 지그재그 띠(.ld-band)는 band, 마무리 띠(.ld-end)는 end, 그 밖(검은 구역, 바닥글)은 page(검정).
+// 띠의 끝은 비스듬하므로(--ld-slant) 선이 비스듬한 곳의 가운데를 지날 때 바꾼다. 그때 선의 절반이 띠 위에 있다.
 // 휴대폰 브라우저의 주소창 색(theme-color)도 헤더 색을 따라 바꿔, 주소창과 헤더 사이에 줄이 생기지 않게 한다.
 
-const HEAD_COLOR = { over: '#11162a', past: '#000000' };   // landing.css의 --ld-top-bg, --ld-bg와 같아야 한다.
+const AREAS = [['.ld-top', 'top'], ['.ld-band', 'band'], ['.ld-end', 'end']];
 
 export const watchHeader = () => {
-  const band = document.querySelector('.ld-top');
   const header = document.querySelector('.ld-header');
   const theme = document.querySelector('meta[name="theme-color"]');
-  if (!band || !header) return;
+  const areas = AREAS.flatMap(([selector, kind]) => [...document.querySelectorAll(selector)].map((el) => ({ el, kind })));
+  if (!header || !areas.length) return;
 
-  // 헤더에 가려지는 위쪽을 빼고 본다. 그 아래에 띠가 조금도 남지 않으면 지난 것이다.
-  const observer = new IntersectionObserver(([entry]) => {
-    const past = !entry.isIntersecting;
-    header.classList.toggle('ld-header-past', past);
-    theme?.setAttribute('content', past ? HEAD_COLOR.past : HEAD_COLOR.over);
-  }, { rootMargin: `-${header.offsetHeight}px 0px 0px 0px` });
-  observer.observe(band);
+  const update = () => {
+    const line = header.getBoundingClientRect().bottom;
+    const half = parseFloat(getComputedStyle(header).getPropertyValue('--ld-slant')) / 2 || 0;
+    const area = areas.find(({ el }) => {
+      const box = el.getBoundingClientRect();
+      // 첫 화면 띠는 위 끝이 곧다(헤더에 붙어 있다). 다른 띠는 위아래 끝이 모두 비스듬하다.
+      const top = box.top + (el.matches('.ld-top') ? 0 : half);
+      return line >= top && line < box.bottom - half;
+    });
+    const kind = area?.kind ?? 'page';
+    if (header.dataset.under === kind) return;
+    header.dataset.under = kind;
+    // 색은 CSS 변수에서 읽어 landing.css와 따로 적지 않는다(사용자 정의 속성은 var()를 푼 값으로 읽힌다).
+    theme?.setAttribute('content', getComputedStyle(header).getPropertyValue('--ld-head-bg').trim());
+  };
+
+  // 스크롤과 창 크기 바꾸기는 화면을 그리기 전에 한 번만 계산한다.
+  let queued = false;
+  const queue = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; update(); });
+  };
+  addEventListener('scroll', queue, { passive: true });
+  addEventListener('resize', queue);
+  update();
 };
