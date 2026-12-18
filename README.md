@@ -257,6 +257,7 @@ npm run android          # Android Studio로 열기
 | `public/img/brand` | 브랜드 가이드 페이지 그림 (`npm run brand:images`로 만든 것) |
 | `playground.html`, `src/js/playground`, `src/css/playground.css` | 플레이그라운드 ([docs/playground.md](docs/playground.md)) |
 | `src/audio/dj`, `scripts/dj-sounds.mjs` | 플레이그라운드 DJ 패드의 효과음과 만드는 스크립트 (`npm run dj:sounds -- <WAV 폴더>`) |
+| `scripts/dj-peaks.mjs` | DJ FX 종류 설정 창에 그리는 효과음 파형(`src/js/playground/dj-peaks.js`)을 만드는 스크립트 (`npm run dj:peaks`) |
 | `AGENTS.md`, `CLAUDE.md`, `.claude/skills` | 에이전트 작업 규칙과 스킬(화면 바꾸기, 클라우드 바꾸기, prod 시험 브랜치, 브랜드) |
 | `docs` | 문서: [플레이그라운드 기능](docs/playground.md), [로그인과 클라우드 저장](docs/cloud-login.md), [프로젝트 파일(.abpm)과 다른 DAW로 옮기기](docs/project-file.md), [디자인 시스템](docs/design-system.md) |
 

@@ -13,6 +13,7 @@
 //   고른 것과 파일은 이 브라우저에 기억한다.
 
 import { loadKind, PAD_SOUNDS } from './dj-sounds.js';
+import { BARS, barsOf } from './dj-bars.js';
 import { createBooth } from './dj-booth.js';
 import { clockText, escapeHtml, setText } from './dj-deck.js';
 import { createKinds } from './dj-kinds.js';
@@ -529,12 +530,28 @@ export const createDj = (host) => {
 
   /* ----- DJ FX 종류 설정 창 ----- */
 
+  // 사용자가 넣은 파일의 길이와 파형. 기본 소리는 미리 만들어 두었고(dj-peaks.js), 넣은 파일만 창을 열 때 한 번 풀어 둔다.
+  const ownWaves = new WeakMap();   // pad.custom → Promise<{ seconds, bars }>
+  const ownWave = (pad) => {
+    const { custom } = pad;
+    if (!ownWaves.has(custom)) {
+      const job = decode(pad, OWN).then((buffer) => ({
+        seconds: buffer.duration,
+        bars: barsOf(Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)), BARS),
+      }));
+      job.catch(() => ownWaves.delete(custom));
+      ownWaves.set(custom, job);
+    }
+    return ownWaves.get(custom);
+  };
+
   const kinds = createKinds(document.getElementById('dj-kinds'), {
     pads: () => pads.map((pad) => ({
       name: pad.name,
       picked: isOwn(pad) ? OWN : kindOf(pad).id,
-      choices: [...pad.kinds, ...(pad.custom ? [{ id: OWN, name: `내 파일: ${baseName(pad.custom.name)}` }] : [])],
+      choices: [...pad.kinds, ...(pad.custom ? [{ id: OWN, name: baseName(pad.custom.name), own: true }] : [])],
     })),
+    measure: (i) => ownWave(pads[i]),
     choose: (i, id) => pickKind(pads[i], id),
     // 프로젝트의 마스터로 낸다. 플레이 모드에서 믹스를 녹음하고 있어도 들어 보는 소리는 담기지 않는다.
     play: async (i, id, onEnd) => engine.playOneShot(await decode(pads[i], id), null, onEnd),
