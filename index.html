@@ -193,7 +193,7 @@
     <section class="ld-wrap ld-sec ld-duo ld-duo-flip" aria-labelledby="samples-title">
       <div class="ld-duo-text" data-reveal>
         <h2 id="samples-title" data-i18n="samples.title">외부 샘플도 한 화면에서 다뤄요</h2>
-        <p data-i18n="samples.body">별도 브라우저나 프로그램을 열 필요 없어요. 쓰고 있는 Splice, Sample focus 계정 그대로, 플레이그라운드 안에서 바로 조작하고 불러올 수 있어요.</p>
+        <p data-i18n="samples.body">샘플을 고르는 순간부터 리믹스까지 한 흐름으로 이어져요. 쓰고 있는 Splice, Sample focus 계정 그대로, 마음에 드는 샘플을 받아 트랙에 바로 올릴 수 있어요.</p>
       </div>
       <div class="ld-stage" data-reveal>
         <img src="/src/img/landing/samples.webp" width="1257" height="696" loading="lazy" decoding="async"
@@ -207,17 +207,18 @@
         <h2 id="features-title" data-i18n="features.title">아카펠라 리믹스를 위한 핵심 기능</h2>
         <p data-i18n="features.lead">오디오 파일을 불러와 리믹스를 완성하는 데 꼭 필요한 기능을 깔끔하게 담았어요.</p>
       </div>
+      <!-- 카드 왼쪽 아이콘은 꾸밈이라 낭독기에 읽히지 않게 한다(aria-hidden). 언어를 바꾸면 data-i18n 칸의 안쪽을 통째로 바꾸므로 아이콘은 그 밖에 둔다. -->
       <dl>
         <div data-reveal>
-          <dt data-i18n="features.files.title">오디오 파일로 빠르게 시작해요</dt>
+          <dt><svg class="ld-icon ld-feature-icon" aria-hidden="true"><use href="img/icons.svg#wave"/></svg><span data-i18n="features.files.title">오디오 파일로 빠르게 시작해요</span></dt>
           <dd data-i18n="features.files.body">복잡한 설정 없이 아카펠라와 비트 오디오 파일을 올리면 바로 타이밍을 맞추고 합칠 수 있어요.</dd>
         </div>
         <div data-reveal>
-          <dt data-i18n="features.tools.title">필수 편집 도구가 기본으로 들어 있어요</dt>
+          <dt><svg class="ld-icon ld-feature-icon" aria-hidden="true"><use href="img/icons.svg#sliders"/></svg><span data-i18n="features.tools.title">필수 편집 도구가 기본으로 들어 있어요</span></dt>
           <dd data-i18n="features.tools.body">EQ, 리버브, 피치 조절, 메트로놈, 그리드 스냅까지 리믹스의 완성도를 높이는 기본 도구를 자체적으로 제공해요.</dd>
         </div>
         <div data-reveal>
-          <dt data-i18n="features.save.title">원하는 형태로 깔끔하게 저장해요</dt>
+          <dt><svg class="ld-icon ld-feature-icon" aria-hidden="true"><use href="img/icons.svg#save"/></svg><span data-i18n="features.save.title">원하는 형태로 깔끔하게 저장해요</span></dt>
           <dd data-i18n="features.save.body">가볍게 완성한 리믹스는 WAV로 바로 저장하고, 나중에 더 다듬을 작업은 프로젝트 파일로 남겨 언제든 이어서 작업해요.</dd>
         </div>
       </dl>
