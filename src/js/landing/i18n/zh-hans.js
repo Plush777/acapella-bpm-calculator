@@ -47,6 +47,8 @@ export default {
   'samples.title': '外部采样\u200b也能轻松导入',
   'samples.body': '从挑选采样到完成混音，一气呵成。用你现有的 Splice、Sample Focus 账号，下载喜欢的采样，马上就能放到轨道上。',
   'samples.note': '采样需用你自己的账号从各网站下载，.wavmix 只提供把下载的采样导入轨道的功能。\n采样的使用范围以各网站的条款为准。',
+  'samples.terms.splice': '查看 Splice 条款',
+  'samples.terms.samplefocus': '查看 Sample Focus 条款',
   'light.any.title': '在哪里\u200b都能轻松创作',
   'light.any.body': '网页、Windows、Android 全部支持。在不方便安装 DAW 的环境里，也能马上开始。',
   'light.any.shot': '手机上的创作台，上方是轨道，下方是调音台。',
