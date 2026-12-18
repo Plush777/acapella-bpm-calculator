@@ -197,15 +197,22 @@
       </div>
       <!-- 쓸 수 있는 샘플 사이트의 로고만 둔다. 두 로고는 각 회사의 상표이고, 사이트에 있는 모양 그대로 쓴다.
            사이트가 뜨는 곳은 웹과 앱마다 달라서 화면 그림은 넣지 않는다. 회사 이름은 어느 언어에서나 같으므로 alt는 번역하지 않는다.
-           섹션 맨 아래 가운데에 작은 글로 샘플은 본인 계정으로 받으며 .wavmix는 불러오는 기능만 제공한다고 밝혀 둔다. -->
+           섹션 맨 아래 가운데에 작은 글로 샘플은 본인 계정으로 받으며 .wavmix는 불러오는 기능만 제공한다고 밝혀 두고, 그 아래에 두 사이트의 약관 링크를 둔다.
+           Sample Focus는 따로 된 이용약관 페이지가 없어서 샘플 사용 조건과 법적 조항이 있는 라이선스 페이지로 잇는다. -->
       <div class="ld-stage ld-logos" data-reveal>
         <div class="ld-logos-row">
           <img class="ld-logo-splice" src="/src/img/landing/splice.svg" width="236" height="72" loading="lazy" decoding="async" alt="Splice">
           <img class="ld-logo-samplefocus" src="/src/img/landing/samplefocus.webp" width="664" height="120" loading="lazy" decoding="async" alt="Sample Focus">
         </div>
       </div>
-      <p class="ld-logos-note" data-reveal data-i18n="samples.note">샘플은 각 사이트에서 본인 계정으로 받고, .wavmix는 받은 샘플을 트랙에 불러오는 기능만 제공해요.
+      <div class="ld-logos-note" data-reveal>
+        <p data-i18n="samples.note">샘플은 각 사이트에서 본인 계정으로 받고, .wavmix는 받은 샘플을 트랙에 불러오는 기능만 제공해요.
 샘플 사용 범위는 각 사이트의 약관을 따라요.</p>
+        <p class="ld-logos-links">
+          <a href="https://splice.com/terms" target="_blank" rel="noopener"><span data-i18n="samples.terms.splice">Splice 약관 보기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+          <a href="https://samplefocus.com/license" target="_blank" rel="noopener"><span data-i18n="samples.terms.samplefocus">Sample Focus 약관 보기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+        </p>
+      </div>
     </section>
 
     <!-- 핵심 기능 -->

@@ -47,6 +47,8 @@ export default {
   'samples.title': '外部のサンプルも手軽に取り込めます',
   'samples.body': 'サンプル選びからリミックスまで、ひと続きの流れで進められます。お使いのSplice、Sample Focusのアカウントのまま、気に入ったサンプルをダウンロードしてすぐトラックに置けます。',
   'samples.note': 'サンプルはご自身のアカウントで各サイトからダウンロードし、.wavmixはそのサンプルをトラックに読み込む機能だけを提供します。\nサンプルの利用範囲は各サイトの規約に従います。',
+  'samples.terms.splice': 'Spliceの利用規約を見る',
+  'samples.terms.samplefocus': 'Sample Focusの利用規約を見る',
   'light.any.title': 'どこでも快適に作業できます',
   'light.any.body': 'Web、Windows、Androidのすべてに対応しています。DAWを入れにくい環境でも、すぐに作業できます。',
   'light.any.shot': 'スマホで開いたプレイグラウンド。上にトラック、下にコンソールが見える。',
