@@ -74,10 +74,9 @@ const waveOf = (clips, library, span, width) => {
 /**
  * @param {object} deps dj.js가 넘기는 것들. host는 createDj가 받은 것 그대로다.
  *   root: 덱을 그릴 곳, fx: 효과 노브와 터치 패드가 쓸 { read, write, live, how },
- *   onStart(): 재생을 시작했다, onStopping(): 곧 멈춘다(붙잡은 효과 값을 아직 읽을 수 있다), onStopped(): 멈췄다,
- *   onOthers(): 함께 듣기를 켜거나 껐다
+ *   onStart(): 재생을 시작했다, onStopping(): 곧 멈춘다(붙잡은 효과 값을 아직 읽을 수 있다), onStopped(): 멈췄다
  */
-export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped, onOthers }) => {
+export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) => {
   const { engine, library, view, actions } = host;
   root.innerHTML = deckHtml();
 
@@ -267,7 +266,6 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped, on
     others = !others;
     engine.syncMix();   // 다른 트랙은 늘 함께 돌고 있으므로 소리 크기만 바뀐다
     render();
-    onOthers();
   };
 
   const acts = { start: toStart, play: toggle, others: toggleOthers, loop: toggleLoop, shorter: () => resizeLoop(-1), longer: () => resizeLoop(1) };
@@ -360,7 +358,6 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped, on
     toStart,
     toggleLoop,
     isLooping: () => loopFrom !== null,
-    withOthers: () => others,
     /** 화면에 보이는 재생 자리(초). 파형을 끄는 동안에는 손이 있는 자리다. 올린 트랙이 없으면 null */
     needle: () => (track() ? scrub ?? head() : null),
     /** 다른 프로젝트로 옮겨 간다. 다음에 펼 때 새로 올린다. */
