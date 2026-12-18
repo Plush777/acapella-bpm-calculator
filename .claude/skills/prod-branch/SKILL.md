@@ -1,6 +1,6 @@
 ---
 name: prod-branch
-description: main이 아닌 작업 브랜치들을 모두 합친 시험용 prod 브랜치를 만들거나 갱신하고, prod 로컬 서버를 띄울 때 쓴다. "prod에 병합", "prod 갱신", "prod 서버 띄워" 같은 요청.
+description: main이 아닌 작업 브랜치들을 모두 합친 시험용 prod 브랜치를 만들거나 갱신하고, prod 로컬 서버를 띄우거나 떠 있는 서버에 반영할 때 쓴다. "prod에 병합", "prod 갱신", "prod 서버 띄워", "로컬 서버에 반영" 같은 요청.
 ---
 
 # prod 시험 브랜치
@@ -24,8 +24,30 @@ description: main이 아닌 작업 브랜치들을 모두 합친 시험용 prod 
    - `import` 줄: 두 쪽을 다 둔다.
    - 큰 HTML/CSS 구역이 겹치면 한쪽 구역을 통째로 가져온 뒤 다른 쪽의 작은 변경을 다시 넣는다.
 4. `npx vite build`가 통과하는지 보고 `git push`.
-5. 병합한 작업 브랜치는 지우지 않는다(`git branch -d`, `git push --delete` 금지). 로컬과 원격에 그대로 둔다.
-6. 병합 뒤 한쪽 브랜치에만 있는 코드가 새 규칙을 어기면(예: `window.confirm`이 남음) `prod`에서 바로 고치고, 원래 브랜치에도 알린다.
+5. 떠 있는 시험 서버에 반영한다(아래 '떠 있는 시험 서버에 반영'). 사용자가 말하지 않아도 병합할 때마다 한다.
+6. 병합한 작업 브랜치는 지우지 않는다(`git branch -d`, `git push --delete` 금지). 로컬과 원격에 그대로 둔다.
+7. 병합 뒤 한쪽 브랜치에만 있는 코드가 새 규칙을 어기면(예: `window.confirm`이 남음) `prod`에서 바로 고치고, 원래 브랜치에도 알린다.
+
+## 떠 있는 시험 서버에 반영
+
+사용자는 4173 서버를 띄워 둔 채 화면을 본다. 이 서버는 `prod` 워크트리가 아닌 다른 작업 폴더(예: `git-pull-latest` 브랜치)에서 돌 수도 있으므로, 폴더 이름이 아니라 **포트로** 찾는다.
+
+1. 4173을 쓰는 프로그램의 명령 줄에서 작업 폴더를 찾는다. `...\<작업 폴더>\node_modules\.bin\..\vite\bin\vite.js`의 `<작업 폴더>`다.
+   ```powershell
+   Get-NetTCPConnection -State Listen -LocalPort 4173 | ForEach-Object { (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.OwningProcess)").CommandLine }
+   ```
+2. 그 폴더에서 바뀐 내용이 없는지 보고 최신 `prod`로 앞당긴다.
+   ```sh
+   git status --short          # 비어 있어야 한다
+   git fetch origin
+   git merge --ff-only origin/prod
+   ```
+   Vite가 파일 바뀜을 보고 열린 페이지를 스스로 새로 고치므로 서버를 다시 띄우지 않는다.
+3. `curl -s http://localhost:4173/<바꾼 파일>`로 새 내용이 나오는지 확인한다.
+
+- 그 폴더에 커밋하지 않은 변경이 있거나 앞당길 수 없으면(`--ff-only` 실패) 억지로 맞추지 않는다. 무엇 때문인지 사용자에게 알리고 묻는다.
+- 4173이 아닌 포트(5191, 5192 등)는 다른 세션이 작업 브랜치를 띄워 둔 것이다. 건드리지 않는다.
+- 4173에 서버가 없으면 새로 띄우지 않고, 반영할 서버가 없었다고만 알린다.
 
 ## 로컬 서버
 
