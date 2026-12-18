@@ -1,7 +1,7 @@
 // DJ 효과음 패드에서 고를 소리를 만든다.
 //   npm run dj:sounds -- <WAV 폴더>  ->  src/audio/dj/<패드>/<소리>.mp3
 // WAV 폴더에는 아래 SOUNDS에 적은 대로 종류마다 폴더가 있어야 한다(airhorn, siren …).
-// 소리를 더하거나 바꿨으면 src/js/playground/dj-sounds.js의 목록(이름, 길이)과 docs/playground.md의 표도 고친다.
+// 소리를 더하거나 바꿨으면 src/js/playground/dj-sounds.js의 목록(이름, 길이)과 docs/playground.md의 표도 고치고, npm run dj:peaks로 파형도 다시 만든다.
 
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
