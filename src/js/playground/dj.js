@@ -3,6 +3,7 @@
 // - 타임라인: 프로젝트의 트랙 하나를 덱에 올려 디제잉 효과(필터, 에코, 리버브, 플랜저, 페이저)와 효과음을 입힌다(dj-booth.js).
 // - 플레이: 프로젝트와 상관없이 덱 두 개에 곡을 올려 따로 재생하며 섞는다(dj-play.js). 여기서는 REC 단추, 상태 글, 패드만 함께 쓴다.
 //   패드는 덱 A와 덱 B 아래에 한 벌씩 있고, 두 벌이 같은 소리를 낸다. 소리는 그 덱의 EQ, 볼륨, 크로스페이더, 효과를 지난다.
+//   단축키도 덱마다 따로다: 덱 A는 숫자 줄 1~9, 덱 B는 가운데(홈) 줄 A~L.
 //
 // 타임라인 모드:
 // - 효과 노브는 덱에 올린 트랙에 건다. 재생 중에 돌리면 정지할 때까지 그 값으로 붙잡는다(래치, engine.js).
@@ -37,6 +38,18 @@ const db = createDb('acapella-playground-dj', ['pads']);
 // 패드마다 고른 소리 { 패드 자리: 소리 id }. 사용자가 넣은 파일이면 OWN이고, 고르지 않은 패드는 적지 않는다.
 const PICKS_KEY = 'acapella-playground-dj-kinds';
 const OWN = 'own';
+
+// 패드 단축키. 패드에 이 글자를 적는다. 타임라인 모드와 플레이 모드의 덱 A는 숫자 줄, 덱 B는 가운데(홈) 줄이다.
+// 덱 B에 홈 줄을 쓰는 것은 플레이 모드에서 쓰는 다른 단축키(Space, I, X, B, Esc)와 겹치지 않고 Shift 없이 칠 수 있어서다.
+const PAD_KEYS = { a: '123456789', b: 'ASDFGHJKL' };
+
+/** 플레이 모드에서 키(event.code)가 누르는 패드 { side, i }. 패드 키가 아니면 null */
+export const playPadOf = (code) => {
+  const char = /^(?:Digit|Key)(.)$/.exec(code)?.[1];
+  if (!char) return null;
+  const side = Object.keys(PAD_KEYS).find((s) => PAD_KEYS[s].includes(char));
+  return side ? { side, i: PAD_KEYS[side].indexOf(char) } : null;
+};
 
 const readPicks = () => {
   try {
@@ -278,13 +291,16 @@ export const createDj = (host) => {
   /** 패드 판: 타임라인 모드는 한 줄, 플레이 모드는 덱마다 */
   const boardOf = (side) => (side ? deckPads[side].querySelector('.dj-pads') : padsEl);
 
-  // 판 셋에 같은 패드를 그린다. 보이는 것은 지금 모드의 판뿐이다.
-  const renderPads = () => {
-    const html = pads.map((pad, i) => `<button type="button" class="dj-pad${isOwn(pad) ? ' custom' : ''}" data-i="${i}"
-        title="${escapeHtml(isOwn(pad) ? padName(pad) : `${pad.name}: ${kindOf(pad).name}`)} (${i + 1}). 누르면 소리가 나고, 녹화 중이면 함께 남습니다. 오디오 파일을 끌어 놓거나 오른쪽 클릭해 소리를 바꿉니다.">
-        <kbd class="dj-pad-key">${i + 1}</kbd><span class="dj-pad-name">${escapeHtml(padName(pad))}</span>
+  /** 패드 아홉 개. keys는 패드마다 적을 단축키 글자 */
+  const padsHtml = (keys) => pads.map((pad, i) => `<button type="button" class="dj-pad${isOwn(pad) ? ' custom' : ''}" data-i="${i}"
+        title="${escapeHtml(isOwn(pad) ? padName(pad) : `${pad.name}: ${kindOf(pad).name}`)} (${keys[i]} 키). 누르면 소리가 나고, 녹화 중이면 함께 남습니다. 오디오 파일을 끌어 놓거나 오른쪽 클릭해 소리를 바꿉니다.">
+        <kbd class="dj-pad-key">${keys[i]}</kbd><span class="dj-pad-name">${escapeHtml(padName(pad))}</span>
       </button>`).join('');
-    padsRow.querySelectorAll('.dj-pads').forEach((board) => { board.innerHTML = html; });
+
+  // 판 셋에 같은 패드를 그린다(단축키 글자만 다르다). 보이는 것은 지금 모드의 판뿐이다.
+  const renderPads = () => {
+    padsEl.innerHTML = padsHtml(PAD_KEYS.a);
+    Object.entries(deckPads).forEach(([side, el]) => { el.querySelector('.dj-pads').innerHTML = padsHtml(PAD_KEYS[side]); });
     renderShots();   // 다시 그려도 소리가 나는 패드의 불은 켜 둔다.
   };
 
@@ -390,12 +406,12 @@ export const createDj = (host) => {
 
   /**
    * 패드 i를 누른다. 소리를 바로 내고, 녹화 중이면 누른 자리에 클립을 놓는다.
-   * 플레이 모드에서는 덱 side의 패드다. 주지 않으면(숫자 키) 마지막에 만진 덱의 패드를 누른다.
+   * 플레이 모드에서는 덱 side('a', 'b')의 패드다.
    */
   const trigger = async (i, side = null) => {
     const pad = pads[i];
     if (!pad) return;
-    const deck = mode === 'play' ? side ?? play.focused() : null;
+    const deck = mode === 'play' ? side ?? 'a' : null;
     flash(i, deck);
     const recording = Boolean(take) && engine.isDeckPlaying();
     const at = recording ? engine.deckPosition() : null;
@@ -408,7 +424,7 @@ export const createDj = (host) => {
       return;
     }
     if (mode === 'play') {
-      const to = deck ?? play.focused();   // 소리를 받는 동안 타임라인에서 플레이로 바뀌었으면 마지막에 만진 덱
+      const to = deck ?? 'a';   // 소리를 받는 동안 타임라인에서 플레이로 바뀌었으면 덱 A
       shoot(i, to, (onEnd) => play.playOneShot(to, buffer, onEnd));
       return;
     }
@@ -677,13 +693,11 @@ export const createDj = (host) => {
       sample();
       if (mode === 'play') {
         play.frame();
-        // 숫자 키 1~9가 누를 덱(마지막에 만진 덱)의 글자 칸에 불을 켠다.
-        Object.entries(deckPads).forEach(([side, el]) => el.classList.toggle('keys', side === play.focused()));
         const taped = play.taped();
         if (taped !== null) setText(recTime, clockText(taped));
       } else if (mode) booth.frame();
     },
-    /** 숫자 키 1~9로 패드를 누른다. 플레이 모드에서는 마지막에 만진 덱의 패드다. */
+    /** 단축키로 패드를 누른다. trigger(i): 타임라인의 숫자 키, trigger(i, side): 플레이 모드의 덱 side(playPadOf로 찾는다) */
     trigger,
     /** 'DJ FX 종류 설정' 창 */
     openKinds: () => kinds.open(),

@@ -113,7 +113,7 @@ export const createPlay = ({ host, root, onChange }) => {
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
   const levels = createHolds();
   const views = {};
-  let focus = 'a';        // 마지막에 만진 덱. Space가 이 덱을 재생하고 멈추고, 숫자 키 1~9가 이 덱의 패드를 누른다.
+  let focus = 'a';        // 마지막에 만진 덱. Space가 이 덱을 재생하고 멈춘다.
   let armed = false;      // REC를 켰는지. 멈춰 있을 때 켜면 첫 재생부터 담는다.
   let built = false;
 
@@ -473,8 +473,6 @@ export const createPlay = ({ host, root, onChange }) => {
     },
     frame,
     toggle: () => play(focus),
-    /** 마지막에 만진 덱('a', 'b'). Space와 숫자 키 1~9가 이 덱에 듣는다. */
-    focused: () => focus,
     toggleRec,
     isArmed: () => armed,
     isPlaying: () => built && sound.isPlaying(),
@@ -483,7 +481,6 @@ export const createPlay = ({ host, root, onChange }) => {
     /** 덱 side의 효과음 패드 소리를 내고 멈추는 함수를 돌려준다. REC를 켜고 기다리는 중이면 여기서부터 담는다. */
     playOneShot: (side, buffer, onEnd) => {
       if (armed) startTape();
-      focus = side;
       const stop = sound.playOneShot(side, buffer, onEnd);
       onChange();
       return stop;
