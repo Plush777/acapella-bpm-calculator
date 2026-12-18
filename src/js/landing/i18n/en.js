@@ -46,7 +46,7 @@ export default {
   'dj.shot': 'The DJ timeline in the playground. Below the track’s waveform are five knobs for filter, echo, reverb, flanger, and phaser, a touch pad, a turntable, and a volume fader, with nine sound effect pads such as air horn and siren at the bottom.',
   'samples.title': 'Bring in outside samples with ease',
   'samples.body': 'Go from picking a sample to finishing your remix in one smooth flow. With the Splice and Sample Focus accounts you already use, download the samples you like and add them straight to a track.',
-  'samples.note': 'You download samples from each site with your own account, and .wavmix only provides the feature that brings them into your tracks. How you may use the samples is governed by each site’s terms.',
+  'samples.note': 'You download samples from each site with your own account, and .wavmix only provides the feature that brings them into your tracks.\nHow you may use the samples is governed by each site’s terms.',
   'light.any.title': 'Work comfortably anywhere',
   'light.any.body': 'The web, Windows, and Android are all supported. You can get to work right away even where installing a DAW is difficult.',
   'light.any.shot': 'The playground on a phone, with tracks above and the console below.',
