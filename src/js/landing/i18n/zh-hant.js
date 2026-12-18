@@ -20,7 +20,7 @@ export default {
   'cta.windows': '取得 Windows 應用程式',
   'cta.android': '取得 Android 應用程式',
   'hero.title': '從[v:人聲] BPM 計算\n到[b:伴奏]混音，一次完成',
-  'hero.lead': '開始混音之前，先看看 BPM 要調整多少，人聲才能自然地貼合你帶來的伴奏。不用安裝，在類似 DAW 的環境裡就能直接琢磨並完成。',
+  'hero.lead': '算出讓人聲貼合伴奏的比例，再像在 DAW 裡一樣琢磨，直接完成混音。',
   'demo.title': '用範例軌道先體驗看看',
   'demo.mode': '人聲長度',
   'demo.before': '對齊前',
