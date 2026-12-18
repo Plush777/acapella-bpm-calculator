@@ -1,19 +1,17 @@
-// 피치 조절 창. 고른 클립의 키를 피치 막대(슬라이더)로 올리거나 내린다. 길이는 그대로다.
+// 피치 조절 창. 고른 클립의 음을 반음 단위로 올리거나 내린다. 길이는 그대로다.
 //
-//   기본 단위는 카멜롯 휠 한 칸('한 키')이고, '반음'을 켜면 반음 단위로 움직인다. 범위는 휠 한 바퀴(-6 ~ +6)다.
-//   '반음'은 인스펙터의 '반음' 칸과 같은 설정이다(key.js의 setSemitoneUnit). 한쪽에서 켜면 다른 쪽도 켜진다.
-//   막대 값은 원본에서 얼마나 옮겼는지(절댓값)이고, 창을 열면 지금 값에서 한 키 올린 자리에 놓인다.
-//   위쪽에 원본 키와 바꾼 키를 카드 두 장(before → after)으로 나란히 보이고, 화살표 아래에 옮기는 양을 적는다.
+//   Cakewalk의 Transpose처럼 넣은 숫자만큼 지금 피치에 더한다. +3이면 반음 3개 올라가고, 이미 +2인 클립은 +5가 된다.
+//   여러 클립을 골랐으면 클립마다 그만큼 옮긴다. 클립 피치는 원래 음에서 -12 ~ +12반음(한 옥타브)까지라 넘으면 끝 값에서 멈춘다.
+//   숫자 칸에 바로 넣거나 막대를 끌어 정한다. 창을 열면 +1(반음 하나 올리기)이 놓여 있다.
+//   위쪽에 지금 키와 바꾼 키를 카드 두 장(before → after)으로 나란히 보이고, 화살표 아래에 옮기는 양을 적는다.
 //
-//   const result = await dialog.open({ pitch, key, keyFrom, count })
-//     pitch: 지금 피치(반음), key: 원본 키(모르면 null), keyFrom: 원본 키를 어디서 얻었는지, count: 고른 클립 수
-//   result: { pitch: 바꿀 피치(반음), key: 고른 원본 키(모름이면 null), keyChanged } 또는 취소하면 null
+//   const result = await dialog.open({ pitch, pitches, key, keyFrom })
+//     pitch: 마지막에 고른 클립의 지금 피치(반음), pitches: 고른 클립 모두의 지금 피치,
+//     key: 원본 키(모르면 null), keyFrom: 원본 키를 어디서 얻었는지
+//   result: { amount: 더할 반음, key: 고른 원본 키(모름이면 null), keyChanged } 또는 취소하면 null
 
-import {
-  ALL_KEYS, camelotOf, isSemitoneUnit, KEY_FROM, keyLabel, keyName, keyValue, MAX_STEPS, parseKeyValue, semitonesToSteps,
-  setSemitoneUnit, shiftKey, stepsToSemitones,
-} from './key.js';
-import { pitchText } from './project.js';
+import { ALL_KEYS, camelotOf, KEY_FROM, keyLabel, keyName, keyValue, parseKeyValue, shiftKey } from './key.js';
+import { clamp, MAX_PITCH, MIN_PITCH, pitchText } from './project.js';
 
 /** @param {HTMLDialogElement} dialog */
 export const createTranspose = (dialog) => {
@@ -21,7 +19,6 @@ export const createTranspose = (dialog) => {
   const rangeEl = dialog.querySelector('#tp-range');
   const amountEl = dialog.querySelector('#tp-amount');
   const changeEl = dialog.querySelector('#tp-change');
-  const semitoneEl = dialog.querySelector('#tp-semitone');
   const beforeCodeEl = dialog.querySelector('#tp-before-code');
   const beforeNameEl = dialog.querySelector('#tp-before-name');
   const afterEl = dialog.querySelector('#tp-after');
@@ -29,8 +26,11 @@ export const createTranspose = (dialog) => {
   const nameEl = dialog.querySelector('#tp-key-name');
   const sourceEl = dialog.querySelector('#tp-source');
   const fromEl = dialog.querySelector('#tp-from');
+  const afterFromEl = dialog.querySelector('#tp-after-from');
   const noteEl = dialog.querySelector('#tp-note');
   let settle = null;
+  let current = 0;         // 마지막에 고른 클립의 지금 피치. 카드 두 장은 이 클립으로 보인다.
+  let pitches = [0];       // 고른 클립 모두의 지금 피치. 끝 값을 넘는 클립이 있는지 본다.
   let openedKey = null;    // 창을 열 때의 원본 키 값(select 값). 바꿨는지 보려고 둔다.
   let openedFrom = '';
 
@@ -46,55 +46,58 @@ export const createTranspose = (dialog) => {
     done(value);
   };
 
-  /** 막대 값을 반음으로. 카멜롯 칸이면 휠 칸을 반음으로 바꾼다. */
-  const semitones = () => {
-    const value = Number(rangeEl.value);
-    return semitoneEl.checked ? value : stepsToSemitones(value);
-  };
+  /** 옮길 양(반음). 막대와 숫자 칸은 늘 같은 값이고, 막대 값을 기준으로 읽는다. */
+  const amount = () => Number(rangeEl.value);
 
-  /** 막대, 값 글자, 원본 키와 바꾼 키 카드(before / after)를 지금 값에 맞춘다. */
+  /** 막대, 화살표 아래 글, 지금 키와 바꾼 키 카드(before / after), 아래 설명을 지금 값에 맞춘다. 숫자 칸은 건드리지 않는다. */
   const render = () => {
-    const value = Number(rangeEl.value);
-    const semis = semitones();
-    const steps = semitonesToSteps(semis);
-    const unit = semitoneEl.checked ? '반음' : '칸';
+    const value = amount();
+    const target = clamp(current + value, MIN_PITCH, MAX_PITCH);   // 마지막에 고른 클립이 옮겨 갈 피치
 
     // 막대는 가운데(0)에서 손잡이까지 채운다.
-    const at = ((value + MAX_STEPS) / (MAX_STEPS * 2)) * 100;
+    const at = ((value - MIN_PITCH) / (MAX_PITCH - MIN_PITCH)) * 100;
     rangeEl.style.setProperty('--from', `${Math.min(50, at)}%`);
     rangeEl.style.setProperty('--to', `${Math.max(50, at)}%`);
-    amountEl.innerHTML = `<b>${pitchText(value)}</b><small>${unit}</small>`;
 
-    // 두 카드 사이 화살표 아래: 얼마나 옮기는지. 휠 칸과 반음이 달라 헷갈리지 않게 둘 다 적는다.
-    changeEl.innerHTML = semis
-      ? `<b>${pitchText(steps)}칸</b><small>${pitchText(semis)}반음</small>`
-      : '<b>그대로</b><small>0반음</small>';
+    // 두 카드 사이 화살표 아래: 몇 반음 올리거나 내리는지
+    changeEl.innerHTML = value
+      ? `<b>${pitchText(value)}반음</b><small>${value > 0 ? '올리기' : '내리기'}</small>`
+      : '<b>그대로</b><small>&nbsp;</small>';
 
-    // before: 원본 키와 어디서 얻었는지. after: 옮긴 뒤의 키. 옮기지 않았으면 after를 흐리게 둔다.
+    // before: 지금 키, after: 옮긴 뒤의 키. 원본 키를 모르면 '?'다. 옮기지 않으면 after를 흐리게 둔다.
+    // 카드 아래 작은 글: 원본 키를 어디서 얻었는지와, 원래 음에서 모두 얼마나 옮겨 있는지
     const source = parseKeyValue(sourceEl.value);
-    const key = source && shiftKey(source, semis);
-    beforeCodeEl.textContent = source ? camelotOf(source) : '?';
-    beforeNameEl.textContent = source ? keyName(source) : '모름';
-    codeEl.textContent = key ? camelotOf(key) : '?';
-    nameEl.textContent = key ? keyName(key) : '원본 키를 고르세요';
-    afterEl.classList.toggle('same', !semis);
-    fromEl.textContent = sourceEl.value === openedKey ? (KEY_FROM[openedFrom] || '') : KEY_FROM.user;
-    fromEl.classList.toggle('guess', fromEl.textContent === KEY_FROM.detect);
-    rangeEl.setAttribute('aria-valuetext', `${pitchText(value)}${unit}${key ? `, ${keyLabel(source)}에서 ${keyLabel(key)}로` : ''}`);
+    const now = source && shiftKey(source, current);
+    const next = source && shiftKey(source, target);
+    beforeCodeEl.textContent = now ? camelotOf(now) : '?';
+    beforeNameEl.textContent = now ? keyName(now) : '모름';
+    codeEl.textContent = next ? camelotOf(next) : '?';
+    nameEl.textContent = next ? keyName(next) : '원본 키를 고르세요';
+    afterEl.classList.toggle('same', target === current);
+    const from = sourceEl.value === openedKey ? (KEY_FROM[openedFrom] || '') : KEY_FROM.user;
+    fromEl.textContent = [from, current && `원본에서 ${pitchText(current)}반음`].filter(Boolean).join(', ') || '\u00a0';
+    fromEl.classList.toggle('guess', from === KEY_FROM.detect);
+    afterFromEl.textContent = target ? `원본에서 ${pitchText(target)}반음` : '원본 그대로';
+
+    // 여러 클립을 골랐을 때와, 끝 값(-12 ~ +12)을 넘어 덜 옮겨지는 클립이 있을 때만 알린다.
+    const notes = [];
+    if (pitches.length > 1) notes.push(`고른 클립 ${pitches.length}개를 ${value ? `각각 ${pitchText(value)}반음씩 옮깁니다` : '그대로 둡니다'}.`);
+    if (value && pitches.some((pitch) => pitch + value > MAX_PITCH || pitch + value < MIN_PITCH)) {
+      notes.push(`피치는 원본에서 ${MIN_PITCH} ~ +${MAX_PITCH}반음까지라 넘는 클립은 끝 값에서 멈춥니다.`);
+    }
+    noteEl.textContent = notes.join(' ');
+    noteEl.hidden = !notes.length;
+    rangeEl.setAttribute('aria-valuetext', `${pitchText(value)}반음${next ? `, ${keyLabel(now)}에서 ${keyLabel(next)}로` : ''}`);
   };
 
-  /**
-   * '반음'은 막대 한 칸의 크기만 바꾼다. 막대 숫자와 손잡이 자리는 그대로 두고 단위만 바꾸므로
-   * +1칸(한 키, 9B)에서 켜면 +1반음(3B)이 되고, 바꾼 키 카드도 함께 바뀐다.
-   */
-  const switchUnit = () => {
-    setSemitoneUnit(semitoneEl.checked);
-    render();
+  /** 숫자 칸을 막대 값으로 맞춘다. 범위 밖이나 소수를 넣었으면 막대가 받아들인 값으로 바뀐다. */
+  const showAmount = () => {
+    amountEl.value = String(amount());
   };
 
   const submit = () => {
     const key = parseKeyValue(sourceEl.value);
-    finish({ pitch: semitones(), key, keyChanged: sourceEl.value !== openedKey });
+    finish({ amount: amount(), key, keyChanged: sourceEl.value !== openedKey });
   };
 
   // Esc와 제목 줄 X, 취소 단추는 아무것도 바꾸지 않고 닫는다.
@@ -109,7 +112,7 @@ export const createTranspose = (dialog) => {
     event.preventDefault();
     submit();
   });
-  // 막대나 '반음' 칸에 포커스가 있어도 Enter로 바로 확인한다(브라우저는 글 칸에서만 Enter로 보낸다).
+  // 숫자 칸이나 막대에 포커스가 있어도 Enter로 바로 확인한다.
   form.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.target.matches('select, button')) {
       event.preventDefault();
@@ -117,25 +120,34 @@ export const createTranspose = (dialog) => {
     }
   });
 
-  rangeEl.addEventListener('input', render);
-  semitoneEl.addEventListener('change', switchUnit);
+  rangeEl.addEventListener('input', () => {
+    showAmount();
+    render();
+  });
+  // 숫자 칸에 넣는 대로 막대를 옮긴다. '-'만 넣은 것처럼 아직 숫자가 아니면 기다린다. 범위 밖이면 끝 값에 둔다.
+  amountEl.addEventListener('input', () => {
+    const value = Number(amountEl.value);
+    if (amountEl.value.trim() === '' || !Number.isFinite(value)) return;
+    rangeEl.value = String(clamp(Math.round(value), MIN_PITCH, MAX_PITCH));
+    render();
+  });
+  amountEl.addEventListener('blur', showAmount);
   sourceEl.addEventListener('change', render);
 
-  /** 창을 연다. 막대는 지금 값에서 한 키(반음을 켰으면 반음 하나) 올린 자리에 놓인다. */
-  const open = ({ pitch = 0, key = null, keyFrom = '', count = 1 }) => new Promise((resolve) => {
+  /** 창을 연다. 숫자 칸은 +1(반음 하나 올리기)이고, 바로 다른 숫자를 쳐 넣을 수 있게 골라 둔다. */
+  const open = ({ pitch = 0, pitches: all = [pitch], key = null, keyFrom = '' }) => new Promise((resolve) => {
     settle = resolve;
-    semitoneEl.checked = isSemitoneUnit();
-    const now = semitoneEl.checked ? pitch : semitonesToSteps(pitch);
-    rangeEl.value = String(Math.min(MAX_STEPS, now + 1));
+    current = pitch;
+    pitches = all;
+    rangeEl.value = '1';
+    showAmount();
     openedKey = key ? keyValue(key) : '';
     openedFrom = key ? keyFrom : '';
     sourceEl.value = openedKey;
-    // 여러 클립을 고른 때만 모두 같은 값으로 맞춘다고 알린다. 키 재설정 설명은 ⓘ 툴팁에 있다.
-    noteEl.textContent = count > 1 ? `고른 클립 ${count}개를 모두 이 값으로 맞춥니다.` : '';
-    noteEl.hidden = count <= 1;
     render();
     dialog.showModal();
-    rangeEl.focus();
+    amountEl.focus();
+    amountEl.select();
   });
 
   return { open, isOpen: () => dialog.open };

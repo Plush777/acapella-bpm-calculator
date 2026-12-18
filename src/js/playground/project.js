@@ -7,8 +7,8 @@ export const MAX_DB = 6;
 export const MIN_RATIO = 0.25;      // 클립을 1/4까지 줄이거나
 export const MAX_RATIO = 4;         // 4배까지 늘릴 수 있다.
 export const MIN_CLIP = 0.05;
-export const MIN_PITCH = -6;        // 피치 조절은 카멜롯 휠 한 바퀴(12키) 안에서 한다(key.js).
-export const MAX_PITCH = 6;         // 반음으로 -6부터 +6까지다.
+export const MIN_PITCH = -12;       // 피치는 원래 음에서 반음으로 위아래 한 옥타브까지 옮긴다.
+export const MAX_PITCH = 12;        // 더 옮기면 보컬이 너무 부자연스러워진다.
 
 let counter = 0;
 export const newId = (prefix) => `${prefix}${Date.now().toString(36)}${(counter += 1).toString(36)}`;
