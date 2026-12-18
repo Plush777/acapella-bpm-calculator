@@ -828,9 +828,31 @@ select.lcd-input option { color: #000; }
   white-space: nowrap;
 }
 
-/* 효과음 패드 아홉 개 한 줄(좁으면 두세 줄). 옛 샘플러의 고무 패드처럼 검은 틀 안에 도톰하게 솟아 있다.
-   누르면 눌리면서 안에서 파란 불이 들어오고, 소리를 바꾼 패드는 오른쪽 위에 노란 LED가 켜진다. */
-.dj-pads { display: grid; flex: 1; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 7px; }
+/* 효과음 패드 아홉 개 한 줄(좁으면 두세 줄). DJ 컨트롤러와 런치패드의 RGB 패드처럼 검은 판 안에 놓인다.
+   패드마다 색(--pc)이 하나 있고, 평소에는 검은 반투명 고무 아래 LED가 테두리로 은은하게 비친다.
+   누르면 그 색으로 꽉 차게 빛나고, 소리가 나는 동안(.on)은 반쯤 켜진 채 남는다. 소리를 바꾼 패드는 오른쪽 위에 노란 LED가 켜진다. */
+.dj-pads {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  background: linear-gradient(#111113, #0c0c0d);
+  border: 1px solid #060607;
+  border-radius: 7px;
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.65), 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+/* 패드 색. 빨강에서 분홍까지 무지개 순서이고, DJ FX 종류 설정 창의 번호도 같은 색이다. */
+:is(.dj-pad, .fxk-row):nth-child(1) { --pc: #ff4d4d; }
+:is(.dj-pad, .fxk-row):nth-child(2) { --pc: #ff8c2e; }
+:is(.dj-pad, .fxk-row):nth-child(3) { --pc: #f5d33a; }
+:is(.dj-pad, .fxk-row):nth-child(4) { --pc: #5ad65a; }
+:is(.dj-pad, .fxk-row):nth-child(5) { --pc: #2fd8c8; }
+:is(.dj-pad, .fxk-row):nth-child(6) { --pc: #3f9bff; }
+:is(.dj-pad, .fxk-row):nth-child(7) { --pc: #8a73ff; }
+:is(.dj-pad, .fxk-row):nth-child(8) { --pc: #d65cf0; }
+:is(.dj-pad, .fxk-row):nth-child(9) { --pc: #ff5ca8; }
 
 .dj-pad {
   position: relative;
@@ -838,27 +860,57 @@ select.lcd-input option { color: #000; }
   align-items: flex-end;
   min-width: 0;
   height: 44px;
-  padding: 0 3px 4px;
+  padding: 0 5px 5px;
   font: 600 11px/1.15 var(--pg-font);
   color: var(--tx-1);
   text-align: left;
-  background: radial-gradient(ellipse 85% 90% at 50% 38%, #5a5a5f, #48484c 55%, #36363a);
-  border: 1px solid #0a0a0b;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / 0.07), transparent 70%),
+    linear-gradient(color-mix(in srgb, var(--pc), #1c1c1f 90%), color-mix(in srgb, var(--pc), #121214 94%));
+  border: 1.5px solid color-mix(in srgb, var(--pc), #000 30%);
   border-radius: 5px;
-  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.2), inset 0 -3px 4px rgb(0 0 0 / 0.35), 0 0 0 1px #0d0d0e, 0 2px 3px 1px rgb(0 0 0 / 0.5);
+  box-shadow:
+    inset 0 0 9px -1px color-mix(in srgb, var(--pc), transparent 55%),
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    0 1px 2px rgb(0 0 0 / 0.7);
   cursor: pointer;
   touch-action: manipulation;
+  transition: border-color 0.12s, box-shadow 0.12s;
 }
 
-.dj-pad:hover { background: radial-gradient(ellipse 85% 90% at 50% 38%, #66666b, #525257 55%, #3f3f43); }
+.dj-pad:hover {
+  border-color: var(--pc);
+  box-shadow:
+    inset 0 0 12px -1px color-mix(in srgb, var(--pc), transparent 35%),
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 1px 2px rgb(0 0 0 / 0.7);
+}
 
+/* 소리가 나는 동안: 반쯤 켜진 불. 짧은 소리는 누른 불(.hit)에 가려 보이지 않고, 긴 소리일 때 무엇이 나고 있는지 알린다. */
+.dj-pad.on {
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / 0.1), transparent 70%),
+    linear-gradient(color-mix(in srgb, var(--pc), #161618 50%), color-mix(in srgb, var(--pc), #0e0e10 64%));
+  border-color: color-mix(in srgb, var(--pc), #fff 20%);
+  box-shadow:
+    inset 0 0 12px color-mix(in srgb, var(--pc), transparent 40%),
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 0 10px color-mix(in srgb, var(--pc), transparent 55%);
+}
+
+/* 누르는 순간: 그 색으로 꽉 차게 빛나고 둘레로 번진다. */
 .dj-pad:active, .dj-pad.hit {
-  background: radial-gradient(ellipse 85% 90% at 50% 45%, #9ccbff, #4b95f5 50%, #2766c4);
-  border-color: #12305e;
-  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.4), 0 0 0 1px #0d0d0e, 0 0 12px rgb(63 140 240 / 0.6);
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  background: radial-gradient(ellipse 90% 110% at 50% 40%, color-mix(in srgb, var(--pc), #fff 45%), var(--pc) 55%, color-mix(in srgb, var(--pc), #000 25%));
+  border-color: color-mix(in srgb, var(--pc), #fff 55%);
+  box-shadow:
+    inset 0 1px 3px rgb(0 0 0 / 0.3),
+    0 0 14px 1px color-mix(in srgb, var(--pc), transparent 30%);
+  transition: none;
 }
 
-.dj-pad.drop { outline: 2px dashed var(--blue); outline-offset: 1px; }
+.dj-pad.drop { outline: 2px dashed var(--blue); outline-offset: 2px; }
 
 .dj-pad.custom::after {
   content: "";
@@ -869,22 +921,22 @@ select.lcd-input option { color: #000; }
   height: 5px;
   border-radius: 50%;
   background: radial-gradient(circle at 40% 35%, #fff3c4, var(--env) 60%);
-  box-shadow: 0 0 4px var(--env);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 0 4px var(--env);
 }
 
-/* 패드에 인쇄한 번호 */
+/* 패드에 인쇄한 번호. 패드의 색으로 쓴다(rekordbox의 핫 큐 글자처럼). */
 .pg .dj-pad-key {
   position: absolute;
   top: 3px;
-  left: 3px;
-  padding: 0 3px;
-  font: 600 9px/13px var(--num);
-  color: #a9a9ae;
+  left: 4px;
+  padding: 0 1px;
+  font: 700 10px/13px var(--num);
+  color: color-mix(in srgb, var(--pc), #fff 15%);
   background: none;
   border: 0;
 }
 
-.pg :is(.dj-pad:active, .dj-pad.hit) .dj-pad-key { color: #fff; }
+.pg :is(.dj-pad:active, .dj-pad.hit, .dj-pad.on) .dj-pad-key { color: #fff; }
 
 .dj-pad-name {
   display: -webkit-box;
@@ -911,6 +963,8 @@ select.lcd-input option { color: #000; }
 
 @media (prefers-reduced-motion: reduce) {
   .dj-rec.live .icon { animation: none; }
+
+  .dj-pad { transition: none; }
 }
 
 /* ---------- DJ 화면 (dj-deck.js, dj-booth.js, dj-play.js) ---------- */
@@ -3268,12 +3322,13 @@ select.np-input { width: 132px; }
   flex: none;
   width: 16px;
   padding: 0;
-  font: 600 10px/16px var(--num);
-  color: var(--tx-2);
+  font: 700 10px/16px var(--num);
+  color: color-mix(in srgb, var(--pc), #fff 15%);
   text-align: center;
-  background: #39393c;
+  background: color-mix(in srgb, var(--pc), #161618 85%);
   border: 0;
   border-radius: 3px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc), transparent 40%);
 }
 
 .fxk-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
