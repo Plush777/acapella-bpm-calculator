@@ -722,7 +722,8 @@ export const createEngine = ({ getProject, library }) => {
    */
   const stop = ({ brake = false } = {}) => {
     let record = null;
-    if (brake && deck && transport && !held && context.currentTime >= transport.passes[0].at) ({ record } = handOver());
+    let from = 0;   // 판이 서기 시작하는 자리(초)
+    if (brake && deck && transport && !held && context.currentTime >= transport.passes[0].at) ({ record, from } = handOver());
     channels.forEach((channel) => channel.latched.clear());
     if (!record) {
       stopSources();
@@ -730,7 +731,7 @@ export const createEngine = ({ getProject, library }) => {
       return 0;
     }
     transport = null;
-    record.brake();
+    record.brake(from);
     coasting = { record, until: context.currentTime + HANDOFF + RECORD.brake };
     return RECORD.brake;
   };
