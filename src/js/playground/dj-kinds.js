@@ -1,6 +1,7 @@
 // 'DJ FX 종류 설정' 창. 효과음 패드마다 네 가지 소리를 들어 보고 하나를 고른다.
 //
-// - 샘플 목록처럼 소리마다 한 줄이다: 패드 번호, 재생 단추, 이름과 꼬리표, 파형, 길이, 고른 표시. 맨 위에 열 이름이 붙어 있다.
+// - 샘플 목록처럼 소리마다 한 줄이다: 재생 단추, 이름과 꼬리표, 파형, 길이, 고른 표시. 맨 위에 열 이름이 붙어 있다.
+// - 패드마다 머리 줄(번호와 이름)을 한 번만 두고 그 아래에 네 소리를 놓는다. 목록을 내리면 지금 보는 패드의 머리 줄이 위에 붙는다.
 // - 재생 단추는 들어 보기만 한다. 줄을 누르면 그 소리를 들려주며 바로 고른다(휴대폰의 벨 소리 고르기처럼).
 // - 사용자가 파일을 넣은 패드에는 '내 파일' 줄이 하나 더 있다. 다른 소리를 골라도 파일은 지우지 않는다.
 
@@ -73,11 +74,10 @@ export const createKinds = (dialog, { pads, measure, choose, play }) => {
     } else silence();   // 소리를 받는 동안 다른 것을 눌렀거나 창을 닫았다
   };
 
-  const kindHtml = (i, pad, picked) => (choice, n) => {
-    const tags = [pad, choice.own ? '내 파일' : n === 0 && '기본'].filter(Boolean);
+  const kindHtml = (i, picked) => (choice, n) => {
+    const tags = [choice.own ? '내 파일' : n === 0 && '기본'].filter(Boolean);
     const name = escapeHtml(choice.name);
     return `<div class="fxk-kind" data-pad="${i}" data-id="${choice.id}"${choice.seconds ? ` style="--len: ${choice.seconds}s"` : ''}>
-        <span class="fxk-thumb" aria-hidden="true">${i + 1}</span>
         <button type="button" class="fxk-play" data-name="${name}" aria-label="${name} 들어 보기" title="${name} 들어 보기">${IDLE_ICONS}</button>
         <label class="fxk-pick"><input type="radio" name="fxk-${i}"${choice.id === picked ? ' checked' : ''}>
           <span class="fxk-title"><span class="fxk-name" title="${name}">${name}</span><span class="fxk-tags">${tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</span></span>
@@ -98,10 +98,11 @@ export const createKinds = (dialog, { pads, measure, choose, play }) => {
   };
 
   const render = () => {
-    list.innerHTML = `<div class="fxk-head" aria-hidden="true"><span>패드</span><span></span><span>소리</span><span></span><span>길이</span><span></span></div>
-      <div class="fxk-rows">${pads().map(({ name, picked, choices }, i) => `<div class="fxk-row" role="radiogroup" aria-label="${i + 1} ${escapeHtml(name)}">
-        ${choices.map(kindHtml(i, name, picked)).join('')}
-      </div>`).join('')}</div>`;
+    list.innerHTML = `<div class="fxk-head" aria-hidden="true"><span></span><span>소리</span><span></span><span>길이</span><span></span></div>
+      <div class="fxk-rows">${pads().map(({ name, picked, choices }, i) => `<section class="fxk-row" role="radiogroup" aria-labelledby="fxk-pad-${i}">
+        <h3 class="fxk-pad" id="fxk-pad-${i}"><kbd>${i + 1}</kbd>${escapeHtml(name)}</h3>
+        ${choices.map(kindHtml(i, picked)).join('')}
+      </section>`).join('')}</div>`;
     list.querySelectorAll('.fxk-kind[data-id="own"]').forEach(fillOwn);
   };
 
