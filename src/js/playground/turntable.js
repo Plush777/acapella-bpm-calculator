@@ -145,8 +145,18 @@ export const createRecord = ({ context, library, project, inputs, near }) => {
     feed,
     /** 손이 판을 at(초)으로 옮겼다. 손의 자리가 오는 사이만큼에 걸쳐 옮겨 가게 해서 빠르기가 출렁이지 않게 한다. */
     turn: (at) => post({ type: 'turn', to: at * rate, seconds: pace() }),
-    /** 판을 놓아둔 채 멈춘다. */
-    brake: () => post({ type: 'brake', seconds: RECORD.brake }),
+    /**
+     * 판을 놓아둔 채 멈춘다. at(초)에서 서기 시작한다.
+     * 서는 동안에는 화면이 토막을 더 보내지 않으므로(feed는 판을 잡고 있을 때만 부른다), 판이 서기까지 지나갈 만큼을 지금 다 보낸다.
+     * 빠르기가 1에서 0으로 곧게 줄어 RECORD.brake의 반만큼 나아간다. 모자라면 다 서기 전에 소리가 뚝 끊긴다.
+     */
+    brake: (at) => {
+      // 서라는 말을 먼저 보낸다. 토막을 섞는 동안 판이 돌기 시작해도 제 빠르기로 내달리지 않고 바로 느려진다.
+      post({ type: 'brake', seconds: RECORD.brake });
+      const first = Math.floor((at * rate) / size);
+      const last = Math.floor(((at + RECORD.brake / 2) * rate) / size) + 1;   // 토막 하나를 더 두어 빠르기가 조금 달라도 남게 한다
+      for (let index = first; index <= last; index += 1) send(index);
+    },
     /** 오디오 시각 when에 at(초)을 제 빠르기로 지나도록 이어 돌고, 그때 보통 재생에 넘긴다. */
     join: (time, at) => post({ type: 'join', when: time, to: at * rate }),
     /** 손을 뗀 자리에서 조용히 끝낸다. */
