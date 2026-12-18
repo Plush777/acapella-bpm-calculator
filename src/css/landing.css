@@ -19,6 +19,7 @@
   --ld-beat: #52a8ff;          /* blue-900. 포커스 테두리에도 쓴다 */
   --ld-band: #111;             /* 지그재그 띠의 바탕. 검은 바탕과 카드(--ld-gray-100) 사이 밝기 */
   --ld-top-bg: #11162a;        /* 첫 화면 띠 그림의 둘레 남색. 띠 맨 위와 그 위의 헤더를 이 색으로 이어 칠한다 */
+  --ld-end-bg: #171719;        /* 마무리 띠 바탕(흐린 플레이그라운드 그림 + 검정 64% 덮개)의 평균 색. 그 위의 헤더를 이 색으로 칠한다 */
   --ld-slant: 48px;            /* 띠 끝이 비스듬한 높이. 600px 이하 32px */
   --ld-font: 'Landing Latin', 'Landing Korean', 'Geist Variable', 'Pretendard Variable', Pretendard, system-ui, sans-serif;
   --ld-tight: -0.045em;        /* 제목 글자 사이. 한글은 라틴 문자(-0.06em)보다 덜 좁힌다 */
@@ -122,18 +123,27 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   z-index: 20;
   top: 0;
   padding-top: env(safe-area-inset-top, 0px);
+  /* 바탕은 구역 색을 80%만 칠한 반투명 유리다. 아래로 지나가는 내용이 흐리게 비친다(들어 보기 카드와 같은 24px 흐림).
+     color-mix를 모르는 브라우저는 앞 줄의 불투명한 색을 쓴다. 투명도를 줄여 달라고 한 사람에게는 불투명하게 둔다(아래). */
   background: var(--ld-head-bg);
-  border-bottom: 1px solid var(--ld-gray-400);
-  transition: background-color 200ms, border-color 200ms;
+  background: color-mix(in srgb, var(--ld-head-bg) 80%, transparent);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  transition: background-color 200ms;
 }
-/* 소개 페이지: 첫 화면 띠 위에 있는 동안은 헤더를 띠 맨 위와 같은 남색으로 칠하고 테두리를 숨겨 띠와 한 덩어리로 보이게 한다.
-   띠가 헤더 아래로 다 지나가면 header.js가 ld-header-past를 붙여, 검정 바탕에 다음 띠(작동 방식)의 색으로 테두리가 보인다.
-   테두리는 늘 1px 자리를 두고 색만 바꾼다. 없앴다 만들면 헤더 높이가 1px 바뀌어 아래 내용이 밀린다. */
-.ld:has(.ld-top) .ld-header { --ld-head-bg: var(--ld-top-bg); border-bottom-color: transparent; }
-.ld:has(.ld-top) .ld-header.ld-header-past { --ld-head-bg: var(--ld-bg); border-bottom-color: var(--ld-band); }
+@media (prefers-reduced-transparency: reduce) {
+  .ld-header { background: var(--ld-head-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* 헤더에는 아래 테두리가 없다. 소개 페이지에서는 헤더 바탕을 헤더 바로 아래 구역의 색으로 칠해 구역과 한 덩어리로 보이게 한다.
+   어느 구역인지는 header.js가 data-under에 적는다(index.html은 첫 화면 띠 위에서 시작하므로 처음부터 top을 적어 둔다).
+   첫 화면 띠는 띠 맨 위의 남색, 지그재그 띠는 띠의 회색, 마무리 띠는 그림의 평균 색이고, 그 밖(검은 구역, 바닥글)과 다운로드 페이지는 검정이다. */
+.ld-header[data-under='top'] { --ld-head-bg: var(--ld-top-bg); }
+.ld-header[data-under='band'] { --ld-head-bg: var(--ld-band); }
+.ld-header[data-under='end'] { --ld-head-bg: var(--ld-end-bg); }
 .ld-header-in { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+/* 헤더와 바닥글의 로고. 메뉴 글자를 14px에서 16px로 키운 만큼(8/7배) 116px에서 132px로 키웠다. */
 .ld-logo { display: block; flex: none; border-radius: 6px; }
-.ld-logo img { width: 116px; }
+.ld-logo img { width: 132px; }
 
 .ld-nav { display: flex; align-items: center; gap: 4px; }
 .ld-nav > a, .ld-nav-soon {
@@ -143,13 +153,13 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   padding: 6px 12px;
   border-radius: 6px;
   color: var(--ld-gray-900);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 16px;
+  line-height: 24px;
   text-decoration: none;
 }
 .ld-nav > a { transition: color 120ms; }
 .ld-nav > a:hover, .ld-nav > a[aria-current] { color: var(--ld-gray-1000); }
-.ld-nav .ld-icon, .ld-footer-nav .ld-icon { width: 14px; height: 14px; }
+/* 헤더와 바닥글 메뉴의 arrow-out 아이콘은 글자(16px)와 같은 크기인 기본 16px(.ld-icon)이다. */
 
 /* 아직 없는 가이드. 누를 수 없고, '준비 중'을 글자로 알린다. */
 .ld-nav-soon { gap: 8px; color: var(--ld-gray-700); }
@@ -310,6 +320,8 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
    리본이 오른쪽에 있어 오른쪽에 맞춰 채운다. 그림 둘레와 같은 남색을 깔아 그림이 오기 전에도 띠가 보인다. */
 .ld-top { position: relative; isolation: isolate; padding-bottom: calc(120px + var(--ld-slant)); }
 .ld-top::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--ld-top-bg) 0%, rgb(17 22 42 / 0) 40%), var(--ld-top-bg) url('../img/landing/hero-bg.webp') right center / cover no-repeat; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
+/* 헤더가 반투명이라 페이지 맨 위에서는 헤더 뒤의 검정 바탕이 비쳐 띠보다 어두워진다. 띠 바로 위, 헤더 자리에도 같은 남색을 깔아 띠와 이어지게 한다. */
+.ld-top::after { content: ''; position: absolute; inset: auto 0 100%; z-index: -1; height: calc(64px + env(safe-area-inset-top, 0px)); background: var(--ld-top-bg); }
 .ld-sec.ld-band { position: relative; isolation: isolate; margin-top: 112px; padding-block: calc(120px + var(--ld-slant)); }
 .ld-band::before { content: ''; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: var(--ld-band); clip-path: polygon(0 var(--ld-slant), 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
 .ld-sec-head { display: grid; gap: 16px; max-width: 760px; margin-bottom: 48px; }
@@ -486,7 +498,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   padding-block: 40px calc(32px + env(safe-area-inset-bottom, 0px));
 }
 .ld-footer-nav { display: flex; flex-wrap: wrap; gap: 4px 24px; }
-.ld-footer-nav > a { display: inline-flex; align-items: center; gap: 4px; padding: 6px 0; color: var(--ld-gray-900); font-size: 14px; line-height: 20px; text-decoration: none; }
+.ld-footer-nav > a { display: inline-flex; align-items: center; gap: 4px; padding: 6px 0; color: var(--ld-gray-900); font-size: 16px; line-height: 24px; text-decoration: none; }
 .ld-footer-nav > a:hover { color: var(--ld-gray-1000); }
 .ld-footer-nav .ld-nav-soon { padding-inline: 0; }
 .ld-footer-apps { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -559,7 +571,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
     border-bottom: 1px solid var(--ld-gray-400);
   }
   .ld-menu-btn[aria-expanded='true'] + .ld-nav { display: flex; }
-  .ld-nav > a, .ld-nav .ld-nav-soon { padding: 12px 0; font-size: 16px; line-height: 24px; }
+  .ld-nav > a, .ld-nav .ld-nav-soon { padding: 12px 0; }
   .ld-footer-nav > a, .ld-footer-nav .ld-nav-soon { padding-block: 8px; }
 }
 
