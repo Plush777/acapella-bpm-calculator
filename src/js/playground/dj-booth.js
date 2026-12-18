@@ -94,7 +94,7 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) 
   const knobs = createKnobs(at('.deck-knobs'), fx);
   const drawWave = createWave(wave);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-  bindTouch(deck, fx);
+  const touch = bindTouch(deck, fx);
 
   /* ---------- 덱에 올린 트랙 ---------- */
 
@@ -339,6 +339,7 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) 
     moveDeck(deck, now / total, still.matches && auto && !engine.isHeld() && scrub === null ? null : now);
     setText(timeOut, `${clockText(now)} / ${clockText(total)}`);
     knobs.draw();
+    touch.draw();
     drawStripMeter(strip, host.levelOf(loaded));
   };
 

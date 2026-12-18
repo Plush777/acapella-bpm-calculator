@@ -312,11 +312,11 @@ export const createPlay = ({ host, root, onChange }) => {
         db: channel.querySelector('.booth-db'),
         meter: channel.querySelector('canvas'),
         knobs: createKnobs(at('.deck-knobs'), fx),
+        touch: bindTouch(el, fx),
         drawWave: createWave(wave),
       };
       views[side] = view;
       [el, channel, mixer.querySelector(`.booth-eq[data-side="${side}"]`)].forEach((part) => part.style.setProperty('--c', COLORS[side]));
-      bindTouch(el, fx);
       bindPlatter(el, deck);
       // 재생 중에는 손을 뗄 때 한 번만 옮겨 소리가 잘게 끊기지 않게 한다.
       bindWave(wave, (ratio, done) => {
@@ -441,6 +441,7 @@ export const createPlay = ({ host, root, onChange }) => {
       moveDeck(view.el, total ? at / total : 0, still.matches && deck.isMoving() && !deck.isHeld() ? null : at);
       setText(view.time, total ? `${clockText(Math.max(0, at))} / ${clockText(total)}` : '');
       view.knobs.draw();
+      view.touch.draw();
       drawVertical(view.meter, levels.hold(side, deck.levels()));
     });
     drawLevelBar(views.out, levels.hold('out', sound.masterLevels()));
