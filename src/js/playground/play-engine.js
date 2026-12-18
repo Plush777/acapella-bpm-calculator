@@ -1,6 +1,7 @@
 // DJ 플레이 모드의 소리. 덱 두 개가 프로젝트의 재생선과 상관없이 따로 돈다.
 //
 //   덱: 곡 전체(처리기 dj-deck) → EQ → 볼륨 페이더 → 크로스페이더 → 디제잉 효과 → 플레이 마스터(리미터) → 스피커
+//   효과음 패드: 패드 소리 → 그 덱의 EQ부터 같은 길
 //
 // - 채널, 효과, 리미터는 프로젝트 재생과 같은 것(engine.js의 createChannel)을 써서 소리가 같다. 크로스페이더는 채널의
 //   오토메이션 게인(auto) 자리에 건다. 마스터는 프로젝트의 것과 따로라 프로젝트의 마스터 페이더나 뮤트에 영향받지 않는다.
@@ -141,6 +142,8 @@ export const createPlayEngine = ({ engine }) => {
       isMoving: () => last.mode !== 'stop',
       isHeld: () => held,
       levels: () => channel.meter.read().peaks,
+      /** 이 덱의 효과음 패드. 곡과 같은 채널 입구로 넣어 EQ, 볼륨 페이더, 크로스페이더, 디제잉 효과를 함께 거친다. 멈추는 함수를 돌려준다. */
+      shoot: (buffer, onEnd) => startShot(context, buffer, channel.input, onEnd),
       /** 곡을 올린다. channels는 곡의 소리(Float32Array 하나나 둘)이고 처리기로 넘긴다. */
       load: (song, channels) => {
         deck.song = song;
@@ -361,8 +364,8 @@ export const createPlayEngine = ({ engine }) => {
       master.apply({ volume: db }, true, { smooth: LIVE_SMOOTH });
     },
     masterLevels: () => master.meter.read().peaks,
-    /** 효과음 패드. 크로스페이더와 상관없이 마스터로 바로 나가고 녹음에도 담긴다. 멈추는 함수를 돌려준다. */
-    playOneShot: (buffer, onEnd) => startShot(context, buffer, master.input, onEnd),
+    /** 덱 side('a', 'b')의 효과음 패드. 그 덱의 채널을 지나 마스터로 나가고 녹음에도 담긴다. 멈추는 함수를 돌려준다. */
+    playOneShot: (side, buffer, onEnd) => decks[side].shoot(buffer, onEnd),
     startTape,
     stopTape,
     /** 녹음한 시간(초). 녹음 중이 아니면 null */
