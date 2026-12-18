@@ -124,15 +124,14 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   top: 0;
   padding-top: env(safe-area-inset-top, 0px);
   /* 바탕은 구역 색을 80%만 칠한 반투명 유리다. 아래로 지나가는 내용이 흐리게 비친다(들어 보기 카드와 같은 24px 흐림).
-     color-mix를 모르는 브라우저는 앞 줄의 불투명한 색을 쓴다. 투명도를 줄여 달라고 한 사람에게는 불투명하게 둔다(아래). */
+     color-mix를 모르는 브라우저는 앞 줄의 불투명한 색을 쓴다.
+     투명도 줄이기(prefers-reduced-transparency)를 켠 사람에게도 유리로 둔다. Windows는 '투명 효과'를 끄거나 배터리 절약 모드일 때 이 값을 켜서,
+     예외를 두면 많은 사람이 유리를 보지 못한다. 색을 80%나 칠하므로 메뉴 글은 그대로 잘 읽힌다. */
   background: var(--ld-head-bg);
   background: color-mix(in srgb, var(--ld-head-bg) 80%, transparent);
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
   transition: background-color 200ms;
-}
-@media (prefers-reduced-transparency: reduce) {
-  .ld-header { background: var(--ld-head-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 /* 헤더에는 아래 테두리가 없다. 소개 페이지에서는 헤더 바탕을 헤더 바로 아래 구역의 색으로 칠해 구역과 한 덩어리로 보이게 한다.
    어느 구역인지는 header.js가 data-under에 적는다(index.html은 첫 화면 띠 위에서 시작하므로 처음부터 top을 적어 둔다).
