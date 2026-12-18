@@ -63,6 +63,57 @@ export const semitonesToSteps = (semitones) => {
   return value > 6 ? value - 12 : value;
 };
 
+/* ---------- 피치 단위(칸, 반음) ---------- */
+
+// 피치는 카멜롯 휠 칸('한 키')으로 보이는 것이 기본이고, '반음'을 켜면 반음으로 보인다.
+// 피치 조절 창, 인스펙터, 클립 위 표시가 이 설정 하나를 함께 써서 어디서 보든 숫자가 같다(+1칸이 한쪽에서 -5반음으로 보이지 않게).
+// 단위는 보이는 숫자만 바꾼다. 클립에 저장하는 값(clip.pitch)과 실제 소리는 언제나 반음이다. 켠 것은 이 브라우저에 기억한다.
+const UNIT_MEMORY = 'acapella-playground-transpose';
+const unitListeners = new Set();
+let semitoneUnit = (() => {
+  try {
+    return localStorage.getItem(UNIT_MEMORY) === 'semitone';
+  } catch {
+    return false;   // 기억을 읽지 못하면(워커 등) 칸으로 보인다.
+  }
+})();
+
+/** '반음'을 켰는지 */
+export const isSemitoneUnit = () => semitoneUnit;
+
+/** '반음'을 켜거나 끈다. 바뀌면 onPitchUnit으로 둔 곳(인스펙터, 클립 표시)을 다시 그리게 한다. */
+export const setSemitoneUnit = (on) => {
+  if (on === semitoneUnit) return;
+  semitoneUnit = on;
+  try {
+    localStorage.setItem(UNIT_MEMORY, on ? 'semitone' : 'camelot');
+  } catch {
+    // 기억하지 못하면 다음에 칸으로 열 뿐이다.
+  }
+  unitListeners.forEach((fn) => fn(on));
+};
+
+/** 단위가 바뀔 때 부를 함수를 둔다. */
+export const onPitchUnit = (fn) => unitListeners.add(fn);
+
+/** 반음 값을 단위에 맞는 숫자로. 칸이면 휠 칸 수(-5반음은 +1칸) */
+export const toPitchUnit = (semitones, semitone = semitoneUnit) => (semitone ? semitones : semitonesToSteps(semitones));
+
+/** 단위에 맞게 넣은 숫자를 반음으로(+1칸은 -5반음) */
+export const fromPitchUnit = (value, semitone = semitoneUnit) => (semitone ? value : stepsToSemitones(value));
+
+/** 단위 이름: '칸' 또는 '반음' */
+export const pitchUnitName = (semitone = semitoneUnit) => (semitone ? '반음' : '칸');
+
+/** '+1칸', '-5반음'처럼 단위까지 붙인 피치 글 */
+export const pitchLabel = (semitones, semitone = semitoneUnit) => {
+  const value = toPitchUnit(semitones, semitone);
+  return `${value > 0 ? '+' : ''}${value}${pitchUnitName(semitone)}`;
+};
+
+/** '+1칸(-5반음)'처럼 지금 단위를 앞에, 다른 단위를 괄호에 적는다. 두 숫자가 달라 헷갈리지 않게 알림과 툴팁에 쓴다. */
+export const pitchLabelBoth = (semitones) => `${pitchLabel(semitones)}(${pitchLabel(semitones, !semitoneUnit)})`;
+
 /* ---------- 원본 키 찾기 ---------- */
 
 const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
