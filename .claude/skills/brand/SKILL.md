@@ -12,7 +12,8 @@ description: .wavmix 브랜드를 쓰는 곳(로고, 앱 아이콘, 파비콘, �
 
 - 브랜드 가이드를 따르는 곳: 로고, 앱 아이콘, 파비콘, 시작 화면, 스토어 그림(`store/`), 링크 미리보기 이미지(`og-image.png`), 브랜드 가이드 페이지.
 - 따르지 않는 곳: 소개 페이지, 계산기, 플레이그라운드의 화면(단추, 글자, 대화상자, 색 변수). 이쪽은 `docs/design-system.md`를 따른다.
-  브랜드 색을 화면 부품에 옮겨 칠하지 않는다. 화면 안에서 브랜드가 보이는 곳은 로고 그림(`public/img/logo.png`, 소개 페이지의 풀 로고 `src/img/landing/logo.webp`)뿐이다.
+  브랜드 색을 화면 부품에 옮겨 칠하지 않는다. 화면 안에서 브랜드가 보이는 곳은 로고 그림(`public/img/logo.png`, 소개 페이지의 풀 로고 `src/img/landing/logo.webp`)과 소개 페이지 첫 화면 띠의 바탕 그림(`src/img/landing/hero-bg.webp`, 글 없는 파형 리본)뿐이다.
+  바탕 그림은 `assets/brand`에 원본을 두지 않는다(`npm run brand:images`가 그 폴더의 PNG를 모두 바꾼다). 그림을 바꿀 때는 1344px 폭 WebP로 직접 줄여 같은 이름으로 덮는다.
 
 ## 이름
 
