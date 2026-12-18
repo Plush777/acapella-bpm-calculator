@@ -887,7 +887,9 @@ select.lcd-input option { color: #000; }
 
 .insp-rows { display: grid; gap: 6px; margin-bottom: 10px; }
 
-.insp-rows div { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 8px; }
+/* 이름(위치, 길이 등)은 값의 첫 줄 글자 줄에 맞춘다(baseline). 값이 한 줄이면 가운데에 있는 것처럼 보이고,
+   두 줄(위치, 템포, 원본 템포 아래 출처 등)이면 이름이 첫 줄 옆에 붙어 위로 맞춰진다. 숫자 칸이 있는 줄은 칸 안의 숫자에 맞춘다. */
+.insp-rows div { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: baseline; gap: 8px; }
 
 .insp-rows dt { color: var(--tx-3); text-align: right; }
 
