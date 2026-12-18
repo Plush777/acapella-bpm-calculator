@@ -1,7 +1,7 @@
 // DJ 화면의 덱과 믹서 부품. 타임라인 모드(dj-booth.js, 덱 하나)와 플레이 모드(dj-play.js, 덱 두 개)가 함께 쓴다.
 // 여기에는 모양과 손동작만 있다. 무엇을 움직이는지는 부르는 쪽이 정한다.
 // - createKnobs: 효과 노브 다섯.
-// - bindTouch: 터치 패드. 누르고 있는 동안만 필터와 고른 효과를 건다.
+// - bindTouch: 터치 패드. 누르고 있는 동안만 필터와 고른 효과를 건다. 옆의 ON/OFF 단추는 고른 효과를 패드 가운데 값으로 켜 둔다.
 // - bindPlatter: 레코드판. 손이 돌린 만큼을 초로 알려 준다.
 
 import { knobHtml, knobSvg } from './console.js';
@@ -10,6 +10,7 @@ import { clamp } from './project.js';
 
 const KNOB_TRAVEL = 150;         // 노브를 끝에서 끝까지 돌리는 데 드는 픽셀(콘솔 노브와 같다)
 const CENTER = 8;                // 터치 패드 가운데에서 필터를 끈 채로 두는 폭(필터 값)
+const MIDDLE = 50;               // 터치 패드 한가운데 높이의 효과 값(%). FX ON 단추를 켜면 고른 효과를 이 값으로 건다
 const TURN = 1.8;                // 레코드판이 한 바퀴 도는 시간(초). 1분에 33과 1/3바퀴
 const ARM = [4.2, 29.4];         // 바늘이 판의 바깥 홈과 안쪽 홈에 닿는 톤암 각도
 const EQ = [['high', 'HI'], ['mid', 'MID'], ['low', 'LO']];
@@ -27,8 +28,12 @@ export const touchHtml = (name) => {
   const fx = DJ_PARAMS.filter(({ key }) => key !== 'filter');
   return `<div class="deck-touch">
       <div class="deck-pad" title="누르고 있는 동안만 효과가 걸립니다. 좌우는 Filter(왼쪽 LP, 오른쪽 HP), 위로 갈수록 아래에서 고른 효과가 세집니다."><span class="deck-pad-fx"></span><i class="deck-dot"></i></div>
-      <label class="deck-fx"><span>FX</span><select class="dj-track" aria-label="${name} 터치 패드 효과">${
+      <div class="deck-fx">
+        <label><span>FX</span><select class="dj-track" aria-label="${name} 터치 패드 효과">${
   fx.map(({ key, label }) => `<option value="${key}">${label}</option>`).join('')}</select></label>
+        <button type="button" class="cbtn deck-fx-on" aria-pressed="false" aria-label="${name} 고른 효과 켜기"
+          title="켜면 고른 효과를 터치 패드 한가운데 값(${MIDDLE}%)으로 걸어 둡니다. 다시 누르면 끕니다.">OFF</button>
+      </div>
     </div>`;
 };
 
@@ -241,15 +246,40 @@ export const createKnobs = (el, { read, write, how = '' }) => {
 
 /**
  * 터치 패드(touchHtml). 누르는 동안만 필터와 고른 효과를 걸고, 떼면 누르기 전 값으로 돌린다.
+ * 옆의 ON/OFF 단추는 고른 효과를 패드 한가운데 값(MIDDLE)으로 켜 두거나 끈다(0). 처음에는 꺼져 있다.
+ * 단추는 따로 상태를 두지 않고 고른 효과가 지금 걸려 있는지(0보다 큰지)를 보인다. 노브나 그래프로 건 것도 켜짐으로 보인다.
  * @param {Element} el 덱
  * @param {object} deck createKnobs와 같은 read, write와 live(): 지금 효과를 걸 수 있는지
+ * @returns {{ draw: () => void }} draw는 ON/OFF 단추를 지금 값에 맞춘다. 노브와 함께 매 화면마다 부른다.
  */
 export const bindTouch = (el, { read, write, live }) => {
   const pad = el.querySelector('.deck-pad');
   const fx = el.querySelector('.deck-fx select');
+  const onButton = el.querySelector('.deck-fx-on');
   const dot = pad.querySelector('.deck-dot');
   const showFx = () => { pad.querySelector('.deck-pad-fx').textContent = paramOf(fx.value).label; };
-  fx.addEventListener('change', showFx);
+  const isOn = (key = fx.value) => read(key).value > 0;
+
+  const draw = () => {
+    const on = isOn();
+    if (onButton.getAttribute('aria-pressed') === String(on)) return;
+    onButton.setAttribute('aria-pressed', String(on));
+    onButton.textContent = on ? 'ON' : 'OFF';
+  };
+
+  onButton.addEventListener('click', () => {
+    write(fx.value, isOn() ? 0 : MIDDLE);
+    draw();
+  });
+
+  // 켜 둔 채로 효과를 바꾸면 앞의 효과는 끄고 새로 고른 효과를 켠다. 꺼져 있으면 이름만 바뀐다.
+  let picked = fx.value;
+  fx.addEventListener('change', () => {
+    if (isOn(picked) && write(picked, 0)) write(fx.value, MIDDLE);
+    picked = fx.value;
+    showFx();
+    draw();
+  });
   showFx();
 
   pad.addEventListener('pointerdown', (event) => {
@@ -280,6 +310,8 @@ export const bindTouch = (el, { read, write, live }) => {
     pad.addEventListener('pointerup', end);
     pad.addEventListener('pointercancel', end);
   });
+
+  return { draw };
 };
 
 /**

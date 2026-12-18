@@ -118,7 +118,7 @@ export const createDj = (host) => {
     const track = booth.track();
     if (!track) return false;
     if (!engine.isDeckPlaying()) {
-      if (!warned) host.toast('효과 노브와 터치 패드는 덱을 재생하는 동안 움직입니다. REC를 켜고 재생하면 움직임이 그래프로 남습니다.', 4000);
+      if (!warned) host.toast('효과 노브, 터치 패드, FX ON/OFF는 덱을 재생하는 동안 움직입니다. REC를 켜고 재생하면 움직임이 그래프로 남습니다.', 4000);
       warned = true;
       return false;
     }
