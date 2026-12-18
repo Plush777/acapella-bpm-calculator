@@ -203,31 +203,6 @@ const turn = async (index, dy) => {
   await mouse('mouseReleased', y - dy, 0);
 };
 
-/** '받은 샘플' 목록에 보일 소리 파일을 브라우저 안 폴더(OPFS)에 만들고, 연결한 폴더로 기억시킨다. */
-const fillSamples = () => run(`(async () => {
-  const root = await navigator.storage.getDirectory();
-  const folder = await root.getDirectoryHandle('Samples', { create: true });
-  const files = [['sub_808_long_A.wav', 154], ['riser_noise_4bar.wav', 731], ['vox_chop_ah_C.wav', 96], ['perc_shaker_67bpm.wav', 268], ['vinyl_crackle_67bpm.wav', 412]];
-  for (const [name, kb] of files) {
-    const stream = await (await folder.getFileHandle(name, { create: true })).createWritable();
-    await stream.write(new Uint8Array(kb * 1024));
-    await stream.close();
-  }
-  const db = await new Promise((resolve, reject) => {
-    const request = indexedDB.open('acapella-playground-samples', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('kv');
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction('kv', 'readwrite');
-    tx.objectStore('kv').put(folder, 'folder');
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
-  });
-  db.close();
-})()`);
-
 const only = process.argv[2];   // 하나만 다시 찍을 때: npm run landing:images -- dj
 const want = (name) => !only || only === name;
 
@@ -261,19 +236,9 @@ try {
     await shoot('dj.webp', ['#dj-booth']);
   }
 
-  // 3. 샘플 브라우저의 받은 샘플 목록
-  if (want('samples')) {
-    const layout = { inspector: 228, head: 232, console: 28, busShare: 0.3, samples: 420, sampleList: 400 };
-    await size(1200, 760, 3);
-    await openPlayground({ pane: 'ext', layout });
-    await fillSamples();
-    await openPlayground({ pane: 'ext', layout });
-    await act('samples');
-    await wait(5500);
-    await shoot('samples.webp', ['#sb-list-head', '#sb-list li:last-child'], 8);   // 목록 아래 빈 곳은 잘라 낸다.
-  }
+  // 외부 샘플 구역에는 화면 그림 대신 Splice, Sample Focus 로고(splice.svg, samplefocus.webp)를 둔다. 이 스크립트로 찍지 않는다.
 
-  // 4. 폰 화면
+  // 3. 폰 화면
   if (want('phone')) {
     await size(400, 800, 2, true);
     await openPlayground({ pane: 'clip', layout: { inspector: 228, head: 190, console: 360, busShare: 0.3, samples: 380, sampleList: 220 } });
