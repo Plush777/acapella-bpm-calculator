@@ -223,7 +223,7 @@ npm run android          # Android Studio로 열기
 - 개인정보처리방침(`privacy.html`)도 같은 모양(`landing.css`)과 머리글, 바닥글을 씁니다. 한국어로만 있어 언어 단추만 없습니다. 머리글이나 바닥글을 고치면 이 페이지도 함께 고칩니다.
 - 한국어 글은 `index.html`과 `download.html`에, 다른 언어는 `src/js/landing/i18n`에 있습니다. 한국어 글을 고치면 같은 `data-i18n` 이름의 번역도 함께 고칩니다. 그다음 `npm run landing:fonts`로 쓰인 글자만 담은 글꼴을 다시 만듭니다.
 - **들어 보기**의 아카펠라와 비트는 `src/js/landing/sounds.js`가 합성한 소리입니다. 저작권이 있는 음원을 쓰지 않습니다.
-- 화면 그림은 실제 플레이그라운드를 찍은 것입니다. 플레이그라운드 모양을 바꿨으면 `npm run landing:images`로 다시 찍습니다(Chrome이 있어야 합니다).
+- 화면 그림은 실제 플레이그라운드를 찍은 것입니다. 플레이그라운드 모양을 바꿨으면 `npm run landing:images`로 다시 찍습니다(Chrome이 있어야 합니다). 그림을 감싸는 macOS 창 틀과 폰 틀은 CSS로 그리므로 그림 파일에는 넣지 않습니다.
 - **외부 샘플** 구역에는 화면 그림 대신 Splice와 Sample Focus 로고(`src/img/landing/splice.svg`, `samplefocus.webp`)를 둡니다. 두 회사 사이트에 있는 로고를 그대로 가져온 것이고 각 회사의 상표입니다. 스크립트로 만들지 않습니다. 로고 아래에는 샘플은 본인 계정으로 받고 .wavmix는 받은 샘플을 트랙에 불러오는 기능만 제공한다는 작은 글을 함께 둡니다.
 - **핵심 기능** 카드의 흐릿한 무늬(`src/img/landing/pattern-wave.svg`, `pattern-faders.svg`, `pattern-clips.svg`)는 작은 SVG 파일이라 직접 고칩니다. 색은 CSS가 칠하므로 그림 안의 색은 상관없고, 모양과 투명도만 뜻이 있습니다.
 - 앱 단추는 GitHub의 최신 릴리스로 이어집니다. 앱을 새로 빌드하면 릴리스에 설치 파일을 올립니다.

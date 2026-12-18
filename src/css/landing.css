@@ -280,7 +280,14 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-sec-head { display: grid; gap: 16px; max-width: 760px; margin-bottom: 48px; }
 .ld-sec-head p, .ld-features > div > p, .ld-duo-text p { color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
 
-.ld-shot { width: 100%; border: 1px solid var(--ld-gray-400); border-radius: 12px; }
+/* 데스크톱 화면 그림을 감싸는 macOS 창 틀. 제목 줄에 닫기, 줄이기, 키우기 단추 셋을 macOS 색으로 둔다(그림이 창이라는 것을 알리는 표시라 무채색 규칙의 예외).
+   제목 줄은 플레이그라운드 메뉴 줄(#1c1c1e)보다 조금 밝은 macOS 어두운 창 색이고, 아래 1px 검은 줄로 화면과 나눈다. 그림 자체에는 테두리를 두지 않는다. */
+.ld-mac { --ld-mac-bar: 32px; --ld-mac-dot: 12px; overflow: hidden; width: 100%; background: #1c1c1e; border: 1px solid var(--ld-gray-500); border-radius: 12px; }
+.ld-mac-bar { display: flex; align-items: center; gap: calc(var(--ld-mac-dot) * 0.67); height: var(--ld-mac-bar); padding: 0 calc(var(--ld-mac-bar) * 0.42); background: #2c2c2e; border-bottom: 1px solid #000; }
+.ld-mac-bar span { width: var(--ld-mac-dot); height: var(--ld-mac-dot); border-radius: 50%; background: #ff5f57; box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.25); }
+.ld-mac-bar span:nth-child(2) { background: #febc2e; }
+.ld-mac-bar span:nth-child(3) { background: #28c840; }
+.ld-mac img { width: 100%; }
 
 /* 순서가 있는 세 단계라서 번호(01. 02. 03.)를 붙인다. */
 .ld-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 40px; list-style: none; counter-reset: step; }
@@ -294,8 +301,9 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-duo-flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .ld-duo-flip .ld-duo-text { order: 2; }
 .ld-stage { display: grid; place-items: center; padding: 56px 40px; }
-.ld-stage img { width: 100%; max-width: 460px; border: 1px solid var(--ld-gray-400); border-radius: 8px; }
-.ld-stage-wide img { max-width: 560px; }
+/* 카드 안의 창은 칸 안의 것이라 둥글기 8px, 제목 줄도 조금 낮춘다. */
+.ld-stage .ld-mac { --ld-mac-bar: 28px; --ld-mac-dot: 11px; max-width: 460px; border-radius: 8px; }
+.ld-stage-wide .ld-mac { max-width: 560px; }
 /* 외부 샘플: 화면 그림 대신 두 회사 로고를 나란히 둔 카드. 좁으면 로고가 위아래로 쌓인다.
    로고는 그림이 아니므로 테두리와 둥글기를 빼고, 글자 크기가 비슷해 보이게 높이를 따로 맞춘다. */
 .ld-logos { min-height: 280px; }
@@ -310,7 +318,8 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-logos-links a { display: inline-flex; align-items: center; gap: 4px; color: var(--ld-gray-900); text-underline-offset: 3px; text-decoration-color: var(--ld-gray-500); }
 .ld-logos-links a:hover { color: var(--ld-gray-1000); text-decoration-color: currentColor; }
 .ld-logos-links .ld-icon { width: 14px; height: 14px; }
-.ld-stage.ld-logos img { width: auto; max-width: 100%; border: 0; border-radius: 0; }
+/* 높이만 정하고 폭은 그림 비율을 따른다. width를 auto로 두지 않으면 img의 width 속성 값으로 늘어난다. */
+.ld-logos img { width: auto; }
 .ld-logo-splice { height: 52px; }
 .ld-logo-samplefocus { height: 42px; }
 
@@ -321,7 +330,12 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-cell h2 { font-size: 32px; line-height: 40px; }
 .ld-cell p { max-width: 520px; color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
 .ld-cell-phone { grid-area: 1 / 2 / 3 / 3; position: relative; overflow: hidden; }
-.ld-cell-phone img { position: absolute; top: 32px; left: 50%; width: min(300px, 100% - 64px); min-height: calc(100% - 32px); object-fit: cover; object-position: left top; border: 1px solid var(--ld-gray-500); border-radius: 24px 24px 0 0; transform: translateX(-50%); }
+/* 폰 틀. 검은 테두리(베젤) 안에 화면이 있고, 화면 위쪽은 상태 표시줄 자리(그림의 padding)에 다이내믹 아일랜드를 둔다.
+   틀은 카드 아래로 이어져 잘리므로 아래쪽 테두리와 둥글기가 없다. 카드가 그림보다 길면 틀이 카드 바닥까지 늘고 그림은 위를 맞춰 채운다.
+   가운데 맞춤은 transform으로 한다. 나타나는 움직임(ld-lift)이 translate를 쓰므로 서로 겹치지 않는다. */
+.ld-phone { position: absolute; top: 32px; left: 50%; display: flex; flex-direction: column; width: min(300px, 100% - 64px); min-height: calc(100% - 32px); padding: 10px 10px 0; background: #000; border: 1px solid var(--ld-gray-500); border-bottom: 0; border-radius: 48px 48px 0 0; transform: translateX(-50%); }
+.ld-phone::before { content: ''; position: absolute; top: 19px; left: 50%; width: 76px; height: 22px; background: #000; border-radius: 11px; transform: translateX(-50%); }
+.ld-phone img { flex: 1 0 auto; width: 100%; padding-top: 40px; object-fit: cover; object-position: left top; background: #1c1c1e; border-radius: 38px 38px 0 0; }
 
 /* 핵심 기능 */
 .ld-features { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px 72px; }
@@ -543,7 +557,8 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-cell h2 { font-size: 28px; line-height: 36px; }
   .ld-cell p { font-size: 16px; line-height: 24px; }
   .ld-cell-phone { grid-area: auto; height: 400px; }
-  .ld-cell-phone img { top: 24px; width: 280px; }
+  .ld-phone { top: 24px; width: 280px; }
+  .ld-mac, .ld-stage .ld-mac { --ld-mac-bar: 22px; --ld-mac-dot: 8px; }
   .ld-features dl > div { --ld-feature-icon: 36px; padding: 24px 24px 24px calc(24px + var(--ld-feature-icon) + 16px); }
   .ld-feature-icon { left: 24px; padding: 8px; }
   .ld-get { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -587,7 +602,8 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-motion .ld-in .ld-clip { animation: ld-draw calc(var(--ld-time) * 1.4) cubic-bezier(0.3, 0, 0.1, 1) var(--ld-delay) backwards; }
   .ld-motion .ld-in .ld-clip-b { animation-delay: calc(var(--ld-delay) + 140ms); }
   /* 카드 안의 화면 그림은 카드보다 조금 더 아래에서 따라 올라온다. */
-  .ld-motion .ld-in:is(.ld-stage, .ld-cell-phone) img { animation: ld-lift calc(var(--ld-time) * 1.4) var(--ld-ease) var(--ld-delay) backwards; }
+  .ld-motion .ld-in:is(.ld-stage, .ld-cell-phone) :is(.ld-mac, .ld-phone),
+  .ld-motion .ld-in.ld-logos img { animation: ld-lift calc(var(--ld-time) * 1.4) var(--ld-ease) var(--ld-delay) backwards; }
 }
 @keyframes ld-rise { from { opacity: 0; translate: 0 28px; } }
 @keyframes ld-fade { from { opacity: 0; } }
