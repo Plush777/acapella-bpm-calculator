@@ -2,6 +2,7 @@
 //
 // - 타임라인: 프로젝트의 트랙 하나를 덱에 올려 디제잉 효과(필터, 에코, 리버브, 플랜저, 페이저)와 효과음을 입힌다(dj-booth.js).
 // - 플레이: 프로젝트와 상관없이 덱 두 개에 곡을 올려 따로 재생하며 섞는다(dj-play.js). 여기서는 REC 단추, 상태 글, 패드만 함께 쓴다.
+//   패드는 덱 A와 덱 B 아래에 한 벌씩 있고, 두 벌이 같은 소리를 낸다. 소리는 그 덱의 EQ, 볼륨, 크로스페이더, 효과를 지난다.
 //
 // 타임라인 모드:
 // - 효과 노브는 덱에 올린 트랙에 건다. 재생 중에 돌리면 정지할 때까지 그 값으로 붙잡는다(래치, engine.js).
@@ -17,7 +18,7 @@ import { BARS, barsOf } from './dj-bars.js';
 import { createBooth } from './dj-booth.js';
 import { clockText, escapeHtml, setText } from './dj-deck.js';
 import { createKinds } from './dj-kinds.js';
-import { createPlay } from './dj-play.js';
+import { COLORS as DECK_COLORS, createPlay } from './dj-play.js';
 import { AUDIO_FILE } from './dj-songs.js';
 import { DJ_PARAMS, dbAt, pasteRange, paramOf, pointsOf, readMap, readPoints, lanesOf } from './envelope.js';
 import { createDb } from './idb.js';
@@ -91,7 +92,11 @@ export const createDj = (host) => {
   const recButton = document.getElementById('dj-rec');
   const recTime = document.getElementById('dj-rec-time');
   const status = document.getElementById('dj-status');
-  const padsEl = document.getElementById('dj-pads');
+  const padsRow = document.getElementById('booth-pads');
+  const padsEl = document.getElementById('dj-pads');   // 타임라인 모드의 패드 한 줄
+  // 플레이 모드의 덱 A, B 패드 묶음
+  const deckPads = Object.fromEntries([...padsRow.querySelectorAll('.booth-pad-deck')].map((el) => [el.dataset.side, el]));
+  Object.entries(deckPads).forEach(([side, el]) => el.style.setProperty('--c', DECK_COLORS[side]));
   const hushButton = document.getElementById('dj-hush');
   const fileInput = document.getElementById('dj-pad-file');
 
@@ -268,11 +273,18 @@ export const createDj = (host) => {
 
   const padName = (pad) => (isOwn(pad) ? baseName(pad.custom.name) : pad.name);
 
+  /** 패드가 놓인 덱('a', 'b'). 타임라인 모드의 패드면 null */
+  const sideOf = (el) => el.closest('.booth-pad-deck')?.dataset.side ?? null;
+  /** 패드 판: 타임라인 모드는 한 줄, 플레이 모드는 덱마다 */
+  const boardOf = (side) => (side ? deckPads[side].querySelector('.dj-pads') : padsEl);
+
+  // 판 셋에 같은 패드를 그린다. 보이는 것은 지금 모드의 판뿐이다.
   const renderPads = () => {
-    padsEl.innerHTML = pads.map((pad, i) => `<button type="button" class="dj-pad${isOwn(pad) ? ' custom' : ''}" data-i="${i}"
+    const html = pads.map((pad, i) => `<button type="button" class="dj-pad${isOwn(pad) ? ' custom' : ''}" data-i="${i}"
         title="${escapeHtml(isOwn(pad) ? padName(pad) : `${pad.name}: ${kindOf(pad).name}`)} (${i + 1}). 누르면 소리가 나고, 녹화 중이면 함께 남습니다. 오디오 파일을 끌어 놓거나 오른쪽 클릭해 소리를 바꿉니다.">
         <kbd class="dj-pad-key">${i + 1}</kbd><span class="dj-pad-name">${escapeHtml(padName(pad))}</span>
       </button>`).join('');
+    padsRow.querySelectorAll('.dj-pads').forEach((board) => { board.innerHTML = html; });
     renderShots();   // 다시 그려도 소리가 나는 패드의 불은 켜 둔다.
   };
 
@@ -323,8 +335,8 @@ export const createDj = (host) => {
   };
 
   /** 누른 패드를 잠깐 그 패드의 색으로 꽉 차게 빛낸다(숫자 키로 눌렀을 때도 보이게) */
-  const flash = (i) => {
-    const el = padsEl.querySelector(`.dj-pad[data-i="${i}"]`);
+  const flash = (i, side) => {
+    const el = boardOf(side).querySelector(`.dj-pad[data-i="${i}"]`);
     if (!el) return;
     el.classList.add('hit');
     clearTimeout(el.hitTimer);
@@ -334,19 +346,19 @@ export const createDj = (host) => {
   /* ----- 나고 있는 패드 소리 ----- */
 
   // 2분짜리 사이렌처럼 긴 소리도 있어서, 내고 있는 소리를 기억해 두고 멈출 수 있게 한다.
-  // { pad(누른 패드 번호), stop, since(시작한 시각), heard(멈출 때까지 난 시간, 멈추지 않았으면 null), clipId(녹화하며 놓은 클립) }
+  // { pad(누른 패드 번호), side(플레이 모드에서 누른 덱, 타임라인은 null), stop, since(시작한 시각), heard(멈출 때까지 난 시간, 멈추지 않았으면 null), clipId(녹화하며 놓은 클립) }
   const shots = new Set();
 
   /** '소리 멈춤' 단추를 켜고 끄고, 소리가 나는 패드에 불(.on)을 켠다. DJ 컨트롤러의 샘플러 패드처럼 끝날 때까지 켜져 있다. */
   const renderShots = () => {
     hushButton.disabled = !shots.size;
-    const lit = new Set([...shots].map((shot) => shot.pad));
-    padsEl.querySelectorAll('.dj-pad').forEach((el) => el.classList.toggle('on', lit.has(Number(el.dataset.i))));
+    const lit = new Set([...shots].map((shot) => `${shot.side}:${shot.pad}`));
+    padsRow.querySelectorAll('.dj-pad').forEach((el) => el.classList.toggle('on', lit.has(`${sideOf(el)}:${el.dataset.i}`)));
   };
 
   /** 패드 i의 소리를 내고 나고 있는 소리로 기억한다. start는 끝났을 때 부를 함수를 받아 멈추는 함수를 돌려준다. */
-  const shoot = (i, start) => {
-    const shot = { pad: i, stop: null, since: engine.ensureContext().currentTime, heard: null, clipId: null };
+  const shoot = (i, side, start) => {
+    const shot = { pad: i, side, stop: null, since: engine.ensureContext().currentTime, heard: null, clipId: null };
     shot.stop = start(() => {
       shots.delete(shot);
       renderShots();
@@ -376,11 +388,15 @@ export const createDj = (host) => {
   };
   hushButton.addEventListener('click', hush);
 
-  /** 패드 i를 누른다. 소리를 바로 내고, 녹화 중이면 누른 자리에 클립을 놓는다. */
-  const trigger = async (i) => {
+  /**
+   * 패드 i를 누른다. 소리를 바로 내고, 녹화 중이면 누른 자리에 클립을 놓는다.
+   * 플레이 모드에서는 덱 side의 패드다. 주지 않으면(숫자 키) 마지막에 만진 덱의 패드를 누른다.
+   */
+  const trigger = async (i, side = null) => {
     const pad = pads[i];
     if (!pad) return;
-    flash(i);
+    const deck = mode === 'play' ? side ?? play.focused() : null;
+    flash(i, deck);
     const recording = Boolean(take) && engine.isDeckPlaying();
     const at = recording ? engine.deckPosition() : null;
     let buffer;
@@ -392,11 +408,12 @@ export const createDj = (host) => {
       return;
     }
     if (mode === 'play') {
-      shoot(i, (onEnd) => play.playOneShot(buffer, onEnd));
+      const to = deck ?? play.focused();   // 소리를 받는 동안 타임라인에서 플레이로 바뀌었으면 마지막에 만진 덱
+      shoot(i, to, (onEnd) => play.playOneShot(to, buffer, onEnd));
       return;
     }
     const trackId = recording ? ensurePadTrack() : padTrack()?.id ?? null;
-    const shot = shoot(i, (onEnd) => engine.playOneShot(buffer, trackId, onEnd));
+    const shot = shoot(i, null, (onEnd) => engine.playOneShot(buffer, trackId, onEnd));
     if (!recording) return;
     const source = await sourceOf(pad);
     const project = host.getProject();
@@ -408,17 +425,17 @@ export const createDj = (host) => {
     host.apply({ ...project, clips: [...project.clips, clip] });
   };
 
-  padsEl.addEventListener('pointerdown', (event) => {
+  padsRow.addEventListener('pointerdown', (event) => {
     const el = event.target.closest('.dj-pad');
     if (!el || event.button !== 0) return;
     event.preventDefault();   // 누르는 순간 바로 내고, 뒤따르는 click은 무시한다(아래 detail)
     el.focus();
-    trigger(Number(el.dataset.i));
+    trigger(Number(el.dataset.i), sideOf(el));
   });
   // 키보드(Enter, Space)로 누른 것만 받는다. 마우스는 위 pointerdown이 이미 냈다.
-  padsEl.addEventListener('click', (event) => {
+  padsRow.addEventListener('click', (event) => {
     const el = event.target.closest('.dj-pad');
-    if (el && event.detail === 0) trigger(Number(el.dataset.i));
+    if (el && event.detail === 0) trigger(Number(el.dataset.i), sideOf(el));
   });
 
   /* ----- 패드 소리 바꾸기 ----- */
@@ -466,18 +483,19 @@ export const createDj = (host) => {
     picking = null;
   });
 
-  padsEl.addEventListener('contextmenu', (event) => {
+  padsRow.addEventListener('contextmenu', (event) => {
     const el = event.target.closest('.dj-pad');
     if (!el) return;
     event.preventDefault();
     const pad = pads[Number(el.dataset.i)];
+    const side = sideOf(el);
     const item = (act, label, disabled = false) => `<button type="button" role="menuitem" data-act="${act}"${disabled ? ' disabled' : ''}><span>${label}</span></button>`;
     host.menu(
       item('play', '들어 보기') + item('kinds', 'DJ FX 종류 설정…') + item('file', '오디오 파일로 바꾸기…')
         + item('reset', `기본 소리로 되돌리기 (${pad.kinds[0].name})`, !pad.custom && kindOf(pad) === pad.kinds[0]),
       event.clientX, event.clientY, `${padName(pad)} 패드`,
       (act) => {
-        if (act === 'play') trigger(pads.indexOf(pad));
+        if (act === 'play') trigger(pads.indexOf(pad), side);
         if (act === 'kinds') kinds.open(pads.indexOf(pad));
         if (act === 'file') {
           picking = pad;
@@ -491,21 +509,21 @@ export const createDj = (host) => {
     );
   });
 
-  // 오디오 파일이나 샘플 브라우저의 '받은 샘플'을 패드에 끌어 놓으면 그 소리로 바꾼다.
-  padsEl.addEventListener('dragover', (event) => {
+  // 오디오 파일이나 샘플 브라우저의 '받은 샘플'을 패드에 끌어 놓으면 그 소리로 바꾼다. 플레이 모드에서는 두 덱의 그 패드가 함께 바뀐다.
+  padsRow.addEventListener('dragover', (event) => {
     const el = event.target.closest('.dj-pad');
     const types = [...(event.dataTransfer?.types || [])];
     if (!el || !(types.includes('Files') || types.includes(SAMPLE_TYPE))) return;
     event.preventDefault();
     event.stopPropagation();
     event.dataTransfer.dropEffect = 'copy';
-    padsEl.querySelectorAll('.dj-pad.drop').forEach((p) => p !== el && p.classList.remove('drop'));
+    padsRow.querySelectorAll('.dj-pad.drop').forEach((p) => p !== el && p.classList.remove('drop'));
     el.classList.add('drop');
   });
-  padsEl.addEventListener('dragleave', (event) => {
+  padsRow.addEventListener('dragleave', (event) => {
     event.target.closest?.('.dj-pad')?.classList.remove('drop');
   });
-  padsEl.addEventListener('drop', async (event) => {
+  padsRow.addEventListener('drop', async (event) => {
     const el = event.target.closest('.dj-pad');
     if (!el) return;
     event.preventDefault();
@@ -637,6 +655,10 @@ export const createDj = (host) => {
     boothEl.hidden = !next;
     Object.entries(panes).forEach(([name, el]) => { el.hidden = name !== next; });
     boothEl.classList.toggle('free', next === 'play');   // 노브와 패드를 늘 움직일 수 있다
+    // 플레이 모드는 덱마다 패드를 두고, 타임라인 모드는 한 줄만 둔다.
+    padsEl.hidden = next === 'play';
+    Object.values(deckPads).forEach((el) => { el.hidden = next !== 'play'; });
+    padsRow.classList.toggle('two', next === 'play');
     if (was) hush();   // 닫거나 모드를 바꾸면 '소리 멈춤' 단추도 사라지거나 다른 소리를 맡는다
     if (was === 'play') play.close().then(renderRec);
     if (next === 'timeline') booth.open();
@@ -655,11 +677,13 @@ export const createDj = (host) => {
       sample();
       if (mode === 'play') {
         play.frame();
+        // 숫자 키 1~9가 누를 덱(마지막에 만진 덱)의 글자 칸에 불을 켠다.
+        Object.entries(deckPads).forEach(([side, el]) => el.classList.toggle('keys', side === play.focused()));
         const taped = play.taped();
         if (taped !== null) setText(recTime, clockText(taped));
       } else if (mode) booth.frame();
     },
-    /** 숫자 키 1~9로 패드를 누른다. */
+    /** 숫자 키 1~9로 패드를 누른다. 플레이 모드에서는 마지막에 만진 덱의 패드다. */
     trigger,
     /** 'DJ FX 종류 설정' 창 */
     openKinds: () => kinds.open(),
