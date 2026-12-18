@@ -9,7 +9,7 @@ import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
 import {
   barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, formatDb, formatText, MAX_PITCH, MAX_RATIO,
-  MIN_PITCH, MIN_RATIO, newId, pitchOf, pitchText, projectEnd, splitClip, stretchClip, transposeClip,
+  MIN_PITCH, MIN_RATIO, newId, pitchOf, projectEnd, splitClip, stretchClip, transposeClip,
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
 import {
@@ -27,7 +27,10 @@ import { createTabs } from './tabs.js';
 import { createAsk } from './ask.js';
 import { createNewProject } from './new-project.js';
 import { createTranspose } from './transpose.js';
-import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
+import {
+  camelotOf, clipKey, fromPitchUnit, isSemitoneUnit, KEY_FROM, keyName, onPitchUnit, pitchLabel, pitchLabelBoth, pitchUnitName,
+  setSemitoneUnit, toPitchUnit,
+} from './key.js';
 import {
   cloudEnabled, cloudMessage, deleteCloud, downloadCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
 } from './cloud.js';
@@ -978,7 +981,7 @@ const transposeSelected = async () => {
   const after = keyOfClip(clipOf(project, primary.id) || primary);
   const keyText = after ? `, ${camelotOf(after.key)} ${keyName(after.key)}` : '';
   toast(changed.length
-    ? `${clips.length > 1 ? `클립 ${clips.length}개의 ` : ''}피치를 ${pitchText(result.pitch)}반음으로 조절했습니다${keyText}. Ctrl+Z로 되돌릴 수 있습니다.`
+    ? `${clips.length > 1 ? `클립 ${clips.length}개의 ` : ''}피치를 ${pitchLabelBoth(result.pitch)}으로 조절했습니다${keyText}. Ctrl+Z로 되돌릴 수 있습니다.`
     : '원본 키를 바꿨습니다.');
 };
 
@@ -1017,14 +1020,25 @@ const renderInspector = () => {
   byId('ins-gain-reset').hidden = isDefault(gain);
   const input = byId('ins-ratio');
   if (document.activeElement !== input) input.value = (clip.ratio * 100).toFixed(2);
+  // 피치: 피치 조절 창과 같은 단위(칸, '반음'을 켜면 반음)로 보인다. 값은 반음으로 저장되어 있어 단위에 맞게 바꿔 보인다.
+  // 0이 아니면 다른 단위로는 얼마인지 아래에 작게 적는다(+1칸이면 '-5반음과 같음').
+  const pitch = pitchOf(clip);
+  const semitone = isSemitoneUnit();
   const pitchInput = byId('ins-pitch');
-  if (document.activeElement !== pitchInput) pitchInput.value = String(pitchOf(clip));
-  byId('ins-pitch-reset').hidden = !pitchOf(clip);
+  if (document.activeElement !== pitchInput) pitchInput.value = String(toPitchUnit(pitch));
+  byId('ins-pitch-semitone').checked = semitone;
+  byId('ins-pitch-unit').textContent = pitchUnitName();
+  const pitchOther = byId('ins-pitch-other');
+  pitchOther.textContent = pitch ? `${pitchLabel(pitch, !semitone)}과 같음` : '';
+  pitchOther.hidden = !pitch;
+  const pitchReset = byId('ins-pitch-reset');
+  pitchReset.textContent = `피치 되돌리기 (0${pitchUnitName()})`;
+  pitchReset.hidden = !pitch;
   // 키: 피치를 조절한 뒤의 키(카멜롯 이름과 키 이름). 피치를 조절했으면 원본 키도 함께 보인다.
   const key = keyOfClip(clip);
   const keyEl = byId('ins-key');
   keyEl.textContent = key
-    ? `${camelotOf(key.key)} ${keyName(key.key)}${pitchOf(clip) ? `\n원본 ${camelotOf(key.source)} ${keyName(key.source)}` : ''}`
+    ? `${camelotOf(key.key)} ${keyName(key.key)}${pitch ? `\n원본 ${camelotOf(key.source)} ${keyName(key.source)}` : ''}`
     : '모름';
   keyEl.title = key ? `원본 키: ${KEY_FROM[key.from]}. 피치 조절 창에서 고칠 수 있습니다.` : '피치 조절 창에서 원본 키를 고르면 보입니다.';
 
@@ -2558,13 +2572,15 @@ const bindInspector = () => {
   on('ins-bpm', 'keydown', (event) => {
     if (event.key === 'Enter') event.target.blur();
   });
-  // 피치(반음). 범위 밖이나 소수는 알리고 되돌린다.
+  // 피치. 지금 단위(칸이나 반음)로 넣은 값을 반음으로 바꿔 정한다. 칸도 반음도 -6 ~ +6이다. 범위 밖이나 소수는 알리고 되돌린다.
   on('ins-pitch', 'change', ({ target }) => {
     const value = Number(target.value);
-    if (target.value.trim() !== '' && Number.isInteger(value) && value >= MIN_PITCH && value <= MAX_PITCH) setPitch(value);
-    else toast(`피치 조절은 카멜롯 휠 한 바퀴인 ${MIN_PITCH}부터 +${MAX_PITCH}까지 정수(반음)로 넣을 수 있습니다.`);
+    if (target.value.trim() !== '' && Number.isInteger(value) && value >= MIN_PITCH && value <= MAX_PITCH) setPitch(fromPitchUnit(value));
+    else toast(`피치는 카멜롯 휠 한 바퀴인 ${MIN_PITCH}부터 +${MAX_PITCH}까지 정수(${pitchUnitName()})로 넣을 수 있습니다.`);
     renderInspector();
   });
+  // '반음'을 켜고 끄면 클립 값은 그대로 두고 보이는 단위만 바꾼다. 피치 조절 창의 '반음'도 함께 바뀐다.
+  on('ins-pitch-semitone', 'change', ({ target }) => setSemitoneUnit(target.checked));
   on('ins-pitch', 'keydown', (event) => {
     if (event.key === 'Enter') event.target.blur();
   });
@@ -2742,6 +2758,12 @@ library.subscribe(() => {
 });
 
 new ResizeObserver(() => arranger.render()).observe(byId('arranger'));
+
+// 피치 단위(칸, 반음)를 피치 조절 창이나 인스펙터에서 바꾸면 인스펙터 피치 칸과 클립 위 피치 표시를 새 단위로 다시 그린다.
+onPitchUnit(() => {
+  arranger.render();
+  renderInspector();
+});
 
 bindBar();
 bindInspector();

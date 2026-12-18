@@ -31,11 +31,11 @@
 //   그래프 오른쪽 클릭           점 더하기, 값 입력, 점 초기화, 점 지우기, 구간 모양, 모든 점 지우기 메뉴
 
 import {
-  barSeconds, beatSeconds, clamp, clipEnd, clipOf, formatDb, formatPan, isAudible, MIN_CLIP, MIN_DB, pitchOf, pitchText, projectEnd,
+  barSeconds, beatSeconds, clamp, clipEnd, clipOf, formatDb, formatPan, isAudible, MIN_CLIP, MIN_DB, pitchOf, projectEnd,
   snapTime, stretchClip, trimEnd, trimStart,
 } from './project.js';
 import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
-import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
+import { camelotOf, clipKey, KEY_FROM, keyName, pitchLabel, pitchLabelBoth } from './key.js';
 import { drawWaveform } from './waveform.js';
 import { drawLevelBar, PEAK_TITLE } from './console.js';
 import { SAMPLE_TYPE } from './samples.js';
@@ -153,17 +153,17 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   /**
    * 키 표시. BPM처럼 늘 지금 키(피치를 조절했으면 옮긴 뒤의 키)를 '8B C major'로 보인다. 피치를 조절한 클립은 보라(.shifted).
-   * 키를 모르면 숨기고, 모르는데 피치를 조절했으면 '-5반음'처럼 반음만 보인다.
+   * 키를 모르면 숨기고, 모르는데 피치를 조절했으면 '+1칸'처럼 옮긴 양만 보인다(인스펙터와 같은 단위. '반음'을 켰으면 '-5반음').
    */
   const fillKey = (el, clip) => {
     const semitones = pitchOf(clip);
     const key = clipKey(getProject(), clip, library.get(clip.sourceId), semitones);
     el.hidden = !key && !semitones;
     el.classList.toggle('shifted', Boolean(semitones));
-    el.textContent = key ? `${camelotOf(key.key)} ${keyName(key.key)}` : `${pitchText(semitones)}반음`;
+    el.textContent = key ? `${camelotOf(key.key)} ${keyName(key.key)}` : pitchLabel(semitones);
     const from = key ? `원본 ${camelotOf(key.source)} ${keyName(key.source)}(${KEY_FROM[key.from]})` : '원본 키 모름';
     el.title = semitones
-      ? `${from}에서 피치를 ${pitchText(semitones)}반음 조절했습니다. 길이는 그대로입니다.`
+      ? `${from}에서 피치를 ${pitchLabelBoth(semitones)} 조절했습니다. 길이는 그대로입니다.`
       : `${from}. 오른쪽 클릭, 피치 조절…에서 키를 옮기거나 원본 키를 고칠 수 있습니다.`;
   };
 

@@ -1,6 +1,7 @@
 // 피치 조절 창. 고른 클립의 키를 피치 막대(슬라이더)로 올리거나 내린다. 길이는 그대로다.
 //
 //   기본 단위는 카멜롯 휠 한 칸('한 키')이고, '반음'을 켜면 반음 단위로 움직인다. 범위는 휠 한 바퀴(-6 ~ +6)다.
+//   '반음'은 인스펙터의 '반음' 칸과 같은 설정이다(key.js의 setSemitoneUnit). 한쪽에서 켜면 다른 쪽도 켜진다.
 //   막대 값은 원본에서 얼마나 옮겼는지(절댓값)이고, 창을 열면 지금 값에서 한 키 올린 자리에 놓인다.
 //   위쪽에 원본 키와 바꾼 키를 카드 두 장(before → after)으로 나란히 보이고, 화살표 아래에 옮기는 양을 적는다.
 //
@@ -9,28 +10,10 @@
 //   result: { pitch: 바꿀 피치(반음), key: 고른 원본 키(모름이면 null), keyChanged } 또는 취소하면 null
 
 import {
-  ALL_KEYS, camelotOf, KEY_FROM, keyLabel, keyName, keyValue, MAX_STEPS, parseKeyValue, semitonesToSteps, shiftKey,
-  stepsToSemitones,
+  ALL_KEYS, camelotOf, isSemitoneUnit, KEY_FROM, keyLabel, keyName, keyValue, MAX_STEPS, parseKeyValue, semitonesToSteps,
+  setSemitoneUnit, shiftKey, stepsToSemitones,
 } from './key.js';
 import { pitchText } from './project.js';
-
-const MEMORY_KEY = 'acapella-playground-transpose';   // '반음'을 켜 두었는지 기억한다.
-
-const rememberedSemitone = () => {
-  try {
-    return localStorage.getItem(MEMORY_KEY) === 'semitone';
-  } catch {
-    return false;
-  }
-};
-
-const rememberSemitone = (on) => {
-  try {
-    localStorage.setItem(MEMORY_KEY, on ? 'semitone' : 'camelot');
-  } catch {
-    // 기억하지 못하면 다음에 카멜롯 칸으로 열 뿐이다.
-  }
-};
 
 /** @param {HTMLDialogElement} dialog */
 export const createTranspose = (dialog) => {
@@ -105,7 +88,7 @@ export const createTranspose = (dialog) => {
    * +1칸(한 키, 9B)에서 켜면 +1반음(3B)이 되고, 바꾼 키 카드도 함께 바뀐다.
    */
   const switchUnit = () => {
-    rememberSemitone(semitoneEl.checked);
+    setSemitoneUnit(semitoneEl.checked);
     render();
   };
 
@@ -141,7 +124,7 @@ export const createTranspose = (dialog) => {
   /** 창을 연다. 막대는 지금 값에서 한 키(반음을 켰으면 반음 하나) 올린 자리에 놓인다. */
   const open = ({ pitch = 0, key = null, keyFrom = '', count = 1 }) => new Promise((resolve) => {
     settle = resolve;
-    semitoneEl.checked = rememberedSemitone();
+    semitoneEl.checked = isSemitoneUnit();
     const now = semitoneEl.checked ? pitch : semitonesToSteps(pitch);
     rangeEl.value = String(Math.min(MAX_STEPS, now + 1));
     openedKey = key ? keyValue(key) : '';

@@ -899,6 +899,14 @@ select.lcd-input option { color: #000; }
 
 .insp-ratio #ins-bpm { width: 58px; }
 
+/* 피치는 -6 ~ +6 두 글자라 칸을 좁히고, 그 옆에 단위와 '반음' 칸을 한 줄로 둔다. */
+.insp-ratio #ins-pitch { width: 52px; }
+
+/* 피치의 '반음' 칸. 피치 조절 창의 '반음'(.tp-check)과 같은 모양을 인스펙터 글 크기에 맞춘다. */
+.insp-check { display: flex; align-items: center; gap: 4px; margin-left: auto; color: var(--tx-2); cursor: pointer; }
+
+.insp-check input { width: 13px; height: 13px; margin: 0; accent-color: var(--blue); }
+
 /* 원본 템포를 어디서 읽었는지. 좁은 인스펙터에서도 꺾이지 않게 다음 줄에 둔다. */
 .insp-ratio:has(.insp-from) { flex-wrap: wrap; row-gap: 2px; }
 
@@ -908,7 +916,8 @@ select.lcd-input option { color: #000; }
 
 .insp-tempo.off { color: #ffad66; }
 
-.insp-ratio input {
+/* 숫자 칸만. 피치 줄의 '반음' 체크 칸(.insp-check)에는 입히지 않는다. */
+.insp-ratio input[type="number"] {
   width: 76px;
   height: 22px;
   padding: 0 6px;
