@@ -4,13 +4,8 @@
 // - 재생 단추는 들어 보기만 한다. 줄을 누르면 그 소리를 들려주며 바로 고른다(휴대폰의 벨 소리 고르기처럼).
 // - 사용자가 파일을 넣은 패드에는 '내 파일' 줄이 하나 더 있다. 다른 소리를 골라도 파일은 지우지 않는다.
 
-import { escapeHtml } from './dj-deck.js';
-
-/** 길이: 분:초.소수 한 자리(0:02.8, 2:00.1). 1초가 안 되는 소리가 많아 0:00으로 뭉개지지 않게 소수 한 자리를 둔다. */
-const lengthText = (seconds) => {
-  const tenths = Math.round(seconds * 10);
-  return `${Math.floor(tenths / 600)}:${String(Math.floor((tenths % 600) / 10)).padStart(2, '0')}.${tenths % 10}`;
-};
+// 길이는 플레이 모드의 곡 목록과 같은 분:초(0:02, 2:00)로 적는다(clockText).
+import { clockText, escapeHtml } from './dj-deck.js';
 
 const iconOf = (name, cls = '') => `<svg class="icon${cls && ` ${cls}`}" aria-hidden="true"><use href="img/icons.svg#${name}"/></svg>`;
 
@@ -87,7 +82,7 @@ export const createKinds = (dialog, { pads, measure, choose, play }) => {
         <label class="fxk-pick"><input type="radio" name="fxk-${i}"${choice.id === picked ? ' checked' : ''}>
           <span class="fxk-title"><span class="fxk-name" title="${name}">${name}</span><span class="fxk-tags">${tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</span></span>
           <span class="fxk-wave">${waveHtml(choice.bars)}</span>
-          <span class="fxk-len">${choice.seconds ? lengthText(choice.seconds) : ''}</span>
+          <span class="fxk-len">${choice.seconds ? clockText(choice.seconds) : ''}</span>
           ${iconOf('check', 'fxk-check')}</label>
       </div>`;
   };
@@ -98,7 +93,7 @@ export const createKinds = (dialog, { pads, measure, choose, play }) => {
       if (!cell.isConnected) return;
       cell.style.setProperty('--len', `${seconds}s`);
       cell.querySelector('.fxk-wave').innerHTML = waveHtml(bars);
-      cell.querySelector('.fxk-len').textContent = lengthText(seconds);
+      cell.querySelector('.fxk-len').textContent = clockText(seconds);
     }, () => {});
   };
 
