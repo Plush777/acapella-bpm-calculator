@@ -46,7 +46,6 @@ export default {
   'dj.shot': '創作台的 DJ 時間軸。軌道波形下方有濾波、回音、殘響、鑲邊、移相五個旋鈕、觸控板、唱盤和音量推桿，最下面是氣笛、警報等九個音效打擊墊。',
   'samples.title': '外部取樣\u200b也能輕鬆匯入',
   'samples.body': '從挑選取樣到完成混音，一氣呵成。用你現有的 Splice、Sample focus 帳號，下載喜歡的取樣，馬上就能放到軌道上。',
-  'samples.shot': '創作台的已下載取樣清單，每列有名稱、大小、下載時間和試聽按鈕。',
   'light.any.title': '在哪裡\u200b都能輕鬆創作',
   'light.any.body': '網頁、Windows、Android 全部支援。在不方便安裝 DAW 的環境裡，也能馬上開始。',
   'light.any.shot': '手機上的創作台，上方是軌道，下方是混音台。',
