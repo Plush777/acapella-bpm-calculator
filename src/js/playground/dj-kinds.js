@@ -1,7 +1,7 @@
 // 'DJ FX 종류 설정' 창. 효과음 패드마다 네 가지 소리를 들어 보고 하나를 고른다.
 //
-// - 샘플 목록처럼 소리마다 한 줄이다: 재생 단추, 이름과 꼬리표, 파형, 길이, 고른 표시. 맨 위에 열 이름이 붙어 있다.
-// - 패드마다 머리 줄(번호와 이름)을 한 번만 두고 그 아래에 네 소리를 놓는다. 목록을 내리면 지금 보는 패드의 머리 줄이 위에 붙는다.
+// - 샘플 목록처럼 소리마다 한 줄이다: 재생 단추, 이름과 꼬리표, 파형, 길이, 고른 표시. 맨 위에 열 이름이 있다.
+// - 패드마다 묶음을 하나 두고 묶음끼리 틈을 띄운다. 묶음의 머리 줄에 번호와 이름을 한 번만 적고 그 아래에 네 소리를 놓는다.
 // - 재생 단추는 들어 보기만 한다. 줄을 누르면 그 소리를 들려주며 바로 고른다(휴대폰의 벨 소리 고르기처럼).
 // - 사용자가 파일을 넣은 패드에는 '내 파일' 줄이 하나 더 있다. 다른 소리를 골라도 파일은 지우지 않는다.
 
@@ -134,7 +134,9 @@ export const createKinds = (dialog, { pads, measure, choose, play }) => {
       dialog.showModal();
       const group = list.querySelector('.fxk-rows').children[index];
       group.querySelector('input:checked').focus({ preventScroll: true });
-      group.scrollIntoView({ block: 'start' });   // 그 패드의 줄이 열 이름 바로 아래에 오게(.fxk-row의 scroll-margin-top)
+      // 첫 패드면 열 이름까지 보이게 맨 위에서, 아니면 그 패드의 묶음이 맨 위에 오게(.fxk-row의 scroll-margin-top만큼 띄워서)
+      if (index) group.scrollIntoView({ block: 'start' });
+      else list.scrollTop = 0;
     },
     isOpen: () => dialog.open,
   };
