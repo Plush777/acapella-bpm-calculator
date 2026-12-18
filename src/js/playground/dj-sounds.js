@@ -1,5 +1,9 @@
 // DJ 효과음 패드의 기본 소리. 패드마다 네 가지가 있고, 'DJ FX 종류 설정' 창(dj-kinds.js)에서 하나를 고른다.
 // 파일(src/audio/dj)은 scripts/dj-sounds.mjs가 만든다. 모두 가장 큰 소리를 -6dB에 맞춰 두었다.
+// 고르는 창에 그리는 파형(dj-peaks.js)은 scripts/dj-peaks.mjs가 그 파일에서 만든다.
+
+import { unpackBars } from './dj-bars.js';
+import { DJ_PEAKS } from './dj-peaks.js';
 
 const FILES = import.meta.glob('../../audio/dj/*/*.mp3', { eager: true, query: '?url', import: 'default' });
 
@@ -57,7 +61,9 @@ export const PAD_SOUNDS = [
 ].map(({ key, name, kinds }) => ({
   key,
   name,
-  kinds: kinds.map(([id, label, seconds]) => ({ id, name: label, seconds, url: FILES[`../../audio/dj/${key}/${id}.mp3`] })),
+  kinds: kinds.map(([id, label, seconds]) => ({
+    id, name: label, seconds, url: FILES[`../../audio/dj/${key}/${id}.mp3`], bars: unpackBars(DJ_PEAKS[`${key}/${id}`] ?? ''),
+  })),
 }));
 
 const loading = new Map();   // 주소 → 파일 내용(Promise)

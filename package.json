@@ -23,6 +23,7 @@
     "landing:images": "node scripts/landing-shots.mjs",
     "landing:fonts": "node scripts/landing-fonts.mjs",
     "dj:sounds": "node scripts/dj-sounds.mjs",
+    "dj:peaks": "node scripts/dj-peaks.mjs",
     "store:graphics": "node scripts/store-graphics.mjs",
     "store:screenshots": "vite build && npm --prefix electron run shots"
   },

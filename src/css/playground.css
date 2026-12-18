@@ -3522,9 +3522,13 @@ select.np-input { width: 132px; }
 .np-template:has(input:checked) .np-template-note { color: inherit; opacity: 0.75; }
 
 /* ---------- 대화상자: DJ FX 종류 설정 (dj-kinds.js) ----------
-   패드마다 한 줄. 왼쪽에 패드 번호와 이름, 오른쪽에 고를 소리 네 칸. 칸마다 재생 단추와 이름, 길이가 있고 고른 칸은 파랗다. */
+   샘플 목록처럼 소리마다 한 줄. 패드 번호, 재생 단추, 이름과 꼬리표, 파형, 길이, 고른 표시 순서이고 맨 위에 열 이름이 붙어 있다.
+   패드의 네 소리(+내 파일)가 한 묶음(.fxk-row)이고, 묶음 사이에는 진한 선을 긋는다. 고른 줄은 파랗게 비친다. */
 
-.win-dialog.fxk { width: min(780px, calc(100vw - 24px)); }
+.win-dialog.fxk {
+  --fxk-cols: 30px 24px minmax(0, 1fr) minmax(72px, 220px) 46px 14px;   /* 열 이름과 줄이 함께 쓰는 칸 나누기 */
+  width: min(780px, calc(100vw - 24px));
+}
 
 .fxk-list {
   min-height: 0;
@@ -3536,93 +3540,136 @@ select.np-input { width: 132px; }
   box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4);
 }
 
-.fxk-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 8px; padding: 6px 8px 6px 10px; }
+.fxk-head,
+.fxk-kind { display: grid; grid-template-columns: var(--fxk-cols); column-gap: 12px; align-items: center; padding: 0 14px 0 12px; }
 
-.fxk-row + .fxk-row { border-top: 1px solid rgb(255 255 255 / 0.06); }
-
-.fxk-pad { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 12px; font-weight: 600; color: var(--tx-1); white-space: nowrap; }
-
-.pg .fxk-pad kbd {
-  flex: none;
-  width: 16px;
-  padding: 0;
-  font: 700 10px/16px var(--num);
-  color: color-mix(in srgb, var(--pc), #fff 15%);
-  text-align: center;
-  background: color-mix(in srgb, var(--pc), #161618 85%);
-  border: 0;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc), transparent 40%);
+/* 열 이름. 목록을 내려도 위에 붙어 있다. */
+.fxk-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 28px;
+  font-size: 11px;
+  color: var(--tx-3);
+  background: #1e1e20;
+  border-bottom: 1px solid #111;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.04);
 }
 
-.fxk-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.fxk-head span:nth-child(5) { text-align: right; }
 
-.fxk-kind {
-  position: relative;
-  display: flex;
-  min-width: 0;
+.fxk-row { scroll-margin-top: 29px; }   /* 오른쪽 클릭으로 열어 그 패드로 내려갈 때 열 이름 밑에 가리지 않게 */
+
+.fxk-row + .fxk-row { border-top: 1px solid #111; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04); }
+
+.fxk-kind { position: relative; min-height: 46px; cursor: pointer; }
+
+.fxk-kind + .fxk-kind { border-top: 1px solid rgb(255 255 255 / 0.05); }
+
+.fxk-kind:hover { background: rgb(255 255 255 / 0.035); }
+
+.fxk-kind:has(input:checked) { background: rgb(63 140 240 / 0.16); }
+
+.fxk-kind:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: -2px; }
+
+/* 패드 번호. 샘플 목록의 팩 그림 자리이고, DJ 화면의 패드와 같은 색이다. */
+.fxk-thumb {
+  display: grid;
+  place-items: center;
+  width: 30px;
   height: 30px;
-  overflow: hidden;
-  background: linear-gradient(#47474b, #3b3b3f);
-  border: 1px solid #111;
+  font: 700 13px var(--num);
+  color: color-mix(in srgb, var(--pc), #fff 15%);
+  background: color-mix(in srgb, var(--pc), #161618 84%);
   border-radius: 5px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc), transparent 45%);
 }
-
-/* 사용자가 넣은 파일은 이름이 길어 두 칸을 쓴다. */
-.fxk-kind[data-id="own"] { grid-column: span 2; }
-
-.fxk-kind:hover { background: linear-gradient(#505055, #444448); }
-
-.fxk-kind:has(input:checked) { color: #fff; background: linear-gradient(#4b95f5, #2f78e0); border-color: #1d4f99; }
-
-.fxk-kind:has(input:focus-visible) { outline: 2px solid #fff; outline-offset: -1px; }
 
 .fxk-play {
   display: grid;
-  flex: none;
   place-items: center;
-  width: 28px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  color: var(--tx-1);
-  background: rgb(0 0 0 / 0.16);
+  color: var(--tx-3);
+  background: none;
   border: 0;
-  border-right: 1px solid rgb(0 0 0 / 0.28);
+  border-radius: 4px;
   cursor: pointer;
 }
 
-.fxk-play:hover { color: #fff; background: rgb(0 0 0 / 0.28); }
+.fxk .fxk-play .icon { width: 16px; height: 16px; }
 
-.win-dialog .fxk-play:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.fxk-kind:hover .fxk-play,
+.fxk-kind.playing .fxk-play { color: #fff; }
 
-.fxk-kind:has(input:checked) .fxk-play:focus-visible { outline-color: #fff; }
+.win-dialog .fxk-play:focus-visible { outline: 2px solid var(--blue); outline-offset: 0; }
 
-.fxk-play .icon { width: 11px; height: 11px; }
+/* 쉬는 동안은 파형 모양 표시, 줄에 마우스를 올리거나 단추에 포커스가 오면 재생 표시. 마우스가 없는 기기는 늘 재생 표시다. */
+.fxk .fxk-go { display: none; }
 
-.fxk-kind.playing .fxk-play { color: #fff; background: rgb(0 0 0 / 0.4); }
+.fxk-kind:hover .fxk-idle,
+.fxk-play:focus-visible .fxk-idle { display: none; }
 
-.fxk-pick { display: flex; flex: 1; align-items: center; gap: 4px; min-width: 0; padding: 0 7px; cursor: pointer; }
+.fxk-kind:hover .fxk-go,
+.fxk-play:focus-visible .fxk-go { display: block; }
+
+@media (hover: none) {
+  .fxk .fxk-idle { display: none; }
+
+  .fxk .fxk-go { display: block; }
+}
+
+/* 이름과 파형, 길이, 고른 표시는 한 label 안에 있어 어디를 눌러도 고른다. 칸은 위 칸 나누기를 그대로 따른다. */
+.fxk-pick { display: grid; grid-template-columns: subgrid; grid-column: 3 / -1; align-items: center; align-self: stretch; cursor: pointer; }
 
 .fxk-pick input { position: absolute; opacity: 0; pointer-events: none; }
 
-.fxk-name { flex: 1; min-width: 0; overflow: hidden; font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.fxk-title { display: grid; gap: 2px; min-width: 0; }
 
-.fxk-pick small { flex: none; font: 500 10px var(--num); font-variant-numeric: tabular-nums; color: var(--tx-3); }
+.fxk-name { overflow: hidden; font-size: 13px; font-weight: 500; color: var(--tx-1); text-overflow: ellipsis; white-space: nowrap; }
 
-.fxk-kind:has(input:checked) small { color: rgb(255 255 255 / 0.8); }
+.fxk-kind:has(input:checked) .fxk-name { font-weight: 600; color: #fff; }
+
+.fxk-tags { display: flex; gap: 8px; overflow: hidden; font-size: 11px; color: var(--tx-3); white-space: nowrap; }
+
+/* 파형. 아래 회색(.fxk-rest) 위에 파랑(.fxk-done)을 겹쳐 두고, 들어 보는 동안 소리 길이(--len)만큼 왼쪽부터 드러낸다. */
+.fxk-wave { position: relative; height: 26px; }
+
+.fxk-wave svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: currentColor; }
+
+.fxk-rest { color: #5c5c62; }
+
+.fxk-kind:hover .fxk-rest,
+.fxk-kind:has(input:checked) .fxk-rest { color: #8a8a90; }
+
+.fxk-done { color: #6fb1ff; clip-path: inset(0 100% 0 0); }
+
+.fxk-kind.sounding .fxk-done { animation: fxk-sweep var(--len, 1s) linear forwards; }
+
+@keyframes fxk-sweep { to { clip-path: inset(0 0 0 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fxk-kind.sounding .fxk-done { clip-path: none; animation: none; }
+}
+
+.fxk-len { font: 500 12px var(--num); font-variant-numeric: tabular-nums; color: var(--tx-2); text-align: right; }
+
+.fxk .fxk-check { width: 14px; height: 14px; color: #6fb1ff; visibility: hidden; }
+
+.fxk-kind:has(input:checked) .fxk-check { visibility: visible; }
 
 .fxk-foot { align-items: center; }
 
 .fxk-msg { flex: 1; min-width: 0; margin: 0; color: #ff8a80; word-break: keep-all; }
 
 @media (max-width: 700px) {
-  .fxk-row { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .win-dialog.fxk { --fxk-cols: 26px 24px minmax(0, 1fr) 64px 44px 12px; }
 
-  .fxk-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fxk-head,
+  .fxk-kind { column-gap: 8px; padding: 0 10px; }
 
-  .fxk-kind { height: 34px; }
-
-  .fxk-play { width: 34px; }
+  .fxk-thumb { width: 26px; height: 26px; font-size: 12px; }
 }
 
 .ask-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 14px 18px 16px; }
