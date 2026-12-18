@@ -345,14 +345,19 @@
             <div><dt>템포</dt><dd class="insp-tempo" id="ins-tempo"></dd></div>
             <div>
               <dt><label for="ins-pitch">피치</label></dt>
-              <dd class="insp-ratio"><input id="ins-pitch" type="number" inputmode="numeric" min="-6" max="6" step="1" title="길이는 그대로 두고 키만 반음 단위로 바꿉니다(-6 ~ +6). 카멜롯 휠 칸으로 옮기려면 오른쪽 클릭, 피치 조절…을 고릅니다."><span>반음</span></dd>
+              <!-- 피치 조절 창처럼 카멜롯 휠 칸이 기본이고 '반음'을 켜면 반음으로 보인다. 두 곳의 '반음'은 같은 설정이다(key.js). -->
+              <dd class="insp-ratio">
+                <input id="ins-pitch" type="number" inputmode="numeric" min="-6" max="6" step="1" title="길이는 그대로 두고 키만 바꿉니다(-6 ~ +6). 기본은 카멜롯 휠 칸(한 칸이 한 키)이고, '반음'을 켜면 반음 단위입니다."><span id="ins-pitch-unit">칸</span>
+                <label class="insp-check" title="켜면 피치를 반음 단위로 보고 넣습니다. 피치 조절 창의 '반음'과 같은 설정입니다."><input type="checkbox" id="ins-pitch-semitone"><span>반음</span></label>
+                <small class="insp-from" id="ins-pitch-other" hidden></small>
+              </dd>
             </div>
             <div><dt>키</dt><dd class="insp-key" id="ins-key"></dd></div>
           </dl>
           <div class="insp-actions">
             <button type="button" class="ibtn accent" id="ins-fit" hidden></button>
             <button type="button" class="ibtn" id="ins-reset">100%로 되돌리기</button>
-            <button type="button" class="ibtn" id="ins-pitch-reset" hidden>피치 되돌리기 (0반음)</button>
+            <button type="button" class="ibtn" id="ins-pitch-reset" hidden>피치 되돌리기 (0칸)</button>
             <button type="button" class="ibtn" id="ins-gain-reset" hidden>게인 초기화 (0dB)</button>
             <button type="button" class="ibtn danger" id="ins-delete">
               <svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg>클립 지우기
