@@ -376,6 +376,24 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-dl-tiles .ld-tile-wide { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 36px 16px; }
 .ld-tile-wide .ld-icon { width: 28px; height: 28px; }
 
+/* ---------- 개인정보처리방침 ---------- */
+
+/* 긴 글을 읽는 페이지. 한 줄이 너무 길지 않게 글 폭을 760px로 줄여 가운데에 두고, 요약은 둥근 카드에 담는다.
+   본문은 보조 글자색, 제목과 굵은 글, 링크는 본문색이다. 링크는 바닥글의 개인정보처리방침 링크처럼 밑줄을 흐리게 긋는다. */
+.ld-wrap.ld-doc { display: grid; gap: 48px; max-width: calc(760px + 48px); padding-top: 88px; }
+.ld-doc-head { display: grid; gap: 12px; }
+.ld-doc h1 { font-size: min(8.4vw, 48px); line-height: 1.15; letter-spacing: var(--ld-tight); }
+.ld-doc-date { color: var(--ld-gray-900); font-size: 14px; line-height: 20px; }
+.ld-doc-summary { padding: 24px 28px; background: var(--ld-gray-100); border-radius: 12px; font-size: 17px; line-height: 28px; }
+.ld-doc section { display: grid; gap: 12px; }
+.ld-doc h2 { font-size: 22px; line-height: 30px; letter-spacing: -0.02em; }
+.ld-doc section :is(p, li) { color: var(--ld-gray-900); line-height: 26px; }
+.ld-doc :is(strong, b) { color: var(--ld-gray-1000); font-weight: 600; }
+.ld-doc ul { display: grid; gap: 8px; margin: 0; padding-left: 20px; }
+.ld-doc li::marker { color: var(--ld-gray-700); }
+.ld-doc a { color: var(--ld-gray-1000); text-underline-offset: 3px; text-decoration-color: var(--ld-gray-500); }
+.ld-doc a:hover { text-decoration-color: currentColor; }
+
 /* ---------- 공통 푸터 ---------- */
 
 .ld-footer { margin-top: 144px; border-top: 1px solid var(--ld-gray-400); }
@@ -498,6 +516,9 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-get .ld-icon { width: 36px; height: 36px; }
 
   .ld-dl { padding-top: 48px; }
+  .ld-wrap.ld-doc { gap: 40px; padding-top: 48px; }
+  .ld-doc-summary { padding: 20px; font-size: 16px; line-height: 26px; }
+  .ld-doc h2 { font-size: 20px; line-height: 28px; }
   .ld-dl .ld-lede { margin-top: 16px; }
   .ld-dl-groups { gap: 56px; margin-top: 56px; }
   .ld-dl-mobile { order: -1; }   /* 폰으로 온 사람에게 필요한 것을 먼저 보인다 */

@@ -25,13 +25,14 @@ const playgroundFirst = () => ({
   },
 });
 
-/** 소개와 다운로드 페이지의 모듈에 blocking="render"를 다시 붙인다. 빌드하면 Vite가 스크립트 태그를 새로 만들면서 이 속성을 떨어뜨린다. */
+/** 소개와 다운로드 페이지의 모듈에 blocking="render"를 다시 붙인다. 빌드하면 Vite가 스크립트 태그를 새로 만들면서 이 속성을 떨어뜨린다.
+ *  고른 언어로 글을 바꾼 다음에 그리려는 것이므로 언어 단추(lang-btn)가 있는 페이지에만 붙인다. 개인정보처리방침은 같은 .ld 모양이지만 한국어만 있어 붙이지 않는다. */
 const keepRenderBlocking = () => ({
   name: 'keep-render-blocking',
   apply: 'build',
   transformIndexHtml: {
     order: 'post',
-    handler: (html) => (html.includes('<body class="ld"') ? html.replace('<script type="module"', '<script type="module" blocking="render"') : html),
+    handler: (html) => (html.includes('<body class="ld"') && html.includes('id="lang-btn"') ? html.replace('<script type="module"', '<script type="module" blocking="render"') : html),
   },
 });
 
