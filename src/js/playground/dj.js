@@ -272,6 +272,7 @@ export const createDj = (host) => {
         title="${escapeHtml(isOwn(pad) ? padName(pad) : `${pad.name}: ${kindOf(pad).name}`)} (${i + 1}). 누르면 소리가 나고, 녹화 중이면 함께 남습니다. 오디오 파일을 끌어 놓거나 오른쪽 클릭해 소리를 바꿉니다.">
         <kbd class="dj-pad-key">${i + 1}</kbd><span class="dj-pad-name">${escapeHtml(padName(pad))}</span>
       </button>`).join('');
+    renderShots();   // 다시 그려도 소리가 나는 패드의 불은 켜 둔다.
   };
 
   /** 소리 파일의 내용. pick을 주면 그 소리, 주지 않으면 지금 고른 소리 */
@@ -320,7 +321,7 @@ export const createDj = (host) => {
     return track.id;
   };
 
-  /** 누른 패드를 잠깐 파랗게 빛낸다(숫자 키로 눌렀을 때도 보이게) */
+  /** 누른 패드를 잠깐 그 패드의 색으로 꽉 차게 빛낸다(숫자 키로 눌렀을 때도 보이게) */
   const flash = (i) => {
     const el = padsEl.querySelector(`.dj-pad[data-i="${i}"]`);
     if (!el) return;
@@ -332,20 +333,25 @@ export const createDj = (host) => {
   /* ----- 나고 있는 패드 소리 ----- */
 
   // 2분짜리 사이렌처럼 긴 소리도 있어서, 내고 있는 소리를 기억해 두고 멈출 수 있게 한다.
-  // { stop, since(시작한 시각), heard(멈출 때까지 난 시간, 멈추지 않았으면 null), clipId(녹화하며 놓은 클립) }
+  // { pad(누른 패드 번호), stop, since(시작한 시각), heard(멈출 때까지 난 시간, 멈추지 않았으면 null), clipId(녹화하며 놓은 클립) }
   const shots = new Set();
 
-  const renderHush = () => { hushButton.disabled = !shots.size; };
+  /** '소리 멈춤' 단추를 켜고 끄고, 소리가 나는 패드에 불(.on)을 켠다. DJ 컨트롤러의 샘플러 패드처럼 끝날 때까지 켜져 있다. */
+  const renderShots = () => {
+    hushButton.disabled = !shots.size;
+    const lit = new Set([...shots].map((shot) => shot.pad));
+    padsEl.querySelectorAll('.dj-pad').forEach((el) => el.classList.toggle('on', lit.has(Number(el.dataset.i))));
+  };
 
-  /** 소리를 내고 나고 있는 소리로 기억한다. start는 끝났을 때 부를 함수를 받아 멈추는 함수를 돌려준다. */
-  const shoot = (start) => {
-    const shot = { stop: null, since: engine.ensureContext().currentTime, heard: null, clipId: null };
+  /** 패드 i의 소리를 내고 나고 있는 소리로 기억한다. start는 끝났을 때 부를 함수를 받아 멈추는 함수를 돌려준다. */
+  const shoot = (i, start) => {
+    const shot = { pad: i, stop: null, since: engine.ensureContext().currentTime, heard: null, clipId: null };
     shot.stop = start(() => {
       shots.delete(shot);
-      renderHush();
+      renderShots();
     });
     shots.add(shot);
-    renderHush();
+    renderShots();
     return shot;
   };
 
@@ -385,11 +391,11 @@ export const createDj = (host) => {
       return;
     }
     if (mode === 'play') {
-      shoot((onEnd) => play.playOneShot(buffer, onEnd));
+      shoot(i, (onEnd) => play.playOneShot(buffer, onEnd));
       return;
     }
     const trackId = recording ? ensurePadTrack() : padTrack()?.id ?? null;
-    const shot = shoot((onEnd) => engine.playOneShot(buffer, trackId, onEnd));
+    const shot = shoot(i, (onEnd) => engine.playOneShot(buffer, trackId, onEnd));
     if (!recording) return;
     const source = await sourceOf(pad);
     const project = host.getProject();
