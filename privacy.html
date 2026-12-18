@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="아카펠라 박자 계산기의 개인정보처리방침입니다.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
   <title>개인정보처리방침 | 아카펠라 박자 계산기</title>
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
@@ -19,23 +21,52 @@
   <meta property="og:image:height" content="756">
   <meta name="twitter:card" content="summary_large_image">
 
+  <!-- 모양은 소개, 다운로드 페이지와 같은 landing.css(.ld)를 쓴다. 계산기와 플레이그라운드(studio.css 등)의 CSS는 쓰지 않는다.
+       이 페이지는 한국어로만 있어 언어 바꾸기가 없고, 번역(lang.js)도 불러오지 않는다. 그래서 첫 화면을 막지 않는다(blocking="render" 없음). -->
+  <link rel="stylesheet" href="/src/css/geist.css">
   <link rel="stylesheet" href="/src/css/fonts.css">
-  <link rel="stylesheet" href="/src/css/tokens.css">
-  <link rel="stylesheet" href="/src/css/base.css">
-  <link rel="stylesheet" href="/src/css/layout.css">
-  <link rel="stylesheet" href="/src/css/document.css">
+  <link rel="stylesheet" href="/src/css/landing.css">
+  <script type="module" src="/src/js/landing/menu.js"></script>
 </head>
-<body>
-  <main class="wrap doc">
+<!-- 개인정보처리방침. 웹에만 있고, 앱은 이 웹 주소를 연다. 머리글과 바닥글은 소개, 다운로드 페이지와 같다(언어 단추만 없다).
+     머리글이나 바닥글을 고치면 index.html, download.html과 함께 고친다. 머리글과 바닥글의 data-i18n은 두 페이지와 맞춰 두려고 그대로 둔 것이고, 이 페이지에서는 쓰지 않는다.
+     본문의 글자는 대부분 소개 페이지용 작은 글꼴에 없어서 Pretendard(fonts.css)에서 받아 온다. -->
+<body class="ld">
+  <script>
+    // 글꼴은 CSS 안에 함께 오지만 글을 처음 놓아 볼 때에야 풀기 시작하므로, 소개 페이지처럼 여기서 미리 풀게 한다.
+    document.fonts?.load('16px "Landing Latin"');
+    document.fonts?.load('16px "Landing Korean"', '가');
+  </script>
+  <a class="ld-skip" href="#main">본문으로 바로 가기</a>
 
-    <p><a class="back" href="calculator.html">아카펠라 박자 계산기로 돌아가기</a></p>
+  <!-- 공통 헤더 -->
+  <header class="ld-header">
+    <div class="ld-wrap ld-header-in">
+      <a class="ld-logo" href="./" data-i18n-attr="aria-label:logo" aria-label=".wavmix 소개 처음으로">
+        <img src="/src/img/landing/logo.webp" alt="" width="400" height="117">
+      </a>
+      <button type="button" class="ld-menu-btn" id="menu-btn" aria-expanded="false" aria-controls="nav" data-i18n-attr="aria-label:menu" aria-label="메뉴">
+        <svg class="ld-icon ld-menu-open" aria-hidden="true"><use href="img/icons.svg#menu"/></svg>
+        <svg class="ld-icon ld-menu-close" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+      </button>
+      <nav class="ld-nav" id="nav" data-i18n-attr="aria-label:menu" aria-label="메뉴">
+        <a href="./" data-i18n="nav.about">소개</a>
+        <!-- 가이드 페이지를 만들면 링크로 바꾼다. -->
+        <span class="ld-nav-soon"><span data-i18n="nav.guide">가이드</span> <small data-i18n="nav.soon">준비 중</small></span>
+        <a href="download.html" data-i18n="nav.download">다운로드</a>
+        <a href="calculator.html" target="_blank" rel="noopener"><span data-i18n="nav.calculator">계산기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+        <a href="playground.html" target="_blank" rel="noopener"><span data-i18n="nav.playground">플레이그라운드</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+      </nav>
+    </div>
+  </header>
 
-    <header>
+  <main id="main" class="ld-wrap ld-doc">
+    <header class="ld-doc-head">
       <h1>개인정보처리방침</h1>
-      <p class="note">시행일 2026년 12월 9일</p>
+      <p class="ld-doc-date">시행일 2026년 12월 9일</p>
     </header>
 
-    <p class="summary">아카펠라 박자 계산기(웹사이트, Windows 앱, Android 앱, iOS 앱)는 <strong>개인정보를 수집하지 않습니다.</strong> 다만 웹사이트의 플레이그라운드에서 <strong>클라우드 저장을 쓰려고 직접 가입한 경우</strong>에만 아래 2-1에 적은 정보를 저장합니다.</p>
+    <p class="ld-doc-summary">아카펠라 박자 계산기(웹사이트, Windows 앱, Android 앱, iOS 앱)는 <strong>개인정보를 수집하지 않습니다.</strong> 다만 웹사이트의 플레이그라운드에서 <strong>클라우드 저장을 쓰려고 직접 가입한 경우</strong>에만 아래 2-1에 적은 정보를 저장합니다.</p>
 
     <section>
       <h2>1. 수집하는 개인정보</h2>
@@ -88,7 +119,30 @@
       <h2>7. 변경</h2>
       <p>이 방침이 바뀌면 이 페이지에 바뀐 내용과 시행일을 알립니다.</p>
     </section>
-
   </main>
+
+  <!-- 공통 푸터 -->
+  <footer class="ld-footer">
+    <div class="ld-wrap ld-footer-in">
+      <a class="ld-logo" href="./" data-i18n-attr="aria-label:logo" aria-label=".wavmix 소개 처음으로">
+        <img src="/src/img/landing/logo.webp" alt="" width="400" height="117" loading="lazy">
+      </a>
+      <nav class="ld-footer-nav" data-i18n-attr="aria-label:footerMenu" aria-label="아래 메뉴">
+        <a href="./" data-i18n="nav.about">소개</a>
+        <span class="ld-nav-soon"><span data-i18n="nav.guide">가이드</span> <small data-i18n="nav.soon">준비 중</small></span>
+        <a href="download.html" data-i18n="nav.download">다운로드</a>
+        <a href="calculator.html" target="_blank" rel="noopener"><span data-i18n="nav.calculator">계산기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+        <a href="playground.html" target="_blank" rel="noopener"><span data-i18n="nav.playground">플레이그라운드</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+      </nav>
+      <p class="ld-footer-apps">
+        <a class="ld-btn ld-btn-small" href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest" target="_blank" rel="noopener"><span data-i18n="cta.windows">Windows 앱 받기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+        <a class="ld-btn ld-btn-small" href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest" target="_blank" rel="noopener"><span data-i18n="cta.android">Android 앱 받기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+      </p>
+      <div class="ld-footer-end">
+        <p>&copy; 2026 .wavmix</p>
+        <a href="privacy.html" aria-current="page" data-i18n="privacy">개인정보처리방침</a>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>
