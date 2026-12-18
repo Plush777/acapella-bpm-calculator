@@ -1,7 +1,7 @@
 /* 소개 페이지(index.html)와 다운로드 페이지(download.html)의 모양. Vercel 디자인 시스템(Geist)의 값을 따른다.
    색은 Geist의 어두운 화면 값이고, 늘 어둡다. 무채색으로 두고 색은 뜻이 있을 때만 쓴다:
    빨강은 아카펠라, 파랑은 비트다(계산기 그래프와 같은 짝). 장식용 그라데이션과 빛 번짐은 쓰지 않는다.
-   다만 핵심 기능 카드는 항목을 쉽게 나누려고 플레이그라운드의 트랙 색(빨강, 파랑, 초록)으로 바탕을 옅게 물들인다(.ld-tint-*).
+   다만 핵심 기능 카드는 항목을 쉽게 나누려고 들어 보기 클립과 같은 빨강, 파랑에 초록을 더해 바탕을 물들인다(.ld-tint-*).
    계산기와 플레이그라운드(studio.css 등), 브랜드 가이드(.wm)와 섞이지 않게 모두 .ld 안에 둔다. */
 
 .ld {
@@ -330,12 +330,13 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-features dl > div { --ld-feature-icon: 40px; position: relative; display: grid; gap: 8px; padding: 24px 32px 24px calc(32px + var(--ld-feature-icon) + 20px); }
 .ld-features dt { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.02em; text-wrap: balance; }
 .ld-features dd { color: var(--ld-gray-900); }
-/* 카드마다 다른 색. 플레이그라운드의 트랙 색(project.js의 TRACK_COLORS)에서 빨강, 파랑, 초록을 가져왔다.
-   바탕은 카드 회색(--ld-gray-100)에 그 색을 14% 섞은 값이고(보조 글자 대비 5:1 이상), 아이콘은 그 색으로 그린다.
+/* 카드마다 다른 색. 위쪽 들어 보기의 아카펠라 클립(빨강)과 비트 클립(파랑)과 같은 짝이다:
+   바탕은 클립 바탕(.ld-clip-v, .ld-clip-b)과 같은 어두운 색, 아이콘은 클립 글자색(--ld-vocal, --ld-beat).
+   초록은 들어 보기에 없어서 Geist의 green-900(#62c073)을 쓰고, 바탕은 빨강, 파랑 바탕과 같은 밝기로 골랐다. 셋 모두 보조 글자 대비 5:1 이상.
    카드 순서가 바뀌어도 색이 따라가도록 nth-child가 아니라 클래스로 정한다. */
-.ld-tint-red { --ld-tint: #e2574c; --ld-tint-bg: #362321; }
-.ld-tint-blue { --ld-tint: #4a90e2; --ld-tint-bg: #212b36; }
-.ld-tint-green { --ld-tint: #57b65f; --ld-tint-bg: #233024; }
+.ld-tint-red { --ld-tint: var(--ld-vocal); --ld-tint-bg: #3c1618; }
+.ld-tint-blue { --ld-tint: var(--ld-beat); --ld-tint-bg: #0f2a47; }
+.ld-tint-green { --ld-tint: #62c073; --ld-tint-bg: #0f2e18; }
 .ld-features dl > [class*="ld-tint-"] { background: var(--ld-tint-bg); }
 /* 검은 바탕의 작은 칸 안에 아이콘. 칸 안의 것이라 둥글기는 8px. 아이콘은 카드의 색(--ld-tint)이고, 없으면 글자색이다. */
 .ld-feature-icon {
