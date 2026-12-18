@@ -1021,11 +1021,15 @@ const renderInspector = () => {
   byId('ins-name').textContent = clip.name;
   byId('ins-start').textContent = `${barsBeats(project, clip.start).split('.').join(' ')}\n${clock(clip.start)}`;
   byId('ins-length').textContent = `${clip.length.toFixed(3)}초`;
+  // 게인: 몇 dB로 정했는지만 한 줄로 보인다. 아무것도 하지 않았거나 그래프 점이 모두 같은 값이면 그 값(0.0 dB),
+  // 점마다 값이 다르면 가장 작은 값과 가장 큰 값(-2.0 ~ +0.9 dB). 점 개수는 마우스를 올리면 보인다.
   const gain = clip.gain || [];
-  const dbs = gain.map((p) => p.db);
-  byId('ins-gain').textContent = gain.length < 2
-    ? dbText(dbs[0] ?? 0)
-    : `그래프 점 ${gain.length}개\n${dbText(Math.min(...dbs))} ~ ${dbText(Math.max(...dbs))}`;
+  const dbs = gain.length ? gain.map((p) => p.db) : [0];
+  const low = dbText(Math.min(...dbs));
+  const high = dbText(Math.max(...dbs));
+  const gainEl = byId('ins-gain');
+  gainEl.textContent = low === high ? low : `${low.replace(/ dB$/, '')} ~ ${high}`;
+  gainEl.title = `${gain.length > 1 ? `게인 그래프 점 ${gain.length}개. ` : ''}트랙 헤더의 클립 편집 대상을 'Gain'으로 고르면 클립 위 빨간 선으로 게인을 그립니다.`;
   byId('ins-gain-reset').hidden = isDefault(gain);
   const input = byId('ins-ratio');
   if (document.activeElement !== input) input.value = (clip.ratio * 100).toFixed(2);
