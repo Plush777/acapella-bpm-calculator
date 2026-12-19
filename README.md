@@ -226,8 +226,8 @@ npm run android          # Android Studio로 열기
 - 화면 그림은 실제 플레이그라운드를 찍은 것입니다. 플레이그라운드 모양을 바꿨으면 `npm run landing:images`로 다시 찍습니다(Chrome이 있어야 합니다). 그림을 감싸는 macOS 창 틀과 폰 틀은 CSS로 그리므로 그림 파일에는 넣지 않습니다.
 - **외부 샘플** 구역에는 화면 그림 대신 Splice와 Sample Focus 로고(`src/img/landing/splice.svg`, `samplefocus.webp`)를 둡니다. 두 회사 사이트에 있는 로고를 그대로 가져온 것이고 각 회사의 상표입니다. 스크립트로 만들지 않습니다. 로고 아래에는 샘플은 본인 계정으로 받고 .wavmix는 받은 샘플을 트랙에 불러오는 기능만 제공한다는 작은 글을 함께 둡니다.
 - **핵심 기능** 카드의 흐릿한 무늬(`src/img/landing/pattern-wave.svg`, `pattern-faders.svg`, `pattern-clips.svg`)는 작은 SVG 파일이라 직접 고칩니다. 색은 CSS가 칠하므로 그림 안의 색은 상관없고, 모양과 투명도만 뜻이 있습니다.
-- 첫 화면 띠의 바탕은 격자 빛 그림(`src/img/landing/hero-bg.webp`)과 그 위에서 흐르는 물결 SVG입니다. 그림은 스크립트로 만들지 않으므로 바꿀 때는 1344 x 756 그림을 WebP(품질 90)로 같은 이름에 덮습니다(`sharp`의 `webp({ quality: 90 })`).
-  물결은 브랜드 파형 리본 그림을 같은 1344 x 756 좌표의 SVG로 옮긴 것이고, 그림 파일 없이 `src/js/landing/hero-art.js`가 리본의 중심선 점으로 그리고 움직입니다. 리본 모양이나 색을 바꾸려면 그 파일 위쪽의 `RIBBONS`, `STRANDS`, `METAL`을 고칩니다.
+- 첫 화면 띠의 바탕은 격자 빛 그림(`src/img/landing/hero-bg.webp`)과 그 위의 물결 그림(`src/img/landing/hero-wave.svg`)입니다. 둘 다 움직이지 않습니다. 격자 빛 그림은 스크립트로 만들지 않으므로 바꿀 때는 1344 x 756 그림을 WebP(품질 90)로 같은 이름에 덮습니다(`sharp`의 `webp({ quality: 90 })`).
+  물결 그림은 브랜드 파형 리본 그림(`assets/landing/hero-wave.png`, 바탕이 투명한 1344 x 756 PNG)을 SVG로 옮긴 것입니다. 원본 그림을 바꿨으면 `npm run landing:wave`로 다시 만듭니다(1분쯤 걸리고, 끝에 파일 크기와 원본과 견준 값을 알려 줍니다).
 - 앱 단추는 GitHub의 최신 릴리스로 이어집니다. 앱을 새로 빌드하면 릴리스에 설치 파일을 올립니다.
 
 ## 폴더 구조
@@ -236,6 +236,7 @@ npm run android          # Android Studio로 열기
 |---|---|
 | `index.html`, `download.html`, `src/js/landing`, `src/css/landing.css`, `src/css/geist.css`, `src/fonts` | 소개 페이지, 다운로드 페이지와 글꼴(Geist, 쓰인 글자만 담은 작은 글꼴) |
 | `src/img/landing`, `scripts/landing-shots.mjs` | 소개 페이지 그림과 만드는 스크립트 (`npm run landing:images`) |
+| `assets/landing`, `scripts/hero-wave.mjs`, `scripts/hero-wave` | 소개 페이지 첫 화면의 물결 그림 원본과, SVG로 옮기는 스크립트 (`npm run landing:wave`) |
 | `calculator.html`, `src/css/calculator.css` | 박자 계산기의 화면 구조와 문구, 계산기에만 있는 모양 |
 | `privacy.html` | 개인정보처리방침 페이지 (모양은 `src/css/landing.css`의 `.ld-doc`) |
 | `brand.html`, `src/css/brand.css`, `src/css/space-grotesk.css` | .wavmix 브랜드 가이드 페이지와 제목 글꼴(Space Grotesk) |
