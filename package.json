@@ -22,6 +22,7 @@
     "brand:images": "node scripts/brand-images.mjs",
     "landing:images": "node scripts/landing-shots.mjs",
     "landing:fonts": "node scripts/landing-fonts.mjs",
+    "landing:wave": "node scripts/hero-wave.mjs",
     "dj:sounds": "node scripts/dj-sounds.mjs",
     "dj:peaks": "node scripts/dj-peaks.mjs",
     "store:graphics": "node scripts/store-graphics.mjs",
