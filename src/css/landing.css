@@ -181,6 +181,8 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-hero h1 b { font-weight: inherit; }
 
 .ld-lede { color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
+/* 첫 화면의 소개 글은 뒤로 물결 리본이 지나가므로, 띠와 같은 남색으로 글자 둘레를 감싸 리본 위에서도 읽히게 한다. 남색 바탕 위에서는 보이지 않는다. */
+.ld-hero .ld-lede { text-shadow: 0 0 2px var(--ld-top-bg), 0 0 12px var(--ld-top-bg); }
 .ld-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 
 /* ---------- 둥근 카드 ---------- */
@@ -314,11 +316,18 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
    띠 안의 글은 비스듬한 끝(--ld-slant)에 닿지 않게 위아래 여백에 그 높이를 더한다. */
 #main { overflow-x: clip; }
 /* 첫 화면과 들어 보기를 감싼 띠. 위는 머리글에 붙어 곧고, 아래 끝은 오른쪽이 낮아(\) 다음 띠(작동 방식)의 위 끝(/)과 지그재그를 이룬다.
-   바탕은 브랜드 그림(hero-bg.webp: 남색 바탕에 유리와 금속 파형 리본, 시안에서 마젠타 빛)을 파일에서 미리 흐리게 한 것이다.
-   리본이 또렷하면 글과 다투므로 빛 번짐처럼 풀어 두고, 위에서 아래로 옅어지는 남색(--ld-top-bg) 그라데이션을 덮어 같은 색으로 칠한 헤더와 이어지며 아래로 갈수록 빛이 살아나게 한다.
-   리본이 오른쪽에 있어 오른쪽에 맞춰 채운다. 그림 둘레와 같은 남색을 깔아 그림이 오기 전에도 띠가 보인다. */
+   바탕은 세 겹이다: 남색(--ld-top-bg, 그림 둘레와 같은 색이라 그림이 오기 전에도 띠가 보인다), 그 위에 격자 빛 그림(.ld-top-bg: 오른쪽에 시안에서 마젠타로 번지는 빛과 격자),
+   맨 위에 브랜드 파형 리본을 SVG로 옮긴 물결(.ld-top-wave, hero-art.js가 그리고 움직인다). 그림과 물결은 같은 1344 x 756 좌표라
+   둘 다 오른쪽에 맞춰 띠를 덮는 크기로 놓아 늘 같은 자리에 겹친다(object-fit: cover와 preserveAspectRatio="xMaxYMid slice").
+   물결은 띠 맨 위에서 머리글에 닿으며 잘리지 않게 위 64px에서 옅어진다. */
 .ld-top { position: relative; isolation: isolate; padding-bottom: calc(120px + var(--ld-slant)); }
-.ld-top::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--ld-top-bg) 0%, rgb(17 22 42 / 0) 40%), var(--ld-top-bg) url('../img/landing/hero-bg.webp') right center / cover no-repeat; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
+.ld-top::before, .ld-top-art { position: absolute; inset: 0; z-index: -1; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
+.ld-top::before { content: ''; background: var(--ld-top-bg); }
+.ld-top-art { overflow: hidden; }
+.ld-top-art > * { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.ld-top-bg { object-fit: cover; object-position: right center; }
+/* 물결은 1초에 30번 다시 그리므로 따로 합성 층에 둔다. 같은 층이면 위의 글과 카드까지 장면마다 다시 그린다. */
+.ld-top-wave { overflow: hidden; will-change: opacity; -webkit-mask-image: linear-gradient(transparent, #000 64px); mask-image: linear-gradient(transparent, #000 64px); }
 /* 헤더가 반투명이라 페이지 맨 위에서는 헤더 뒤의 검정 바탕이 비쳐 띠보다 어두워진다. 띠 바로 위, 헤더 자리에도 같은 남색을 깔아 띠와 이어지게 한다. */
 .ld-top::after { content: ''; position: absolute; inset: auto 0 100%; z-index: -1; height: calc(64px + env(safe-area-inset-top, 0px)); background: var(--ld-top-bg); }
 .ld-sec.ld-band { position: relative; isolation: isolate; margin-top: 112px; padding-block: calc(120px + var(--ld-slant)); }
@@ -588,6 +597,9 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
     border-bottom: 1px solid var(--ld-gray-400);
   }
   .ld-menu-btn[aria-expanded='true'] + .ld-nav { display: flex; }
+  /* 폰에서는 띠가 세로로 길어 바탕을 띠에 맞추면 물결이 너무 커져 글 뒤를 덮는다. 바탕을 첫 화면 높이(640px)에만 맞추고 아래로 옅어지게 해 띠의 남색과 잇는다. */
+  .ld-top-art > * { height: min(100%, 640px); }
+  .ld-top-art { -webkit-mask-image: linear-gradient(#000 400px, transparent 640px); mask-image: linear-gradient(#000 400px, transparent 640px); }
   .ld-nav > a, .ld-nav .ld-nav-soon { padding: 12px 0; }
   .ld-footer-nav > a, .ld-footer-nav .ld-nav-soon { padding-block: 8px; }
 }
@@ -675,6 +687,10 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   /* 카드 안의 화면 그림은 카드보다 조금 더 아래에서 따라 올라온다. */
   .ld-motion .ld-in.ld-cell-phone .ld-phone,
   .ld-motion .ld-in.ld-logos img { animation: ld-lift calc(var(--ld-time) * 1.4) var(--ld-ease) var(--ld-delay) backwards; }
+  /* 첫 화면 띠의 바탕: 격자 빛 그림이 다 오면(hero-art.js가 ld-art-in을 붙인다) 페이드인되고, 물결은 0.5초 늦게 페이드인된다. 처음 열 때 한 번뿐이다. */
+  .ld-motion .ld-top-art:not(.ld-art-in) > * { opacity: 0; }
+  .ld-motion .ld-art-in > * { animation: ld-fade var(--ld-time) var(--ld-ease) backwards; }
+  .ld-motion .ld-art-in > .ld-top-wave { animation-delay: 500ms; }
 }
 @keyframes ld-rise { from { opacity: 0; translate: 0 28px; } }
 @keyframes ld-fade { from { opacity: 0; } }
