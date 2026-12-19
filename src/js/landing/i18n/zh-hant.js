@@ -20,7 +20,7 @@ export default {
   'cta.download': '下載',
   'cta.windows': '取得 Windows 應用程式',
   'cta.android': '取得 Android 應用程式',
-  'hero.title': '從[v:人聲] BPM 計算到混音\n一次完成的 DAW',
+  'hero.title': '從[v:人聲] BPM 計算到[b:混音]\n一次完成的 [n:DAW]',
   'demo.title': '用範例軌道先體驗看看',
   'demo.mode': '人聲長度',
   'demo.before': '對齊前',
