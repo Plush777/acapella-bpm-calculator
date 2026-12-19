@@ -177,23 +177,35 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 
 /* ---------- 첫 화면 ---------- */
 
-/* 제목, 소개 글, 단추 하나를 가운데에 세로로 쌓는다. 들어 보기는 띠 아래의 다음 구역에 있다. */
+/* 제목과 단추 하나를 가운데에 세로로 쌓는다. 들어 보기는 띠 아래의 다음 구역에 있다. */
 .ld-hero {
   display: grid;
   justify-items: center;
   gap: 24px;
   padding-block: 128px 0;
   text-align: center;
+  container-type: inline-size;   /* 제목 크기를 이 칸의 글 폭(cqw)에 맞춘다 */
 }
 
-/* 줄 바꿀 곳은 글 안의 줄 바꿈으로 정한다. 어느 폭에서도 두 줄이 되게, 긴 줄이 칸에 들어가는 크기로 둔다. */
-.ld-hero h1 { font-size: min(7vw, 76px); line-height: 1.1; letter-spacing: var(--ld-tight); white-space: pre-line; }
+/* 줄 바꿀 곳은 글 안의 줄 바꿈으로 정한다. 어느 폭에서도 두 줄이 되게, 긴 줄이 칸에 꼭 들어가는 크기로 둔다(가장 커도 76px).
+   --ld-hero-line은 언어마다 제목의 긴 줄이 글자 크기의 몇 배 폭인지에 4%쯤 여유를 더한 값이다. 제목 글이나 번역을 고치면 다시 잰다.
+   컨테이너 단위(cqw)를 모르는 브라우저는 앞 줄의 화면 폭 기준 크기를 쓴다. */
+.ld-hero h1 {
+  --ld-hero-line: 11.4;
+  font-size: min(6.6vw, 76px);
+  font-size: min(76px, 100cqw / var(--ld-hero-line));
+  line-height: 1.1;
+  letter-spacing: var(--ld-tight);
+  white-space: pre-line;
+}
+.ld-hero h1:lang(en) { --ld-hero-line: 12.6; }
+.ld-hero h1:lang(ja) { --ld-hero-line: 13; }
+.ld-hero h1:lang(zh) { --ld-hero-line: 11; }
 .ld-hero h1 b { font-weight: inherit; }
 
-.ld-lede { color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
-/* 첫 화면의 글은 뒤로 물결 리본이 지나갈 수 있으므로, 띠와 같은 남색으로 글자 둘레를 감싸 리본 위에서도 읽히게 한다. 남색 바탕 위에서는 보이지 않는다. */
-.ld-hero :is(h1, .ld-lede) { text-shadow: 0 0 2px var(--ld-top-bg), 0 0 12px var(--ld-top-bg); }
-.ld-hero .ld-lede { max-width: 600px; }
+.ld-lede { color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }   /* 다운로드 페이지의 소개 글 */
+/* 첫 화면의 제목은 뒤로 물결 리본이 지나갈 수 있으므로, 띠와 같은 남색으로 글자 둘레를 감싸 리본 위에서도 읽히게 한다. 남색 바탕 위에서는 보이지 않는다. */
+.ld-hero h1 { text-shadow: 0 0 2px var(--ld-top-bg), 0 0 12px var(--ld-top-bg); }
 .ld-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .ld-hero .ld-actions { justify-content: center; margin-top: 16px; }
 /* 첫 화면의 하나뿐인 단추는 큰 제목 아래에서 묻히지 않게 한 단계 크게 둔다. */
@@ -325,7 +337,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
    바탕은 세 겹이다: 남색(--ld-top-bg, 그림 둘레와 같은 색이라 그림이 오기 전에도 띠가 보인다), 그 위에 격자 빛 그림(.ld-top-bg: 오른쪽에 시안에서 마젠타로 번지는 빛과 격자),
    맨 위에 브랜드 파형 리본을 옮긴 물결 그림(.ld-top-wave: SVG를 미리 구운 hero-wave.avif, 모르는 브라우저는 hero-wave.webp). 두 그림은 같은 1344 x 756 좌표이고
    둘 다 오른쪽에 맞춰 덮는 크기로 놓는다(object-fit: cover). 격자 빛은 헤더 뒤까지 늘인 바탕 전체를, 물결은 헤더 아래의 띠만 덮는다.
-   물결까지 늘이면 그림이 커지며 왼쪽으로 밀려 소개 글을 덮기 때문이다. 격자 빛은 흐린 빛이라 헤더 높이만큼 어긋나도 티가 나지 않는다.
+   물결까지 늘이면 그림이 커지며 왼쪽으로 밀려 제목을 덮기 때문이다. 격자 빛은 흐린 빛이라 헤더 높이만큼 어긋나도 티가 나지 않는다.
    물결은 띠 맨 위에서 잘린 모서리가 보이지 않게, 헤더 메뉴 글이 묻히지 않게 위 64px에서 옅어진다. */
 .ld-top { position: relative; isolation: isolate; padding-bottom: calc(120px + var(--ld-slant)); }
 .ld-top::before, .ld-top-art { position: absolute; inset: calc(var(--ld-head-h) * -1) 0 0; z-index: -1; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
@@ -578,7 +590,6 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 
 @media (max-width: 960px) {
   .ld-hero { padding-top: 96px; }
-  .ld-hero h1 { font-size: min(8.4vw, 68px); }
   .ld-sec { padding-top: 128px; }
   .ld-sec.ld-band { margin-top: 88px; padding-block: calc(96px + var(--ld-slant)); }
   .ld-top { padding-bottom: calc(96px + var(--ld-slant)); }
@@ -625,7 +636,6 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld :where(h2) { font-size: 32px; line-height: 40px; }
   .ld-wrap, .ld-nav { padding-inline: 16px; }
   .ld-hero { gap: 20px; padding-top: 72px; }
-  .ld-hero .ld-lede { font-size: 16px; line-height: 24px; }
   .ld-hero .ld-btn-large { height: 48px; padding: 0 24px; }   /* 아래의 .ld-btn(44px)보다 앞서도록 세기를 높인다 */
   .ld { --ld-slant: 32px; }
   .ld-sec { padding-top: 104px; }
