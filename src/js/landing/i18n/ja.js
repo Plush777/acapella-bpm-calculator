@@ -20,7 +20,7 @@ export default {
   'cta.download': 'ダウンロード',
   'cta.windows': 'Windowsアプリを入手',
   'cta.android': 'Androidアプリを入手',
-  'hero.title': '[v:アカペラ]のBPM計算から\nリミックスまで一度にできるDAW',
+  'hero.title': '[v:アカペラ]のBPM計算から\n[b:リミックス]まで一度にできる[n:DAW]',
   'demo.title': 'サンプルトラックで体験してみてください',
   'demo.mode': 'アカペラの長さ',
   'demo.before': '合わせる前',

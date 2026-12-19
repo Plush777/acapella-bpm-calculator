@@ -20,7 +20,7 @@ export default {
   'cta.download': 'Download',
   'cta.windows': 'Get the Windows app',
   'cta.android': 'Get the Android app',
-  'hero.title': 'From [v:acapella] BPM to remix,\nall in one DAW',
+  'hero.title': 'From [v:acapella] BPM to [b:remix],\nall in one [n:DAW]',
   'demo.title': 'Try it out with sample tracks',
   'demo.mode': 'Acapella length',
   'demo.before': 'Before',
