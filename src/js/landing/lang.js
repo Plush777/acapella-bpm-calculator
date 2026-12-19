@@ -36,7 +36,7 @@ let dictionary = korean;
 /** 스크립트에서 쓰는 글. {이름} 자리에 값을 넣는다. */
 export const t = (key, values = {}) => dictionary[key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
 
-/** [v:vocal], [b:beat], [n:DAW]처럼 적은 낱말에 아카펠라(빨강), 비트(파랑), 브랜드 그라데이션(시안에서 마젠타)의 색을 입힌다(.ld-v, .ld-b, .ld-n). */
+/** [v:vocal], [b:beat], [n:DAW]처럼 적은 낱말에 아카펠라(빨강), 비트(파랑), 브랜드 마젠타의 색을 입힌다(.ld-v, .ld-b, .ld-n). */
 const colored = (text) => text.split(/(\[[vbn]:[^\]]+\])/).map((part) => {
   const match = /^\[([vbn]):([^\]]+)\]$/.exec(part);
   if (!match) return part;
