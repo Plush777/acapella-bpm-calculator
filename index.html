@@ -79,7 +79,8 @@
 
   <main id="main">
 
-    <!-- 첫 화면과 들어 보기는 한 띠(ld-top) 위에 둔다. 띠의 아래 끝(\)에서 페이지의 지그재그가 시작된다. -->
+    <!-- 첫 화면은 한 띠(ld-top) 위에 둔다. 띠의 바탕은 헤더 뒤에서 시작하고, 아래 끝(\)에서 페이지의 지그재그가 시작된다.
+         들어 보기는 띠 바로 아래의 검은 구역에 따로 둔다. -->
     <div class="ld-top">
       <!-- 띠의 바탕: 격자 빛 그림이 페이드인되고, 0.5초 늦게 오른쪽 물결 그림(브랜드 파형 리본)이 페이드인된다. 움직이지 않는다.
            둘은 같은 1344 x 756 그림 좌표라 같은 자리(오른쪽 맞춤, 띠를 덮는 크기)에 겹쳐 둔다.
@@ -93,21 +94,20 @@
         </picture>
       </div>
 
-    <!-- 첫 화면: 무엇을 하는 서비스인지 한 줄로 말하고, 바로 아래에서 들려준다. 제목의 '아카펠라'와 '비트' 색은 아래 클립의 색과 같다. -->
+    <!-- 첫 화면: 무엇을 하는 서비스인지 제목과 한 줄로 말하고, 단추 하나로 다운로드 페이지에 잇는다. 제목, 소개 글, 단추를 가운데에 세로로 쌓는다.
+         제목의 '아카펠라'와 '비트' 색은 아래 들어 보기 클립의 색과 같다. -->
     <section class="ld-wrap ld-hero">
       <h1 data-reveal data-i18n="hero.title"><b class="ld-v">아카펠라</b> BPM 계산부터
 <b class="ld-b">비트</b> 위 리믹스까지 한 번에</h1>
-      <div class="ld-hero-side">
-        <p class="ld-lede" data-reveal data-i18n="hero.lead">아카펠라를 비트에 맞출 비율을 계산하고, 이어서 DAW처럼 다듬어 리믹스까지 완성하세요.</p>
-        <p class="ld-actions" data-reveal>
-          <a class="ld-btn ld-btn-main" href="calculator.html" target="_blank" rel="noopener"><span data-i18n="cta.calculator">BPM 계산하기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
-          <a class="ld-btn" href="playground.html" target="_blank" rel="noopener"><span data-i18n="cta.playground">플레이그라운드 열기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
-        </p>
-      </div>
+      <p class="ld-lede" data-reveal data-i18n="hero.lead">아카펠라를 비트에 맞출 비율을 계산하고, 이어서 DAW처럼 다듬어 리믹스까지 완성하세요.</p>
+      <p class="ld-actions" data-reveal>
+        <a class="ld-btn ld-btn-main ld-btn-large" href="download.html"><span data-i18n="cta.download">다운로드</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#export"/></svg></a>
+      </p>
     </section>
+    </div>
 
-    <!-- 맞춰 보기: 두 BPM을 넣고, 아카펠라를 맞추기 전과 맞춘 뒤를 눈과 귀로 견준다(demo.js). 처음 값은 73과 67이다. -->
-    <section class="ld-wrap ld-demo-sec" aria-labelledby="demo-title">
+    <!-- 맞춰 보기: 첫 화면 띠 바로 아래의 검은 구역. 두 BPM을 넣고, 아카펠라를 맞추기 전과 맞춘 뒤를 눈과 귀로 견준다(demo.js). 처음 값은 73과 67이다. -->
+    <section class="ld-wrap ld-sec ld-demo-sec" aria-labelledby="demo-title">
       <div class="ld-demo" id="demo" data-reveal data-fit="false">
         <div class="ld-demo-top">
           <h2 id="demo-title" data-i18n="demo.title">샘플 트랙으로 미리 체험해보세요</h2>
@@ -150,8 +150,6 @@
         </div>
       </div>
     </section>
-
-    </div>
 
     <!-- 작동 방식 -->
     <section class="ld-wrap ld-sec ld-band" aria-labelledby="flow-title">
