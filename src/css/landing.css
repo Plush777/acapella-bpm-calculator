@@ -1,6 +1,7 @@
 /* 소개 페이지(index.html)와 다운로드 페이지(download.html)의 모양. Vercel 디자인 시스템(Geist)의 값을 따른다.
    색은 Geist의 어두운 화면 값이고, 늘 어둡다. 무채색으로 두고 색은 뜻이 있을 때만 쓴다:
    빨강은 아카펠라, 파랑은 비트다(계산기 그래프와 같은 짝). 장식용 그라데이션과 빛 번짐은 쓰지 않는다.
+   다만 첫 화면 제목의 'DAW'는 뒤의 물결 리본과 같은 브랜드 그라데이션으로 칠한다(.ld-n).
    다만 핵심 기능 카드는 항목을 쉽게 나누려고 들어 보기와 같은 빨강, 파랑에 초록을 더해 바탕을 칠한다(.ld-tint-*).
    계산기와 플레이그라운드(studio.css 등), 브랜드 가이드(.wm)와 섞이지 않게 모두 .ld 안에 둔다. */
 
@@ -202,6 +203,23 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-hero h1:lang(ja) { --ld-hero-line: 13; }
 .ld-hero h1:lang(zh) { --ld-hero-line: 11; }
 .ld-hero h1 b { font-weight: inherit; }
+/* 제목의 'DAW'. 뒤의 물결 리본, 로고의 mix와 같은 브랜드 그라데이션(Electric Cyan에서 Neon Magenta)으로 글자를 칠한다.
+   글자 안을 바탕 그라데이션으로 채우므로(background-clip: text) 제목의 남색 글자 둘레(text-shadow)가 글자 위를 덮지 않게 끄고, 대신 그린 뒤의 모양에 둘레를 두른다(drop-shadow).
+   제목 글자 사이를 좁혀(--ld-tight) 마지막 글자가 칸 밖으로 조금 나가므로, 좌우에 여백을 주어 그라데이션이 끝까지 칠해지게 하고 같은 만큼 바깥 여백을 빼 자리는 그대로 둔다.
+   글자를 바탕으로 칠하지 못하는 브라우저는 시안 한 색이다. */
+.ld-n { color: #22d3ee; }
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .ld-n {
+    display: inline-block;
+    margin-inline: -0.08em;
+    padding-inline: 0.08em;
+    background: linear-gradient(90deg, #22d3ee, #d946ef);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .ld-hero h1 .ld-n { text-shadow: none; filter: drop-shadow(0 0 6px var(--ld-top-bg)); }
+}
 
 .ld-lede { color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }   /* 다운로드 페이지의 소개 글 */
 /* 첫 화면의 제목은 뒤로 물결 리본이 지나갈 수 있으므로, 띠와 같은 남색으로 글자 둘레를 감싸 리본 위에서도 읽히게 한다. 남색 바탕 위에서는 보이지 않는다. */
