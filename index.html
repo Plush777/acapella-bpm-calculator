@@ -80,6 +80,12 @@
 
     <!-- 첫 화면과 들어 보기는 한 띠(ld-top) 위에 둔다. 띠의 아래 끝(\)에서 페이지의 지그재그가 시작된다. -->
     <div class="ld-top">
+      <!-- 띠의 바탕: 격자 빛 그림이 페이드인되고, 0.5초 늦게 오른쪽 물결(SVG, hero-art.js가 그린다)이 페이드인되어 계속 흐른다.
+           둘은 같은 1344 x 756 그림 좌표라 같은 자리(오른쪽 맞춤, 띠를 덮는 크기)에 겹쳐 둔다. -->
+      <div class="ld-top-art" aria-hidden="true">
+        <img class="ld-top-bg" src="/src/img/landing/hero-bg.webp" alt="" width="1344" height="756" fetchpriority="high">
+        <svg class="ld-top-wave" viewBox="0 0 1344 756" preserveAspectRatio="xMaxYMid slice"></svg>
+      </div>
 
     <!-- 첫 화면: 무엇을 하는 서비스인지 한 줄로 말하고, 바로 아래에서 들려준다. 제목의 '아카펠라'와 '비트' 색은 아래 클립의 색과 같다. -->
     <section class="ld-wrap ld-hero">
