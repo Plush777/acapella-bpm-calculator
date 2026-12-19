@@ -18,9 +18,10 @@
   --ld-vocal: #ff6166;         /* red-900 */
   --ld-beat: #52a8ff;          /* blue-900. 포커스 테두리에도 쓴다 */
   --ld-band: #111;             /* 지그재그 띠의 바탕. 검은 바탕과 카드(--ld-gray-100) 사이 밝기 */
-  --ld-top-bg: #11162a;        /* 첫 화면 띠 그림의 둘레 남색. 띠 맨 위와 그 위의 헤더를 이 색으로 이어 칠한다 */
+  --ld-top-bg: #11162a;        /* 첫 화면 띠 그림의 둘레 남색. 띠를 내려 헤더가 띠 위에 유리로 칠해질 때의 색이다 */
   --ld-end-bg: #171719;        /* 마무리 띠 바탕(흐린 플레이그라운드 그림 + 검정 64% 덮개)의 평균 색. 그 위의 헤더를 이 색으로 칠한다 */
   --ld-slant: 48px;            /* 띠 끝이 비스듬한 높이. 600px 이하 32px */
+  --ld-head-h: calc(64px + env(safe-area-inset-top, 0px));   /* 헤더 높이. 첫 화면 띠의 바탕을 이만큼 위로 늘여 헤더 뒤까지 깐다 */
   --ld-font: 'Landing Latin', 'Landing Korean', 'Geist Variable', 'Pretendard Variable', Pretendard, system-ui, sans-serif;
   --ld-tight: -0.045em;        /* 제목 글자 사이. 한글은 라틴 문자(-0.06em)보다 덜 좁힌다 */
 
@@ -131,7 +132,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   background: color-mix(in srgb, var(--ld-head-bg) 80%, transparent);
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
-  transition: background-color 200ms;
+  transition: background-color 200ms, -webkit-backdrop-filter 200ms, backdrop-filter 200ms;
 }
 /* 헤더에는 아래 테두리가 없다. 소개 페이지에서는 헤더 바탕을 헤더 바로 아래 구역의 색으로 칠해 구역과 한 덩어리로 보이게 한다.
    어느 구역인지는 header.js가 data-under에 적는다(index.html은 첫 화면 띠 위에서 시작하므로 처음부터 top을 적어 둔다).
@@ -139,6 +140,11 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-header[data-under='top'] { --ld-head-bg: var(--ld-top-bg); }
 .ld-header[data-under='band'] { --ld-head-bg: var(--ld-band); }
 .ld-header[data-under='end'] { --ld-head-bg: var(--ld-end-bg); }
+/* 페이지 맨 위에서는 헤더를 칠하지 않는다(data-clear, header.js가 적는다. index.html은 맨 위에서 시작하므로 처음부터 적어 둔다).
+   첫 화면 띠의 바탕(남색, 격자 빛, 물결)이 헤더 뒤까지 이어져 있어서(.ld-top-art), 헤더와 첫 화면이 경계 없이 한 장의 그림으로 보인다.
+   조금이라도 내리면 내용이 헤더 밑으로 지나가므로 다시 유리를 칠하고, 색과 흐림이 200ms 동안 함께 나타난다.
+   좁은 화면에서 메뉴판을 펼쳤을 때는 메뉴판과 같은 색으로 칠한다. :has를 모르는 브라우저는 이 규칙을 버리고 늘 유리로 둔다. */
+.ld-header[data-clear]:not(:has(.ld-menu-btn[aria-expanded='true'])) { background-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .ld-header-in { display: flex; align-items: center; justify-content: space-between; height: 64px; }
 /* 헤더와 바닥글의 로고. 메뉴 글자를 14px에서 16px로 키운 만큼(8/7배) 116px에서 132px로 키웠다. */
 .ld-logo { display: block; flex: none; border-radius: 6px; }
@@ -315,20 +321,21 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
    구역은 글 폭(.ld-wrap)이라 바탕만 ::before로 화면 폭까지 넓히고, 스크롤 막대만큼 넘치는 폭은 #main이 자른다(overflow-x: clip).
    띠 안의 글은 비스듬한 끝(--ld-slant)에 닿지 않게 위아래 여백에 그 높이를 더한다. */
 #main { overflow-x: clip; }
-/* 첫 화면과 들어 보기를 감싼 띠. 위는 머리글에 붙어 곧고, 아래 끝은 오른쪽이 낮아(\) 다음 띠(작동 방식)의 위 끝(/)과 지그재그를 이룬다.
+/* 첫 화면과 들어 보기를 감싼 띠. 바탕은 페이지 맨 위, 헤더 뒤에서 시작하고(헤더 높이 --ld-head-h만큼 위로 늘인다), 아래 끝은 오른쪽이 낮아(\) 다음 띠(작동 방식)의 위 끝(/)과 지그재그를 이룬다.
+   페이지 맨 위에서는 헤더를 칠하지 않으므로(.ld-header[data-clear]) 헤더와 첫 화면 사이에 경계가 없다. 글은 띠(헤더 아래)에서 시작하므로 늘인 만큼 밀리지 않는다.
    바탕은 세 겹이다: 남색(--ld-top-bg, 그림 둘레와 같은 색이라 그림이 오기 전에도 띠가 보인다), 그 위에 격자 빛 그림(.ld-top-bg: 오른쪽에 시안에서 마젠타로 번지는 빛과 격자),
-   맨 위에 브랜드 파형 리본을 옮긴 물결 그림(.ld-top-wave: SVG를 미리 구운 hero-wave.avif, 모르는 브라우저는 hero-wave.webp). 두 그림은 같은 1344 x 756 좌표라
-   둘 다 오른쪽에 맞춰 띠를 덮는 크기로 놓아 늘 같은 자리에 겹친다(object-fit: cover).
-   물결은 띠 맨 위에서 머리글에 닿으며 잘리지 않게 위 64px에서 옅어진다. */
+   맨 위에 브랜드 파형 리본을 옮긴 물결 그림(.ld-top-wave: SVG를 미리 구운 hero-wave.avif, 모르는 브라우저는 hero-wave.webp). 두 그림은 같은 1344 x 756 좌표이고
+   둘 다 오른쪽에 맞춰 덮는 크기로 놓는다(object-fit: cover). 격자 빛은 헤더 뒤까지 늘인 바탕 전체를, 물결은 헤더 아래의 띠만 덮는다.
+   물결까지 늘이면 그림이 커지며 왼쪽으로 밀려 소개 글을 덮기 때문이다. 격자 빛은 흐린 빛이라 헤더 높이만큼 어긋나도 티가 나지 않는다.
+   물결은 띠 맨 위에서 잘린 모서리가 보이지 않게, 헤더 메뉴 글이 묻히지 않게 위 64px에서 옅어진다. */
 .ld-top { position: relative; isolation: isolate; padding-bottom: calc(120px + var(--ld-slant)); }
-.ld-top::before, .ld-top-art { position: absolute; inset: 0; z-index: -1; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
+.ld-top::before, .ld-top-art { position: absolute; inset: calc(var(--ld-head-h) * -1) 0 0; z-index: -1; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
 .ld-top::before { content: ''; background: var(--ld-top-bg); }
 .ld-top-art { overflow: hidden; }
 .ld-top-art img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.ld-top-art .ld-top-wave { top: var(--ld-head-h); height: calc(100% - var(--ld-head-h)); }
 .ld-top-bg, .ld-top-wave { object-fit: cover; object-position: right center; }
 .ld-top-wave { -webkit-mask-image: linear-gradient(transparent, #000 64px); mask-image: linear-gradient(transparent, #000 64px); }
-/* 헤더가 반투명이라 페이지 맨 위에서는 헤더 뒤의 검정 바탕이 비쳐 띠보다 어두워진다. 띠 바로 위, 헤더 자리에도 같은 남색을 깔아 띠와 이어지게 한다. */
-.ld-top::after { content: ''; position: absolute; inset: auto 0 100%; z-index: -1; height: calc(64px + env(safe-area-inset-top, 0px)); background: var(--ld-top-bg); }
 .ld-sec.ld-band { position: relative; isolation: isolate; margin-top: 112px; padding-block: calc(120px + var(--ld-slant)); }
 .ld-band::before { content: ''; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: var(--ld-band); clip-path: polygon(0 var(--ld-slant), 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
 .ld-sec-head { display: grid; gap: 16px; max-width: 760px; margin-bottom: 48px; }
@@ -596,9 +603,14 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
     border-bottom: 1px solid var(--ld-gray-400);
   }
   .ld-menu-btn[aria-expanded='true'] + .ld-nav { display: flex; }
-  /* 폰에서는 띠가 세로로 길어 바탕을 띠에 맞추면 물결이 너무 커져 글 뒤를 덮는다. 바탕을 첫 화면 높이(640px)에만 맞추고 아래로 옅어지게 해 띠의 남색과 잇는다. */
-  .ld-top-art img { height: min(100%, 640px); }
-  .ld-top-art { -webkit-mask-image: linear-gradient(#000 400px, transparent 640px); mask-image: linear-gradient(#000 400px, transparent 640px); }
+  /* 폰에서는 띠가 세로로 길어 바탕을 띠에 맞추면 물결이 너무 커져 글 뒤를 덮는다. 바탕을 첫 화면 높이(헤더 아래 640px)에만 맞추고 아래로 옅어지게 해 띠의 남색과 잇는다.
+     바탕이 헤더 뒤에서 시작하므로 높이와 옅어지는 자리에 헤더 높이를 더한다. 물결은 헤더 아래에서 시작하므로 그대로 640px이다. */
+  .ld-top-art img { height: min(100%, calc(640px + var(--ld-head-h))); }
+  .ld-top-art .ld-top-wave { height: min(100% - var(--ld-head-h), 640px); }
+  .ld-top-art {
+    -webkit-mask-image: linear-gradient(#000 calc(400px + var(--ld-head-h)), transparent calc(640px + var(--ld-head-h)));
+    mask-image: linear-gradient(#000 calc(400px + var(--ld-head-h)), transparent calc(640px + var(--ld-head-h)));
+  }
   .ld-nav > a, .ld-nav .ld-nav-soon { padding: 12px 0; }
   .ld-footer-nav > a, .ld-footer-nav .ld-nav-soon { padding-block: 8px; }
 }
