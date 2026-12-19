@@ -317,14 +317,14 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 #main { overflow-x: clip; }
 /* 첫 화면과 들어 보기를 감싼 띠. 위는 머리글에 붙어 곧고, 아래 끝은 오른쪽이 낮아(\) 다음 띠(작동 방식)의 위 끝(/)과 지그재그를 이룬다.
    바탕은 세 겹이다: 남색(--ld-top-bg, 그림 둘레와 같은 색이라 그림이 오기 전에도 띠가 보인다), 그 위에 격자 빛 그림(.ld-top-bg: 오른쪽에 시안에서 마젠타로 번지는 빛과 격자),
-   맨 위에 브랜드 파형 리본을 SVG로 옮긴 물결 그림(.ld-top-wave, hero-wave.svg). 두 그림은 같은 1344 x 756 좌표라
+   맨 위에 브랜드 파형 리본을 옮긴 물결 그림(.ld-top-wave: SVG를 미리 구운 hero-wave.avif, 모르는 브라우저는 hero-wave.webp). 두 그림은 같은 1344 x 756 좌표라
    둘 다 오른쪽에 맞춰 띠를 덮는 크기로 놓아 늘 같은 자리에 겹친다(object-fit: cover).
    물결은 띠 맨 위에서 머리글에 닿으며 잘리지 않게 위 64px에서 옅어진다. */
 .ld-top { position: relative; isolation: isolate; padding-bottom: calc(120px + var(--ld-slant)); }
 .ld-top::before, .ld-top-art { position: absolute; inset: 0; z-index: -1; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
 .ld-top::before { content: ''; background: var(--ld-top-bg); }
 .ld-top-art { overflow: hidden; }
-.ld-top-art > * { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.ld-top-art img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
 .ld-top-bg, .ld-top-wave { object-fit: cover; object-position: right center; }
 .ld-top-wave { -webkit-mask-image: linear-gradient(transparent, #000 64px); mask-image: linear-gradient(transparent, #000 64px); }
 /* 헤더가 반투명이라 페이지 맨 위에서는 헤더 뒤의 검정 바탕이 비쳐 띠보다 어두워진다. 띠 바로 위, 헤더 자리에도 같은 남색을 깔아 띠와 이어지게 한다. */
@@ -597,7 +597,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   }
   .ld-menu-btn[aria-expanded='true'] + .ld-nav { display: flex; }
   /* 폰에서는 띠가 세로로 길어 바탕을 띠에 맞추면 물결이 너무 커져 글 뒤를 덮는다. 바탕을 첫 화면 높이(640px)에만 맞추고 아래로 옅어지게 해 띠의 남색과 잇는다. */
-  .ld-top-art > * { height: min(100%, 640px); }
+  .ld-top-art img { height: min(100%, 640px); }
   .ld-top-art { -webkit-mask-image: linear-gradient(#000 400px, transparent 640px); mask-image: linear-gradient(#000 400px, transparent 640px); }
   .ld-nav > a, .ld-nav .ld-nav-soon { padding: 12px 0; }
   .ld-footer-nav > a, .ld-footer-nav .ld-nav-soon { padding-block: 8px; }
@@ -680,23 +680,31 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-motion .ld-in[data-reveal='fade'] { animation-name: ld-fade; }
   .ld-motion .ld-in[data-reveal='zoom'] { animation-name: ld-zoom; animation-duration: calc(var(--ld-time) * 1.25); }
   .ld-motion .ld-in[data-reveal='clips'] { animation: none; }
-  /* 소리가 타임라인에 녹음되듯 왼쪽부터 그려진다. 비트가 조금 늦게 따라온다. */
-  .ld-motion .ld-in .ld-clip { animation: ld-draw calc(var(--ld-time) * 1.4) cubic-bezier(0.3, 0, 0.1, 1) var(--ld-delay) backwards; }
-  .ld-motion .ld-in .ld-clip-b { animation-delay: calc(var(--ld-delay) + 140ms); }
+  /* 소리가 타임라인에 녹음되듯 왼쪽부터 그려진다. 비트가 조금 늦게 따라온다.
+     클립은 시간 축의 왼쪽 밖에서 밀려 들어오고(넘친 곳은 .ld-time이 자른다), 안의 파형과 마디 선은 같은 만큼 거꾸로 밀려 제자리에 머문다.
+     그래서 클립이 왼쪽부터 드러나는 것으로 보인다. clip-path로 자르면 장면마다 클립을 다시 그려야 하지만, 위치만 옮기면 이미 그린 것을 옮겨 붙이기만 한다. */
+  .ld-motion .ld-in .ld-clip { --ld-clip-delay: var(--ld-delay); }
+  .ld-motion .ld-in .ld-clip-b { --ld-clip-delay: calc(var(--ld-delay) + 140ms); }
+  .ld-motion .ld-in .ld-clip,
+  .ld-motion .ld-in .ld-clip > img,
+  .ld-motion .ld-in .ld-clip::after { animation: ld-draw calc(var(--ld-time) * 1.4) cubic-bezier(0.3, 0, 0.1, 1) var(--ld-clip-delay) backwards; }
+  .ld-motion .ld-in .ld-clip > img,
+  .ld-motion .ld-in .ld-clip::after { animation-name: ld-draw-keep; }
   /* 카드 안의 화면 그림은 카드보다 조금 더 아래에서 따라 올라온다. */
   .ld-motion .ld-in.ld-cell-phone .ld-phone,
   .ld-motion .ld-in.ld-logos img { animation: ld-lift calc(var(--ld-time) * 1.4) var(--ld-ease) var(--ld-delay) backwards; }
   /* 첫 화면 띠의 바탕: 격자 빛 그림이 다 오면 페이드인되고(ld-art-in), 물결 그림은 그보다 0.5초 늦게, 다 온 다음에 페이드인된다(ld-wave-in).
      두 이름은 hero-art.js가 붙인다. 처음 열 때 한 번뿐이다. */
-  .ld-motion .ld-top-art:not(.ld-art-in) > .ld-top-bg,
-  .ld-motion .ld-top-art:not(.ld-wave-in) > .ld-top-wave { opacity: 0; }
-  .ld-motion .ld-art-in > .ld-top-bg,
-  .ld-motion .ld-wave-in > .ld-top-wave { animation: ld-fade var(--ld-time) var(--ld-ease) backwards; }
+  .ld-motion .ld-top-art:not(.ld-art-in) .ld-top-bg,
+  .ld-motion .ld-top-art:not(.ld-wave-in) .ld-top-wave { opacity: 0; }
+  .ld-motion .ld-art-in .ld-top-bg,
+  .ld-motion .ld-wave-in .ld-top-wave { animation: ld-fade var(--ld-time) var(--ld-ease) backwards; }
 }
 @keyframes ld-rise { from { opacity: 0; translate: 0 28px; } }
 @keyframes ld-fade { from { opacity: 0; } }
 @keyframes ld-zoom { from { opacity: 0; translate: 0 28px; scale: 0.96; } }
-@keyframes ld-draw { from { clip-path: inset(0 100% 0 0 round 6px); } to { clip-path: inset(0 0 0 0 round 6px); } }
+@keyframes ld-draw { from { translate: -100% 0; } }
+@keyframes ld-draw-keep { from { translate: 100% 0; } }
 @keyframes ld-lift { from { translate: 0 56px; } }
 
 /* 마무리 띠에 들어올 때의 움직임. 시간이 아니라 스크롤에 묶여 있어(animation-timeline) 스크롤을 멈추면 같이 멈추고, 올리면 되감긴다.
