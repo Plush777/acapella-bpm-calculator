@@ -17,6 +17,7 @@ export default {
   'nav.playground': '創作台',
   'cta.playground': '開啟創作台',
   'cta.calculator': '計算 BPM',
+  'cta.download': '下載',
   'cta.windows': '取得 Windows 應用程式',
   'cta.android': '取得 Android 應用程式',
   'hero.title': '從[v:人聲] BPM 計算\n到[b:伴奏]混音，一次完成',
