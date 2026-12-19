@@ -1,5 +1,5 @@
-// 소개 페이지 첫 화면의 물결 그림(파형 리본)을 PNG에서 SVG로 옮긴다.
-//   npm run landing:wave  ->  src/img/landing/hero-wave.svg
+// 소개 페이지 첫 화면의 물결 그림(파형 리본)을 PNG에서 SVG로 옮기고, 그 SVG를 페이지에 깔 그림(AVIF, WebP)으로 굽는다.
+//   npm run landing:wave  ->  assets/landing/hero-wave.svg, src/img/landing/hero-wave.avif, hero-wave.webp
 // 원본은 assets/landing/hero-wave.png(바탕이 투명한 1344 x 756 그림)다. 그림을 바꿨으면 이 스크립트를 다시 돌린다.
 //
 // 원본은 사진처럼 부드러운 명암으로 그린 그림이라 도형 몇 개로는 옮길 수 없다. 그래서 둘로 나눠 담는다.
@@ -7,6 +7,10 @@
 //     그 층의 명암을 흐린 조각(feGaussianBlur)으로 채운다. 윤곽은 리본의 날카로운 가장자리를, 흐린 조각은 부드러운 명암을 맡는다.
 //   색: 알파와 따로, 색만 매끈하게 다듬어 몇 가지 색 덩어리로 나눠 흐리게 깐다.
 // 끝에 만든 SVG를 다시 그려 원본과 견준 값(PSNR)과 파일 크기를 찍는다. 값을 고쳤으면 이 숫자와 화면을 함께 본다.
+//
+// 페이지에는 SVG를 그대로 쓰지 않고 두 배 크기로 구운 그림을 쓴다. 이 SVG는 넓은 흐림 필터를 열 번, 복잡한 윤곽으로 여덟 번 자르기 때문에
+// 브라우저가 한 번 그리는 데 0.1초 넘게 걸린다. 처음 나타날 때와 같은 층의 다른 것이 바뀔 때마다 다시 그려, 그동안 페이지의 모든 움직임이 끊겼다.
+// 구운 그림은 브라우저가 풀기만 하면 된다. SVG는 크기를 바꿔 다시 구울 수 있는 벡터 원본으로 남긴다.
 
 import { writeFile } from 'node:fs/promises';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
@@ -18,7 +22,13 @@ import { fitLoop, traceLevel } from './hero-wave/trace.mjs';
 import { bilateral, isoLoops, loopArea, padField } from './hero-wave/vec.mjs';
 
 const SRC = 'assets/landing/hero-wave.png';
-const OUT = 'src/img/landing/hero-wave.svg';
+const OUT = 'assets/landing/hero-wave.svg';
+// 페이지에 까는 그림. AVIF가 작고 또렷해서 먼저 쓰고, AVIF를 모르는 브라우저는 WebP를 받는다(index.html의 <picture>).
+const BAKED = [
+  ['src/img/landing/hero-wave.avif', (image) => image.avif({ quality: 50, effort: 6 })],
+  ['src/img/landing/hero-wave.webp', (image) => image.webp({ quality: 80, alphaQuality: 60, effort: 6 })],
+];
+const BAKE_SCALE = 2;      // 넓은 화면과 고해상도 화면에서도 리본의 가장자리가 또렷하게 두 배(2688 x 1512)로 굽는다
 
 const cfg = {
   thresholds: [0.04, 0.1, 0.18, 0.28, 0.4, 0.53, 0.67, 0.82],     // 알파를 자르는 문턱값. 하나마다 또렷한 윤곽이 생긴다
@@ -307,3 +317,9 @@ for (let i = 0; i < FW * FH; i++) {
 }
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)}KB`;
 console.log(`${OUT}: ${kb(svg.length)} (gzip ${kb(gzipSync(svg, { level: 9 }).length)}, brotli ${kb(brotliCompressSync(svg).length)}), 원본과 견준 PSNR ${(-10 * Math.log10(se / (FW * FH * 3) / 65025)).toFixed(2)}dB`);
+
+// 페이지에 깔 그림으로 굽는다. 72는 SVG의 1px이 그림의 1px이 되는 밀도다.
+for (const [file, encode] of BAKED) {
+  const { size, width, height } = await encode(sharp(Buffer.from(svg), { density: 72 * BAKE_SCALE })).toFile(file);
+  console.log(`${file}: ${width} x ${height}, ${kb(size)}`);
+}
