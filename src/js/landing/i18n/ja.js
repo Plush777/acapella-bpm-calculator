@@ -17,6 +17,7 @@ export default {
   'nav.playground': 'プレイグラウンド',
   'cta.playground': 'プレイグラウンドを開く',
   'cta.calculator': 'BPMを計算する',
+  'cta.download': 'ダウンロード',
   'cta.windows': 'Windowsアプリを入手',
   'cta.android': 'Androidアプリを入手',
   'hero.title': '[v:アカペラ]のBPM計算から\n[b:ビート]に乗せて完成まで',

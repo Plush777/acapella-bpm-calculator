@@ -17,6 +17,7 @@ export default {
   'nav.playground': 'Playground',
   'cta.playground': 'Open the playground',
   'cta.calculator': 'Calculate BPM',
+  'cta.download': 'Download',
   'cta.windows': 'Get the Windows app',
   'cta.android': 'Get the Android app',
   'hero.title': 'From [v:acapella] BPM\nto a remix on the [b:beat]',

@@ -124,7 +124,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   z-index: 20;
   top: 0;
   padding-top: env(safe-area-inset-top, 0px);
-  /* 바탕은 구역 색을 80%만 칠한 반투명 유리다. 아래로 지나가는 내용이 흐리게 비친다(들어 보기 카드와 같은 24px 흐림).
+  /* 바탕은 구역 색을 80%만 칠한 반투명 유리다. 아래로 지나가는 내용이 흐리게 비친다(24px 흐림).
      color-mix를 모르는 브라우저는 앞 줄의 불투명한 색을 쓴다.
      투명도 줄이기(prefers-reduced-transparency)를 켠 사람에게도 유리로 둔다. Windows는 '투명 효과'를 끄거나 배터리 절약 모드일 때 이 값을 켜서,
      예외를 두면 많은 사람이 유리를 보지 못한다. 색을 80%나 칠하므로 메뉴 글은 그대로 잘 읽힌다. */
@@ -132,8 +132,11 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   background: color-mix(in srgb, var(--ld-head-bg) 80%, transparent);
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
-  transition: background-color 200ms, -webkit-backdrop-filter 200ms, backdrop-filter 200ms;
+  transition: background-color 200ms, -webkit-backdrop-filter 200ms, backdrop-filter 200ms, translate 320ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
+/* 첫 화면 띠의 절반을 지나 내려가는 동안에는 헤더를 위로 밀어 숨기고, 조금이라도 올리면 다시 내린다(data-hidden, header.js가 적는다).
+   띠의 절반보다 위에서는 늘 보인다. 펼친 메뉴판이 있거나 키보드로 헤더 안을 고르는 중에는 숨기지 않는다. */
+.ld-header[data-hidden]:not(:has(.ld-menu-btn[aria-expanded='true'], :focus-visible)) { translate: 0 -100%; }
 /* 헤더에는 아래 테두리가 없다. 소개 페이지에서는 헤더 바탕을 헤더 바로 아래 구역의 색으로 칠해 구역과 한 덩어리로 보이게 한다.
    어느 구역인지는 header.js가 data-under에 적는다(index.html은 첫 화면 띠 위에서 시작하므로 처음부터 top을 적어 둔다).
    첫 화면 띠는 띠 맨 위의 남색, 지그재그 띠는 띠의 회색, 마무리 띠는 그림의 평균 색이고, 그 밖(검은 구역, 바닥글)과 다운로드 페이지는 검정이다. */
@@ -174,22 +177,28 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 
 /* ---------- 첫 화면 ---------- */
 
+/* 제목, 소개 글, 단추 하나를 가운데에 세로로 쌓는다. 들어 보기는 띠 아래의 다음 구역에 있다. */
 .ld-hero {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  align-items: end;
-  gap: 32px 24px;
-  padding-block: 88px 56px;
+  justify-items: center;
+  gap: 24px;
+  padding-block: 128px 0;
+  text-align: center;
 }
 
 /* 줄 바꿀 곳은 글 안의 줄 바꿈으로 정한다. 어느 폭에서도 두 줄이 되게, 긴 줄이 칸에 들어가는 크기로 둔다. */
-.ld-hero h1 { font-size: min(5.2vw, 68px); line-height: 1.1; letter-spacing: var(--ld-tight); white-space: pre-line; }
+.ld-hero h1 { font-size: min(7vw, 76px); line-height: 1.1; letter-spacing: var(--ld-tight); white-space: pre-line; }
 .ld-hero h1 b { font-weight: inherit; }
 
 .ld-lede { color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
-/* 첫 화면의 소개 글은 뒤로 물결 리본이 지나가므로, 띠와 같은 남색으로 글자 둘레를 감싸 리본 위에서도 읽히게 한다. 남색 바탕 위에서는 보이지 않는다. */
-.ld-hero .ld-lede { text-shadow: 0 0 2px var(--ld-top-bg), 0 0 12px var(--ld-top-bg); }
+/* 첫 화면의 글은 뒤로 물결 리본이 지나갈 수 있으므로, 띠와 같은 남색으로 글자 둘레를 감싸 리본 위에서도 읽히게 한다. 남색 바탕 위에서는 보이지 않는다. */
+.ld-hero :is(h1, .ld-lede) { text-shadow: 0 0 2px var(--ld-top-bg), 0 0 12px var(--ld-top-bg); }
+.ld-hero .ld-lede { max-width: 600px; }
 .ld-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.ld-hero .ld-actions { justify-content: center; margin-top: 16px; }
+/* 첫 화면의 하나뿐인 단추는 큰 제목 아래에서 묻히지 않게 한 단계 크게 둔다. */
+.ld-btn-large { gap: 8px; height: 52px; padding: 0 28px; font-size: 16px; line-height: 24px; }
+.ld-btn-large .ld-icon { width: 18px; height: 18px; }
 
 /* ---------- 둥근 카드 ---------- */
 
@@ -199,18 +208,8 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 
 /* ---------- 맞춰 보기 ---------- */
 
-/* 들어 보기는 첫 화면 띠의 그림 위에 놓이므로 반투명 유리로 만들어 뒤의 빛이 흐리게 비치게 하고, 그림과 나뉘게 희미한 흰 테두리를 두른다.
-   투명도를 줄여 달라고 한 사람에게는 보통 카드처럼 불투명하게 둔다. */
-.ld-demo {
-  overflow: hidden;
-  background: rgb(26 26 26 / 0.72);
-  border: 1px solid rgb(255 255 255 / 0.1);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .ld-demo { background: var(--ld-gray-100); -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
+/* 들어 보기는 첫 화면 띠 아래의 검은 구역(.ld-demo-sec)에 놓인 보통 둥근 카드다. */
+.ld-demo { overflow: hidden; }
 
 .ld-demo-top {
   display: flex;
@@ -321,7 +320,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
    구역은 글 폭(.ld-wrap)이라 바탕만 ::before로 화면 폭까지 넓히고, 스크롤 막대만큼 넘치는 폭은 #main이 자른다(overflow-x: clip).
    띠 안의 글은 비스듬한 끝(--ld-slant)에 닿지 않게 위아래 여백에 그 높이를 더한다. */
 #main { overflow-x: clip; }
-/* 첫 화면과 들어 보기를 감싼 띠. 바탕은 페이지 맨 위, 헤더 뒤에서 시작하고(헤더 높이 --ld-head-h만큼 위로 늘인다), 아래 끝은 오른쪽이 낮아(\) 다음 띠(작동 방식)의 위 끝(/)과 지그재그를 이룬다.
+/* 첫 화면을 감싼 띠(들어 보기는 띠 아래의 검은 구역에 있다). 바탕은 페이지 맨 위, 헤더 뒤에서 시작하고(헤더 높이 --ld-head-h만큼 위로 늘인다), 아래 끝은 오른쪽이 낮아(\) 다음 띠(작동 방식)의 위 끝(/)과 지그재그를 이룬다.
    페이지 맨 위에서는 헤더를 칠하지 않으므로(.ld-header[data-clear]) 헤더와 첫 화면 사이에 경계가 없다. 글은 띠(헤더 아래)에서 시작하므로 늘인 만큼 밀리지 않는다.
    바탕은 세 겹이다: 남색(--ld-top-bg, 그림 둘레와 같은 색이라 그림이 오기 전에도 띠가 보인다), 그 위에 격자 빛 그림(.ld-top-bg: 오른쪽에 시안에서 마젠타로 번지는 빛과 격자),
    맨 위에 브랜드 파형 리본을 옮긴 물결 그림(.ld-top-wave: SVG를 미리 구운 hero-wave.avif, 모르는 브라우저는 hero-wave.webp). 두 그림은 같은 1344 x 756 좌표이고
@@ -335,7 +334,15 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-top-art img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
 .ld-top-art .ld-top-wave { top: var(--ld-head-h); height: calc(100% - var(--ld-head-h)); }
 .ld-top-bg, .ld-top-wave { object-fit: cover; object-position: right center; }
-.ld-top-wave { -webkit-mask-image: linear-gradient(transparent, #000 64px); mask-image: linear-gradient(transparent, #000 64px); }
+/* 첫 화면의 글은 가운데에 있고 물결은 오른쪽에서 가운데 아래로 지나가므로, 글이 놓인 가운데를 둥글게 옅게 해(25%까지) 글이 리본에 묻히지 않게 한다.
+   둘레와 아래의 리본은 그대로 진하다. 두 mask(위 64px 옅어짐, 가운데 옅어짐)는 겹친 곳만 남긴다(intersect). */
+.ld-top-wave {
+  --ld-wave-hole: radial-gradient(ellipse 42% 50% at 50% 42%, rgb(0 0 0 / 0.25) 40%, #000);
+  -webkit-mask-image: linear-gradient(transparent, #000 64px), var(--ld-wave-hole);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(transparent, #000 64px), var(--ld-wave-hole);
+  mask-composite: intersect;
+}
 .ld-sec.ld-band { position: relative; isolation: isolate; margin-top: 112px; padding-block: calc(120px + var(--ld-slant)); }
 .ld-band::before { content: ''; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: var(--ld-band); clip-path: polygon(0 var(--ld-slant), 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
 .ld-sec-head { display: grid; gap: 16px; max-width: 760px; margin-bottom: 48px; }
@@ -570,9 +577,8 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 /* ---------- 좁은 화면 ---------- */
 
 @media (max-width: 960px) {
-  .ld-hero { grid-template-columns: minmax(0, 1fr); padding-block: 64px 40px; }
+  .ld-hero { padding-top: 96px; }
   .ld-hero h1 { font-size: min(8.4vw, 68px); }
-  .ld-hero-side { max-width: 560px; }
   .ld-sec { padding-top: 128px; }
   .ld-sec.ld-band { margin-top: 88px; padding-block: calc(96px + var(--ld-slant)); }
   .ld-top { padding-bottom: calc(96px + var(--ld-slant)); }
@@ -618,8 +624,9 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 @media (max-width: 600px) {
   .ld :where(h2) { font-size: 32px; line-height: 40px; }
   .ld-wrap, .ld-nav { padding-inline: 16px; }
-  .ld-hero { padding-block: 48px 32px; }
-  .ld-hero .ld-btn { flex: 1 1 auto; }
+  .ld-hero { gap: 20px; padding-top: 72px; }
+  .ld-hero .ld-lede { font-size: 16px; line-height: 24px; }
+  .ld-hero .ld-btn-large { height: 48px; padding: 0 24px; }   /* 아래의 .ld-btn(44px)보다 앞서도록 세기를 높인다 */
   .ld { --ld-slant: 32px; }
   .ld-sec { padding-top: 104px; }
   .ld-sec.ld-band { margin-top: 64px; padding-block: calc(72px + var(--ld-slant)); }
@@ -746,4 +753,5 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 }
 @media (prefers-reduced-motion: reduce) {
   .ld-clip-v, .ld-btn, .ld-nav > a, .ld-tile { transition: none; }
+  .ld-header { transition-property: background-color, -webkit-backdrop-filter, backdrop-filter; }   /* 숨기고 내보일 때 미끄러지지 않고 바로 바뀐다 */
 }
