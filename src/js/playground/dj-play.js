@@ -12,10 +12,9 @@
 
 import { bindMixControls, createHolds, drawLevelBar, drawVertical, faderDb, faderValue, setKnob } from './console.js';
 import {
-  bindPlatter, bindTouch, bindWave, channelHtml, clockText, createKnobs, createWave, eqHtml, icon, keyHtml, loopHtml, LOOPS, moveDeck,
-  platterHtml, setText, showLoop, showSteps, stepFrom, touchHtml, waveHtml,
+  addEqSteps, bindPlatter, bindTouch, bindWave, channelHtml, clockText, createKnobs, createWave, eqHtml, eqKeysOf, fxKeysOf, icon, keyHtml,
+  knobAt, knobKeyOf, knobValueAt, loopHtml, LOOPS, moveDeck, platterHtml, setText, showEqSteps, showLoop, stepFrom, touchHtml, waveHtml,
 } from './dj-deck.js';
-import { DJ_PARAMS } from './envelope.js';
 import { createSongs, SONG_TYPE } from './dj-songs.js';
 import { createTakes } from './dj-takes.js';
 import { createPlayEngine } from './play-engine.js';
@@ -28,38 +27,19 @@ export const COLORS = { a: '#4a90e2', b: '#e5743c' };   // 덱 A, B의 색. 덱 
 const EQ_CUT = 24;           // 플레이 모드의 EQ는 왼쪽으로 끝까지 돌리면 이만큼(dB) 깎는다. 곡을 넘길 때 저음을 바꿔치기할 수 있게 콘솔보다 깊다.
 const RATE_STEPS = 1000;     // 템포 슬라이더 한쪽의 칸 수
 const RATE_MAX = 50;         // 템포 슬라이더 끝의 값(%)
-const BANDS = ['high', 'mid', 'low'];   // EQ 노브 순서(위에서부터)
 
 const nameOf = (side) => `덱 ${side.toUpperCase()}`;
 
-/* ---------- 단축키: 효과, EQ, 크로스페이더 ---------- */
+/* ---------- 단축키: 효과, EQ(dj-deck.js의 knobKeyOf), 크로스페이더 ---------- */
 
-// 효과 노브와 EQ 노브의 단축키. Q 줄은 효과, Z 줄은 EQ이고, 키보드 왼쪽이 덱 A, 오른쪽이 덱 B다(패드는 숫자 줄이 A, 가운데 줄이 B).
-// 플레이 모드에서 이미 쓰는 I(인스펙터), X(콘솔), B(샘플 브라우저)는 건너뛴다. 글자는 노브 이름 옆에 적는다.
-// 누르면 한 단계(25%) 오른쪽으로, Shift와 함께 누르면 왼쪽으로 돌린다. 꺼진 효과는 처음 누르면 50%로 켠다.
-const FX_KEYS = { a: 'QWERT', b: 'YUOP[' };   // Filter, Echo, Reverb, Flanger, Phaser 순서(DJ_PARAMS)
-const EQ_KEYS = { a: 'ZCV', b: 'NM,' };       // HI, MID, LO 순서
 // 크로스페이더를 덱 A 쪽(-1)이나 덱 B 쪽(1)으로 한 단계. 노브처럼 A 끝, 1/4, 가운데, 3/4, B 끝 다섯 자리(STEPS)를 옮긴다.
 const CROSS_KEYS = { ArrowLeft: -1, ArrowRight: 1 };
-
-const codeOf = (char) => ({ '[': 'BracketLeft', ',': 'Comma' })[char] ?? `Key${char}`;
-/** 글자 묶음을 { 키(event.code): 이름 }으로. names는 글자 순서대로의 이름 */
-const keyMap = (chars, names) => Object.fromEntries([...chars].map((char, i) => [codeOf(char), names[i]]));
-const FX_CODES = Object.fromEntries(SIDES.map((side) => [side, keyMap(FX_KEYS[side], DJ_PARAMS.map(({ key }) => key))]));
-const EQ_CODES = Object.fromEntries(SIDES.map((side) => [side, keyMap(EQ_KEYS[side], BANDS)]));
-/** 덱 side의 노브마다 적을 단축키 글자 { filter: 'Q', … } 또는 { high: 'Z', … } */
-const labelsOf = (chars, names) => Object.fromEntries(names.map((name, i) => [name, chars[i]]));
 
 /**
  * 플레이 모드에서 키(event.code)가 다루는 것. 아니면 null
  * { side, fx: 효과 key } | { side, eq: 'high' | 'mid' | 'low' } | { cross: -1 | 1 }
  */
-export const playControlOf = (code) => {
-  if (CROSS_KEYS[code]) return { cross: CROSS_KEYS[code] };
-  const side = SIDES.find((s) => FX_CODES[s][code] || EQ_CODES[s][code]);
-  if (!side) return null;
-  return FX_CODES[side][code] ? { side, fx: FX_CODES[side][code] } : { side, eq: EQ_CODES[side][code] };
-};
+export const playControlOf = (code) => (CROSS_KEYS[code] ? { cross: CROSS_KEYS[code] } : knobKeyOf(code));
 
 /* ---------- 템포 슬라이더: 가운데 둘레를 잘게, 끝으로 갈수록 크게 ---------- */
 
@@ -109,13 +89,13 @@ const deckHtml = (side) => {
 const eqDb = (value) => (value > 0 ? value / 2 : value);
 
 const eqTitle = (side) => {
-  const [hi, mid, lo] = EQ_KEYS[side];
+  const { high: hi, mid, low: lo } = eqKeysOf(side);
   return `왼쪽으로 끝까지 돌리면 그 소리를 ${EQ_CUT}dB 깎고, 오른쪽은 12dB까지 키웁니다. 더블클릭하면 0으로 돌아갑니다. `
     + `노브 아래 칸 다섯을 누르면 그 자리에 바로 놓습니다. ${hi}(HI), ${mid}(MID), ${lo}(LO) 키는 한 단계씩 키우고, Shift와 함께 누르면 한 단계씩 깎습니다.`;
 };
 const faderTitle = '이 덱의 볼륨입니다. 더블클릭하면 0dB로 돌아갑니다.';
 
-const eqOf = (side) => eqHtml(side, nameOf(side), eqTitle(side), EQ_CUT, { keys: labelsOf(EQ_KEYS[side], BANDS), dbOf: eqDb });
+const eqOf = (side) => eqHtml(side, nameOf(side), eqTitle(side), EQ_CUT);
 
 const mixerHtml = () => `<section class="booth-mixer" aria-label="믹서">
     <div class="booth-channels">${
@@ -262,14 +242,12 @@ export const createPlay = ({ host, root, onChange }) => {
     const db = eqDb(value);
     deckOf(side).setEq(knob.dataset.k.slice(3), db);
     knob.setAttribute('aria-valuetext', `${formatDb(db)}dB`);
-    const { min, max } = knob.dataset;
-    showSteps(knob.parentElement.querySelector('.dj-steps'), (value - Number(min)) / (Number(max) - Number(min)));
+    showEqSteps(knob);
   };
 
   /** EQ 노브를 자리 at(0~1)에 놓는다. */
   const placeEq = (knob, at) => {
-    const { min, max } = knob.dataset;
-    const value = Number(min) + at * (Number(max) - Number(min));
+    const value = knobValueAt(knob, at);
     setKnob(knob, value);
     setEq(knob, value);
   };
@@ -296,8 +274,7 @@ export const createPlay = ({ host, root, onChange }) => {
     const { side } = control;
     if (control.eq) {
       const knob = eqKnob(side, control.eq);
-      const { min, max } = knob.dataset;
-      const next = stepFrom((Number(knob.dataset.value) - Number(min)) / (Number(max) - Number(min)), dir);
+      const next = stepFrom(knobAt(knob), dir);
       if (next !== null) placeEq(knob, next);
       return;
     }
@@ -428,7 +405,7 @@ export const createPlay = ({ host, root, onChange }) => {
         fader: channel.querySelector('.fader'),
         db: channel.querySelector('.booth-db'),
         meter: channel.querySelector('canvas'),
-        knobs: createKnobs(at('.deck-knobs'), { ...fx, steps: true, keys: labelsOf(FX_KEYS[side], DJ_PARAMS.map(({ key }) => key)) }),
+        knobs: createKnobs(at('.deck-knobs'), { ...fx, steps: true, keys: fxKeysOf(side) }),
         touch: bindTouch(el, fx),
         drawWave: createWave(wave),
       };
@@ -461,6 +438,7 @@ export const createPlay = ({ host, root, onChange }) => {
     });
 
     views.mixer = mixer;
+    mixer.querySelectorAll('.booth-eq').forEach((eq) => addEqSteps(eq, nameOf(eq.dataset.side), eqKeysOf(eq.dataset.side), eqDb));
     bindMixControls(mixer, (el, value) => {
       const { side } = el.closest('[data-side]').dataset;
       focus = side;
