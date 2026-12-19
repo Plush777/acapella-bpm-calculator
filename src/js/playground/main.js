@@ -38,6 +38,7 @@ import { encodeWav } from './wav.js';
 import { createSamples } from './samples.js';
 import { createDj, playPadOf } from './dj.js';
 import { playControlOf } from './dj-play.js';
+import { knobKeyOf } from './dj-deck.js';
 import { isApp, SITE } from './platform.js';
 import { createWelcome, rememberWelcome, welcomeAtStart } from './welcome.js';
 
@@ -2687,6 +2688,15 @@ const bindKeys = () => {
     if (/^Digit[1-9]$/.test(event.code) && dj.mode()) {
       event.preventDefault();
       if (!event.repeat) dj.trigger(Number(event.code.slice(5)) - 1);
+      return;
+    }
+
+    // DJ 타임라인 모드: 효과 노브는 Q W E R T, 세로 믹서의 EQ는 Z C V로 한 단계씩 돌린다. Shift와 함께 누르면 반대쪽으로 돌린다.
+    // 덱이 하나라 플레이 모드의 덱 A 키를 쓴다.
+    const knob = dj.mode() === 'timeline' ? knobKeyOf(event.code) : null;
+    if (knob?.side === 'a') {
+      event.preventDefault();
+      if (!event.repeat) dj.deck.nudge(knob, event.shiftKey ? -1 : 1);
       return;
     }
 

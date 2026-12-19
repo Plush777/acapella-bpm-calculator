@@ -7,18 +7,22 @@
 // - 정지하면 판이 느려지며 선 자리에 그대로 선다. 트랙 끝에 닿으면 스스로 멈춘다.
 // - 효과 노브와 터치 패드는 덱이 재생하는 동안 움직이고 정지할 때까지 붙잡는다. 녹화하면 그래프로 남는다(dj.js).
 // - 오른쪽 세로 믹서의 EQ와 볼륨 페이더는 콘솔의 그 트랙 칸과 같은 값이고 모양도 같다. 녹화에는 남지 않는다.
+// - 효과 노브와 세로 믹서의 EQ는 플레이 모드처럼 아래의 단계 단추나 단축키(덱 A와 같은 Q W E R T, Z C V)로 한 단계씩 돌린다.
+// - 덱에 올린 트랙에 소리(클립)가 없으면 함께 듣기, 처음으로, 재생, 반복을 끈다.
 // - 레코드판을 잡으면 음악이 멈추고, 돌리면 그 빠르기대로 곡 소리가 앞뒤로 난다. 떼면 그 자리에서 이어 재생한다.
 //   소리는 engine.js와 turntable.js가 낸다.
 
 import { bindMixControls, drawStripMeter, eqRowHtml, faderHtml, faderValue, setKnob } from './console.js';
 import {
-  bindPlatter, bindTouch, bindWave, clockText, createKnobs, createWave, escapeHtml, icon, loopHtml, LOOPS, moveDeck, platterHtml, setText, showLoop,
-  touchHtml, waveHtml,
+  addEqSteps, bindPlatter, bindTouch, bindWave, clockText, createKnobs, createWave, eqKeysOf, escapeHtml, fxKeysOf, icon, knobAt, knobValueAt,
+  loopHtml, LOOPS, moveDeck, platterHtml, setText, showEqSteps, showLoop, stepFrom, touchHtml, waveHtml,
 } from './dj-deck.js';
 import { CLIP_GAIN, dbAt, isFlat } from './envelope.js';
 import { barSeconds, beatSeconds, clamp, clipEnd, dbToGain, formatDb, MAX_DB } from './project.js';
 
 /* ---------- 모양 ---------- */
+
+const EQ_KEYS = eqKeysOf('a');   // 세로 믹서의 EQ 단축키. 플레이 모드의 덱 A와 같다.
 
 const deckHtml = () => `<section class="deck" data-side="a" aria-label="덱">
     <div class="deck-top">
@@ -38,7 +42,8 @@ const deckHtml = () => `<section class="deck" data-side="a" aria-label="덱">
       <div class="dj-knobs deck-knobs"></div>
       ${touchHtml('덱')}
       ${platterHtml('DJ', '잡으면 음악이 멈추고, 돌리면 판 돌아가는 소리와 함께 재생 위치가 앞뒤로 움직입니다. 놓으면 그 자리에서 이어 재생합니다.')}
-      <div class="booth-strip" role="group" aria-label="덱 믹서" title="콘솔의 이 트랙 칸과 같은 값입니다. 녹화에는 남지 않습니다.">
+      <div class="booth-strip" role="group" aria-label="덱 믹서"
+        title="콘솔의 이 트랙 칸과 같은 값입니다. 녹화에는 남지 않습니다. EQ는 노브 아래 칸 다섯을 누르거나 ${EQ_KEYS.high}(HI), ${EQ_KEYS.mid}(MID), ${EQ_KEYS.low}(LO) 키로 한 단계씩 키우고, Shift와 함께 누르면 깎습니다.">
         ${eqRowHtml('덱', { low: 0, mid: 0, high: 0 })}
         ${faderHtml('덱', 0)}
       </div>
@@ -74,9 +79,10 @@ const waveOf = (clips, library, span, width) => {
 /**
  * @param {object} deps dj.js가 넘기는 것들. host는 createDj가 받은 것 그대로다.
  *   root: 덱을 그릴 곳, fx: 효과 노브와 터치 패드가 쓸 { read, write, live, how },
- *   onStart(): 재생을 시작했다, onStopping(): 곧 멈춘다(붙잡은 효과 값을 아직 읽을 수 있다), onStopped(): 멈췄다
+ *   onStart(): 재생을 시작했다, onStopping(): 곧 멈춘다(붙잡은 효과 값을 아직 읽을 수 있다), onStopped(): 멈췄다,
+ *   onChange(): 다시 그렸다(올린 트랙이 바뀌었을 수 있어 REC 단추를 다시 그린다)
  */
-export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) => {
+export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped, onChange }) => {
   const { engine, library, view, actions } = host;
   root.innerHTML = deckHtml();
 
@@ -91,7 +97,11 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) 
   const playButton = at('.booth-play');
   const loopButton = at('[data-act="loop"]');
   const othersButton = at('[data-act="others"]');
-  const knobs = createKnobs(at('.deck-knobs'), fx);
+  const startButton = at('[data-act="start"]');
+  const shorterButton = at('[data-act="shorter"]');
+  const longerButton = at('[data-act="longer"]');
+  const knobs = createKnobs(at('.deck-knobs'), { ...fx, steps: true, keys: fxKeysOf('a') });
+  addEqSteps(strip.querySelector('.eq'), '덱', EQ_KEYS);
   const drawWave = createWave(wave);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
   const touch = bindTouch(deck, fx);
@@ -104,6 +114,8 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) 
 
   const track = () => host.getProject().tracks.find(({ id }) => id === loaded) ?? null;
   const clipsOf = (id) => host.getProject().clips.filter((clip) => clip.trackId === id);
+  /** 덱에 올린 트랙에 소리(클립)가 있는지 */
+  const hasSound = () => clipsOf(loaded).length > 0;
 
   /** 덱의 전체 길이(초): 프로젝트 처음부터 이 트랙의 마지막 클립 끝까지. 클립이 없으면 네 마디 */
   const span = () => Math.max(0, ...clipsOf(loaded).map(clipEnd)) || barSeconds(host.getProject()) * 4;
@@ -276,8 +288,36 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) 
   bindMixControls(strip, (el, value, final) => {
     if (!track()) return;
     if (el === fader) db.textContent = formatDb(value);
+    else showEqSteps(el);
     actions.mix(loaded, el.dataset.k, value, final);
   });
+
+  /** EQ 노브를 자리 at(0~1)에 놓는다. 단계 단추와 단축키가 쓰고, 한 번이 실행 취소 한 번이다. */
+  const placeEq = (knob, at) => {
+    if (!track()) return;
+    const value = knobValueAt(knob, at);
+    setKnob(knob, value);
+    showEqSteps(knob);
+    actions.mix(loaded, knob.dataset.k, value, true);
+  };
+  strip.addEventListener('click', (event) => {
+    const button = event.target.closest('.dj-step');
+    if (button) placeEq(button.closest('.knob-cell').querySelector('.knob'), Number(button.dataset.at));
+  });
+
+  /**
+   * 단축키 하나(dj-deck.js의 knobKeyOf가 찾은 것)로 한 단계 돌린다. dir은 1(오른쪽, 키우기)이나 -1(Shift, 왼쪽).
+   * 효과 노브는 마우스로 돌릴 때처럼 덱을 재생하는 동안에만 움직인다.
+   */
+  const nudge = ({ fx: key, eq: band }, dir) => {
+    if (key) {
+      knobs.step(key, dir);
+      return;
+    }
+    const knob = strip.querySelector(`.knob[data-k="eq.${band}"]`);
+    const next = stepFrom(knobAt(knob), dir);
+    if (next !== null) placeEq(knob, next);
+  };
   strip.addEventListener('pointerdown', (event) => {
     if (event.target.closest('.vmeter, .peak')) host.clearPeak(loaded);
   });
@@ -310,6 +350,7 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) 
     strip.querySelectorAll('.knob:not(.turning)').forEach((knob) => {
       const value = now?.eq[knob.dataset.k.slice(3)] ?? 0;
       if (Number(knob.dataset.value) !== value) setKnob(knob, value);
+      showEqSteps(knob);
     });
     const volume = now?.volume ?? 0;
     fader.value = faderValue(volume);
@@ -317,14 +358,18 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) 
     showLoop(wave, loop.on ? loop.start / span() : null, loop.end / span());
     renderWave();
 
+    // 소리가 없는 트랙이면 재생 줄을 끈다. 재생 중에 클립을 지웠으면 멈출 수 있게 둔다.
+    const off = !hasSound() && !playing;
+    [othersButton, startButton, playButton, loopButton].forEach((button) => { button.disabled = off; });
     playButton.querySelector('use').setAttribute('href', `img/icons.svg#${playing ? 'stop' : 'play'}`);
     playButton.setAttribute('aria-label', playing ? '덱 정지' : '덱 재생');
     othersButton.setAttribute('aria-pressed', String(others));
     loopButton.setAttribute('aria-pressed', String(loop.on));
     loopButton.setAttribute('aria-label', `${beats}박 반복`);
     loopButton.querySelector('b').textContent = String(beats);
-    at('[data-act="shorter"]').disabled = beats === LOOPS[0];
-    at('[data-act="longer"]').disabled = beats === LOOPS[LOOPS.length - 1];
+    shorterButton.disabled = off || beats === LOOPS[0];
+    longerButton.disabled = off || beats === LOOPS[LOOPS.length - 1];
+    onChange?.();
   }
 
   /** 매 화면마다: 레코드판, 바늘, 파형의 재생선, 노브, 미터 */
@@ -358,6 +403,9 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped }) 
     stop,
     toStart,
     toggleLoop,
+    /** 단축키로 효과 노브나 세로 믹서의 EQ를 한 단계 돌린다. control은 knobKeyOf가 찾은 것, dir은 1이나 -1(Shift) */
+    nudge,
+    hasSound,
     isLooping: () => loopFrom !== null,
     /** 화면에 보이는 재생 자리(초). 파형을 끄는 동안에는 손이 있는 자리다. 올린 트랙이 없으면 null */
     needle: () => (track() ? scrub ?? head() : null),
