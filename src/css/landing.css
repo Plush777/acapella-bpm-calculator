@@ -220,7 +220,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 /* ---------- 둥근 카드 ---------- */
 
 /* 들어 보기, 강점, 화면 그림, 핵심 기능, 다운로드가 같은 카드를 쓴다. 테두리 없이 바탕만 칠하고, 카드끼리는 띄워 둔다. */
-.ld-demo, .ld-cell, .ld-stage, .ld-features dl > div, .ld-tile { background: var(--ld-gray-100); border-radius: 12px; }
+.ld-demo, .ld-cell-phone, .ld-stage, .ld-features dl > div, .ld-tile { background: var(--ld-gray-100); border-radius: 12px; }
 .ld-bento, .ld-features dl, .ld-get { display: grid; gap: 16px; }
 
 /* ---------- 맞춰 보기 ---------- */
@@ -419,15 +419,19 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-logo-splice { height: 52px; }
 .ld-logo-samplefocus { height: 42px; }
 
-/* 따로 떨어진 둥근 카드 셋: 왼쪽에 폰 그림, 오른쪽에 글 둘.
-   칸 비율은 그림이 왼쪽인 다른 구역(.ld-duo-flip: 그림 7, 글 5)과 같다.
-   높이는 글이 정한다. 폰 그림은 높이에 끼지 않고 카드에 맞춰 아래가 잘리므로, 글 카드에 빈 곳이 생기지 않는다. */
-.ld-bento { grid-template: auto auto / minmax(0, 7fr) minmax(0, 5fr); }
-.ld-cell { display: grid; align-content: center; gap: 12px; padding: 32px; }
-.ld-bento > .ld-cell { grid-column: 2; }
+/* 강점 구역: 왼쪽에 폰 그림 카드, 오른쪽에 카드 없는 글 둘(.ld-cell).
+   칸 비율과 칸 사이(72px)는 그림이 왼쪽인 다른 구역(.ld-duo-flip: 그림 7, 글 5)과 같다.
+   폰 카드의 높이는 아래 DJ 구역의 창 틀 그림(.ld-mac: 그림 칸 1200 x 1026 비율 + 제목 줄 32px와 테두리)과 같다. 두 그림이 같은 7칸 폭이라
+   카드 안의 빈 ::before를 그 그림과 같은 비율과 제목 줄 높이로 세워 높이를 만든다. 폰 틀은 카드 안에 떠 있고 카드 아래에서 잘린다.
+   글 둘은 위아래 빈 줄(1fr)에 끼워 폰 카드 높이 안에서 세로 가운데에 오고, 둘 사이는 56px 띄운다. 글이 더 길면 카드가 글에 맞춰 늘어난다. */
+.ld-bento { grid-template: 1fr auto auto 1fr / minmax(0, 7fr) minmax(0, 5fr); gap: 0 72px; }
+.ld-cell { display: grid; align-content: center; gap: 16px; }
+.ld-bento > .ld-cell:nth-child(1) { grid-area: 2 / 2; }
+.ld-bento > .ld-cell:nth-child(2) { grid-area: 3 / 2; margin-top: 56px; }
 .ld-cell h2 { font-size: 32px; line-height: 40px; }
 .ld-cell p { max-width: 520px; color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
-.ld-bento > .ld-cell-phone { grid-area: 1 / 1 / 3 / 2; position: relative; overflow: hidden; }
+.ld-bento > .ld-cell-phone { grid-area: 1 / 1 / 5 / 2; position: relative; overflow: hidden; }
+.ld-cell-phone::before { content: ''; display: block; box-sizing: content-box; margin-inline: 1px; padding-top: 34px; aspect-ratio: 1200 / 1026; }
 /* 폰 틀. 검은 테두리(베젤) 안에 화면이 있고, 화면 위쪽은 상태 표시줄 자리(그림의 padding)에 다이내믹 아일랜드를 둔다.
    틀은 카드 아래로 이어져 잘리므로 아래쪽 테두리와 둥글기가 없다. 카드가 그림보다 길면 틀이 카드 바닥까지 늘고 그림은 위를 맞춰 채운다.
    가운데 맞춤은 transform으로 한다. 나타나는 움직임(ld-lift)이 translate를 쓰므로 서로 겹치지 않는다. */
@@ -616,6 +620,9 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-steps { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .ld-duo, .ld-duo-flip, .ld-features { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .ld-duo-flip .ld-duo-text { order: 0; }
+  /* 강점 구역도 다른 구역처럼 한 칸으로 쌓는다: 글 둘, 그 아래 폰 카드. */
+  .ld-bento { grid-template: none / minmax(0, 1fr); gap: 32px; }
+  .ld-bento > .ld-cell:nth-child(n), .ld-bento > .ld-cell-phone { grid-area: auto; margin-top: 0; }
   .ld-logos-note { margin-top: 8px; }   /* 줄 간격 32px에 더해 카드와 40px 띄운다. */
   .ld-footer { margin-top: 104px; }
   .ld-end { margin-top: 88px; min-height: 480px; }
@@ -686,13 +693,12 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-stage { padding: 24px 16px; }
   .ld-logos { min-height: 240px; }
   .ld-logos-row { gap: 32px; }
-  .ld-bento, .ld-features dl, .ld-get { gap: 12px; }
-  .ld-bento { grid-template: none / minmax(0, 1fr); }
-  .ld-cell { padding: 24px; }
+  .ld-features dl, .ld-get { gap: 12px; }
   .ld-cell h2 { font-size: 28px; line-height: 36px; }
   .ld-cell p { font-size: 16px; line-height: 24px; }
-  .ld-bento > .ld-cell, .ld-bento > .ld-cell-phone { grid-area: auto; }
+  /* 폰에서는 창 틀 그림 높이를 따르면 폰 틀이 너무 낮게 잘리므로 400px로 둔다. */
   .ld-cell-phone { height: 400px; }
+  .ld-cell-phone::before { display: none; }
   .ld-phone { top: 24px; width: 280px; }
   .ld-mac { --ld-mac-bar: 22px; --ld-mac-dot: 8px; }
   .ld-features dl > div { --ld-feature-icon: 36px; padding: 24px 24px 24px calc(24px + var(--ld-feature-icon) + 16px); }
