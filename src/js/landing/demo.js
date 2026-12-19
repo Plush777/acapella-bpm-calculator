@@ -56,7 +56,10 @@ export const createDemo = () => {
     byId('demo-ratio-sr').textContent = `${percent}%`;
     byId('demo-say').textContent = same ? t('demo.same') : t('demo.match', { ratio: percent });
     byId('demo-drift').textContent = same ? '' : t(sec > 0 ? 'demo.ahead' : 'demo.behind', { bars: BARS, sec: Math.abs(sec).toFixed(2) });
-    byId('demo-play-text').textContent = t(playing ? 'demo.stop' : 'demo.play');
+    // 단추는 아이콘만 있는 동그라미라, 이름(들어 보기, 멈추기)은 낭독기와 툴팁이 읽는 aria-label, title에 적는다.
+    const label = t(playing ? 'demo.stop' : 'demo.play');
+    button.setAttribute('aria-label', label);
+    button.title = label;
     byId('demo-play-icon').setAttribute('href', `img/icons.svg#${playing ? 'stop' : 'play'}`);
   };
 
