@@ -1059,8 +1059,9 @@ select.lcd-input option { color: #000; }
   white-space: nowrap;
 }
 
-/* 단계 단추(플레이 모드): 노브 바로 아래 0, 25, 50, 75, 100% 자리의 눈금 다섯. 누르면 노브가 그 자리로 간다.
-   노브 값이 그 자리에 있으면 노브의 값 호와 같은 색(--c)으로 켜진다. 누르는 칸은 눈금보다 넉넉하다. */
+/* 단계 단추: 노브 바로 아래 0, 25, 50, 75, 100% 자리의 눈금 다섯. 누르면 노브가 그 자리로 간다.
+   노브 값이 그 자리에 있으면 노브의 값 호와 같은 색(--c)으로 켜진다. 누르는 칸은 눈금보다 넉넉하다.
+   타임라인 모드의 효과 노브는 덱을 재생하는 동안에만 움직이므로, 멈춰 있으면 노브처럼 흐리다. */
 .dj-steps { display: flex; gap: 1px; }
 
 .dj-step {
@@ -1091,7 +1092,13 @@ select.lcd-input option { color: #000; }
 
 .deck-knobs .dj-steps { --c: #6fb1ff; }
 
-/* 노브 이름 옆의 단축키 글자(플레이 모드). 패드의 번호처럼 작게 적는다. */
+.pg .dj:not(.playing, .free) .deck-knobs .dj-steps { opacity: 0.6; }
+
+.pg .dj:not(.playing, .free) .deck-knobs .dj-step { cursor: default; }
+
+.pg .dj:not(.playing, .free) .deck-knobs .dj-step:hover::before { background: #47474c; }
+
+/* 노브 이름 옆의 단축키 글자. 패드의 번호처럼 작게 적는다. */
 .pg .dj-key {
   margin-left: 4px;
   padding: 0 2px;
@@ -1396,6 +1403,11 @@ select.lcd-input option { color: #000; }
 
 .booth-transport .booth-play { width: 64px; }
 
+/* 소리가 없는 트랙을 올리면 꺼지는 단추들. 누를 수 없어 보이게 눌림, 밝아짐이 없다. */
+.booth-one .deck-top .cbtn:disabled { cursor: default; }
+
+.booth-one .deck-top .cbtn:disabled:not([aria-pressed="true"]):is(:hover, :active) { background: linear-gradient(#68686d, #525256 45%, #434347); box-shadow: var(--key-up); }
+
 /* 콘솔의 트랙 칸(.strip)과 같은 순서: EQ, 볼륨 페이더와 눈금, 값 */
 .booth-strip {
   display: flex;
@@ -1404,7 +1416,7 @@ select.lcd-input option { color: #000; }
   align-items: center;
   align-self: stretch;
   gap: 5px;
-  width: 96px;
+  width: 124px;
   padding: 6px 7px 4px;
   background: linear-gradient(90deg, #2d2d30, #29292c);
   border: 1px solid #141415;
@@ -1413,6 +1425,17 @@ select.lcd-input option { color: #000; }
 }
 
 .booth-strip .fader-area { flex: none; height: 138px; padding: 0; }
+
+/* EQ 단계 단추와 단축키 글자. 칸 셋이 좁아 눈금을 붙여 놓고, 이름과 키는 한 줄에 둔다. 색은 플레이 모드 믹서의 EQ와 같다. */
+.booth-strip .dj-steps { --c: #d9d9dc; gap: 0; }
+
+.booth-strip .dj-step { width: 6px; }
+
+.booth-strip .dj-step::before { width: 4px; }
+
+.booth-strip .knob-lab { letter-spacing: 0; white-space: nowrap; }
+
+.booth-strip .dj-key { margin-left: 2px; }
 
 /* 콘솔보다 짧아 아래쪽 미터 눈금이 붙으므로 하나 걸러 보인다. */
 .booth-strip .meter-scale span:is(:nth-child(4), :nth-child(6)) { display: none; }
