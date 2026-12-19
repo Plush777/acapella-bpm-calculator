@@ -55,8 +55,9 @@
   </script>
   <a class="ld-skip" href="#main" data-i18n="skip">본문으로 바로 가기</a>
 
-  <!-- 공통 헤더. 바탕은 바로 아래 구역의 색을 따른다(header.js). 페이지는 첫 화면 띠 위에서 시작하므로 처음 값은 top이다. -->
-  <header class="ld-header" data-under="top">
+  <!-- 공통 헤더. 바탕은 바로 아래 구역의 색을 따른다(header.js). 페이지는 첫 화면 띠 위에서 시작하므로 처음 값은 top이다.
+       페이지 맨 위에서는 칠하지 않아(data-clear) 헤더 뒤까지 이어진 첫 화면 띠의 바탕과 하나로 보인다. -->
+  <header class="ld-header" data-under="top" data-clear>
     <div class="ld-wrap ld-header-in">
       <a class="ld-logo" href="./" data-i18n-attr="aria-label:logo" aria-label=".wavmix 소개 처음으로">
         <img src="/src/img/landing/logo.webp" alt="" width="400" height="117">

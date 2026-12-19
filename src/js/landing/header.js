@@ -3,6 +3,7 @@
 // 첫 화면 띠(.ld-top)는 top, 지그재그 띠(.ld-band)는 band, 마무리 띠(.ld-end)는 end, 그 밖(검은 구역, 바닥글)은 page(검정).
 // 띠의 끝은 비스듬하므로(--ld-slant) 선이 비스듬한 곳의 가운데를 지날 때 바꾼다. 그때 선의 절반이 띠 위에 있다.
 // 휴대폰 브라우저의 주소창 색(theme-color)도 헤더 색을 따라 바꿔, 주소창과 헤더 사이에 줄이 생기지 않게 한다.
+// 페이지 맨 위(첫 화면 띠 위)에서는 헤더를 아예 칠하지 않도록 data-clear도 적는다.
 
 const AREAS = [['.ld-top', 'top'], ['.ld-band', 'band'], ['.ld-end', 'end']];
 
@@ -22,6 +23,9 @@ export const watchHeader = () => {
       return line >= top && line < box.bottom - half;
     });
     const kind = area?.kind ?? 'page';
+    // 페이지 맨 위에서는 헤더를 칠하지 않아, 헤더 뒤까지 이어진 첫 화면 띠의 바탕과 한 장의 그림으로 보이게 한다.
+    // 조금이라도 내리면 내용이 헤더 밑으로 지나가므로 유리를 다시 칠한다(landing.css의 .ld-header[data-clear]).
+    header.toggleAttribute('data-clear', kind === 'top' && scrollY < 1);
     if (header.dataset.under === kind) return;
     header.dataset.under = kind;
     // 색은 CSS 변수에서 읽어 landing.css와 따로 적지 않는다(사용자 정의 속성은 var()를 푼 값으로 읽힌다).
