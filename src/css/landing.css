@@ -1,7 +1,7 @@
 /* 소개 페이지(index.html)와 다운로드 페이지(download.html)의 모양. Vercel 디자인 시스템(Geist)의 값을 따른다.
    색은 Geist의 어두운 화면 값이고, 늘 어둡다. 무채색으로 두고 색은 뜻이 있을 때만 쓴다:
    빨강은 아카펠라, 파랑은 비트다(계산기 그래프와 같은 짝). 장식용 그라데이션과 빛 번짐은 쓰지 않는다.
-   다만 첫 화면 제목의 'DAW'는 뒤의 물결 리본과 어울리는 브랜드 색(Neon Magenta)으로 칠한다(.ld-n).
+   다만 첫 화면 제목의 'DAW'는 노랑(#ffd936)으로 칠한다(.ld-n).
    다만 핵심 기능 카드는 항목을 쉽게 나누려고 들어 보기와 같은 빨강, 파랑에 초록을 더해 바탕을 칠한다(.ld-tint-*).
    계산기와 플레이그라운드(studio.css 등), 브랜드 가이드(.wm)와 섞이지 않게 모두 .ld 안에 둔다. */
 
@@ -178,12 +178,13 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 
 /* ---------- 첫 화면 ---------- */
 
-/* 제목과 단추 하나를 가운데에 세로로 쌓는다. 들어 보기는 띠 아래의 다음 구역에 있다. */
+/* 제목과 단추 하나를 가운데에 세로로 쌓는다. 들어 보기는 띠 아래의 다음 구역에 있다.
+   넓은 화면(761px 이상)에서는 띠가 화면 높이를 꽉 채우고(.ld-top) 이 칸은 띠 안에서 세로 가운데에 온다. 위 여백 48px은 화면이 낮을 때 헤더와 붙지 않게 두는 최소 간격이다. */
 .ld-hero {
   display: grid;
   justify-items: center;
   gap: 24px;
-  padding-block: 128px 0;
+  padding-block: 48px 0;
   text-align: center;
   container-type: inline-size;   /* 제목 크기를 이 칸의 글 폭(cqw)에 맞춘다 */
 }
@@ -203,13 +204,13 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-hero h1:lang(ja) { --ld-hero-line: 13; }
 .ld-hero h1:lang(zh) { --ld-hero-line: 11; }
 .ld-hero h1 b { font-weight: inherit; }
-/* 제목의 'DAW'. 바로 옆을 지나는 물결 리본의 분홍 빛과 같은 브랜드 색 Neon Magenta 한 색으로 칠한다.
-   앞의 '리믹스'(파랑)와도 뚜렷이 나뉜다. 남색 바탕에서 대비는 4.5:1을 넘는다. */
-.ld-n { color: #d946ef; }
-
 .ld-lede { color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }   /* 다운로드 페이지의 소개 글 */
 /* 첫 화면의 제목은 뒤로 물결 리본이 지나갈 수 있으므로, 띠와 같은 남색으로 글자 둘레를 감싸 리본 위에서도 읽히게 한다. 남색 바탕 위에서는 보이지 않는다. */
 .ld-hero h1 { text-shadow: 0 0 2px var(--ld-top-bg), 0 0 12px var(--ld-top-bg); }
+/* 제목의 'DAW'. 노랑 한 색(#ffd936)으로 칠하고, 남색 글자 둘레(text-shadow)는 두르지 않는다.
+   앞의 '아카펠라'(빨강), '리믹스'(파랑)와 뚜렷이 나뉘고, 남색 바탕에서 대비는 13:1쯤이다. */
+.ld-n { color: #ffd936; }
+.ld-hero h1 .ld-n { text-shadow: none; }
 .ld-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .ld-hero .ld-actions { justify-content: center; margin-top: 16px; }
 /* 첫 화면의 하나뿐인 단추는 큰 제목 아래에서 묻히지 않게 한 단계 크게 둔다. */
@@ -342,8 +343,20 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
    맨 위에 브랜드 파형 리본을 옮긴 물결 그림(.ld-top-wave: SVG를 미리 구운 hero-wave.avif, 모르는 브라우저는 hero-wave.webp). 두 그림은 같은 1344 x 756 좌표이고
    둘 다 오른쪽에 맞춰 덮는 크기로 놓는다(object-fit: cover). 격자 빛은 헤더 뒤까지 늘인 바탕 전체를, 물결은 헤더 아래의 띠만 덮는다.
    물결까지 늘이면 그림이 커지며 왼쪽으로 밀려 제목을 덮기 때문이다. 격자 빛은 흐린 빛이라 헤더 높이만큼 어긋나도 티가 나지 않는다.
-   물결은 띠 맨 위에서 잘린 모서리가 보이지 않게, 헤더 메뉴 글이 묻히지 않게 위 64px에서 옅어진다. */
-.ld-top { position: relative; isolation: isolate; padding-bottom: calc(120px + var(--ld-slant)); }
+   물결은 띠 맨 위에서 잘린 모서리가 보이지 않게, 헤더 메뉴 글이 묻히지 않게 위 64px에서 옅어진다.
+   넓은 화면(761px 이상)에서는 띠가 첫 화면을 꽉 채운다: 헤더 뒤부터 비스듬한 아래 끝까지가 화면 높이와 같아서, 처음 열면 다음 구역(들어 보기)이 보이지 않는다.
+   글(.ld-hero)은 아래 여백을 뺀 칸에서 세로 가운데에 오므로 화면 가운데보다 조금 위에 놓인다. 화면이 글보다 낮으면 띠가 글에 맞춰 늘어난다.
+   폰(760px 이하)은 바탕 그림이 첫 화면 높이까지만 깔리므로 꽉 채우면 아래가 빈 남색으로 남아, 글 높이에 맞춘다. svh를 모르는 브라우저는 vh를 쓴다. */
+.ld-top {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(100vh - var(--ld-head-h));
+  min-height: calc(100svh - var(--ld-head-h));
+  padding-bottom: calc(120px + var(--ld-slant));
+}
 .ld-top::before, .ld-top-art { position: absolute; inset: calc(var(--ld-head-h) * -1) 0 0; z-index: -1; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
 .ld-top::before { content: ''; background: var(--ld-top-bg); }
 .ld-top-art { overflow: hidden; }
@@ -593,7 +606,6 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 /* ---------- 좁은 화면 ---------- */
 
 @media (max-width: 960px) {
-  .ld-hero { padding-top: 96px; }
   .ld-sec { padding-top: 128px; }
   .ld-sec.ld-band { margin-top: 88px; padding-block: calc(96px + var(--ld-slant)); }
   .ld-top { padding-bottom: calc(96px + var(--ld-slant)); }
@@ -609,6 +621,9 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 
 /* 메뉴는 단추를 누르면 헤더 아래로 펼친다. */
 @media (max-width: 760px) {
+  /* 폰에서는 첫 화면 띠를 화면 높이로 채우지 않고 글 높이에 맞춘다(바탕 그림이 첫 화면 높이까지만 깔린다). */
+  .ld-top { display: block; min-height: 0; }
+  .ld-hero { padding-top: 96px; }
   .ld-menu-btn { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; border-radius: 6px; }
   .ld-menu-btn .ld-icon { width: 22px; height: 22px; }
   .ld-menu-btn[aria-expanded='false'] .ld-menu-close, .ld-menu-btn[aria-expanded='true'] .ld-menu-open { display: none; }
