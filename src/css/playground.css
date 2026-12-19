@@ -1010,6 +1010,11 @@ select.lcd-input option { color: #000; }
 
 .dj-rec.live .icon { animation: dj-blink 1s steps(2, jump-none) infinite; }
 
+/* 플레이 모드에서 덱에 곡이 하나도 없으면 끈다. */
+.dj-rec:disabled { opacity: 0.45; cursor: default; }
+
+.dj-rec:disabled:hover { background: var(--key); }
+
 /* 플레이 모드에서 녹음한 시간 */
 .dj-rec-time { font: 600 10.5px/1 var(--num); font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
@@ -1052,6 +1057,50 @@ select.lcd-input option { color: #000; }
   color: var(--tx-2);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 단계 단추(플레이 모드): 노브 바로 아래 0, 25, 50, 75, 100% 자리의 눈금 다섯. 누르면 노브가 그 자리로 간다.
+   노브 값이 그 자리에 있으면 노브의 값 호와 같은 색(--c)으로 켜진다. 누르는 칸은 눈금보다 넉넉하다. */
+.dj-steps { display: flex; gap: 1px; }
+
+.dj-step {
+  display: grid;
+  place-items: center;
+  width: 10px;
+  height: 9px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.dj-step::before {
+  content: "";
+  width: 7px;
+  height: 3px;
+  background: #47474c;
+  border-radius: 1px;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06), inset 0 1px 1px rgb(0 0 0 / 0.5);
+}
+
+.dj-step:nth-child(3)::before { height: 5px; }   /* 가운데 자리는 노브의 큰 눈금처럼 조금 길다 */
+
+.dj-step:hover::before { background: #8a8a90; }
+
+.dj-step[aria-pressed="true"]::before { background: var(--c); box-shadow: 0 0 4px color-mix(in srgb, var(--c), transparent 40%); }
+
+.deck-knobs .dj-steps { --c: #6fb1ff; }
+
+/* 노브 이름 옆의 단축키 글자(플레이 모드). 패드의 번호처럼 작게 적는다. */
+.pg .dj-key {
+  margin-left: 4px;
+  padding: 0 2px;
+  font: 600 9px/11px var(--num);
+  letter-spacing: 0;
+  color: var(--tx-3);
+  background: rgb(0 0 0 / 0.25);
+  border: 1px solid #47474c;
+  border-radius: 2px;
 }
 
 /* 효과음 패드 아홉 개 한 줄(좁으면 두세 줄). DJ 컨트롤러와 런치패드의 RGB 패드처럼 검은 판 안에 놓인다.
@@ -1448,6 +1497,18 @@ select.lcd-input option { color: #000; }
 
 .deck-percent { min-width: 46px; font: 500 11px var(--num); font-variant-numeric: tabular-nums; text-align: right; color: var(--tx-2); }
 
+/* 템포를 원래대로. 0%일 때는 꺼져 있다. */
+.deck-reset { width: 52px; font: 700 11px/1 var(--pg-font); }
+
+/* 꺼진 재생 줄 단추는 누를 수 없어 보이게 눌림, 밝아짐이 없다. 곡이 없는 덱은 줄 전체를 흐리게 하므로 한 번 더 흐리지 않는다. */
+.deck-run .cbtn:disabled { cursor: default; }
+
+.deck-run .cbtn:disabled:is(:hover, :active) { background: linear-gradient(#68686d, #525256 45%, #434347); box-shadow: var(--key-up); }
+
+.deck.empty .deck-run :disabled { opacity: 1; }
+
+.deck-rate:disabled { cursor: default; }
+
 /* 곡이나 파일을 끌고 온 덱 */
 .deck.drop { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue), inset 0 0 30px rgb(63 140 240 / 0.25); }
 
@@ -1584,7 +1645,11 @@ select.lcd-input option { color: #000; }
 
 .booth-eq .knob { --c: #9a9aa0; }
 
+.booth-eq .dj-steps { --c: #d9d9dc; }
+
 .booth-cross { display: flex; align-items: center; gap: 8px; font: 800 11px var(--pg-font); color: var(--tx-3); }
+
+.booth-cross .dj-key { margin: 0; }
 
 /* 플레이 마스터 볼륨과 미터 */
 .booth-master { display: flex; align-items: center; gap: 7px; font-size: 10.5px; font-weight: 600; color: var(--tx-3); }

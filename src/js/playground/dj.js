@@ -3,7 +3,8 @@
 // - 타임라인: 프로젝트의 트랙 하나를 덱에 올려 디제잉 효과(필터, 에코, 리버브, 플랜저, 페이저)와 효과음을 입힌다(dj-booth.js).
 // - 플레이: 프로젝트와 상관없이 덱 두 개에 곡을 올려 따로 재생하며 섞는다(dj-play.js). 여기서는 REC 단추, 상태 글, 패드만 함께 쓴다.
 //   패드는 덱 A와 덱 B 아래에 한 벌씩 있고, 두 벌이 같은 소리를 낸다. 소리는 그 덱의 EQ, 볼륨, 크로스페이더, 효과를 지난다.
-//   단축키도 덱마다 따로다: 덱 A는 숫자 줄 1~9, 덱 B는 가운데(홈) 줄 A~L.
+//   단축키도 덱마다 따로다: 덱 A는 숫자 줄 1~9, 덱 B는 가운데(홈) 줄 A~L. 효과, EQ, 크로스페이더의 단축키는 dj-play.js에 있다.
+//   REC는 덱에 곡이 하나 이상 올라가야 켤 수 있다.
 //
 // 타임라인 모드:
 // - 효과 노브는 덱에 올린 트랙에 건다. 재생 중에 돌리면 정지할 때까지 그 값으로 붙잡는다(래치, engine.js).
@@ -612,12 +613,14 @@ export const createDj = (host) => {
     play: '녹음: 켜고 재생하면 들리는 믹스가 그대로 담깁니다. 다시 누르면 녹음을 마치고 WAV나 MP3로 저장할 수 있습니다.',
   };
 
-  /** 녹화 단추와 상태 글. 두 모드가 함께 쓴다. */
+  /** 녹화 단추와 상태 글. 두 모드가 함께 쓴다. 플레이 모드에서는 덱에 곡이 하나도 없으면 REC를 끈다. */
   const renderRec = () => {
     const live = mode === 'play' ? play.taped() !== null : Boolean(take);
+    const off = mode === 'play' && !play.canRec();
     recButton.setAttribute('aria-pressed', String(mode === 'play' ? play.isArmed() : armed));
     recButton.classList.toggle('live', live);
-    recButton.title = REC_TIPS[mode] ?? REC_TIPS.timeline;
+    recButton.disabled = off;
+    recButton.title = off ? `${REC_TIPS.play} 덱에 곡을 하나 이상 올리면 켤 수 있습니다.` : REC_TIPS[mode] ?? REC_TIPS.timeline;
     if (!live) recTime.textContent = '';
     setText(status, statusText());
   };
