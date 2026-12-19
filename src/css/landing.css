@@ -317,17 +317,16 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 #main { overflow-x: clip; }
 /* 첫 화면과 들어 보기를 감싼 띠. 위는 머리글에 붙어 곧고, 아래 끝은 오른쪽이 낮아(\) 다음 띠(작동 방식)의 위 끝(/)과 지그재그를 이룬다.
    바탕은 세 겹이다: 남색(--ld-top-bg, 그림 둘레와 같은 색이라 그림이 오기 전에도 띠가 보인다), 그 위에 격자 빛 그림(.ld-top-bg: 오른쪽에 시안에서 마젠타로 번지는 빛과 격자),
-   맨 위에 브랜드 파형 리본을 SVG로 옮긴 물결(.ld-top-wave, hero-art.js가 그리고 움직인다). 그림과 물결은 같은 1344 x 756 좌표라
-   둘 다 오른쪽에 맞춰 띠를 덮는 크기로 놓아 늘 같은 자리에 겹친다(object-fit: cover와 preserveAspectRatio="xMaxYMid slice").
+   맨 위에 브랜드 파형 리본을 SVG로 옮긴 물결 그림(.ld-top-wave, hero-wave.svg). 두 그림은 같은 1344 x 756 좌표라
+   둘 다 오른쪽에 맞춰 띠를 덮는 크기로 놓아 늘 같은 자리에 겹친다(object-fit: cover).
    물결은 띠 맨 위에서 머리글에 닿으며 잘리지 않게 위 64px에서 옅어진다. */
 .ld-top { position: relative; isolation: isolate; padding-bottom: calc(120px + var(--ld-slant)); }
 .ld-top::before, .ld-top-art { position: absolute; inset: 0; z-index: -1; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--ld-slant))); }
 .ld-top::before { content: ''; background: var(--ld-top-bg); }
 .ld-top-art { overflow: hidden; }
 .ld-top-art > * { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
-.ld-top-bg { object-fit: cover; object-position: right center; }
-/* 물결은 1초에 30번 다시 그리므로 따로 합성 층에 둔다. 같은 층이면 위의 글과 카드까지 장면마다 다시 그린다. */
-.ld-top-wave { overflow: hidden; will-change: opacity; -webkit-mask-image: linear-gradient(transparent, #000 64px); mask-image: linear-gradient(transparent, #000 64px); }
+.ld-top-bg, .ld-top-wave { object-fit: cover; object-position: right center; }
+.ld-top-wave { -webkit-mask-image: linear-gradient(transparent, #000 64px); mask-image: linear-gradient(transparent, #000 64px); }
 /* 헤더가 반투명이라 페이지 맨 위에서는 헤더 뒤의 검정 바탕이 비쳐 띠보다 어두워진다. 띠 바로 위, 헤더 자리에도 같은 남색을 깔아 띠와 이어지게 한다. */
 .ld-top::after { content: ''; position: absolute; inset: auto 0 100%; z-index: -1; height: calc(64px + env(safe-area-inset-top, 0px)); background: var(--ld-top-bg); }
 .ld-sec.ld-band { position: relative; isolation: isolate; margin-top: 112px; padding-block: calc(120px + var(--ld-slant)); }
@@ -687,10 +686,12 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   /* 카드 안의 화면 그림은 카드보다 조금 더 아래에서 따라 올라온다. */
   .ld-motion .ld-in.ld-cell-phone .ld-phone,
   .ld-motion .ld-in.ld-logos img { animation: ld-lift calc(var(--ld-time) * 1.4) var(--ld-ease) var(--ld-delay) backwards; }
-  /* 첫 화면 띠의 바탕: 격자 빛 그림이 다 오면(hero-art.js가 ld-art-in을 붙인다) 페이드인되고, 물결은 0.5초 늦게 페이드인된다. 처음 열 때 한 번뿐이다. */
-  .ld-motion .ld-top-art:not(.ld-art-in) > * { opacity: 0; }
-  .ld-motion .ld-art-in > * { animation: ld-fade var(--ld-time) var(--ld-ease) backwards; }
-  .ld-motion .ld-art-in > .ld-top-wave { animation-delay: 500ms; }
+  /* 첫 화면 띠의 바탕: 격자 빛 그림이 다 오면 페이드인되고(ld-art-in), 물결 그림은 그보다 0.5초 늦게, 다 온 다음에 페이드인된다(ld-wave-in).
+     두 이름은 hero-art.js가 붙인다. 처음 열 때 한 번뿐이다. */
+  .ld-motion .ld-top-art:not(.ld-art-in) > .ld-top-bg,
+  .ld-motion .ld-top-art:not(.ld-wave-in) > .ld-top-wave { opacity: 0; }
+  .ld-motion .ld-art-in > .ld-top-bg,
+  .ld-motion .ld-wave-in > .ld-top-wave { animation: ld-fade var(--ld-time) var(--ld-ease) backwards; }
 }
 @keyframes ld-rise { from { opacity: 0; translate: 0 28px; } }
 @keyframes ld-fade { from { opacity: 0; } }
