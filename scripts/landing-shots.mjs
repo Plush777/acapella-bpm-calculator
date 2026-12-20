@@ -169,14 +169,7 @@ try {
   }
 
   // 외부 샘플 구역에는 화면 그림 대신 Splice, Sample Focus 로고(splice.svg, samplefocus.webp)를 둔다. 이 스크립트로 찍지 않는다.
-
-  // 2. 폰 화면
-  if (want('phone')) {
-    await size(400, 800, 2, true);
-    await openPlayground({ pane: 'clip', layout: { inspector: 228, head: 190, console: 360, busShare: 0.3, samples: 380, sampleList: 220 } });
-    await playFor(6);
-    await shoot('phone.webp');
-  }
+  // 강점 구역의 폰 화면도 그림이 아니라 영상이다. landing-video.mjs(phone)가 찍는다.
 } catch (error) {
   console.error(error);
   process.exitCode = 1;
