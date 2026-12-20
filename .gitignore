@@ -13,3 +13,6 @@ android/keystore.properties
 .env.local
 .env.*.local
 .firebase/
+
+# npm run landing:video -- --sheet 가 만드는 확인용 그림
+hero-video-sheet.png
