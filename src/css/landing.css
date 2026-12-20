@@ -217,17 +217,16 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-btn-large { gap: 8px; height: 52px; padding: 0 28px; font-size: 16px; line-height: 24px; }
 .ld-btn-large .ld-icon { width: 18px; height: 18px; }
 
-/* 사용 영상: 단추 아래, 글 폭을 다 쓰는 16:9 칸. 영상의 둘레 바탕은 띠와 같은 남색(#11162a)이라 둥근 모서리와 옅은 테두리로만 칸을 나눈다.
-   영상이 오기 전과 움직임 줄이기를 켰을 때는 같은 크기의 그림(poster)이 보인다. */
+/* 사용 영상: 단추 아래, 글 폭을 다 쓰는 16:9 칸. 영상 안의 바탕(노트북 둘레)이 흰색이라 남색 띠 위에 흰 판으로 놓이고, 둥근 모서리(36px)만 두고 그림자는 두지 않는다.
+   영상이 오기 전에도 같은 흰 판이 보이도록 바탕을 흰색으로 칠한다. 움직임 줄이기를 켰을 때는 같은 크기의 그림(poster)이 보인다. */
 .ld-hero-video { width: 100%; margin-top: 40px; }
 .ld-hero-video video {
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;
-  border-radius: 16px;
-  background: var(--ld-top-bg);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 64px rgb(0 0 0 / 0.35);
+  border-radius: 36px;
+  background: #fff;
 }
 
 /* ---------- 둥근 카드 ---------- */
@@ -649,7 +648,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-top { display: block; min-height: 0; }
   .ld-hero { padding-top: 96px; }
   .ld-hero-video { margin-top: 24px; }
-  .ld-hero-video video { border-radius: 10px; }
+  .ld-hero-video video { border-radius: 20px; }   /* 폰에서는 영상이 작아 36px이면 모서리가 너무 둥글다 */
   .ld-menu-btn { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; border-radius: 6px; }
   .ld-menu-btn .ld-icon { width: 22px; height: 22px; }
   .ld-menu-btn[aria-expanded='false'] .ld-menu-close, .ld-menu-btn[aria-expanded='true'] .ld-menu-open { display: none; }
