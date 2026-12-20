@@ -10,7 +10,8 @@
 
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import ffmpeg from 'ffmpeg-static';
@@ -459,20 +460,27 @@ const recorder = (chrome, dir) => {
 // ffmpeg-static은 설치할 때 실행 파일을 따로 받는다. 받지 못해도 npm install은 이어지도록 선택 꾸러미(optionalDependencies)로 두었다.
 if (!ffmpeg || !existsSync(ffmpeg)) throw new Error('ffmpeg를 찾지 못했습니다. npm install ffmpeg-static으로 다시 받아 주세요.');
 
-const ff = (args) => new Promise((resolve, reject) => {
-  const child = spawn(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: ['ignore', 'inherit', 'inherit'] });
+/** ffmpeg를 돌린다. feed가 있으면 그 함수로 표준 입력에 자료를 흘려 넣는다. */
+const ff = (args, feed) => new Promise((resolve, reject) => {
+  const child = spawn(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: [feed ? 'pipe' : 'ignore', 'inherit', 'inherit'] });
   child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg가 ${code}로 끝났습니다.`))));
+  if (feed) feed(child.stdin).then(() => child.stdin.end(), reject);
 });
 
-/** 고른 장면들을 MP4(H.264)로 굳히고(name.mp4), 영상 대신 보일 그림(name.webp)을 posterAt초 장면으로 남긴다. 음수면 끝에서 센다. */
+/**
+ * 고른 장면들을 MP4(H.264)로 굳히고(name.mp4), 영상 대신 보일 그림(name.webp)을 posterAt초 장면으로 남긴다. 음수면 끝에서 센다.
+ * 장면은 칸 순서대로 ffmpeg에 바로 흘려 넣는다(초당 30칸, 같은 장면이 여러 칸이면 그만큼 되풀이).
+ * 그림 목록(concat)으로 넘기면 그림마다 시각이 1/25초 단위로 반올림되어, 30칸으로 다시 나눌 때 여섯 칸에 한 번 장면이 멈췄다가 건너뛰었다.
+ */
 const encode = async (list, name, posterAt) => {
-  const concat = path.join(work, `${name}.txt`);
-  const lines = list.flatMap(([file, count]) => [`file '${file.replaceAll('\\', '/')}'`, `duration ${(count / FPS).toFixed(6)}`]);
-  lines.push(`file '${list.at(-1)[0].replaceAll('\\', '/')}'`);
-  await writeFile(concat, `${lines.join('\n')}\n`);
-  const input = ['-f', 'concat', '-safe', '0', '-i', concat, '-vf', `fps=${FPS},format=yuv420p`, '-an'];
   const seconds = list.reduce((sum, [, count]) => sum + count, 0) / FPS;
-  await ff([...input, '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '26', '-tune', 'animation', '-movflags', '+faststart', `${OUT}/${name}.mp4`]);
+  await ff(['-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-vf', 'format=yuv420p', '-an',
+    '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '26', '-tune', 'animation', '-movflags', '+faststart', `${OUT}/${name}.mp4`], async (stdin) => {
+    for (const [file, count] of list) {
+      const jpeg = await readFile(file);
+      for (let i = 0; i < count; i += 1) if (!stdin.write(jpeg)) await once(stdin, 'drain');
+    }
+  });
   console.log(`${OUT}/${name}.mp4  ${seconds.toFixed(1)}초`);
   // 영상 대신 보일 그림(poster): 영상을 받기 전과 움직임 줄이기를 켠 사람에게 보인다.
   const still = path.join(work, `${name}.png`);
