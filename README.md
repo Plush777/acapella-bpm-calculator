@@ -225,7 +225,8 @@ npm run android          # Android Studio로 열기
 - **들어 보기**의 아카펠라와 비트는 `src/js/landing/sounds.js`가 합성한 소리입니다. 저작권이 있는 음원을 쓰지 않습니다.
 - 첫 화면의 사용 영상(`src/img/landing/hero-video.mp4`, 19초쯤, 소리 없음)은 실제 계산기와 플레이그라운드를 화면 없는 Chrome으로 조작하며 찍은 것입니다. 계산기에 두 BPM(67, 73)을 넣어 길이 비율 108.96%를 얻고, 플레이그라운드에서 73 BPM 아카펠라를 그 비율로 늘여 비트에 맞춘 뒤 재생하고, 콘솔에서 아카펠라 채널의 EQ HI 노브를 돌립니다.
   두 페이지는 흰 바탕 위에 CSS로 그린 평범한 노트북(아래 테두리에 `.wavmix` 로고를 옅게 새긴 화면, 숫자 키패드와 한글 자판, 오른쪽 위 전원 버튼이 있는 15인치 노트북 배열의 키보드, 스페이스 바 아래의 트랙패드, 가운데 손가락 홈이 있는 앞 모서리와 밑판까지 두께가 있는 바닥판. 바닥판은 실제 노트북처럼 뚜껑과 폭과 길이가 같습니다)의 화면 칸에 열립니다. 가장자리는 늘 조금 흐리게 두어(참고 영상의 얕은 초점처럼) 가운데로 눈이 가게 합니다. 넓은 장면은 멀리서 망원으로 조금 낮게 비스듬히 보고, 손이 가는 곳으로는 바짝 다가가는 카메라(콘솔 장면에서는 바닥판 높이까지 내려가 앞 모서리를 보여 줍니다), 마우스 화살표, 둘레의 흐림은 찍을 때 더한 연출입니다. 계산기나 플레이그라운드 모양을 바꿨으면 `npm run landing:video`로 다시 찍습니다(Chrome이 있어야 하고 1분쯤 걸립니다). 영상 대신 보일 그림(`hero-video.webp`)도 함께 만듭니다.
-- **작동 방식**의 플레이그라운드 화면도 영상(`src/img/landing/flow-video.mp4`, 10초, 소리 없음)입니다. 노트북 틀 없이, 늘인 아카펠라 클립을 고른 채 비트와 함께 재생하는 화면만 1920 x 1080으로 찍습니다. 같은 `npm run landing:video`가 함께 만들고, 하나만 다시 찍으려면 `-- hero`나 `-- flow`를 붙입니다. 영상 대신 보일 그림(`flow-video.webp`)은 마무리 띠의 흐린 바탕으로도 씁니다.
+- **작동 방식**의 플레이그라운드 화면도 영상(`src/img/landing/flow-video.mp4`, 10초, 소리 없음)입니다. 노트북 틀 없이, 늘인 아카펠라 클립을 고른 채 비트와 함께 재생하는 화면만 1920 x 1080으로 찍습니다. 같은 `npm run landing:video`가 함께 만들고, 하나만 다시 찍으려면 `-- hero`, `-- flow`, `-- phone`을 붙입니다. 영상 대신 보일 그림(`flow-video.webp`)은 마무리 띠의 흐린 바탕으로도 씁니다.
+- 강점 구역의 폰 화면도 영상(`src/img/landing/phone-video.mp4`, 10초, 소리 없음)입니다. 400 x 800 폰 창에서 연 플레이그라운드(트랙 위, 콘솔 아래)가 재생되는 모습을 600 x 1200으로 찍습니다. 아카펠라 클립이 화면에 들어온 뒤부터 찍어 첫 장면부터 클립이 보입니다. 폰 틀과 상태 표시줄(시각, 신호, 와이파이, 배터리)은 CSS로 그리므로 영상에는 넣지 않습니다.
   영상으로 굳히는 데는 `ffmpeg-static` 꾸러미를 씁니다. 설치할 때 GitHub에서 실행 파일을 따로 받는데, 받지 못해도 `npm install`(Render 배포 포함)이 멈추지 않도록 선택 꾸러미(`optionalDependencies`)로 두었습니다. `-- --sheet`를 붙이면 0.5초마다 한 장씩 모은 확인용 그림(`hero-video-sheet.png`, `flow-video-sheet.png`)도 만듭니다. 이 그림은 커밋하지 않습니다.
 - 화면 그림은 실제 플레이그라운드를 찍은 것입니다. 플레이그라운드 모양을 바꿨으면 `npm run landing:images`로 다시 찍습니다(Chrome이 있어야 합니다). 그림을 감싸는 macOS 창 틀과 폰 틀은 CSS로 그리므로 그림 파일에는 넣지 않습니다.
 - **외부 샘플** 구역에는 화면 그림 대신 Splice와 Sample Focus 로고(`src/img/landing/splice.svg`, `samplefocus.webp`)를 둡니다. 두 회사 사이트에 있는 로고를 그대로 가져온 것이고 각 회사의 상표입니다. 스크립트로 만들지 않습니다. 로고 아래에는 샘플은 본인 계정으로 받고 .wavmix는 받은 샘플을 트랙에 불러오는 기능만 제공한다는 작은 글을 함께 둡니다.
@@ -240,7 +241,7 @@ npm run android          # Android Studio로 열기
 |---|---|
 | `index.html`, `download.html`, `src/js/landing`, `src/css/landing.css`, `src/css/geist.css`, `src/fonts` | 소개 페이지, 다운로드 페이지와 글꼴(Geist, 쓰인 글자만 담은 작은 글꼴) |
 | `src/img/landing`, `scripts/landing-shots.mjs` | 소개 페이지 그림과 만드는 스크립트 (`npm run landing:images`) |
-| `scripts/landing-video.mjs`, `scripts/chrome.mjs` | 소개 페이지의 사용 영상(첫 화면, 작동 방식)을 찍는 스크립트 (`npm run landing:video`)와, 그림과 영상 스크립트가 함께 쓰는 Chrome 조종 |
+| `scripts/landing-video.mjs`, `scripts/chrome.mjs` | 소개 페이지의 사용 영상(첫 화면, 작동 방식, 폰 화면)을 찍는 스크립트 (`npm run landing:video`)와, 그림과 영상 스크립트가 함께 쓰는 Chrome 조종 |
 | `assets/landing`, `scripts/hero-wave.mjs`, `scripts/hero-wave` | 소개 페이지 첫 화면의 물결 그림 원본(PNG와 그것을 옮긴 SVG)과, SVG로 옮겨 페이지에 깔 그림으로 굽는 스크립트 (`npm run landing:wave`) |
 | `calculator.html`, `src/css/calculator.css` | 박자 계산기의 화면 구조와 문구, 계산기에만 있는 모양 |
 | `privacy.html` | 개인정보처리방침 페이지 (모양은 `src/css/landing.css`의 `.ld-doc`) |

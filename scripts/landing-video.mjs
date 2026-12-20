@@ -1,8 +1,9 @@
-// 소개 페이지(index.html)의 사용 영상 둘을 만든다.
-//   npm run landing:video  ->  src/img/landing/hero-video.mp4, flow-video.mp4와 영상 대신 보일 그림(*.webp)
-//   npm run landing:video -- hero  ->  첫 화면 영상만 (flow면 작동 방식 영상만)
+// 소개 페이지(index.html)의 사용 영상 셋을 만든다.
+//   npm run landing:video  ->  src/img/landing/hero-video.mp4, flow-video.mp4, phone-video.mp4와 영상 대신 보일 그림(*.webp)
+//   npm run landing:video -- hero  ->  첫 화면 영상만 (flow면 작동 방식 영상만, phone이면 강점 구역의 폰 영상만)
 //   npm run landing:video -- --sheet  ->  확인용으로 0.5초마다 한 장씩 모은 그림(*-video-sheet.png)도 만든다.
 // 작동 방식 영상(flow)은 노트북 없이 플레이그라운드 화면만 찍는다: 늘인 아카펠라 클립을 고른 채 비트와 함께 재생하는 10초.
+// 폰 영상(phone)은 폰 크기 창에서 연 플레이그라운드가 재생되는 10초다. 폰 틀과 상태 표시줄은 소개 페이지의 CSS가 그린다.
 // 계산기와 플레이그라운드를 화면 없는 Chrome으로 열어 실제로 조작하고, 그 화면을 개발자 도구의 화면 중계(screencast)로 받아 영상으로 굳힌다.
 // 흐름: 계산기에 두 BPM을 넣어 길이 비율(108.96%)을 얻고 -> 플레이그라운드에서 아카펠라 클립을 그 비율로 늘여 비트에 맞추고 -> 재생한다.
 // 두 페이지는 CSS로 그린 노트북의 화면 칸(iframe)에 열린다. 노트북을 조금 낮은 곳에서 비스듬히 보는 카메라, 손이 가는 곳으로 다가가는 움직임, 마우스 화살표는 찍을 때 더한 연출이다(director 아래).
@@ -718,9 +719,43 @@ const flowVideo = async () => {
   await encode(await rec.stop(), 'flow-video', 0);
 };
 
+/**
+ * 강점 구역의 폰 영상: 400 x 800 폰 창에서 연 플레이그라운드(트랙 위, 콘솔 아래)가 처음부터 10초 재생된다.
+ * 소개 페이지에서는 폭 300px 안팎으로 작게 보이므로 1.5배(600 x 1200)로 받는다. 상태 표시줄은 영상에 넣지 않는다(폰 틀이 그린다).
+ */
+const phoneVideo = async () => {
+  await launch('phone', ['--force-device-scale-factor=1.5']);
+  const rec = recorder(chrome, path.join(frames, 'phone'));
+  await mkdir(path.join(frames, 'phone'));
+  await send('Emulation.setDeviceMetricsOverride', { width: 400, height: 800, deviceScaleFactor: 1.5, mobile: true });
+  await send('Page.navigate', { url: `${base}privacy.html` });
+  await wait(1000);
+  await run('localStorage.clear()');
+  await remember({
+    'acapella-playground-inspector-pane': 'clip',
+    'acapella-playground-layout': JSON.stringify({ inspector: 228, head: 190, console: 360, busShare: 0.3, samples: 380, sampleList: 220 }),
+    'acapella-playground-welcome': 'off',
+  });
+  await send('Page.navigate', { url: `${base}playground.html` });
+  await wait(2500);
+  const { result: input } = await send('Runtime.evaluate', { expression: `document.getElementById('file-project')` });
+  await send('DOM.setFileInputFiles', { files: [flowFile], objectId: input.objectId });
+  // 늘인 아카펠라를 계산하고 알림이 사라질 때까지 기다린다.
+  await wait(10000);
+  // 아카펠라 클립은 둘째 마디(3.6초쯤)에 들어온다. 폰 화면은 좁아 처음부터 찍으면 빈 보컬 트랙만 보이므로, 재생을 먼저 시작하고 클립이 화면에 들어온 뒤부터 찍는다.
+  await run(`document.querySelector('.mb-menu [data-act="play"]').click()`);
+  await wait(2300);
+  await rec.start(600, 1200);
+  await rec.resume();
+  await wait(10000);
+  // 그림은 첫 장면이라 영상이 시작될 때 튀지 않는다.
+  await encode(await rec.stop(), 'phone-video', 0);
+};
+
 try {
   if (want('hero')) await heroVideo();
   if (want('flow')) await flowVideo();
+  if (want('phone')) await phoneVideo();
 } catch (error) {
   console.error(error);
   process.exitCode = 1;
