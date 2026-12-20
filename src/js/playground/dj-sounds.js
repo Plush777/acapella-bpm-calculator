@@ -1,4 +1,4 @@
-// DJ 효과음 패드의 기본 소리. 패드마다 네 가지가 있고, 'DJ FX 종류 설정' 창(dj-kinds.js)에서 하나를 고른다.
+// DJ 효과음 패드의 기본 소리. 패드마다 네 가지(Vox는 다섯 가지)가 있고, 'DJ FX 종류 설정' 창(dj-kinds.js)에서 하나를 고른다.
 // 파일(src/audio/dj)은 scripts/dj-sounds.mjs가 만든다. 모두 가장 큰 소리를 -6dB에 맞춰 두었다.
 // 고르는 창에 그리는 파형(dj-peaks.js)은 scripts/dj-peaks.mjs가 그 파일에서 만든다.
 
@@ -8,7 +8,7 @@ import { DJ_PEAKS } from './dj-peaks.js';
 const FILES = import.meta.glob('../../audio/dj/*/*.mp3', { eager: true, query: '?url', import: 'default' });
 
 /**
- * 패드 아홉 개. key는 패드 자리를 기억하는 이름, name은 화면과 클립에 보이는 이름이다.
+ * 패드 열 개. key는 패드 자리를 기억하는 이름, name은 화면과 클립에 보이는 이름이다.
  * name과 kinds의 이름은 DJ 기기의 패드와 샘플 팩처럼 늘 영어로 쓴다. kinds의 이름에는 패드 이름을 되풀이하지 않는다(Air Horn의 Classic).
  * kinds는 고를 수 있는 소리 [id(파일 이름), 화면에 보이는 이름, 길이(초)]이고 첫 번째가 기본이다.
  */
@@ -57,6 +57,11 @@ export const PAD_SOUNDS = [
     key: 'backspin',
     name: 'Backspin',
     kinds: [['turntable', 'Turntable', 3.3], ['jersey', 'Jersey 1', 1.3], ['jersey-2', 'Jersey 2', 2.7], ['record', 'Vinyl', 1.8]],
+  },
+  {
+    key: 'vox',
+    name: 'Vox',
+    kinds: [['hey-dj', 'Hey DJ', 1.7], ['yo-dj', 'Yo DJ', 1.7], ['go', 'Go', 0.7], ['show-you', 'Let Me Show You', 4], ['mixtape', 'Mixtape Tag', 1.8]],
   },
 ].map(({ key, name, kinds }) => ({
   key,
