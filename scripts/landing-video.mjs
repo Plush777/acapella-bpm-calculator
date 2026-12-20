@@ -1,6 +1,8 @@
-// 소개 페이지(index.html) 첫 화면의 사용 영상을 만든다.
-//   npm run landing:video  ->  src/img/landing/hero-video.mp4, hero-video.webp(영상 대신 보일 그림)
-//   npm run landing:video -- --sheet  ->  확인용으로 0.5초마다 한 장씩 모은 그림(hero-video-sheet.png)도 만든다.
+// 소개 페이지(index.html)의 사용 영상 둘을 만든다.
+//   npm run landing:video  ->  src/img/landing/hero-video.mp4, flow-video.mp4와 영상 대신 보일 그림(*.webp)
+//   npm run landing:video -- hero  ->  첫 화면 영상만 (flow면 작동 방식 영상만)
+//   npm run landing:video -- --sheet  ->  확인용으로 0.5초마다 한 장씩 모은 그림(*-video-sheet.png)도 만든다.
+// 작동 방식 영상(flow)은 노트북 없이 플레이그라운드 화면만 찍는다: 늘인 아카펠라 클립을 고른 채 비트와 함께 재생하는 10초.
 // 계산기와 플레이그라운드를 화면 없는 Chrome으로 열어 실제로 조작하고, 그 화면을 개발자 도구의 화면 중계(screencast)로 받아 영상으로 굳힌다.
 // 흐름: 계산기에 두 BPM을 넣어 길이 비율(108.96%)을 얻고 -> 플레이그라운드에서 아카펠라 클립을 그 비율로 늘여 비트에 맞추고 -> 재생한다.
 // 두 페이지는 CSS로 그린 노트북의 화면 칸(iframe)에 열린다. 노트북을 조금 낮은 곳에서 비스듬히 보는 카메라, 손이 가는 곳으로 다가가는 움직임, 마우스 화살표는 찍을 때 더한 연출이다(director 아래).
@@ -16,7 +18,7 @@ import sharp from 'sharp';
 import { createServer } from 'vite';
 import { openChrome, wait } from './chrome.mjs';
 import { packProject } from '../src/js/playground/project-file.js';
-import { createClip, createProject, createTrack } from '../src/js/playground/project.js';
+import { createClip, createProject, createTrack, stretchClip } from '../src/js/playground/project.js';
 import { encodeWav } from '../src/js/playground/wav.js';
 import { renderBass, renderDrums, renderKeys, renderVocal } from '../src/js/landing/sounds.js';
 
@@ -33,8 +35,11 @@ const STAGE = '#ffffff';   // 노트북 둘레의 바탕(흰색). 소개 페이�
 
 const wav = (samples) => encodeWav({ numberOfChannels: 1, length: samples.length, sampleRate: RATE, getChannelData: () => samples });
 
-/** 67 BPM 비트(드럼, 베이스, 키) 위에 73 BPM 아카펠라를 늘이지 않은 채 얹은 프로젝트(.abpm). 영상에서 이 아카펠라를 늘인다. */
-const makeProject = async () => {
+/**
+ * 67 BPM 비트(드럼, 베이스, 키) 위에 73 BPM 아카펠라를 얹은 프로젝트(.abpm).
+ * 첫 화면 영상은 아카펠라를 늘이지 않은 채 열어 영상 안에서 늘인다. stretched면 처음부터 두 번 늘여 얹고 볼륨 자동화도 넣는다(작동 방식 영상).
+ */
+const makeProject = async ({ stretched = false } = {}) => {
   const beat = 60 / BEAT_BPM;
   const bar = beat * 4;
   const sounds = {
@@ -50,7 +55,17 @@ const makeProject = async () => {
     const [name, samples] = sounds[key];
     return createClip({ trackId: `vid-${key}`, sourceId: key, name, start: at * bar, duration: samples.length / RATE });
   });
-  project.clips = [...place('vocal', [1]), ...place('drums', [0, 4, 8]), ...place('bass', [1, 5]), ...place('keys', [0, 4, 8])];
+  const vocal = stretched ? place('vocal', [1, 5]).map((clip) => stretchClip(clip, VOCAL_BPM / BEAT_BPM)) : place('vocal', [1]);
+  project.clips = [...vocal, ...place('drums', [0, 4, 8]), ...place('bass', [1, 5]), ...place('keys', [0, 4, 8])];
+  if (stretched) {
+    // 아카펠라가 들어오고 빠지는 자리에서 볼륨이 움직여 콘솔의 페이더도 함께 움직인다.
+    project.tracks[0].automation = {
+      lanes: ['volume'],
+      read: { volume: true },
+      pan: [],
+      volume: [[0, -18], [1.6, -2], [13.4, 0], [14.6, -9], [15.6, 0], [28, 0], [31, -14]].map(([t, db]) => ({ t, db })),
+    };
+  }
   project.tempos = Object.fromEntries(Object.entries(sounds).map(([id, [, , bpm]]) => [id, { bpm, from: 'user' }]));
   const sources = await Promise.all(Object.entries(sounds).map(async ([id, [name, samples]]) => {
     const file = wav(samples);
@@ -414,7 +429,7 @@ const recorder = (chrome, dir) => {
   });
 
   return {
-    start: () => chrome.send('Page.startScreencast', { format: 'jpeg', quality: 94, maxWidth: W, maxHeight: H, everyNthFrame: 1 }),
+    start: (width = W, height = H) => chrome.send('Page.startScreencast', { format: 'jpeg', quality: 94, maxWidth: width, maxHeight: height, everyNthFrame: 1 }),
     /** 영상 시간을 멈춘다. 마지막 장면은 멈춘 때까지 채운다. */
     pause: async () => {
       await wait(60);
@@ -449,25 +464,25 @@ const ff = (args) => new Promise((resolve, reject) => {
   child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg가 ${code}로 끝났습니다.`))));
 });
 
-/** 고른 장면들을 MP4(H.264)로 굳히고, 영상 대신 보일 그림을 남긴다. 15초쯤에 1.5MB 안팎이다. */
-const encode = async (list) => {
-  const concat = path.join(work, 'frames.txt');
+/** 고른 장면들을 MP4(H.264)로 굳히고(name.mp4), 영상 대신 보일 그림(name.webp)을 posterAt초 장면으로 남긴다. 음수면 끝에서 센다. */
+const encode = async (list, name, posterAt) => {
+  const concat = path.join(work, `${name}.txt`);
   const lines = list.flatMap(([file, count]) => [`file '${file.replaceAll('\\', '/')}'`, `duration ${(count / FPS).toFixed(6)}`]);
   lines.push(`file '${list.at(-1)[0].replaceAll('\\', '/')}'`);
   await writeFile(concat, `${lines.join('\n')}\n`);
   const input = ['-f', 'concat', '-safe', '0', '-i', concat, '-vf', `fps=${FPS},format=yuv420p`, '-an'];
   const seconds = list.reduce((sum, [, count]) => sum + count, 0) / FPS;
-  await ff([...input, '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '26', '-tune', 'animation', '-movflags', '+faststart', `${OUT}/hero-video.mp4`]);
-  console.log(`${OUT}/hero-video.mp4  ${seconds.toFixed(1)}초`);
-  // 영상 대신 보일 그림(poster): 영상을 받기 전과 움직임 줄이기를 켠 사람에게 보인다. 재생 중인 플레이그라운드 전체 화면(끝나기 1초 전)을 쓴다.
-  const still = path.join(work, 'poster.png');
-  await ff(['-ss', String(seconds - 1), '-i', `${OUT}/hero-video.mp4`, '-frames:v', '1', still]);
-  const info = await sharp(still).webp({ quality: 82, effort: 6 }).toFile(`${OUT}/hero-video.webp`);
-  console.log(`${OUT}/hero-video.webp  ${info.width} x ${info.height}  ${(info.size / 1024).toFixed(0)}KB`);
+  await ff([...input, '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '26', '-tune', 'animation', '-movflags', '+faststart', `${OUT}/${name}.mp4`]);
+  console.log(`${OUT}/${name}.mp4  ${seconds.toFixed(1)}초`);
+  // 영상 대신 보일 그림(poster): 영상을 받기 전과 움직임 줄이기를 켠 사람에게 보인다.
+  const still = path.join(work, `${name}.png`);
+  await ff(['-ss', String(posterAt < 0 ? seconds + posterAt : posterAt), '-i', `${OUT}/${name}.mp4`, '-frames:v', '1', still]);
+  const info = await sharp(still).webp({ quality: 82, effort: 6 }).toFile(`${OUT}/${name}.webp`);
+  console.log(`${OUT}/${name}.webp  ${info.width} x ${info.height}  ${(info.size / 1024).toFixed(0)}KB`);
   if (process.argv.includes('--sheet')) {
     // 확인용: 0.5초마다 한 장씩 모은 그림
-    await ff(['-i', `${OUT}/hero-video.mp4`, '-vf', 'fps=2,scale=400:-1,tile=6x6', '-frames:v', '1', 'hero-video-sheet.png']);
-    console.log('hero-video-sheet.png');
+    await ff(['-i', `${OUT}/${name}.mp4`, '-vf', 'fps=2,scale=400:-1,tile=6x6', '-frames:v', '1', `${name}-sheet.png`]);
+    console.log(`${name}-sheet.png`);
   }
 };
 
@@ -478,13 +493,24 @@ const frames = path.join(work, 'frames');
 await mkdir(frames);
 const projectFile = path.join(work, 'remix.abpm');
 await writeFile(projectFile, await makeProject());
+const flowFile = path.join(work, 'flow.abpm');
+await writeFile(flowFile, await makeProject({ stretched: true }));
+const only = process.argv.slice(2).find((arg) => !arg.startsWith('--'));   // hero 또는 flow. 없으면 둘 다
+const want = (name) => !only || only === name;
 
 const server = await createServer({ server: { port: 5392, strictPort: false }, logLevel: 'error' });
 await server.listen();
 const base = server.resolvedUrls.local[0];
-const chrome = await openChrome(path.join(work, 'profile'));
-const { send, run } = chrome;
-const rec = recorder(chrome, frames);
+// 영상마다 Chrome을 새로 띄운다. 화면 밀도(한 CSS 픽셀에 몇 화소)는 띄울 때 정해야 화면 중계에도 들어가기 때문이다.
+let chrome;
+let send;
+let run;
+const launch = async (name, args = []) => {
+  await chrome?.close();
+  chrome = await openChrome(path.join(work, `profile-${name}`), args);
+  ({ send, run } = chrome);
+  await send('Page.enable');
+};
 
 const remember = (values) => run(`Object.entries(${JSON.stringify(values)}).forEach(([key, value]) => localStorage.setItem(key, value))`);
 const d = (call) => run(`window.director.${call}`);
@@ -542,8 +568,11 @@ const enter = async () => {
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
 };
 
-try {
-  await send('Page.enable');
+/** 첫 화면 영상: 노트북 무대에서 계산기 -> 플레이그라운드 */
+const heroVideo = async () => {
+  await launch('hero');
+  const rec = recorder(chrome, path.join(frames, 'hero'));
+  await mkdir(path.join(frames, 'hero'));
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await rec.start();
 
@@ -639,12 +668,56 @@ try {
   await wait(1300);
   d('focusBlur(10, 450)');
   await d('fade(1, 450)');
-  await encode(await rec.stop());
+  // 그림은 재생 중인 노트북 전체 장면(끝나기 1초 전)이다.
+  await encode(await rec.stop(), 'hero-video', -1);
+};
+
+/**
+ * 작동 방식 영상: 노트북 없이 플레이그라운드 화면만. 소개 페이지의 플레이그라운드 그림(landing-shots.mjs의 playground)과 같은 배치다.
+ * 1440 x 810 창을 1920 x 1080으로 받는다. 늘인 아카펠라 클립을 고른 채 처음부터 10초 재생한다.
+ */
+const flowVideo = async () => {
+  await launch('flow', [`--force-device-scale-factor=${1920 / 1440}`]);
+  const rec = recorder(chrome, path.join(frames, 'flow'));
+  await mkdir(path.join(frames, 'flow'));
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 810, deviceScaleFactor: 1920 / 1440, mobile: false });
+  await send('Page.navigate', { url: `${base}privacy.html` });
+  await wait(1000);
+  await run('localStorage.clear()');
+  await remember({
+    'acapella-playground-inspector-pane': 'clip',
+    'acapella-playground-layout': JSON.stringify({ inspector: 228, head: 232, console: 286, busShare: 0.3, samples: 380, sampleList: 220 }),
+    'acapella-playground-welcome': 'off',
+  });
+  await send('Page.navigate', { url: `${base}playground.html` });
+  await wait(2500);
+  const { result: input } = await send('Runtime.evaluate', { expression: `document.getElementById('file-project')` });
+  await send('DOM.setFileInputFiles', { files: [flowFile], objectId: input.objectId });
+  // 늘인 아카펠라를 계산하고 알림이 사라질 때까지 기다린다.
+  await wait(10000);
+  await run(`document.querySelector('.mb-menu [data-act="zoom-out"]').click()`);
+  await wait(500);
+  const [x, y] = await run(`(() => { const r = document.querySelector('.clip').getBoundingClientRect(); return [r.left + 60, r.top + 40]; })()`);
+  await press([x, y]);
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+  await wait(600);
+  await rec.start(1920, 1080);
+  await rec.resume();
+  await wait(300);
+  await run(`document.querySelector('.mb-menu [data-act="play"]').click()`);
+  await wait(10000);
+  // 그림은 첫 장면(재생 전)이라 영상이 시작될 때 튀지 않는다.
+  await encode(await rec.stop(), 'flow-video', 0);
+};
+
+try {
+  if (want('hero')) await heroVideo();
+  if (want('flow')) await flowVideo();
 } catch (error) {
   console.error(error);
   process.exitCode = 1;
 } finally {
-  await chrome.close();
+  await chrome?.close();
   await server.close();
   await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch(() => {});
 }

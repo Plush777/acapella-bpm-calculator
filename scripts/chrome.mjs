@@ -16,16 +16,16 @@ export const CHROME = [
 export const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 /**
- * Chrome을 띄우고 첫 탭에 붙는다. dir은 이번에만 쓰는 사용자 폴더다.
+ * Chrome을 띄우고 첫 탭에 붙는다. dir은 이번에만 쓰는 사용자 폴더, args는 더 붙일 실행 옵션이다.
  * send(명령, 값)는 개발자 도구 명령을 보내고, run(식)은 페이지 안에서 식을 돌려 값을 돌려준다.
  * on(이름, 함수)은 Chrome이 보내는 알림(Page.screencastFrame 같은 것)을 받는다.
  */
-export const openChrome = async (dir) => {
+export const openChrome = async (dir, args = []) => {
   if (!CHROME) throw new Error('Chrome을 찾지 못했습니다. CHROME 환경 변수에 실행 파일 위치를 넣어 주세요.');
   const port = 9300 + Math.floor(Math.random() * 400);
   const child = spawn(CHROME, [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`,
-    '--hide-scrollbars', '--no-first-run', '--autoplay-policy=no-user-gesture-required', 'about:blank',
+    '--hide-scrollbars', '--no-first-run', '--autoplay-policy=no-user-gesture-required', ...args, 'about:blank',
   ], { stdio: 'ignore' });
   let target;
   for (let i = 0; i < 60 && !target; i += 1) {
