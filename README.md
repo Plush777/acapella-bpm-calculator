@@ -62,6 +62,7 @@ Cakewalk에서는 다음 순서로 적용합니다.
 4. 구간별로 어긋나는 시간과 박자는 아래 표에서 확인합니다.
 
 **길이 조절 후**를 고르면 두 소리가 끝까지 겹치고, **원본**을 고르면 점점 벌어집니다. 실제 음원이 아니라 입력한 BPM으로 만든 메트로놈 소리입니다.
+계산기나 DAW를 브라우저 창 여러 곳에 띄워 두었다면, 한 곳에서 재생을 누를 때 다른 곳의 소리는 저절로 멈춥니다.
 
 계산을 마쳤으면 **DAW에서 이어서 하기**의 **이 BPM으로 DAW 시작하기**를 누릅니다. 반주 BPM으로 새 프로젝트를 만들어 DAW에서 엽니다. 계산기 화면 맨 아래 **사용 안내**에서도 기능별 설명을 볼 수 있습니다.
 
@@ -263,7 +264,7 @@ npm run android          # Android Studio로 열기
 | `src/css/tokens.css`, `src/css/layout.css` | 개인정보처리방침의 색상, 글자 크기, 어두운 화면과 배치 |
 | `src/js/main.js` | 계산기 시작점 |
 | `src/js/core` | 계산과 상태 관리 |
-| `src/js/features` | 메트로놈, 설정 창, 알림, 복사, 저장, DAW로 가는 길(`daw.js`: 입구에서 DAW로 갈지 묻기, DAW 주소) |
+| `src/js/features` | 메트로놈, 설정 창, 알림, 복사, 저장, DAW로 가는 길(`daw.js`: 입구에서 DAW로 갈지 묻기, DAW 주소), 여러 창에서 소리가 겹치지 않게 하기(`solo-play.js`: 계산기와 DAW가 함께 쓴다) |
 | `src/js/views` | 화면 그리기 |
 | `public/img/icons.svg` | 아이콘 (빌드할 때 그대로 복사) |
 | `public/img/brand` | 브랜드 가이드 페이지 그림 (`npm run brand:images`로 만든 것) |

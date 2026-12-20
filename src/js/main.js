@@ -9,6 +9,7 @@ import { attachCopy } from './features/clipboard.js';
 import { askDawAtEntry, bindDawLinks } from './features/daw.js';
 import { createHintToast } from './features/hint-toast.js';
 import { attachSheet } from './features/sheet.js';
+import { createSoloPlay } from './features/solo-play.js';
 import { load, save } from './features/storage.js';
 import { byId, on, onButton, setHidden, setText } from './views/dom.js';
 import { renderDrift } from './views/drift.js';
@@ -40,8 +41,26 @@ const songOf = (state) => ({
 
 const isSameSong = (a, b) => JSON.stringify(songOf(a)) === JSON.stringify(songOf(b));
 
+// 다른 브라우저 창이나 탭의 계산기, DAW에서 재생을 시작하면 여기 박자 소리를 멈추고 알린다(solo-play.js).
+// 알림은 힌트 알림과 같은 자리(#toast)를 잠깐 빌려 쓴다.
+let soloTimer = 0;
+const solo = createSoloPlay({
+  onTakenOver: () => {
+    if (!player.isPlaying()) return;
+    player.stop();
+    const toast = byId('toast');
+    toast.textContent = '다른 창에서 재생을 시작해서 여기 재생을 멈췄습니다.';
+    toast.classList.add('show');
+    clearTimeout(soloTimer);
+    soloTimer = setTimeout(() => toast.classList.remove('show'), 4000);
+  },
+});
+
 const player = createClickPlayer({
-  onStart: () => renderPlayButton(true),
+  onStart: () => {
+    renderPlayButton(true);
+    solo.claim();   // 다른 창의 소리는 멈추게 한다
+  },
   onStop: () => {
     renderPlayButton(false);
     hidePlayhead();
