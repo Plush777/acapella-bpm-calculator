@@ -1,6 +1,7 @@
 // DJ 효과음 패드에서 고를 소리를 만든다.
 //   npm run dj:sounds -- <WAV 폴더>  ->  src/audio/dj/<패드>/<소리>.mp3
-// WAV 폴더에는 아래 SOUNDS에 적은 대로 종류마다 폴더가 있어야 한다(airhorn, siren …).
+//   npm run dj:sounds -- <WAV 폴더> vox  ->  적은 패드(여기서는 Vox)의 소리만 새로 만들고 나머지는 그대로 둔다
+// WAV 폴더에는 아래 SOUNDS에 적은 대로 종류마다 폴더가 있어야 한다(airhorn, siren …). 패드를 적으면 그 패드의 폴더만 있으면 된다.
 // 소리를 더하거나 바꿨으면 src/js/playground/dj-sounds.js의 목록(이름, 길이)과 docs/playground.md의 표도 고치고, npm run dj:peaks로 파형도 다시 만든다.
 
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -69,6 +70,13 @@ const SOUNDS = {
     jersey: 'backspin/jersey-style-fx-backspin-scratch_C.wav',
     'jersey-2': 'backspin/jersey-style-fx-backspin-scratch-2_C.wav',
     record: 'backspin/record-backspin-sound-fx.wav',
+  },
+  vox: {
+    'hey-dj': { file: 'vox/hey-dj-vocal-shot_80bpm_F_major.wav', from: 0.125 },
+    'yo-dj': 'vox/yo-dj-old-school-vocal_C_minor.wav',
+    go: 'vox/vox-go.wav',
+    'show-you': 'vox/let-me-show-you-how-we-do-it-pre-drop-vox_130bpm.wav',
+    mixtape: { file: 'vox/voice-tag-trap-a-holics-mixtape_118bpm_E_minor.wav', from: 0.045 },
   },
 };
 
@@ -157,13 +165,19 @@ const withHeader = (mp3, length) => {
   return Buffer.concat([frame, mp3]);
 };
 
-const source = process.argv[2];
-if (!source) throw new Error('WAV가 든 폴더를 적어 주세요: npm run dj:sounds -- <폴더>');
+const [source, ...only] = process.argv.slice(2);
+if (!source) throw new Error('WAV가 든 폴더를 적어 주세요: npm run dj:sounds -- <폴더> [패드 …]');
+const unknown = only.filter((pad) => !SOUNDS[pad]);
+if (unknown.length) throw new Error(`없는 패드입니다: ${unknown.join(', ')} (있는 패드: ${Object.keys(SOUNDS).join(', ')})`);
 
 const encoder = await createMp3Encoder();
-await rm(OUT, { recursive: true, force: true });
+// 패드를 적지 않았으면 모두 지우고 새로 만든다. 적었으면 그 패드의 폴더만 새로 만든다(목록에서 뺀 소리가 남지 않게 폴더째 지운다).
+const pads = only.length ? only : Object.keys(SOUNDS);
+if (!only.length) await rm(OUT, { recursive: true, force: true });
 let total = 0;
-for (const [pad, kinds] of Object.entries(SOUNDS)) {
+for (const pad of pads) {
+  const kinds = SOUNDS[pad];
+  await rm(path.join(OUT, pad), { recursive: true, force: true });
   await mkdir(path.join(OUT, pad), { recursive: true });
   for (const [id, entry] of Object.entries(kinds)) {
     const { file, from } = typeof entry === 'string' ? { file: entry } : entry;

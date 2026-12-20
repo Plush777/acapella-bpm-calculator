@@ -1110,10 +1110,10 @@ select.lcd-input option { color: #000; }
   border-radius: 2px;
 }
 
-/* 효과음 패드 아홉 개 한 줄(좁으면 두세 줄). DJ 컨트롤러와 런치패드의 RGB 패드처럼 검은 판 안에 놓인다.
+/* 효과음 패드 열 개 한 줄(좁으면 두 줄). DJ 컨트롤러와 런치패드의 RGB 패드처럼 검은 판 안에 놓인다.
    패드마다 색(--pc)이 하나 있고, 평소에는 검은 반투명 고무 아래 LED가 테두리로 은은하게 비친다.
    누르면 그 색으로 꽉 차게 빛나고, 소리가 나는 동안(.on)은 반쯤 켜진 채 남는다. 소리를 바꾼 패드는 오른쪽 위에 노란 LED가 켜진다. */
-.dj-pads { display: grid; flex: 1; grid-template-columns: repeat(9, minmax(0, 1fr)); }
+.dj-pads { display: grid; flex: 1; grid-template-columns: repeat(10, minmax(0, 1fr)); }
 
 /* 검은 판. 플레이 모드에서는 가운데 단추 판(.dj-pad-tools)도 같은 판이다. */
 .dj-pads, .booth-pads.two .dj-pad-tools {
@@ -1125,7 +1125,7 @@ select.lcd-input option { color: #000; }
   box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.65), 0 1px 0 rgb(255 255 255 / 0.06);
 }
 
-/* 패드 색. 빨강에서 분홍까지 무지개 순서이고, DJ FX 종류 설정 창의 번호도 같은 색이다. */
+/* 패드 색. 1~9는 빨강에서 분홍까지 무지개 순서이고, 10(Vox)은 무지개 밖의 흰 LED다. DJ FX 종류 설정 창의 번호도 같은 색이다. */
 :is(.dj-pad, .fxk-row):nth-child(1) { --pc: #ff4d4d; }
 :is(.dj-pad, .fxk-row):nth-child(2) { --pc: #ff8c2e; }
 :is(.dj-pad, .fxk-row):nth-child(3) { --pc: #f5d33a; }
@@ -1135,6 +1135,7 @@ select.lcd-input option { color: #000; }
 :is(.dj-pad, .fxk-row):nth-child(7) { --pc: #8a73ff; }
 :is(.dj-pad, .fxk-row):nth-child(8) { --pc: #d65cf0; }
 :is(.dj-pad, .fxk-row):nth-child(9) { --pc: #ff5ca8; }
+:is(.dj-pad, .fxk-row):nth-child(10) { --pc: #dfe3ec; }
 
 .dj-pad {
   position: relative;
@@ -1245,7 +1246,7 @@ select.lcd-input option { color: #000; }
 .booth-pad-deck { display: flex; gap: 6px; min-width: 0; }
 
 /*
- * 덱 하나의 폭에 아홉 개를 한 줄로 두면 이름이 잘리므로 다섯 개씩 두 줄로 둔다.
+ * 덱 하나의 폭에 열 개를 한 줄로 두면 이름이 잘리므로 다섯 개씩 두 줄로 둔다.
  * DJ 화면이 1856px 이상(덱 하나가 780px 이상)으로 아주 넓을 때만 한 줄이다.
  */
 .booth-pad-deck .dj-pads { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -1275,7 +1276,7 @@ select.lcd-input option { color: #000; }
 .booth-pads.two .dj-pad-tools .icon { width: 13px; height: 13px; }
 
 @container booth (min-width: 1856px) {
-  .booth-pad-deck .dj-pads { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+  .booth-pad-deck .dj-pads { grid-template-columns: repeat(10, minmax(0, 1fr)); }
 
   .booth-pads.two .dj-pad-tools { grid-template-rows: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -1928,11 +1929,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
   .booth-pads.two .dj-pad-tools .ibtn { height: 34px; }
 
-  .booth-pad-deck .dj-pads { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-
   .booth-pad-deck[data-side="b"] { flex-direction: row; }
-
-  .dj-pads { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
   .dj-pad-tools { flex-direction: row; }
 
@@ -1941,6 +1938,15 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   .booth-title, .booth-head .dj-status { display: none; }
 
   .booth-modes { margin-right: auto; }
+}
+
+/* 작은 휴대폰(360px쯤): 패드가 다섯 개씩이라 좁아 가장 긴 이름(Backspin)이 쪼개지므로 패드 사이 틈과 안쪽 여백을 줄인다. */
+@container booth (max-width: 400px) {
+  .dj-pads { gap: 4px; }
+
+  .dj-pad { padding: 0 3px 4px; }
+
+  .pg .dj-pad-key { left: 2px; }
 }
 
 /* ---------- 샘플 브라우저 (samples.js) ---------- */
