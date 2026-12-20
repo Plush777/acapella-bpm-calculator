@@ -38,4 +38,9 @@ export const DJ_PEAKS = {
   'siren/military': '2478bfefgijoomlsqquyprqqzqqrvqtsxplstnpqqsspsxutmonojojoecbd8865',
   'siren/tornado': 'ryyxyyyzywyyzzyxzyzzxyyzzzxyyzzyzzzzzzyyxwuttrqoomkkifddb8a77532',
   'siren/trap': 'zyutuztpmjqolniggbcbb9886665444443333222221111111111000000000000',
+  'vox/go': 'adhlpuyquuxxzyqtyusrxxpvsunmjlknhdhgflfdddhgcbdacabcdbba9a886976',
+  'vox/hey-dj': 'jmrtuzxsohggaba75354cijkkmjggajsolhfkgdbb99567665431111000000000',
+  'vox/mixtape': 'noyuio61coigjb9cewvnpbgqsqb3jyodcxwwl55jvsoehvwkgfb96730avzxl620',
+  'vox/show-you': 'zvsjurvwsrrunvwqntj2vwrrvv94433331422232110000001000000000000000',
+  'vox/yo-dj': '3irce89443eneba854hjlja7633pzga84422dkdcb7322dwlc99dggd6a9a86851',
 };
