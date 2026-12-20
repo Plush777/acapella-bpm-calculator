@@ -61,18 +61,15 @@ export const createTabs = (root, actions) => {
     });
   };
 
-  /**
-   * fixed: 시작 화면 탭처럼 프로젝트가 아닌 탭. 앱 로고를 아이콘으로 쓰고 이름을 고칠 수 없다.
-   * @param {{ id, title, dirty, active, fixed? }[]} tabs
-   */
+  /** @param {{ id, title, dirty, active }[]} tabs */
   const render = (tabs) => {
     last = tabs;
     if (editing) return;
     const focused = root.contains(document.activeElement) ? document.activeElement.closest('.ptab')?.dataset.id : null;
     root.innerHTML = `${tabs.map((tab) => `
-      <div class="ptab${tab.active ? ' active' : ''}${tab.dirty ? ' dirty' : ''}${tab.fixed ? ' fixed' : ''}" data-id="${escape(tab.id)}">
+      <div class="ptab${tab.active ? ' active' : ''}${tab.dirty ? ' dirty' : ''}" data-id="${escape(tab.id)}">
         <button type="button" class="ptab-main" role="tab" aria-selected="${tab.active}" tabindex="${tab.active ? 0 : -1}">
-          ${tab.fixed ? '<img class="ptab-logo" src="img/logo.png" alt="" width="14" height="14">' : icon('wave')}<span class="ptab-title">${escape(tab.title)}</span>
+          ${icon('wave')}<span class="ptab-title">${escape(tab.title)}</span>
         </button>
         <button type="button" class="ptab-close" data-act="close" title="탭 닫기" aria-label="${escape(tab.title)} 탭 닫기">
           <span class="ptab-dot" aria-hidden="true"></span>${icon('close')}
@@ -90,7 +87,7 @@ export const createTabs = (root, actions) => {
     const tabEl = root.querySelector(`.ptab[data-id="${CSS.escape(id)}"]`);
     const info = last.find((tab) => tab.id === id);
     const title = tabEl?.querySelector('.ptab-title');
-    if (!title || !info || info.fixed || editing) return;
+    if (!title || !info || editing) return;
     hideTip();
     editing = id;
     const input = document.createElement('input');

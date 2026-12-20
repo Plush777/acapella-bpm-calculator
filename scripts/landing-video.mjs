@@ -655,7 +655,6 @@ const heroVideo = async () => {
     'acapella-bpm-v2': JSON.stringify({ bpm: { bi: '67', bv: '73' } }),
     'acapella-playground-inspector-pane': 'clip',
     'acapella-playground-layout': JSON.stringify({ inspector: 236, head: 220, console: 300, busShare: 0.3, samples: 380, sampleList: 220 }),
-    'acapella-playground-welcome': 'off',
   });
   // ?daw: 플레이그라운드 입구(계산기)를 거치지 않고 DAW를 바로 연다. 아래 다른 장면도 같다.
   await d(`open('${base}playground.html?daw')`);
@@ -730,7 +729,6 @@ const flowVideo = async () => {
   await remember({
     'acapella-playground-inspector-pane': 'clip',
     'acapella-playground-layout': JSON.stringify({ inspector: 228, head: 232, console: 286, busShare: 0.3, samples: 380, sampleList: 220 }),
-    'acapella-playground-welcome': 'off',
   });
   await send('Page.navigate', { url: `${base}playground.html?daw` });
   await wait(2500);
@@ -768,7 +766,6 @@ const phoneVideo = async () => {
   await remember({
     'acapella-playground-inspector-pane': 'clip',
     'acapella-playground-layout': JSON.stringify({ inspector: 228, head: 190, console: 360, busShare: 0.3, samples: 380, sampleList: 220 }),
-    'acapella-playground-welcome': 'off',
   });
   await send('Page.navigate', { url: `${base}playground.html?daw` });
   await wait(2500);
@@ -823,7 +820,6 @@ const djVideo = async () => {
   await remember({
     'acapella-playground-inspector-pane': 'clip',
     'acapella-playground-layout': JSON.stringify({ inspector: 228, head: 232, console: 28, busShare: 0.3, samples: 380, sampleList: 220 }),
-    'acapella-playground-welcome': 'off',
   });
   await send('Page.navigate', { url: `${base}playground.html?daw` });
   await wait(2500);
