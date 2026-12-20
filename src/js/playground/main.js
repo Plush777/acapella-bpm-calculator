@@ -40,7 +40,6 @@ import { createDj, playPadOf } from './dj.js';
 import { playControlOf } from './dj-play.js';
 import { knobKeyOf } from './dj-deck.js';
 import { isApp, SITE } from './platform.js';
-import { createWelcome, rememberWelcome, welcomeAtStart } from './welcome.js';
 
 const AUDIO_FILE = /\.(mp3|wav|wave|ogg|oga|opus|m4a|aac|flac|webm|aif|aiff)$/i;
 const HISTORY_LIMIT = 100;
@@ -87,12 +86,6 @@ const confirmAsk = asker.confirm;
 // 새 프로젝트 창(new-project.js)
 const newProjectDialog = createNewProject(byId('new-project'));
 
-// 시작 화면(welcome.js). 최근 프로젝트는 이 브라우저의 저장 목록에서 읽는다.
-const welcomePage = createWelcome(byId('welcome'), {
-  list: listSaves,
-  open: (id) => openSaved(id),
-});
-
 // 피치 조절 창(transpose.js)
 const transposeDialog = createTranspose(byId('transpose'));
 
@@ -111,21 +104,10 @@ const toast = (message, ms = 2600) => {
 // 그 사이 빈 화면이나 다른 탭의 이름으로 잠깐 바뀌었다가 돌아오는 깜빡임을 막는다. 다 열면 맨 아래에서 false로 바꾼다.
 let restoringTabs = true;
 
-// 시작 화면 탭(welcome.js). 프로젝트가 아니라서 tabs에 넣지 않고, 탭 줄을 그릴 때 맨 앞에 붙인다.
-// 보고 있는 동안에도 activeTab은 그대로 두어, 프로젝트 탭을 누르면 그 프로젝트로 돌아간다.
-const WELCOME_ID = 'welcome';
-const WELCOME_TITLE = '시작 화면';
-let welcomeOpen = false;     // 탭 줄에 시작 화면 탭이 있는지
-let welcomeActive = false;   // 시작 화면 탭을 고르고 있는지
-
-/** 시작 화면을 보고 있는지. 프로젝트 탭이 하나도 없으면 열려 있는 시작 화면을 보인다. */
-const onWelcome = () => welcomeOpen && (welcomeActive || !tabs.length);
-
 const renderTitle = () => {
   // 저장하지 않은 내용이 있으면 이름 앞에 *를 붙인다. 탭 줄의 이름과 표시도 함께 바꾼다.
   if (!restoringTabs) {
-    if (onWelcome()) document.title = `${WELCOME_TITLE} - 플레이그라운드`;
-    else document.title = tabs.length ? `${view.dirty ? '*' : ''}${project.name} - 플레이그라운드` : '플레이그라운드';
+    document.title = tabs.length ? `${view.dirty ? '*' : ''}${project.name} - 플레이그라운드` : '플레이그라운드';
   }
   renderTabs();
 };
@@ -1273,8 +1255,6 @@ const renderAccount = () => {
     : '로그인하지 않으면 이 브라우저에만 저장됩니다.';
   byId('mb-account').querySelectorAll('[data-signed-in]').forEach((el) => { el.hidden = !cloudUser; });
   byId('mb-account').querySelector('[data-act="sign-in"]').hidden = Boolean(cloudUser);
-  // 시작 화면의 로그인 안내는 로그인하지 않았을 때만 보인다.
-  welcomePage.setCloud({ enabled: true, signedIn: Boolean(cloudUser) });
 };
 
 /**
@@ -1545,62 +1525,23 @@ const tabStrip = createTabs(byId('tabstrip'), {
 });
 
 const renderTabs = () => {
-  const welcome = onWelcome();
-  tabStrip.render([
-    // 시작 화면 탭은 늘 맨 앞에 둔다.
-    ...(welcomeOpen ? [{ id: WELCOME_ID, title: WELCOME_TITLE, dirty: false, active: welcome, fixed: true }] : []),
-    ...tabs.map((tab) => {
-      const info = tabInfo(tab);
-      return { id: tab.id, title: info.name, dirty: info.dirty, active: !welcome && tab === activeTab };
-    }),
-  ]);
-  // 탭을 모두 닫으면 작업 화면 대신 빈 화면을 보인다. 시작 화면이 열려 있으면 빈 화면 대신 시작 화면을 보인다.
+  tabStrip.render(tabs.map((tab) => {
+    const info = tabInfo(tab);
+    return { id: tab.id, title: info.name, dirty: info.dirty, active: tab === activeTab };
+  }));
+  // 탭을 모두 닫으면 작업 화면 대신 빈 화면을 보인다.
   const empty = !tabs.length;
-  byId('no-project').hidden = !empty || welcomeOpen;
-  byId('welcome').hidden = !welcome;
-  document.body.classList.toggle('no-tabs', empty && !welcomeOpen);
-  document.body.classList.toggle('welcome-on', welcome);
+  byId('no-project').hidden = !empty;
+  document.body.classList.toggle('no-tabs', empty);
   // DJ 화면도 닫아, 다음에 연 프로젝트가 느닷없이 DJ 화면으로 열리지 않게 한다.
   if (empty) showDj(null, { force: true });
 };
 
 /**
- * 시작 화면 탭을 열고 그 탭을 본다. 재생 중이면 멈춘다(다른 탭으로 옮길 때와 같다).
- * focus: 메뉴로 열었을 때 시작 화면의 첫 단추로 포커스를 옮긴다. 탭을 눌러 왔으면 포커스는 탭에 둔다.
- */
-const openWelcome = async ({ focus = false } = {}) => {
-  if (!onWelcome() && !(await leaveTab())) return;
-  welcomeOpen = true;
-  welcomeActive = true;
-  rememberWelcome(true, true);
-  renderTitle();
-  welcomePage.refresh();
-  if (focus) welcomePage.focus();
-};
-
-/** 시작 화면 탭에서 프로젝트 탭으로 돌아간다. 시작 화면 탭은 탭 줄에 남는다. */
-const leaveWelcome = () => {
-  if (!welcomeActive) return;
-  welcomeActive = false;
-  rememberWelcome(welcomeOpen, false);
-  renderTitle();
-};
-
-/** 시작 화면 탭을 닫는다. 프로젝트 탭이 있으면 보던 프로젝트로, 없으면 빈 화면으로 간다. */
-const closeWelcome = () => {
-  welcomeOpen = false;
-  welcomeActive = false;
-  rememberWelcome(false, false);
-  renderTitle();
-};
-
-/**
  * 탭을 모두 닫으면 activeTab은 탭 줄에 없는 빈 프로젝트가 된다(빈 화면).
  * 그 상태에서 프로젝트를 열거나 무언가 바꾸면 이 함수로 그 프로젝트를 탭 줄에 올린다.
- * 시작 화면에서 프로젝트를 열거나 소리를 가져왔으면 시작 화면에서 나와 그 프로젝트를 보인다.
  */
 const adoptTab = () => {
-  leaveWelcome();
   if (tabs.includes(activeTab)) return;
   tabs.push(activeTab);
   renderTitle();
@@ -1656,19 +1597,9 @@ const leaveTab = async () => {
 };
 
 const selectTab = async (id) => {
-  if (id === WELCOME_ID) {
-    await openWelcome();
-    return;
-  }
   const tab = tabs.find((t) => t.id === id);
-  if (!tab) return;
-  // 시작 화면을 보다가 그 뒤에 있던 프로젝트 탭을 누르면 시작 화면에서 나오기만 한다.
-  if (tab === activeTab) {
-    leaveWelcome();
-    return;
-  }
+  if (!tab || tab === activeTab) return;
   if (!(await leaveTab())) return;
-  leaveWelcome();
   stash(activeTab);
   restore(tab);
 };
@@ -1679,7 +1610,6 @@ const selectTab = async (id) => {
  */
 const addTab = async (tabProject = createProject(calculator.bpm.bi)) => {
   if (!(await leaveTab())) return null;
-  leaveWelcome();
   stash(activeTab);
   const tab = makeTab(tabProject);
   tab.state.dirty = true;
@@ -1748,10 +1678,6 @@ const goCalculator = async () => {
 
 /** 탭을 닫는다. 마지막 탭을 닫으면 열린 탭이 없는 빈 화면이 된다. */
 const closeTab = async (id, { force = false } = {}) => {
-  if (id === WELCOME_ID) {
-    closeWelcome();
-    return;
-  }
   const tab = tabs.find((t) => t.id === id);
   if (!tab) return;
   if (!force && hasUnsaved(tab) && !(await askSaveBeforeClose(tab))) return;
@@ -1985,9 +1911,7 @@ const bindBar = () => {
     const files = [...target.files];
     target.value = '';
     if (!files.length) return;
-    // 시작 화면에서 가져온 소리는 새 탭에 놓는다. 뒤에 열려 있던 프로젝트에 말없이 더하지 않게 한다.
     // 열린 프로젝트가 없으면 빈 프로젝트에 놓고 그 프로젝트를 탭으로 올린다(adoptTab).
-    if (onWelcome() && tabs.length && !(await addTab())) return;
     importFiles(files, null, view.playhead);
   });
   on('file-project', 'change', ({ target }) => {
@@ -2088,29 +2012,24 @@ const bindMenubar = () => {
     loop: pressLoop,
     metronome: () => byId('metro').click(),
     help: openHelp,
-    welcome: () => openWelcome({ focus: true }),
   };
-  // 열린 탭이 없는 빈 화면, 시작 화면에서도 쓸 수 있는 명령. 나머지는 보이는 프로젝트가 있어야 하므로 끈다.
-  const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'import', 'home', 'help', 'privacy', 'welcome']);
+  // 열린 탭이 없는 빈 화면에서도 쓸 수 있는 명령. 나머지는 보이는 프로젝트가 있어야 하므로 끈다.
+  const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'import', 'home', 'help', 'privacy']);
   // DJ 플레이 모드에서는 트랙 화면과 프로젝트 재생이 보이지 않으므로, 보이지 않는 것을 바꾸는 명령은 끈다.
   const notInPlay = ['undo', 'redo', 'copy', 'paste', 'delete', 'merge', 'transpose', 'select-all', 'deselect', 'snap', 'zoom-in', 'zoom-out',
     'add-track', 'move-track-up', 'move-track-down', 'remove-track', 'remove-all-tracks', 'play', 'rewind', 'back', 'forward', 'loop', 'metronome'];
 
-  // 로고와 시작 화면의 계산기 카드도 계산기로 가기 전에 저장하지 않은 것을 묻는다. Ctrl, 가운데 단추로 새 탭에 여는 것은 막지 않는다.
-  [byId('mb-app'), byId('wl-calc')].forEach((link) => link.addEventListener('click', (event) => {
+  // 로고도 계산기로 가기 전에 저장하지 않은 것을 묻는다. Ctrl, 가운데 단추로 새 탭에 여는 것은 막지 않는다.
+  byId('mb-app').addEventListener('click', (event) => {
     if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     goCalculator();
-  }));
+  });
 
-  // 빈 화면과 시작 화면의 단추는 메뉴와 같은 명령을 부른다.
-  ['no-project', 'welcome'].forEach((id) => byId(id).addEventListener('click', (event) => {
+  // 빈 화면의 단추는 메뉴와 같은 명령을 부른다.
+  byId('no-project').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-act]');
     if (button) commands[button.dataset.act]?.();
-  }));
-  // 저장한 프로젝트 창에서 열기, 이름변경, 지우기, 가져오기를 하고 닫으면 시작 화면의 최근 프로젝트도 다시 읽는다.
-  byId('saves').addEventListener('close', () => {
-    if (welcomeOpen) welcomePage.refresh();
   });
 
   // 메뉴를 열 때마다 지금 할 수 없는 항목은 끄고, 켜져 있는 기능에는 체크 표시를 한다.
@@ -2132,7 +2051,7 @@ const bindMenubar = () => {
       loop: onDeck() ? '덱 반복' : '',
     },
     disabled: new Set([
-      ...(tabs.length && !onWelcome() ? [] : Object.keys(commands).filter((act) => !withoutTabs.has(act))),
+      ...(tabs.length ? [] : Object.keys(commands).filter((act) => !withoutTabs.has(act))),
       ...(dj.mode() === 'play' ? notInPlay : []),
       !history.past.length && 'undo',
       !history.future.length && 'redo',
@@ -2657,7 +2576,7 @@ const bindKeys = () => {
     const key = event.key.toLowerCase();
     if (mod && key === 's') {
       event.preventDefault();
-      if (!tabs.length || onWelcome()) return;   // 빈 화면과 시작 화면에서는 저장할 프로젝트가 보이지 않는다.
+      if (!tabs.length) return;   // 빈 화면에서는 저장할 프로젝트가 보이지 않는다.
       if (event.shiftKey) downloadProject();
       else save();
       return;
@@ -2674,7 +2593,7 @@ const bindKeys = () => {
     }
     if (isTyping(event.target) || byId('help').open || saves.isOpen() || asker.isOpen() || newProjectDialog.isOpen()
       || transposeDialog.isOpen() || dj.isPicking()) return;
-    if (!tabs.length || onWelcome()) return;   // 빈 화면과 시작 화면에서는 재생, 편집 단축키를 받지 않는다.
+    if (!tabs.length) return;   // 빈 화면에서는 재생, 편집 단축키를 받지 않는다.
     if (dj.mode() === 'play') {
       playKeys(event);
       return;
@@ -2821,13 +2740,6 @@ requestAnimationFrame(frame);
       persistTabs();
       setCurrentSave(null);   // 탭 목록으로 옮겼으니 예전 '마지막 프로젝트' 기억은 지운다.
     }
-    // 처음 들어왔으면(브라우저 탭이나 앱을 닫았다가 다시 열었으면) 시작 화면 탭을 맨 앞에 열고 그 탭을 보인다.
-    // 새로고침이면 새로고침 전 그대로 둔다(welcome.js). 지난번 탭들은 시작 화면 뒤에 그대로 열려 있다.
-    const start = welcomeAtStart();
-    welcomeOpen = Boolean(start);
-    welcomeActive = Boolean(start?.active);
-    rememberWelcome(welcomeOpen, welcomeActive);
-    if (welcomeOpen) welcomePage.refresh();
     await startFromCalculator();
     renderTitle();
     document.documentElement.classList.remove('loading');
@@ -2837,7 +2749,7 @@ requestAnimationFrame(frame);
 /**
  * 계산기의 '이 BPM으로 DAW 시작하기'로 왔으면(주소가 ?daw=new) 계산기에 넣은 반주 BPM으로 새 프로젝트 탭을 만들어 보인다.
  * 박자는 계산기 값이 DAW에도 있는 3/4, 4/4일 때만 따르고, 나머지는 4/4로 한다.
- * 시작 화면 탭이 열려 있어도 그 뒤에 두고 새 프로젝트를 보인다. 새로고침할 때 또 만들지 않게 주소는 ?daw로 바꿔 둔다.
+ * 새로고침할 때 또 만들지 않게 주소는 ?daw로 바꿔 둔다.
  */
 async function startFromCalculator() {
   if (new URLSearchParams(window.location.search).get('daw') !== 'new') return;
