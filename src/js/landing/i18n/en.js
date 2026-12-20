@@ -21,6 +21,7 @@ export default {
   'cta.windows': 'Get the Windows app',
   'cta.android': 'Get the Android app',
   'hero.title': 'From [v:acapella] BPM to [b:remix],\nall in one [n:DAW]',
+  'hero.video': 'Entering two BPMs in the calculator to get the length ratio, then stretching the acapella by that ratio in the playground and playing it',
   'demo.title': 'Try it out with sample tracks',
   'demo.mode': 'Acapella length',
   'demo.before': 'Before',

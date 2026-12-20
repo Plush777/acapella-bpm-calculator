@@ -21,6 +21,7 @@ export default {
   'cta.windows': '获取 Windows 应用',
   'cta.android': '获取 Android 应用',
   'hero.title': '从[v:人声] BPM 计算到[b:混音]\n一次完成的 [n:DAW]',
+  'hero.video': '在计算器中输入两个 BPM 得到长度比例，再在创作台中按该比例拉伸人声并播放的画面',
   'demo.title': '用示例轨道先体验一下',
   'demo.mode': '人声长度',
   'demo.before': '对齐前',
