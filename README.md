@@ -223,6 +223,9 @@ npm run android          # Android Studio로 열기
 - 개인정보처리방침(`privacy.html`)도 같은 모양(`landing.css`)과 머리글, 바닥글을 씁니다. 한국어로만 있어 언어 단추만 없습니다. 머리글이나 바닥글을 고치면 이 페이지도 함께 고칩니다.
 - 한국어 글은 `index.html`과 `download.html`에, 다른 언어는 `src/js/landing/i18n`에 있습니다. 한국어 글을 고치면 같은 `data-i18n` 이름의 번역도 함께 고칩니다. 그다음 `npm run landing:fonts`로 쓰인 글자만 담은 글꼴을 다시 만듭니다.
 - **들어 보기**의 아카펠라와 비트는 `src/js/landing/sounds.js`가 합성한 소리입니다. 저작권이 있는 음원을 쓰지 않습니다.
+- 첫 화면의 사용 영상(`src/img/landing/hero-video.mp4`, 15초쯤, 소리 없음)은 실제 계산기와 플레이그라운드를 화면 없는 Chrome으로 조작하며 찍은 것입니다. 계산기에 두 BPM(67, 73)을 넣어 길이 비율 108.96%를 얻고, 플레이그라운드에서 73 BPM 아카펠라를 그 비율로 늘여 비트에 맞춘 뒤 재생합니다.
+  화면을 비스듬히 기울이고 손이 가는 곳으로 다가가는 카메라, 마우스 화살표, 둘레의 흐림은 찍을 때 페이지에 덧씌운 연출입니다. 계산기나 플레이그라운드 모양을 바꿨으면 `npm run landing:video`로 다시 찍습니다(Chrome이 있어야 하고 1분쯤 걸립니다). 영상 대신 보일 그림(`hero-video.webp`)도 함께 만듭니다.
+  영상으로 굳히는 데는 `ffmpeg-static` 꾸러미를 씁니다. 설치할 때 GitHub에서 실행 파일을 따로 받는데, 받지 못해도 `npm install`(Render 배포 포함)이 멈추지 않도록 선택 꾸러미(`optionalDependencies`)로 두었습니다. `-- --sheet`를 붙이면 0.5초마다 한 장씩 모은 확인용 그림(`hero-video-sheet.png`)도 만듭니다. 이 그림은 커밋하지 않습니다.
 - 화면 그림은 실제 플레이그라운드를 찍은 것입니다. 플레이그라운드 모양을 바꿨으면 `npm run landing:images`로 다시 찍습니다(Chrome이 있어야 합니다). 그림을 감싸는 macOS 창 틀과 폰 틀은 CSS로 그리므로 그림 파일에는 넣지 않습니다.
 - **외부 샘플** 구역에는 화면 그림 대신 Splice와 Sample Focus 로고(`src/img/landing/splice.svg`, `samplefocus.webp`)를 둡니다. 두 회사 사이트에 있는 로고를 그대로 가져온 것이고 각 회사의 상표입니다. 스크립트로 만들지 않습니다. 로고 아래에는 샘플은 본인 계정으로 받고 .wavmix는 받은 샘플을 트랙에 불러오는 기능만 제공한다는 작은 글을 함께 둡니다.
 - **핵심 기능** 카드의 흐릿한 무늬(`src/img/landing/pattern-wave.svg`, `pattern-faders.svg`, `pattern-clips.svg`)는 작은 SVG 파일이라 직접 고칩니다. 색은 CSS가 칠하므로 그림 안의 색은 상관없고, 모양과 투명도만 뜻이 있습니다.
@@ -236,6 +239,7 @@ npm run android          # Android Studio로 열기
 |---|---|
 | `index.html`, `download.html`, `src/js/landing`, `src/css/landing.css`, `src/css/geist.css`, `src/fonts` | 소개 페이지, 다운로드 페이지와 글꼴(Geist, 쓰인 글자만 담은 작은 글꼴) |
 | `src/img/landing`, `scripts/landing-shots.mjs` | 소개 페이지 그림과 만드는 스크립트 (`npm run landing:images`) |
+| `scripts/landing-video.mjs`, `scripts/chrome.mjs` | 소개 페이지 첫 화면의 사용 영상을 찍는 스크립트 (`npm run landing:video`)와, 그림과 영상 스크립트가 함께 쓰는 Chrome 조종 |
 | `assets/landing`, `scripts/hero-wave.mjs`, `scripts/hero-wave` | 소개 페이지 첫 화면의 물결 그림 원본(PNG와 그것을 옮긴 SVG)과, SVG로 옮겨 페이지에 깔 그림으로 굽는 스크립트 (`npm run landing:wave`) |
 | `calculator.html`, `src/css/calculator.css` | 박자 계산기의 화면 구조와 문구, 계산기에만 있는 모양 |
 | `privacy.html` | 개인정보처리방침 페이지 (모양은 `src/css/landing.css`의 `.ld-doc`) |

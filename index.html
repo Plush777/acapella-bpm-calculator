@@ -94,7 +94,7 @@
         </picture>
       </div>
 
-    <!-- 첫 화면: 무엇을 하는 서비스인지 제목 하나로 말하고, 단추 하나로 다운로드 페이지에 잇는다. 제목과 단추를 가운데에 세로로 쌓는다.
+    <!-- 첫 화면: 무엇을 하는 서비스인지 제목 하나로 말하고, 단추 하나로 다운로드 페이지에 잇고, 아래의 사용 영상으로 쓰는 모습을 보인다. 제목, 단추, 영상을 가운데에 세로로 쌓는다.
          제목의 '아카펠라'와 '리믹스' 색은 아래 들어 보기의 아카펠라, 비트 클립 색과 같고, 'DAW'는 노랑(#ffd936) 한 색이다. -->
     <section class="ld-wrap ld-hero">
       <h1 data-reveal data-i18n="hero.title"><b class="ld-v">아카펠라</b> BPM 계산부터
@@ -102,6 +102,13 @@
       <p class="ld-actions" data-reveal>
         <a class="ld-btn ld-btn-main ld-btn-large" href="download.html"><span data-i18n="cta.download">다운로드</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#export"/></svg></a>
       </p>
+      <!-- 사용 영상(15초, 소리 없음, 되풀이): 계산기에 두 BPM을 넣어 길이 비율을 얻고, 플레이그라운드에서 아카펠라를 그 비율로 늘여 재생한다.
+           npm run landing:video로 실제 화면을 찍어 만든다. 화면에 보일 때만 재생하고, 움직임 줄이기를 켠 사람에게는 그림(poster)만 보인다(hero-video.js). -->
+      <div class="ld-hero-video" data-reveal>
+        <video id="hero-video" src="/src/img/landing/hero-video.mp4" poster="/src/img/landing/hero-video.webp" width="1600" height="900"
+          muted loop playsinline preload="metadata" disablepictureinpicture
+          data-i18n-attr="aria-label:hero.video" aria-label="계산기에서 BPM을 넣어 길이 비율을 얻고, 플레이그라운드에서 아카펠라를 그 비율로 늘여 재생하는 화면"></video>
+      </div>
     </section>
     </div>
 

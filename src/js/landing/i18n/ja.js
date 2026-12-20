@@ -21,6 +21,7 @@ export default {
   'cta.windows': 'Windowsアプリを入手',
   'cta.android': 'Androidアプリを入手',
   'hero.title': '[v:アカペラ]のBPM計算から\n[b:リミックス]まで一度にできる[n:DAW]',
+  'hero.video': '計算機に2つのBPMを入れて長さの比率を求め、プレイグラウンドでアカペラをその比率に伸ばして再生する画面',
   'demo.title': 'サンプルトラックで体験してみてください',
   'demo.mode': 'アカペラの長さ',
   'demo.before': '合わせる前',

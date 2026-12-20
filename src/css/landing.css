@@ -178,7 +178,7 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 
 /* ---------- 첫 화면 ---------- */
 
-/* 제목과 단추 하나를 가운데에 세로로 쌓는다. 들어 보기는 띠 아래의 다음 구역에 있다.
+/* 제목, 단추 하나, 사용 영상을 가운데에 세로로 쌓는다. 들어 보기는 띠 아래의 다음 구역에 있다.
    넓은 화면(761px 이상)에서는 띠가 화면 높이를 꽉 채우고(.ld-top) 이 칸은 띠 안에서 세로 가운데에 온다. 위 여백 48px은 화면이 낮을 때 헤더와 붙지 않게 두는 최소 간격이다. */
 .ld-hero {
   display: grid;
@@ -216,6 +216,19 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 /* 첫 화면의 하나뿐인 단추는 큰 제목 아래에서 묻히지 않게 한 단계 크게 둔다. */
 .ld-btn-large { gap: 8px; height: 52px; padding: 0 28px; font-size: 16px; line-height: 24px; }
 .ld-btn-large .ld-icon { width: 18px; height: 18px; }
+
+/* 사용 영상: 단추 아래, 글 폭을 다 쓰는 16:9 칸. 영상의 둘레 바탕은 띠와 같은 남색(#11162a)이라 둥근 모서리와 옅은 테두리로만 칸을 나눈다.
+   영상이 오기 전과 움직임 줄이기를 켰을 때는 같은 크기의 그림(poster)이 보인다. */
+.ld-hero-video { width: 100%; margin-top: 40px; }
+.ld-hero-video video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  background: var(--ld-top-bg);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 64px rgb(0 0 0 / 0.35);
+}
 
 /* ---------- 둥근 카드 ---------- */
 
@@ -635,6 +648,8 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   /* 폰에서는 첫 화면 띠를 화면 높이로 채우지 않고 글 높이에 맞춘다(바탕 그림이 첫 화면 높이까지만 깔린다). */
   .ld-top { display: block; min-height: 0; }
   .ld-hero { padding-top: 96px; }
+  .ld-hero-video { margin-top: 24px; }
+  .ld-hero-video video { border-radius: 10px; }
   .ld-menu-btn { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; border-radius: 6px; }
   .ld-menu-btn .ld-icon { width: 22px; height: 22px; }
   .ld-menu-btn[aria-expanded='false'] .ld-menu-close, .ld-menu-btn[aria-expanded='true'] .ld-menu-open { display: none; }
