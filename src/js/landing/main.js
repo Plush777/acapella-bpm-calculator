@@ -6,11 +6,11 @@ import { createDemo } from './demo.js';
 import { bindLanguage } from './lang.js';
 import { startReveal } from './reveal.js';
 import { startHeroArt } from './hero-art.js';
-import { startHeroVideo } from './hero-video.js';
+import { startVideos } from './videos.js';
 
 watchHeader();
 const demo = createDemo();
 bindLanguage({ onChange: demo.render });
 startReveal();   // 고른 언어로 글을 바꾼 다음에 시작한다.
 startHeroArt();
-startHeroVideo();
+startVideos();
