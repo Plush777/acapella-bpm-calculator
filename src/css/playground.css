@@ -820,6 +820,10 @@ select.lcd-input option { color: #000; }
 /* 칸이 좁으면 노브도 칸 폭에 맞춰 작아진다. */
 .dj-knob { --c: #6fb1ff; width: min(36px, 100%); height: auto; aspect-ratio: 1; }
 
+/* 노브는 .knob.md(높이 36px)도 함께 달고 있어서, 위의 height: auto가 그 규칙에 진다.
+   그러면 폭만 바꾼 노브(덱의 큰 필터 노브 48px 등)가 옆으로 찌그러지므로, 높이는 늘 폭을 따르게 한다. */
+.knob.md.dj-knob { height: auto; }
+
 .pg .dj:not(.playing, .free) .dj-knob { opacity: 0.6; cursor: default; }
 
 .dj-knob.latched .k-cap { stroke: var(--env); stroke-width: 1.5; }
