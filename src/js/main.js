@@ -6,12 +6,14 @@ import { dehydrate, hydrate, reducer } from './core/state.js';
 import { createStore } from './core/store.js';
 import { createClickPlayer } from './features/click-player.js';
 import { attachCopy } from './features/clipboard.js';
+import { askDawAtEntry, bindDawLinks } from './features/daw.js';
+import { createHintToast } from './features/hint-toast.js';
 import { attachSheet } from './features/sheet.js';
 import { load, save } from './features/storage.js';
 import { byId, on, onButton, setHidden, setText } from './views/dom.js';
 import { renderDrift } from './views/drift.js';
 import { renderPlayButton } from './views/player.js';
-import { renderRatio, renderTempo } from './views/tempo.js';
+import { halfOrDoubleHint, renderRatio, renderTempo } from './views/tempo.js';
 import { hidePlayhead, renderTimeline, showPlayhead } from './views/timeline.js';
 
 const INPUTS = ['bi', 'bv', 'olen'];
@@ -19,7 +21,12 @@ const VIEWS = [renderTempo, renderRatio, renderDrift, renderTimeline];
 
 const { dispatch, getState, subscribe } = createStore(reducer, hydrate(load()));
 
-const render = (state) => VIEWS.forEach((view) => view(state));
+const hintToast = createHintToast(byId('toast'), byId('sheet'));
+
+const render = (state) => {
+  VIEWS.forEach((view) => view(state));
+  hintToast(halfOrDoubleHint(state));
+};
 
 /* ---------- 메트로놈 ---------- */
 
@@ -75,12 +82,10 @@ const bindFeatures = () => {
 
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-/** 화면에 쓰인 글자의 글꼴을 미리 받아 둔다. 글꼴이 바뀌면서 화면이 흔들리지 않게 하려는 것이다. */
+/** 화면에 쓰인 글자의 글꼴을 미리 받아 둔다. 글꼴이 바뀌면서 화면이 흔들리지 않게 하려는 것이다. 굵기는 한 파일에 모두 들어 있다. */
 const loadFonts = () => {
   if (!document.fonts) return Promise.resolve();
-  const text = document.body.textContent;
-  return Promise.all(['400', '700'].map((weight) =>
-    document.fonts.load(`${weight} 16px "Pretendard Variable"`, text))).catch(() => {});
+  return document.fonts.load('16px "Inter Variable"', document.body.textContent).catch(() => {});
 };
 
 /** 내용과 글꼴이 모두 준비된 다음 한 번에 보여 준다. 늦어도 1.5초 뒤에는 보여 준다. */
@@ -99,6 +104,8 @@ subscribe((next, prev) => {
 
 bindInputs();
 bindFeatures();
+bindDawLinks();
 render(getState());
 byId('boot').remove();
-revealWhenReady();
+// 화면이 보인 뒤에 묻는다. 플레이그라운드 입구로 들어왔고 작업하던 기록이 있으면 DAW로 갈지 묻는다.
+revealWhenReady().then(askDawAtEntry);
