@@ -3,7 +3,7 @@
 //   npm run landing:video -- --sheet  ->  확인용으로 0.5초마다 한 장씩 모은 그림(hero-video-sheet.png)도 만든다.
 // 계산기와 플레이그라운드를 화면 없는 Chrome으로 열어 실제로 조작하고, 그 화면을 개발자 도구의 화면 중계(screencast)로 받아 영상으로 굳힌다.
 // 흐름: 계산기에 두 BPM을 넣어 길이 비율(108.96%)을 얻고 -> 플레이그라운드에서 아카펠라 클립을 그 비율로 늘여 비트에 맞추고 -> 재생한다.
-// 두 페이지는 CSS로 그린 노트북의 화면 칸(iframe)에 열린다. 노트북을 기울여 위에서 내려다보는 카메라, 손이 가는 곳으로 다가가는 움직임, 마우스 화살표는 찍을 때 더한 연출이다(director 아래).
+// 두 페이지는 CSS로 그린 노트북의 화면 칸(iframe)에 열린다. 노트북을 조금 낮은 곳에서 비스듬히 보는 카메라, 손이 가는 곳으로 다가가는 움직임, 마우스 화살표는 찍을 때 더한 연출이다(director 아래).
 // 계산기나 플레이그라운드 모양을 바꿨으면 다시 돌린다. 영상으로 굳히는 데는 ffmpeg-static 꾸러미를 쓴다.
 
 import { spawn } from 'node:child_process';
@@ -77,28 +77,86 @@ const director = ({ stage, screenW, screenH }) => {
   const CHIN = 42;    // 화면 아래 테두리. 노트북 로고가 들어가므로 조금 더 두껍다.
   const lidW = screenW + BEZEL * 2;
   const lidH = screenH + BEZEL + CHIN;
-  const deckW = Math.round(lidW * 1.06);
-  const deckD = 720;   // 바닥판의 앞뒤 길이: 키보드(위 40px부터 높이 417px), 트랙패드(높이 190px), 그 사이와 앞쪽 여백
+  // 바닥판은 실제 노트북처럼 뚜껑과 폭이 같고, 앞뒤 길이도 뚜껑 높이와 거의 같다(닫으면 둘이 포개지므로).
+  const deckW = lidW;
+  const deckD = lidH - 20;
   const THICK = 44;    // 바닥판 두께(실제 노트북 비율로 화면 높이의 5% 정도). 앞 모서리(.lip)의 높이이자 밑판(.under)까지의 거리다.
+  const OPEN = 72;     // 바닥판이 뚜껑 면에서 꺾인 각도. 90보다 작을수록 뚜껑이 뒤로 젖혀진다(화면과 바닥판 사이 108도).
 
-  // 키보드: 줄마다 [자판 글씨, 키 폭(1 = 보통 키)]을 적는다. 모든 줄의 폭 합은 15다. 맨 윗줄은 낮은 기능 키 줄이다.
-  // 글자 하나인 키는 가운데에 크게, 낱말인 키(tab, shift 등)는 왼쪽 아래에 작게 적는다(.word).
-  const one = (labels) => [...labels].map((label) => [label, 1]);
-  const rows = [
-    [['esc', 1], ...Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, 1]), ['del', 1], ['power', 1]],   // 오른쪽 끝은 전원 버튼
-    [...one('`1234567890-='), ['backspace', 2]],
-    [['tab', 1.5], ...one('QWERTYUIOP[]'), ['\\', 1.5]],
-    [['caps', 1.8], ...one("ASDFGHJKL;'"), ['enter', 2.2]],
-    [['shift', 2.3], ...one('ZXCVBNM,./'), ['shift', 2.7]],
-    [['fn', 1], ['ctrl', 1], ['win', 1], ['alt', 1.3], ['', 5.4], ['alt', 1.3], ['ctrl', 1], ['←', 1], ['↑↓', 1], ['→', 1]],
-  ];
-  const POWER = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3.5v8"/><path d="M6.6 7.2a7.6 7.6 0 1 0 10.8 0"/></svg>';
-  const keyHtml = ([label, u]) => {
-    if (label === 'power') return `<i class="power" style="flex: ${u}">${POWER}</i>`;
-    const word = [...label].length > 1 && !/^[←→↑↓]+$/.test(label);
-    return `<i class="${word ? 'word' : ''}" style="flex: ${u}">${label}</i>`;
+  // 키보드: 숫자 키패드가 있는 15인치 노트북 배열(한글 자판). 키 하나는 [가로 자리, 줄, 폭, 높이(줄 수), 글씨, 종류]다.
+  // 가로는 보통 키 하나를 1로 센다. 글자 부분이 15, 사이 0.3, 키패드가 3.5(키가 조금 좁다)라 모두 18.8이다.
+  // 맨 윗줄(기능 키)은 낮고(0.62줄) 키 20개가 폭을 똑같이 나눈다.
+  const KB_W = Math.round(deckW * 0.92);
+  const KB_PAD = 14;
+  const KEY_GAP = 8;
+  const UNIT = (KB_W - KB_PAD * 2 + KEY_GAP) / 18.8;   // 키 하나의 간격(px)
+  const ROW = UNIT * 0.96;                               // 줄 간격(px)
+  const ROW_Y = [0, 0.62, 1.62, 2.62, 3.62, 4.62];
+  const KB_H = Math.round(KB_PAD * 2 + ROW * 5.62 - KEY_GAP);
+  const KB_TOP = 62;
+  const svg = (body, size = 17) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+  const ICON = {
+    power: svg('<path d="M12 3.5v8"/><path d="M6.6 7.2a7.6 7.6 0 1 0 10.8 0"/>'),
+    play: svg('<path d="M4 6v12l8-6z" fill="currentColor"/><path d="M16 6v12M20 6v12"/>', 15),
+    prev: svg('<path d="M12 6v12l-8-6zM20 6v12l-8-6z" fill="currentColor"/>', 15),
+    next: svg('<path d="M4 6v12l8-6zM12 6v12l8-6z" fill="currentColor"/>', 15),
+    win: '<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M3 5l8-1.2v7.7H3zM12 3.6L21 2.3v9.2h-9zM3 12.5h8v7.7L3 19zM12 12.5h9v9.2l-9-1.3z"/></svg>',
   };
-  const keys = rows.map((row, i) => `<div class="kb-row${i ? '' : ' fn'}">${row.map(keyHtml).join('')}</div>`).join('');
+  const keyList = [];
+  const key = (x, y, w, h, label, kind) => keyList.push({ x, y, w, h, label, kind });
+  // 맨 윗줄
+  ['esc', ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`), 'PrtSc', 'Insert', 'Delete', 'play', 'prev', 'next', 'power']
+    .forEach((label, i) => key(i * 0.94, 0, 0.94, 0.62, label, ICON[label] ? 'icon' : 'fn'));
+  // 글자 부분: 한 줄씩 왼쪽부터 폭을 더해 간다.
+  const line = (y, items) => {
+    let x = 0;
+    for (const [label, w = 1, kind = 'pair', h = 1] of items) { key(x, y, w, h, label, kind); x += w; }
+  };
+  const pairs = (text) => text.split(' ').map((pair) => [pair, 1, 'pair']);
+  const letters = (latin, hangul) => [...latin].map((ch, i) => [`${ch}${hangul[i]}`, 1, 'letter']);
+  line(1, [...pairs('~` !1 @2 #3 $4 %5 ^6 &7 *8 (9 )0 _- +='), ['Backspace', 2, 'word']]);
+  line(2, [['Tab', 1.5, 'word'], ...letters('QWERTYUIOP', 'ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ'), ...pairs('{[ }]'), ['|\\', 1.5, 'pair']]);
+  line(3, [['CapsLk', 1.75, 'word'], ...letters('ASDFGHJKL', 'ㅁㄴㅇㄹㅎㅗㅓㅏㅣ'), ...pairs(':; "\''), ['Enter', 2.25, 'word']]);
+  line(4, [['Shift', 2.25, 'word'], ...letters('ZXCVBNM', 'ㅋㅌㅊㅍㅠㅜㅡ'), ...pairs('<, >. ?/'), ['Shift', 2.75, 'word']]);
+  line(5, [['Ctrl', 1, 'word'], ['Fn', 1, 'word'], ['win', 1, 'icon'], ['Alt', 1, 'word'], ['', 5.5, 'word'], ['Alt|한/영', 1, 'two'], ['Ctrl|한자', 1, 'two'], ['←|Home', 1.17, 'arrow']]);
+  // 위, 아래 화살표는 한 칸을 반씩 나눠 쓴다.
+  key(12.67, 5, 1.17, 0.5, '↑|PgUp', 'half');
+  key(12.67, 5.5, 1.17, 0.5, '↓|PgDn', 'half');
+  key(13.84, 5, 1.16, 1, '→|End', 'arrow');
+  // 숫자 키패드: + 와 Enter는 두 줄, 0은 두 칸을 쓴다.
+  const NP = 15.3;
+  const NC = 0.875;
+  const pad = (col, y, label, w = 1, h = 1, kind = 'num') => key(NP + col * NC, y, NC * w, h, label, kind);
+  pad(0, 1, 'Num Lock', 1, 1, 'word'); pad(1, 1, '/'); pad(2, 1, '*'); pad(3, 1, '-');
+  pad(0, 2, '7|Home'); pad(1, 2, '8|↑'); pad(2, 2, '9|PgUp'); pad(3, 2, '+', 1, 2);
+  pad(0, 3, '4|←'); pad(1, 3, '5'); pad(2, 3, '6|→');
+  pad(0, 4, '1|End'); pad(1, 4, '2|↓'); pad(2, 4, '3|PgDn'); pad(3, 4, 'Enter', 1, 2, 'word');
+  pad(0, 5, '0|Ins', 2); pad(2, 5, '.|Del');
+
+  // 키 안의 글씨. letter: 영문은 왼쪽에 크게, 한글은 오른쪽 아래에 작게 / pair: 위아래 두 기호 / word: 낱말을 왼쪽 아래에 작게
+  const legend = ({ label, kind }) => {
+    if (kind === 'icon') return ICON[label];
+    if (kind === 'letter') return `<b>${[...label][0]}</b><s>${[...label][1]}</s>`;
+    if (kind === 'pair') return `<b>${[...label][0]}</b><b>${[...label].slice(1).join('')}</b>`;
+    if (kind === 'num' || kind === 'two' || kind === 'arrow' || kind === 'half') {
+      const [main, sub = ''] = label.split('|');
+      return `<b>${main}</b><s>${sub}</s>`;
+    }
+    return label;
+  };
+  const yOf = (y) => (y < 1 ? y : ROW_Y[Math.floor(y)] + (y % 1)) * ROW;
+  const keys = keyList.map((k) => {
+    const left = KB_PAD + k.x * UNIT;
+    const top = KB_PAD + yOf(k.y);
+    const width = k.w * UNIT - KEY_GAP;
+    const height = (k.y < 1 ? k.h : k.h) * ROW - (k.kind === 'half' ? KEY_GAP / 2 : KEY_GAP);
+    const cls = k.label === 'power' ? 'icon power' : k.kind;
+    return `<i class="${cls}" style="left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${width.toFixed(1)}px;height:${height.toFixed(1)}px">${legend(k)}</i>`;
+  }).join('');
+  // 트랙패드: 첫 번째 줄 글자 부분의 스페이스 바 아래 가운데(키패드 쪽은 비운다)
+  const PAD_W = Math.round(KB_W * 0.33);
+  const PAD_H = Math.round(PAD_W * 0.68);
+  const PAD_X = Math.round((deckW - KB_W) / 2 + KB_PAD + (4 + 5.5 / 2) * UNIT - KEY_GAP / 2 - PAD_W / 2);
 
   document.open();
   document.write(`<!doctype html><html><head><meta charset="utf-8"><style>
@@ -112,13 +170,13 @@ const director = ({ stage, screenW, screenH }) => {
       font: 600 16px/16px 'Segoe UI', Arial, sans-serif; letter-spacing: 0.06em; color: #4a4d56; }
     #lid::before { content: ''; position: absolute; left: 50%; top: ${BEZEL / 2 - 3}px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #1d2027; box-shadow: inset 0 0 0 1px #2a2e37; }
     #screen { display: block; width: ${screenW}px; height: ${screenH}px; border: 0; border-radius: 4px; background: #1c1c1e; }
-    #deck { position: absolute; left: ${(lidW - deckW) / 2}px; top: 100%; width: ${deckW}px; height: ${deckD}px; transform-origin: 50% 0; transform: rotateX(80deg);
+    #deck { position: absolute; left: ${(lidW - deckW) / 2}px; top: 100%; width: ${deckW}px; height: ${deckD}px; transform-origin: 50% 0; transform: rotateX(${OPEN}deg);
       transform-style: preserve-3d; border-radius: 6px 6px 30px 30px; background: linear-gradient(180deg, #1c1e23 0, #33363d 5%, #2b2d33 100%);
       box-shadow: 0 30px 120px 10px rgba(20, 24, 40, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
     /* 위에서만 보이는 윗면(키보드, 트랙패드)과 아래에서만 보이는 밑판. 아래에서 올려다볼 때 키보드가 뒤집혀 비치지 않게 뒷면을 숨긴다. */
     #deck, .kb, .pad { backface-visibility: hidden; }
     /* 앞 모서리: 바닥판 끝에서 밑판까지 세운 띠. 가운데 위에 뚜껑을 여는 손가락 홈이 있다. */
-    .lip { position: absolute; left: 0; right: 0; top: 100%; height: ${THICK}px; transform-origin: 50% 0; transform: rotateX(-90deg);
+    .lip { position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: ${THICK}px; transform-origin: 50% 0; transform: rotateX(-90deg);
       border-radius: 0 0 14px 14px; background: linear-gradient(180deg, #2c2e34, #131418); }
     .lip::before { content: ''; position: absolute; left: 50%; top: 0; width: 320px; height: 18px; margin-left: -160px; border-radius: 0 0 18px 18px;
       background: linear-gradient(180deg, #55585f, #2c2e34); }
@@ -129,17 +187,30 @@ const director = ({ stage, screenW, screenH }) => {
     .under i:nth-child(1) { left: 90px; top: 60px; } .under i:nth-child(2) { right: 90px; top: 60px; }
     .under i:nth-child(3) { left: 90px; bottom: 60px; } .under i:nth-child(4) { right: 90px; bottom: 60px; }
     .under p { position: absolute; left: 0; right: 0; top: 40px; margin: 0; text-align: center; font: 500 13px/1 'Segoe UI', Arial, sans-serif; letter-spacing: 0.12em; color: #3a3d45; }
-    .kb { position: absolute; left: 50%; top: 40px; width: ${Math.round(deckW * 0.76)}px; margin-left: -${Math.round(deckW * 0.38)}px; display: grid; gap: 9px;
-      padding: 14px; border-radius: 14px; background: #1a1b20; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5); }
-    .kb-row { display: flex; gap: 9px; height: 62px; }
-    .kb-row.fn { height: 34px; }
-    .kb-row i { display: flex; align-items: center; justify-content: center; border-radius: 7px; background: linear-gradient(180deg, #17181c, #0f1013);
+    .kb { position: absolute; left: ${(deckW - KB_W) / 2}px; top: ${KB_TOP}px; width: ${KB_W}px; height: ${KB_H}px;
+      border-radius: 14px; background: #1a1b20; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5); }
+    .kb i { position: absolute; box-sizing: border-box; display: flex; border-radius: 7px; background: linear-gradient(180deg, #17181c, #0f1013);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 0 rgba(0, 0, 0, 0.6);
-      color: rgba(226, 229, 236, 0.78); font: 500 21px/1 'Segoe UI', Arial, sans-serif; font-style: normal; }
-    .kb-row i.word { align-items: flex-end; justify-content: flex-start; padding: 0 0 9px 11px; font-size: 13px; }
-    .kb-row.fn i { font-size: 12px; }
-    .kb-row i.power { color: rgba(236, 238, 242, 0.9); }
-    .pad { position: absolute; left: 50%; bottom: 40px; width: ${Math.round(deckW * 0.36)}px; height: 190px; margin-left: -${Math.round(deckW * 0.18)}px;
+      color: rgba(226, 229, 236, 0.8); font: 500 13px/1 'Segoe UI', 'Malgun Gothic', Arial, sans-serif; font-style: normal; }
+    .kb b, .kb s { font-weight: 500; text-decoration: none; }
+    /* 영문 글자 키: 영문은 왼쪽 위에 크게, 한글 자모는 오른쪽 아래에 작게 */
+    .kb .letter { padding: 9px 10px; justify-content: space-between; }
+    .kb .letter b { font-size: 21px; } .kb .letter s { align-self: flex-end; font-size: 15px; opacity: 0.8; }
+    /* 기호 키: 위 기호와 아래 기호를 세로로 */
+    .kb .pair { flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 16px; }
+    /* 낱말 키(Tab, Shift 등): 왼쪽 아래 */
+    .kb .word { align-items: flex-end; padding: 0 0 9px 10px; }
+    .kb .fn { align-items: center; justify-content: center; font-size: 11px; }
+    .kb .icon { align-items: center; justify-content: center; }
+    .kb .power { color: rgba(236, 238, 242, 0.95); }
+    /* Alt 한/영, Ctrl 한자: 두 줄 */
+    .kb .two { flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; }
+    /* 화살표와 숫자 키패드: 큰 글씨 아래에 작은 이름 */
+    .kb .arrow, .kb .num { flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 18px; }
+    .kb .arrow s, .kb .num s { font-size: 10px; opacity: 0.75; }
+    .kb .half { align-items: center; justify-content: center; gap: 6px; font-size: 12px; border-radius: 5px; }
+    .kb .half s { font-size: 9px; opacity: 0.75; }
+    .pad { position: absolute; left: ${PAD_X}px; bottom: 64px; width: ${PAD_W}px; height: ${PAD_H}px;
       border-radius: 16px; background: linear-gradient(180deg, #34373e, #2e3137); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.1), inset 0 2px 4px rgba(0, 0, 0, 0.3); }
   </style></head><body>
     <div id="rig"><div id="lid"><iframe id="screen"></iframe></div><div id="deck"><div class="kb">${keys}</div><div class="pad"></div><div class="lip"></div><div class="under"><i></i><i></i><i></i><i></i><p>WAVMIX  MODEL WM-16  DESIGNED FOR REMIXING</p></div></div></div>
@@ -172,14 +243,15 @@ const director = ({ stage, screenW, screenH }) => {
   const ring = cursor.firstElementChild;
   const arrow = cursor.lastElementChild;
 
-  const cam = { fx: W / 2, fy: H / 2, oy: 0, s: 1, rx: 0, ry: 0, rz: 0 };
+  const cam = { fx: W / 2, fy: H / 2, oy: 0, s: 1, p: 1800, rx: 0, ry: 0, rz: 0 };
   const EDGE_BLUR = 6;   // 늘 있는 가장자리 흐림(px). 장면을 바꿀 때만 더 세게 흐린다.
   const view = { blur: EDGE_BLUR, veil: 1 };
   const mouse = { x: W * 0.62, y: H * 1.1, size: 1, on: false, target: null, dx: 0, dy: 0 };
 
   // 카메라: 초점(fx, fy)을 화면 가운데로 옮기고, 그 점을 중심으로 기울이고 키운다. rig의 왼쪽 위가 원점이 아니므로 rig 자리를 빼서 쓴다.
+  // p는 렌즈: 눈과 노트북 사이 거리(노트북 크기 기준 px)다. 클수록 멀리서 망원으로 찍은 듯 원근이 약해진다.
   // 눈은 늘 초점 앞에 있다. oy는 눈 높이는 그대로 두고 찍힌 그림만 위아래로 옮긴다(낮은 눈높이로 올려다보면서 화면은 위쪽에 두고 싶을 때).
-  const transformOf = (c) => `translate(${W / 2 - c.fx}px, ${H / 2 - c.fy + c.oy}px) perspective(1800px) rotateX(${c.rx}deg) rotateY(${c.ry}deg) rotateZ(${c.rz}deg) scale(${c.s})`;
+  const transformOf = (c) => `translate(${W / 2 - c.fx}px, ${H / 2 - c.fy + c.oy}px) scale(${c.s}) perspective(${c.p}px) rotateX(${c.rx}deg) rotateY(${c.ry}deg) rotateZ(${c.rz}deg)`;
   const origin = () => [cam.fx - rig.offsetLeft, cam.fy - rig.offsetTop];
 
   // 찾을 것: '@선택자'는 무대의 요소(노트북 부품), '~글'은 그 글이 든 클립, 나머지는 화면 칸(iframe) 안의 요소다.
@@ -248,9 +320,13 @@ const director = ({ stage, screenW, screenH }) => {
   const loop = () => { draw(); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 
-  /** 카메라. focus는 가운데에 둘 요소, dx와 dy는 그 요소 안의 비율 자리 */
+  /** 카메라. focus는 가운데에 둘 요소, dx와 dy는 그 요소 안의 비율 자리.
+   * oy는 새 초점을 잡을 때 주지 않으면 0이다.
+   * p를 주지 않으면 1800/s로 둔다: 다가갈수록 원근이 세져 화면에 바짝 붙은 듯 보인다. 넓은 장면은 p를 크게 주어 망원으로 찍는다. */
   const camera = ({ focus, dx = 0.5, dy = 0.5, ...rest }, ms) => {
     const to = { ...rest };
+    if (to.p === undefined && to.s !== undefined) to.p = 1800 / to.s;
+    if (focus && to.oy === undefined) to.oy = 0;   // 새 초점을 잡을 때는 그림 옮김(oy)을 되돌린다.
     if (focus) {
       const r = flat(focus);
       to.fx = r.left + r.width * dx;
@@ -478,7 +554,7 @@ try {
   // 1. 계산기: 반주 67, 아카펠라 73을 넣으면 길이 비율 108.96%가 나온다.
   await d(`open('${base}calculator.html')`);
   await wait(1500);
-  await d('camera({ focus: "@#lid", dy: 0.62, s: 0.74, rx: -26, ry: -22, rz: 2 }, 1)');
+  await d('camera({ focus: "@#lid", dx: 0.42, dy: 0.92, oy: 60, s: 0.52, p: 7000, rx: -10, ry: -26, rz: 1 }, 1)');
   await rec.resume();
   d('fade(0, 500)');
   await d('camera({ focus: ".calc-bpms", s: 1.5, rx: -10, ry: -10, rz: 0 }, 1300)');
@@ -549,14 +625,14 @@ try {
   // 재생 중이라 미터가 움직이는 가운데 아카펠라 채널의 EQ HI 노브를 위로 끌어 올린다.
   const strip = '.strip[data-id="vid-vocal"]';
   d('focusBlur(3, 900)');
-  d('camera({ focus: "@#lid", dx: 0.4, dy: 0.97, oy: 80, s: 1.2, rx: 5, ry: -10, rz: 0 }, 1100)');
+  d('camera({ focus: "@#lid", dx: 0.4, dy: 0.97, oy: 80, s: 1.2, p: 3000, rx: 14, ry: -10, rz: 0 }, 1100)');
   await wait(250);
   await drag(`${strip} .knob[data-k="eq.high"]`, 70, 750);
   await wait(450);
   d('hide()');
   // 노트북 전체가 보이는 장면에서는 가장자리 흐림을 줄여 키보드 자판 글씨가 은은하게 읽히게 한다.
   d('focusBlur(2.5, 1000)');
-  await d('camera({ focus: "@#lid", dy: 1.02, oy: -40, s: 0.42, rx: -28, ry: -16, rz: 1 }, 1500)');
+  await d('camera({ focus: "@#lid", dx: 0.38, dy: 0.95, oy: 70, s: 0.52, p: 7000, rx: -10, ry: -22, rz: 1 }, 1500)');
   await wait(1300);
   d('focusBlur(10, 450)');
   await d('fade(1, 450)');
