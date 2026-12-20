@@ -2,6 +2,8 @@
    모두 .calc 안에서만 쓰고 새 클래스에는 calc-를 붙인다. */
 
 html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어둡게 */
+/* 확인 창이나 설정 창이 떠 있는 동안은 페이지 세로 스크롤을 숨긴다. 창 뒤의 계산기가 함께 굴러가지 않게. */
+html:has(> .calc dialog:modal) { overflow: hidden; }
 
 .calc {
   --ctl: 28px;   /* 단추와 입력칸 높이. 손가락으로 누르는 화면에서는 아래에서 키운다. */
