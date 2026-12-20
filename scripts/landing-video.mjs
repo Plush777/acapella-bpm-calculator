@@ -3,7 +3,7 @@
 //   npm run landing:video -- --sheet  ->  확인용으로 0.5초마다 한 장씩 모은 그림(hero-video-sheet.png)도 만든다.
 // 계산기와 플레이그라운드를 화면 없는 Chrome으로 열어 실제로 조작하고, 그 화면을 개발자 도구의 화면 중계(screencast)로 받아 영상으로 굳힌다.
 // 흐름: 계산기에 두 BPM을 넣어 길이 비율(108.96%)을 얻고 -> 플레이그라운드에서 아카펠라 클립을 그 비율로 늘여 비트에 맞추고 -> 재생한다.
-// 비스듬히 기울인 화면, 손이 가는 곳으로 다가가는 카메라, 마우스 화살표는 페이지에 덧씌운 연출이다(director 아래).
+// 두 페이지는 CSS로 그린 노트북의 화면 칸(iframe)에 열린다. 노트북을 기울여 위에서 내려다보는 카메라, 손이 가는 곳으로 다가가는 움직임, 마우스 화살표는 찍을 때 더한 연출이다(director 아래).
 // 계산기나 플레이그라운드 모양을 바꿨으면 다시 돌린다. 영상으로 굳히는 데는 ffmpeg-static 꾸러미를 쓴다.
 
 import { spawn } from 'node:child_process';
@@ -59,88 +59,143 @@ const makeProject = async () => {
   return Buffer.from(await packProject(project, sources).arrayBuffer());
 };
 
-/* ---------- 연출: 페이지 안에 넣는 카메라, 마우스 화살표, 흐림 ---------- */
+/* ---------- 연출: 노트북 무대, 카메라, 마우스 화살표, 흐림 ---------- */
 
-// 이 함수는 Node에서 돌지 않는다. 글로 바꿔 페이지 안에서 한 번 돌린다(window.director).
-// 카메라는 body에 transform을 걸어 화면을 기울이고 다가간다. 화살표와 흐림은 body 밖(html 바로 아래)에 두어 기울지 않는다.
-const director = (stage) => {
-  const html = document.documentElement;
-  const { body } = document;
+// 노트북 화면 칸(iframe)의 크기. 계산기와 플레이그라운드는 이 크기의 창으로 열린다(노트북에 흔한 16:10).
+const SCREEN_W = 1440;
+const SCREEN_H = 900;
+
+// 이 함수는 Node에서 돌지 않는다. 글로 바꿔 무대 페이지 안에서 한 번 돌린다(window.director).
+// 노트북은 CSS로 그린 평범한 모양이다: 화면 테두리(뚜껑) 안에 iframe이 있고, 뚜껑 아래 끝에 키보드와 트랙패드가 있는 바닥판이 앞으로 눕는다.
+// 카메라는 노트북 전체(#rig)에 transform을 걸어 기울이고 다가간다. 화살표, 흐림, 장면 막은 노트북 밖(body 바로 아래)에 두어 기울지 않는다.
+const director = ({ stage, screenW, screenH }) => {
+  const W = innerWidth;
+  const H = innerHeight;
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
   const lerp = (a, b, t) => a + (b - a) * t;
+  const BEZEL = 16;   // 화면 둘레 검은 테두리
+  const CHIN = 30;    // 화면 아래 테두리(조금 더 두껍다)
+  const lidW = screenW + BEZEL * 2;
+  const lidH = screenH + BEZEL + CHIN;
+  const deckW = Math.round(lidW * 1.06);
+  const deckD = Math.round(lidH * 0.62);   // 바닥판의 앞뒤 길이
 
-  // 화면(body)을 둥근 판으로 만들고, 둘레를 남색 무대로 칠한다. body 바탕이 비어 있으면 html의 바탕을 옮겨 온다.
-  const own = getComputedStyle(body).backgroundColor;
-  const paper = own && own !== 'rgba(0, 0, 0, 0)' ? own : getComputedStyle(html).backgroundColor;
-  Object.assign(html.style, { background: `radial-gradient(ellipse at 50% 40%, #1d2444 0%, ${stage} 70%)`, overflow: 'hidden', height: '100vh' });
-  Object.assign(body.style, {
-    background: paper, height: '100vh', overflow: 'hidden', borderRadius: '14px',
-    boxShadow: '0 50px 140px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.10)',
-  });
+  // 키보드: 줄마다 키 폭(1 = 보통 키)을 적는다. 모든 줄의 합은 15다. 맨 윗줄은 낮은 기능 키 줄이다.
+  const rows = [
+    Array(15).fill(1),
+    [...Array(13).fill(1), 2],
+    [1.5, ...Array(12).fill(1), 1.5],
+    [1.8, ...Array(11).fill(1), 2.2],
+    [2.3, ...Array(10).fill(1), 2.7],
+    [1, 1, 1, 1.3, 5.4, 1.3, 1, 1, 1, 1],
+  ];
+  const keys = rows.map((row, i) => `<div class="kb-row${i ? '' : ' fn'}">${row.map((u) => `<i style="flex: ${u}"></i>`).join('')}</div>`).join('');
+
+  document.open();
+  document.write(`<!doctype html><html><head><meta charset="utf-8"><style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    body { background: radial-gradient(ellipse 70% 60% at 50% 38%, #1f2747 0%, ${stage} 72%); }
+    #rig { position: absolute; left: ${(W - lidW) / 2}px; top: ${(H - lidH) / 2}px; width: ${lidW}px; height: ${lidH}px; transform-style: preserve-3d; }
+    #lid { position: absolute; inset: 0; box-sizing: border-box; padding: ${BEZEL}px ${BEZEL}px ${CHIN}px; border-radius: 22px 22px 8px 8px;
+      background: #0b0c10; box-shadow: 0 0 0 2px #3b3e46, inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+    #lid::before { content: ''; position: absolute; left: 50%; top: ${BEZEL / 2 - 3}px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #1d2027; box-shadow: inset 0 0 0 1px #2a2e37; }
+    #screen { display: block; width: ${screenW}px; height: ${screenH}px; border: 0; border-radius: 4px; background: #1c1c1e; }
+    #deck { position: absolute; left: ${(lidW - deckW) / 2}px; top: 100%; width: ${deckW}px; height: ${deckD}px; transform-origin: 50% 0; transform: rotateX(80deg);
+      transform-style: preserve-3d; border-radius: 6px 6px 30px 30px; background: linear-gradient(180deg, #1c1e23 0, #33363d 5%, #2b2d33 100%);
+      box-shadow: 0 0 140px 30px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+    #deck::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 18px; transform-origin: 50% 0; transform: rotateX(-90deg);
+      border-radius: 0 0 14px 14px; background: linear-gradient(180deg, #24262b, #121317); }
+    .kb { position: absolute; left: 50%; top: 46px; width: ${Math.round(deckW * 0.76)}px; margin-left: -${Math.round(deckW * 0.38)}px; display: grid; gap: 9px;
+      padding: 14px; border-radius: 14px; background: #1a1b20; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5); }
+    .kb-row { display: flex; gap: 9px; height: 62px; }
+    .kb-row.fn { height: 34px; }
+    .kb-row i { border-radius: 7px; background: linear-gradient(180deg, #17181c, #0f1013); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 0 rgba(0, 0, 0, 0.6); }
+    .pad { position: absolute; left: 50%; bottom: 34px; width: ${Math.round(deckW * 0.34)}px; height: ${Math.round(deckD * 0.3)}px; margin-left: -${Math.round(deckW * 0.17)}px;
+      border-radius: 14px; background: #30333a; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 3px rgba(0, 0, 0, 0.35); }
+  </style></head><body>
+    <div id="rig"><div id="lid"><iframe id="screen"></iframe></div><div id="deck"><div class="kb">${keys}</div><div class="pad"></div></div></div>
+  </body></html>`);
+  document.close();
+
+  const { body } = document;
+  const rig = document.getElementById('rig');
+  const frame = document.getElementById('screen');
 
   const layer = (css) => {
     const el = document.createElement('div');
     el.style.cssText = `position: fixed; inset: 0; pointer-events: none; ${css}`;
-    html.append(el);
+    body.append(el);
     return el;
   };
   // 둘레를 흐리게 해 가운데로 눈이 가게 한다(사진기의 얕은 초점). 가운데는 또렷하다.
-  const blur = layer('z-index: 2147483600; mask-image: radial-gradient(ellipse 62% 58% at 50% 50%, transparent 45%, #000 100%);');
+  const blur = layer('z-index: 10; mask-image: radial-gradient(ellipse 62% 58% at 50% 50%, transparent 45%, #000 100%);');
   // 장면을 바꿀 때 덮는 막
-  const veil = layer(`z-index: 2147483602; background: ${stage}; opacity: 1;`);
+  const veil = layer(`z-index: 12; background: ${stage}; opacity: 1;`);
   // 마우스 화살표와 누를 때 퍼지는 고리
   const cursor = document.createElement('div');
-  cursor.style.cssText = 'position: fixed; left: 0; top: 0; z-index: 2147483601; pointer-events: none; width: 0; height: 0; opacity: 0;';
+  cursor.style.cssText = 'position: fixed; left: 0; top: 0; z-index: 11; pointer-events: none; width: 0; height: 0; opacity: 0;';
   cursor.innerHTML = `
     <span style="position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff; opacity: 0; transform: scale(0.4);"></span>
-    <svg width="28" height="28" viewBox="0 0 28 28" style="position: absolute; left: -3px; top: -2px; overflow: visible; filter: drop-shadow(0 3px 6px rgba(0,0,0,.45));">
+    <svg width="28" height="28" viewBox="0 0 28 28" style="position: absolute; left: -3px; top: -2px; overflow: visible; transform-origin: 3px 2px; filter: drop-shadow(0 3px 6px rgba(0,0,0,.45));">
       <path d="M3 2 L3 22 L8.6 16.8 L12.4 25.4 L16 23.8 L12.3 15.4 L20 15.4 Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/>
     </svg>`;
-  html.append(cursor);
+  body.append(cursor);
   const ring = cursor.firstElementChild;
   const arrow = cursor.lastElementChild;
 
-  const cam = { fx: innerWidth / 2, fy: innerHeight / 2, s: 1, rx: 0, ry: 0, rz: 0 };
+  const cam = { fx: W / 2, fy: H / 2, s: 1, rx: 0, ry: 0, rz: 0 };
   const view = { blur: 0, veil: 1 };
-  const mouse = { x: innerWidth * 0.62, y: innerHeight * 1.1, size: 1, on: false, target: null, dx: 0, dy: 0 };
+  const mouse = { x: W * 0.62, y: H * 1.1, size: 1, on: false, target: null, dx: 0, dy: 0 };
 
-  const transformOf = (c) => `translate(${innerWidth / 2 - c.fx}px, ${innerHeight / 2 - c.fy}px) perspective(1800px) rotateX(${c.rx}deg) rotateY(${c.ry}deg) rotateZ(${c.rz}deg) scale(${c.s})`;
+  // 카메라: 초점(fx, fy)을 화면 가운데로 옮기고, 그 점을 중심으로 기울이고 키운다. rig의 왼쪽 위가 원점이 아니므로 rig 자리를 빼서 쓴다.
+  const transformOf = (c) => `translate(${W / 2 - c.fx}px, ${H / 2 - c.fy}px) perspective(1800px) rotateX(${c.rx}deg) rotateY(${c.ry}deg) rotateZ(${c.rz}deg) scale(${c.s})`;
+  const origin = () => [cam.fx - rig.offsetLeft, cam.fy - rig.offsetTop];
 
-  // '~글'은 그 글이 든 클립이다(클립은 바뀔 때마다 새로 그려지므로 그때그때 찾는다).
+  // 찾을 것: '@선택자'는 무대의 요소(노트북 부품), '~글'은 그 글이 든 클립, 나머지는 화면 칸(iframe) 안의 요소다.
   const find = (selector) => {
-    if (typeof selector !== 'string') return selector;
-    if (selector.startsWith('~')) return [...document.querySelectorAll('.clip')].find((el) => el.textContent.includes(selector.slice(1)));
-    return document.querySelector(selector);
+    if (selector.startsWith('@')) return { el: document.querySelector(selector.slice(1)), inside: false };
+    const doc = frame.contentDocument;
+    const el = selector.startsWith('~')
+      ? [...doc.querySelectorAll('.clip')].find((clip) => clip.textContent.includes(selector.slice(1)))
+      : doc.querySelector(selector);
+    return { el, inside: true };
   };
-  /** 요소의 기울이기 전 자리(화면 좌표). 같은 일 안에서 transform을 잠깐 빼고 재므로 화면에는 그려지지 않는다. */
+  /** 요소의 기울이기 전 자리(무대 좌표). 같은 일 안에서 transform을 잠깐 빼고 재므로 화면에는 그려지지 않는다. */
   const flat = (selector) => {
-    const el = find(selector);
+    const { el, inside } = find(selector);
     if (!el) throw new Error(`없는 요소: ${selector}`);
-    const keep = body.style.transform;
-    body.style.transform = 'none';
-    const r = el.getBoundingClientRect();
-    body.style.transform = keep;
-    return r;
+    const keep = rig.style.transform;
+    rig.style.transform = 'none';
+    const outer = (inside ? frame : el).getBoundingClientRect();
+    rig.style.transform = keep;
+    if (!inside) return outer;
+    const r = el.getBoundingClientRect();   // 화면 칸 안의 좌표는 바깥 transform과 상관없다.
+    return { left: outer.left + r.left, top: outer.top + r.top, width: r.width, height: r.height };
   };
   /** 기울이기 전 점(x, y)이 지금 카메라로 화면 어디에 보이는지 */
   const project = (x, y) => {
-    const m = new DOMMatrix(getComputedStyle(body).transform);
+    const m = new DOMMatrix(getComputedStyle(rig).transform);
     const p = m.transformPoint(new DOMPoint(x - cam.fx, y - cam.fy, 0, 1));
     return [p.x / p.w + cam.fx, p.y / p.w + cam.fy];
   };
+  const pointOf = (selector, dx, dy) => {
+    const r = flat(selector);
+    return project(r.left + r.width * dx, r.top + r.height * dy);
+  };
 
   const draw = () => {
-    body.style.transformOrigin = `${cam.fx}px ${cam.fy}px`;
-    body.style.transform = transformOf(cam);
+    const [ox, oy] = origin();
+    rig.style.transformOrigin = `${ox}px ${oy}px`;
+    rig.style.transform = transformOf(cam);
     blur.style.backdropFilter = view.blur > 0.05 ? `blur(${view.blur}px)` : 'none';
     veil.style.opacity = String(view.veil);
     if (mouse.target) {
-      const r = flat(mouse.target);
-      [mouse.x, mouse.y] = project(r.left + r.width * mouse.dx, r.top + r.height * mouse.dy);
+      try { [mouse.x, mouse.y] = pointOf(mouse.target, mouse.dx, mouse.dy); } catch { mouse.target = null; }
     }
     cursor.style.opacity = mouse.on ? '1' : '0';
     cursor.style.transform = `translate(${mouse.x}px, ${mouse.y}px)`;
-    arrow.style.transform = `scale(${mouse.size})`;
+    // 화살표도 화면과 함께 조금 커지고 작아져 화면 위에 있는 것처럼 보이게 한다.
+    arrow.style.transform = `scale(${mouse.size * (0.7 + 0.3 * cam.s)})`;
   };
 
   /** 값 묶음(obj)을 ms 동안 to로 옮긴다. 매 장면 다시 그린다. */
@@ -162,16 +217,13 @@ const director = (stage) => {
   const loop = () => { draw(); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 
-  /** 카메라. focus는 가운데에 둘 요소(또는 [x, y]), dx와 dy는 그 요소 안의 비율 자리 */
+  /** 카메라. focus는 가운데에 둘 요소, dx와 dy는 그 요소 안의 비율 자리 */
   const camera = ({ focus, dx = 0.5, dy = 0.5, ...rest }, ms) => {
     const to = { ...rest };
     if (focus) {
-      if (Array.isArray(focus)) [to.fx, to.fy] = focus;
-      else {
-        const r = flat(focus);
-        to.fx = r.left + r.width * dx;
-        to.fy = r.top + r.height * dy;
-      }
+      const r = flat(focus);
+      to.fx = r.left + r.width * dx;
+      to.fy = r.top + r.height * dy;
     }
     return tween(cam, to, ms);
   };
@@ -179,10 +231,8 @@ const director = (stage) => {
   /** 화살표를 요소의 한 점으로 옮기고 그 요소를 따라가게 한다. */
   const moveTo = async (selector, ms, dx = 0.5, dy = 0.5) => {
     mouse.on = true;
-    const r = flat(selector);
-    const [x, y] = project(r.left + r.width * dx, r.top + r.height * dy);
     mouse.target = null;
-    await tween(mouse, { x, y }, ms);
+    await tween(mouse, Object.fromEntries(['x', 'y'].map((k, i) => [k, pointOf(selector, dx, dy)[i]])), ms);
     Object.assign(mouse, { target: selector, dx, dy });
     draw();
     return [mouse.x, mouse.y];
@@ -195,12 +245,18 @@ const director = (stage) => {
     await tween(mouse, { size: 1 }, 140);
   };
 
+  /** 화면 칸에 페이지를 연다. 다 열리면 풀린다. */
+  const open = (src) => new Promise((done) => {
+    frame.addEventListener('load', () => done(), { once: true });
+    frame.src = src;
+  });
+
   const fade = (to, ms) => tween(view, { veil: to }, ms);
   const focusBlur = (to, ms) => tween(view, { blur: to }, ms);
   const hide = () => { mouse.on = false; mouse.target = null; draw(); };
-  const set = (values) => { Object.assign(cam, values); draw(); };
+  const point = (selector, dx = 0.5, dy = 0.5) => pointOf(selector, dx, dy);
 
-  window.director = { camera, moveTo, tap, fade, focusBlur, hide, set };
+  window.director = { camera, moveTo, tap, fade, focusBlur, hide, open, point };
   draw();
 };
 
@@ -318,23 +374,29 @@ const { send, run } = chrome;
 const rec = recorder(chrome, frames);
 
 const remember = (values) => run(`Object.entries(${JSON.stringify(values)}).forEach(([key, value]) => localStorage.setItem(key, value))`);
-const stage = () => run(`(${director})(${JSON.stringify(STAGE)})`);
 const d = (call) => run(`window.director.${call}`);
+/** 화면 칸(iframe) 안에서 식을 돌린다. 같은 출처라 바로 들어갈 수 있다. */
+const inside = (code) => run(`frames[0].eval(${JSON.stringify(code)})`);
+const act = (name) => inside(`document.querySelector('.mb-menu [data-act="${name}"]').click()`);
 
-/** 화살표를 요소로 옮겨 누른다. 화살표가 닿은 자리에 진짜 마우스 누르기를 보낸다. */
-const click = async (selector, ms = 700, dx = 0.5, dy = 0.5) => {
-  const [x, y] = await d(`moveTo(${JSON.stringify(selector)}, ${ms}, ${dx}, ${dy})`);
+const press = async ([x, y]) => {
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
-  d('tap()');
-  await wait(90);
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+};
+
+/** 화살표를 요소로 옮겨 누른다. 화살표가 닿은 자리에 진짜 마우스 누르기를 보낸다(기울인 화면 칸 안까지 들어간다). */
+const click = async (selector, ms = 700, dx = 0.5, dy = 0.5) => {
+  const at = await d(`moveTo(${JSON.stringify(selector)}, ${ms}, ${dx}, ${dy})`);
+  d('tap()');
+  await wait(90);
+  await press(at);
   await wait(160);
 };
 
 /** 고른 칸의 글을 모두 지우고 한 글자씩 친다. */
 const type = async (text, gap = 110) => {
-  await run('document.activeElement.select?.()');
+  await inside('document.activeElement.select?.()');
   for (const char of text) {
     await send('Input.insertText', { text: char });
     await wait(gap);
@@ -350,23 +412,25 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await rec.start();
 
-  // 1. 계산기: 반주 67, 아카펠라 73을 넣으면 길이 비율 108.96%가 나온다.
+  // 무대: 같은 출처의 가벼운 페이지를 노트북 무대로 바꾼다. 화면 칸이 계산기와 플레이그라운드를 같은 출처로 열어야 안을 조작할 수 있다.
   await send('Page.navigate', { url: `${base}privacy.html` });
   await wait(1000);
   await run('localStorage.clear()');
   await remember({ 'acapella-bpm-v2': JSON.stringify({ bpm: { bi: '100', bv: '100' } }) });
-  await send('Page.navigate', { url: `${base}calculator.html` });
-  await wait(2500);
-  await stage();
-  await d('set({ s: 0.74, rx: 16, ry: -20, rz: 2 })');
+  await run(`(${director})(${JSON.stringify({ stage: STAGE, screenW: SCREEN_W, screenH: SCREEN_H })})`);
+
+  // 1. 계산기: 반주 67, 아카펠라 73을 넣으면 길이 비율 108.96%가 나온다.
+  await d(`open('${base}calculator.html')`);
+  await wait(1500);
+  await d('camera({ focus: "@#lid", dy: 0.62, s: 0.74, rx: -26, ry: -22, rz: 2 }, 1)');
   await rec.resume();
   d('fade(0, 500)');
-  await d('camera({ focus: ".calc-bpms", s: 1.55, rx: 7, ry: -9, rz: 0 }, 1200)');
+  await d('camera({ focus: ".calc-bpms", s: 1.5, rx: -10, ry: -10, rz: 0 }, 1300)');
   await click('#bi', 550, 0.6, 0.55);
   await type('67', 100);
   await click('#bv', 450, 0.6, 0.55);
   await type('73', 100);
-  d('camera({ focus: "#result", dx: 0.45, s: 1.9, rx: 4, ry: 8, rz: 0 }, 950)');
+  d('camera({ focus: "#result", dx: 0.45, s: 1.85, rx: -7, ry: 8, rz: 0 }, 950)');
   await d('moveTo("#copy", 950, 0.5, 0.5)');
   await click('#copy', 250);
   await wait(400);
@@ -375,6 +439,8 @@ try {
   d('camera({ s: 1.2, ry: 24, rz: -2 }, 420)');
   await d('fade(1, 420)');
   await rec.pause();
+  await d('hide()');
+  await d('focusBlur(0, 1)');
 
   // 2. 플레이그라운드: 계산기 값(67 BPM)으로 열린 프로젝트에서 아카펠라 클립을 108.96%로 늘여 비트에 맞춘다.
   await run('localStorage.clear()');
@@ -384,52 +450,45 @@ try {
     'acapella-playground-layout': JSON.stringify({ inspector: 236, head: 220, console: 230, busShare: 0.3, samples: 380, sampleList: 220 }),
     'acapella-playground-welcome': 'off',
   });
-  await send('Page.navigate', { url: `${base}playground.html` });
-  await wait(2500);
-  const { root } = await send('DOM.getDocument');
-  const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#file-project' });
-  await send('DOM.setFileInputFiles', { files: [projectFile], nodeId });
+  await d(`open('${base}playground.html')`);
+  await wait(2000);
+  const { result: input } = await send('Runtime.evaluate', { expression: `frames[0].document.getElementById('file-project')` });
+  await send('DOM.setFileInputFiles', { files: [projectFile], objectId: input.objectId });
   await wait(6000);
-  await run(`document.querySelector('.mb-menu [data-act="zoom-out"]').click()`);
+  await act('zoom-out');
   await wait(400);
   // 늘인 소리를 미리 계산해 두고 100%로 돌린다. 같은 비율이면 다시 계산하지 않으므로 영상 안에서는 바로 늘어난다.
-  const press = async ([x, y]) => {
-    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
-    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
-  };
-  await press(await run(`(() => {
-    const r = [...document.querySelectorAll('.clip')].find((el) => el.textContent.includes('vocal')).getBoundingClientRect();
-    return [r.left + r.width * 0.3, r.top + r.height * 0.6];
-  })()`));
+  await d('camera({ focus: "@#lid", s: 1, rx: 0, ry: 0, rz: 0 }, 1)');
+  await press(await d('point("~vocal", 0.3, 0.6)'));
   await wait(300);
-  await run(`(() => { const el = document.getElementById('ins-ratio'); el.value = '108.96'; el.dispatchEvent(new Event('change')); })()`);
+  await inside(`(() => { const el = document.getElementById('ins-ratio'); el.value = '108.96'; el.dispatchEvent(new Event('change')); })()`);
   await wait(5000);
-  await run(`document.getElementById('ins-reset').click()`);
+  await inside(`document.getElementById('ins-reset').click()`);
   await wait(800);
-  await run(`['deselect', 'rewind'].forEach((act) => document.querySelector(\`.mb-menu [data-act="\${act}"]\`).click())`);
+  await act('deselect');
+  await act('rewind');
   await wait(500);
 
-  await stage();
-  await d('camera({ focus: "~vocal", dx: 0.35, dy: 0.9, s: 1.25, rx: 8, ry: 22, rz: -1 }, 1)');
+  await d('camera({ focus: "~vocal", dx: 0.35, dy: 0.9, s: 1.3, rx: -10, ry: 22, rz: -1 }, 1)');
   await rec.resume();
   d('fade(0, 400)');
-  await d('camera({ focus: "~vocal", dx: 0.2, dy: 0.9, s: 1.45, rx: 6, ry: -8, rz: 0 }, 1000)');
+  await d('camera({ focus: "~vocal", dx: 0.2, dy: 0.9, s: 1.45, rx: -8, ry: -8, rz: 0 }, 1000)');
   await click('~vocal', 600, 0.42, 0.62);
   await wait(150);
-  d('camera({ focus: "#ins-ratio", dx: 1.6, s: 1.85, rx: 4, ry: -10 }, 800)');
+  d('camera({ focus: "#ins-ratio", dx: 1.6, s: 1.85, rx: -6, ry: -10 }, 800)');
   await click('#ins-ratio', 700, 0.45, 0.5);
   await type('108.96', 80);
   // 클립 끝으로 먼저 옮겨 간 뒤 Enter를 눌러, 끝이 6마디(베이스가 끝나는 자리)까지 늘어나는 순간을 보여 준다. 글 칸은 고른 채로 둔다.
-  d('camera({ focus: "~vocal", dx: 0.85, dy: 0.9, s: 1.6, rx: 6, ry: 12 }, 900)');
+  d('camera({ focus: "~vocal", dx: 0.85, dy: 0.9, s: 1.6, rx: -8, ry: 12 }, 900)');
   await d('moveTo("~vocal", 900, 0.9, 0.55)');
   await wait(250);
   await enter();
   await wait(900);
-  // 재생: 재생 단추를 누르고 화면 전체로 물러난다.
-  d('camera({ focus: "#play", dy: 3.5, s: 1.5, rx: 6, ry: 4 }, 750)');
+  // 재생: 재생 단추를 누르고 노트북 전체가 보이게 물러난다.
+  d('camera({ focus: "#play", dy: 3.5, s: 1.5, rx: -8, ry: 4 }, 750)');
   await click('#play', 750);
   d('hide()');
-  await d(`camera({ focus: [${W / 2}, ${H / 2 + 10}], s: 0.86, rx: 12, ry: -14, rz: 1 }, 1400)`);
+  await d('camera({ focus: "@#lid", dy: 0.56, s: 0.76, rx: -22, ry: -16, rz: 1 }, 1400)');
   await wait(1300);
   d('focusBlur(10, 450)');
   await d('fade(1, 450)');
