@@ -1,12 +1,14 @@
-// 불러온 소리를 모아 둔다. 원본 파일, 풀어 놓은 소리, 파형 요약, 늘인 소리를 함께 보관한다.
+// 불러온 소리를 모아 둔다. 원본 파일, 풀어 놓은 소리, 파형 요약, 늘이거나 피치를 조절한 소리를 함께 보관한다.
 
-import { newId } from './project.js';
+import { newId, pitchOf } from './project.js';
 import { bpmFromName, estimateBpm } from './tempo.js';
+import { keyFromName } from './key.js';
+import { keyFromTag } from './key-tag.js';
 
 const PEAK_SAMPLES = 256;   // 파형 요약 한 칸에 담는 샘플 수
 
-/** 파형을 그릴 때 쓰는 요약. 칸마다 가장 큰 소리 크기를 담는다. */
-const computePeaks = (buffer) => {
+/** 파형을 그릴 때 쓰는 요약. 칸마다 가장 큰 소리 크기를 담는다. DJ 플레이 모드의 곡 목록(dj-songs.js)도 쓴다. */
+export const computePeaks = (buffer) => {
   const count = Math.ceil(buffer.length / PEAK_SAMPLES);
   const peaks = new Float32Array(count);
   for (let c = 0; c < buffer.numberOfChannels; c += 1) {
@@ -24,7 +26,11 @@ const computePeaks = (buffer) => {
   return { peaks, perPeak: PEAK_SAMPLES / buffer.sampleRate };
 };
 
-const ratioKey = (ratio) => ratio.toFixed(5);
+// 늘인 비율과 피치가 같은 클립은 만든 소리를 함께 쓴다.
+const renderKey = (clip) => `${clip.ratio.toFixed(5)}|${pitchOf(clip)}`;
+
+/** 원본 소리를 그대로 쓰는 클립인지(늘이지도 피치를 조절하지도 않았는지) */
+const isPlain = (clip) => Math.abs(clip.ratio - 1) < 1e-6 && !pitchOf(clip);
 
 export const createLibrary = () => {
   const sources = new Map();
@@ -47,14 +53,14 @@ export const createLibrary = () => {
     return worker;
   };
 
-  const runStretch = (buffer, ratio) => {
+  const runStretch = (buffer, ratio, pitch) => {
     jobCounter += 1;
     const id = jobCounter;
     const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).slice());
     return new Promise((resolve) => {
       jobs.set(id, { resolve });
       getWorker().postMessage(
-        { id, channels, ratio, sampleRate: buffer.sampleRate },
+        { id, channels, ratio, pitch, sampleRate: buffer.sampleRate },
         channels.map((channel) => channel.buffer),
       );
     }).then((result) => {
@@ -68,6 +74,28 @@ export const createLibrary = () => {
     });
   };
 
+  // 키 감지 워커(key-worker.js). 늘이기 워커와 따로 두어 서로 기다리지 않게 한다.
+  let keyWorker = null;
+  const keyJobs = new Map();
+
+  /** 소리의 키를 워커에서 감지한다. 감지하지 못하면 null로 끝난다. */
+  const runDetectKey = (buffer) => {
+    if (!keyWorker) {
+      keyWorker = new Worker(new URL('./key-worker.js', import.meta.url), { type: 'module' });
+      keyWorker.onmessage = ({ data }) => {
+        keyJobs.get(data.id)?.(data.key);
+        keyJobs.delete(data.id);
+      };
+    }
+    jobCounter += 1;
+    const id = jobCounter;
+    const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).slice());
+    return new Promise((resolve) => {
+      keyJobs.set(id, resolve);
+      keyWorker.postMessage({ id, channels, sampleRate: buffer.sampleRate }, channels.map((channel) => channel.buffer));
+    });
+  };
+
   /**
    * 파일 내용을 풀어 소리로 보관한다.
    * @param {ArrayBuffer} bytes 원본 파일 그대로. 프로젝트를 저장할 때 다시 쓴다.
@@ -75,41 +103,60 @@ export const createLibrary = () => {
   const add = async (context, { name, bytes, type = '', id = newId('s') }) => {
     const buffer = await context.decodeAudioData(bytes.slice(0));
     const source = { id, name, type, bytes, buffer, duration: buffer.duration, ...computePeaks(buffer), stretched: new Map() };
+    // DJ 패드 효과음(type에 dj-pad가 붙은 것)은 박자도 음높이도 없는 짧은 소리라 템포와 키를 찾지 않는다.
+    // 찾으면 클립에 엉뚱한 BPM과 키가 붙고, 키 감지가 끝날 때 재생을 다시 예약하느라 녹화 중 소리가 끊긴다.
+    if (/dj-pad/.test(type)) {
+      Object.assign(source, { bpm: null, bpmFrom: 'detect', key: null, keyFrom: 'detect' });
+      sources.set(id, source);
+      return source;
+    }
     // 원본 템포: 파일 이름에 있으면 그 값을, 없으면 소리를 분석해 어림한다.
     const named = bpmFromName(name);
     source.bpm = named ?? estimateBpm(source.peaks, source.perPeak);
     source.bpmFrom = named ? 'name' : 'detect';
+    // 원본 키: 파일 태그에 적힌 값, 파일 이름의 값 순으로 쓰고, 둘 다 없으면 소리를 분석해 자동으로 감지한다.
+    // 감지는 워커에서 하고, 끝나면 화면을 다시 그린다(그동안은 키를 모르는 것으로 보인다).
+    const taggedKey = keyFromTag(bytes);
+    const namedKey = taggedKey ? null : keyFromName(name);
+    source.key = taggedKey ?? namedKey;
+    source.keyFrom = (taggedKey && 'tag') || (namedKey && 'name') || 'detect';
     sources.set(id, source);
+    if (!source.key) {
+      runDetectKey(buffer).then((key) => {
+        source.key = key;
+        notify();
+      });
+    }
     return source;
   };
 
   const get = (id) => sources.get(id);
 
   /**
-   * 클립에서 쓸 소리. 늘인 소리가 아직 준비되지 않았으면 원본을 돌려주고, 계산을 시작한다.
+   * 클립에서 쓸 소리. 늘이거나 피치를 조절한 소리가 아직 준비되지 않았으면 원본을 돌려주고, 계산을 시작한다.
    * @returns {{ buffer: AudioBuffer, ready: boolean }}
    */
   const bufferFor = (clip) => {
     const source = sources.get(clip.sourceId);
     if (!source) return null;
-    if (Math.abs(clip.ratio - 1) < 1e-6) return { buffer: source.buffer, ready: true };
+    if (isPlain(clip)) return { buffer: source.buffer, ready: true };
 
-    const entry = source.stretched.get(ratioKey(clip.ratio));
+    const entry = source.stretched.get(renderKey(clip));
     if (entry?.buffer) return { buffer: entry.buffer, ready: true };
     if (!entry) prepare(clip);
     return { buffer: source.buffer, ready: false };
   };
 
-  /** 늘인 소리를 미리 계산한다. 끝나면 구독자에게 알린다. */
+  /** 늘이거나 피치를 조절한 소리를 미리 계산한다. 끝나면 구독자에게 알린다. */
   const prepare = (clip) => {
     const source = sources.get(clip.sourceId);
-    if (!source || Math.abs(clip.ratio - 1) < 1e-6) return Promise.resolve();
-    const key = ratioKey(clip.ratio);
+    if (!source || isPlain(clip)) return Promise.resolve();
+    const key = renderKey(clip);
     const existing = source.stretched.get(key);
     if (existing) return existing.promise;
 
     const entry = { buffer: null, promise: null };
-    entry.promise = runStretch(source.buffer, clip.ratio).then((buffer) => {
+    entry.promise = runStretch(source.buffer, clip.ratio, pitchOf(clip)).then((buffer) => {
       entry.buffer = buffer;
       notify();
     });
@@ -119,16 +166,16 @@ export const createLibrary = () => {
   };
 
   const isPending = (clip) => {
-    const entry = sources.get(clip.sourceId)?.stretched.get(ratioKey(clip.ratio));
+    const entry = sources.get(clip.sourceId)?.stretched.get(renderKey(clip));
     return Boolean(entry && !entry.buffer);
   };
 
-  /** 쓰지 않는 소리와 늘인 소리를 지운다. */
+  /** 쓰지 않는 소리와, 늘이거나 피치를 조절한 소리를 지운다. */
   const prune = (clips) => {
     const used = new Map();
     clips.forEach((clip) => {
       if (!used.has(clip.sourceId)) used.set(clip.sourceId, new Set());
-      used.get(clip.sourceId).add(ratioKey(clip.ratio));
+      used.get(clip.sourceId).add(renderKey(clip));
     });
     [...sources.keys()].forEach((id) => {
       if (!used.has(id)) {
