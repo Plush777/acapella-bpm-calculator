@@ -7,8 +7,6 @@
 // 이 파일은 시작 화면 안(최근 프로젝트 목록, 로그인 안내, 체크 상자)만 맡는다.
 // 탭 줄에 올리고 내리는 일과 data-act 단추(새 프로젝트… 등)는 main.js가 한다.
 
-import { isApp } from './platform.js';
-
 const PREF_KEY = 'acapella-playground-welcome';             // 'off'면 열 때 시작 화면을 보이지 않는다 (localStorage)
 const SESSION_KEY = 'acapella-playground-welcome-session';  // 이번 방문의 시작 화면 상태 { open, active } (sessionStorage)
 const RECENT_LIMIT = 5;                                      // 최근 프로젝트를 몇 개까지 보일지. 나머지는 '더 보기…'
@@ -64,9 +62,6 @@ export const createWelcome = (root, actions) => {
   const moreEl = $('#wl-recent-more');
   const cloudEl = $('#wl-cloud');
   const startupEl = $('#wl-startup');
-
-  // 앱에는 계산기가 없다(웹에만 있다).
-  if (isApp()) $('#wl-calc')?.remove();
 
   startupEl.checked = showOnStartup();
   startupEl.addEventListener('change', () => {

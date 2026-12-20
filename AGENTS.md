@@ -4,8 +4,10 @@
 
 ## 프로젝트
 
-- 소개(`index.html`), 다운로드(`download.html`), 아카펠라 박자 계산기(`calculator.html`), 웹 DAW 플레이그라운드(`playground.html`), 브랜드 가이드(`brand.html`)가 있는 Vite 멀티 페이지 정적 사이트. Render에 배포한다.
-- Capacitor(Android, iOS)와 Electron(Windows, macOS, `app://`로 연다) 앱에는 **플레이그라운드만** 담는다. 앱용 빌드(`npm run build:app`)가 플레이그라운드를 `dist/index.html`로 만든다. 소개, 다운로드, 계산기는 웹에만 둔다.
+- 소개(`index.html`), 다운로드(`download.html`), 플레이그라운드, 브랜드 가이드(`brand.html`)가 있는 Vite 멀티 페이지 정적 사이트. Render에 배포한다.
+- 플레이그라운드는 두 화면이다. 입구인 아카펠라 박자 계산기(`calculator.html`)와 **DAW**(`playground.html`). DAW 부분은 늘 'DAW'라고 부른다.
+  `playground.html`은 주소에 `?daw`가 없으면 계산기로 보내고, 작업하던 기록이 있으면 계산기가 DAW로 갈지 묻는다(`src/js/features/daw.js`). DAW로 가는 링크에는 `?daw`를 붙인다.
+- Capacitor(Android, iOS)와 Electron(Windows, macOS, `app://`로 연다) 앱에는 **플레이그라운드(계산기와 DAW)만** 담는다. 앱용 빌드(`npm run build:app`)가 DAW를 `dist/index.html`로 만든다. 소개, 다운로드는 웹에만 둔다.
 - 프레임워크 없이 순수 JS 모듈과 CSS. 테스트 도구와 린터는 없다. 바꾼 뒤에는 `npx vite build`가 통과하는지와 브라우저에서 직접 확인한다.
 - 화면 확인과 브라우저 검증은 그 기기에 있는 **Claude in Chrome**으로 한다. 없으면 headless 브라우저나, 지금 쓰고 있는 프로그램(Orca, Paseo, Claude 데스크톱 앱 등)의 내장 브라우저로 확인한다.
 

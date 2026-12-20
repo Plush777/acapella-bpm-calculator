@@ -14,10 +14,13 @@ const WEB = {
   brand: page('brand.html'),
 };
 
-// 앱(Electron, Capacitor): 플레이그라운드만 담는다.
-const APP = { playground: page('playground.html') };
+// 앱(Electron, Capacitor): 플레이그라운드(입구인 계산기와 DAW)만 담는다.
+const APP = { calculator: page('calculator.html'), playground: page('playground.html') };
 
-/** 앱은 늘 index.html부터 연다(Capacitor는 이 파일이 없으면 멈춘다). 그래서 플레이그라운드를 그 이름으로 바꿔 둔다. */
+/**
+ * 앱은 늘 index.html부터 연다(Capacitor는 이 파일이 없으면 멈춘다). 그래서 DAW(playground.html)를 그 이름으로 바꿔 둔다.
+ * DAW는 주소에 ?daw가 없으면 계산기로 보내므로, 앱을 열면 계산기가 먼저 나온다. 계산기는 앱에서 DAW를 index.html로 부른다(features/daw.js).
+ */
 const playgroundFirst = () => ({
   name: 'playground-first',
   async closeBundle(error) {
