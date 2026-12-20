@@ -16,9 +16,9 @@
 | `npm run dev` | 개발 서버 (기본 5173) |
 | `npx vite build` | 웹 빌드. 바꾼 뒤 늘 돌린다 |
 | `npm run build:app` | 앱에 담을 빌드. 플레이그라운드나 `vite.config.js`를 바꿨으면 함께 돌려 본다 |
-| `npm run landing:images` | 소개 페이지의 화면 그림 다시 찍기. 플레이그라운드 모양을 바꿨을 때 |
+| `npm run landing:images` | 소개 페이지의 파형 그림과 작은 로고 다시 만들기. 들어 보기의 합성 소리(`sounds.js`)나 로고를 바꿨을 때 |
 | `npm run landing:fonts` | 소개, 다운로드 페이지의 글꼴 다시 만들기. 한국어 글을 바꿨을 때 |
-| `npm run landing:video` | 소개 페이지의 사용 영상(첫 화면, 작동 방식, 폰 화면) 다시 찍기. 계산기나 플레이그라운드 모양을 바꿨을 때 |
+| `npm run landing:video` | 소개 페이지의 사용 영상(첫 화면, 작동 방식, 폰 화면, DJ 화면) 다시 찍기. 계산기나 플레이그라운드 모양을 바꿨을 때 |
 | `npm run landing:wave` | 소개 페이지 첫 화면의 물결 그림(SVG와 그것을 구운 AVIF, WebP) 다시 만들기. 원본 그림(`assets/landing/hero-wave.png`)을 바꿨을 때 |
 | `npm run desktop`, `npm run android:apk` 등 | 앱 빌드 (README "앱으로 만들기") |
 
