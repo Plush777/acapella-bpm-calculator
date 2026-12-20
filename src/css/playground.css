@@ -1454,10 +1454,13 @@ select.lcd-input option { color: #000; }
 
 /*
  * 플레이 모드의 판 가운데 템포. 판과 함께 돌면 읽을 수 없어서 판 위에 따로 얹고 돌리지 않는다.
- * 가운데 원(.deck-label.hub)은 검게 칠하고 테두리만 덱의 색이다. 그 위에 흰 숫자와 BPM을 위아래로 둔다.
+ * 곡을 올리면 덱 글자, 흰 눈금, 핀(.deck-face)을 감추고 넓힌 원(.deck-label.hub)으로 바꾼다. 원은 덱의 색을 흐리게(32%) 채워
+ * 흰 글자가 잘 보이게 하고, 테두리는 덱의 색 그대로다. 곡이 없는 덱은 타임라인과 같은 모양이다.
  * 글자 크기는 판의 폭(cqi)을 따른다.
  */
-.deck-label.hub { fill: #111113; stroke: var(--c); stroke-width: 3.5; }
+.deck-label.hub { fill: var(--c); fill-opacity: 0.32; stroke: var(--c); stroke-width: 3.5; }
+
+.deck:not(.empty) .deck-disc:has(.hub) .deck-face, .deck.empty .deck-label.hub { display: none; }
 
 .deck-platter:has(.deck-hub) { container-type: inline-size; }
 
