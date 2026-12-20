@@ -74,26 +74,31 @@ const director = ({ stage, screenW, screenH }) => {
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
   const lerp = (a, b, t) => a + (b - a) * t;
   const BEZEL = 16;   // 화면 둘레 검은 테두리
-  const CHIN = 30;    // 화면 아래 테두리(조금 더 두껍다)
+  const CHIN = 42;    // 화면 아래 테두리. 노트북 로고가 들어가므로 조금 더 두껍다.
   const lidW = screenW + BEZEL * 2;
   const lidH = screenH + BEZEL + CHIN;
   const deckW = Math.round(lidW * 1.06);
-  const deckD = Math.round(lidH * 0.62);   // 바닥판의 앞뒤 길이
+  const deckD = 720;   // 바닥판의 앞뒤 길이: 키보드(위 40px부터 높이 417px), 트랙패드(높이 190px), 그 사이와 앞쪽 여백
+  const THICK = 44;    // 바닥판 두께(실제 노트북 비율로 화면 높이의 5% 정도). 앞 모서리(.lip)의 높이이자 밑판(.under)까지의 거리다.
 
   // 키보드: 줄마다 [자판 글씨, 키 폭(1 = 보통 키)]을 적는다. 모든 줄의 폭 합은 15다. 맨 윗줄은 낮은 기능 키 줄이다.
   // 글자 하나인 키는 가운데에 크게, 낱말인 키(tab, shift 등)는 왼쪽 아래에 작게 적는다(.word).
   const one = (labels) => [...labels].map((label) => [label, 1]);
   const rows = [
-    [['esc', 1], ...Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, 1]), ['prt', 1], ['del', 1]],
+    [['esc', 1], ...Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, 1]), ['del', 1], ['power', 1]],   // 오른쪽 끝은 전원 버튼
     [...one('`1234567890-='), ['backspace', 2]],
     [['tab', 1.5], ...one('QWERTYUIOP[]'), ['\\', 1.5]],
     [['caps', 1.8], ...one("ASDFGHJKL;'"), ['enter', 2.2]],
     [['shift', 2.3], ...one('ZXCVBNM,./'), ['shift', 2.7]],
     [['fn', 1], ['ctrl', 1], ['win', 1], ['alt', 1.3], ['', 5.4], ['alt', 1.3], ['ctrl', 1], ['←', 1], ['↑↓', 1], ['→', 1]],
   ];
-  const keys = rows.map((row, i) => `<div class="kb-row${i ? '' : ' fn'}">${row
-    .map(([label, u]) => `<i class="${[...label].length > 1 && !/^[←→↑↓]+$/.test(label) ? 'word' : ''}" style="flex: ${u}">${label}</i>`)
-    .join('')}</div>`).join('');
+  const POWER = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3.5v8"/><path d="M6.6 7.2a7.6 7.6 0 1 0 10.8 0"/></svg>';
+  const keyHtml = ([label, u]) => {
+    if (label === 'power') return `<i class="power" style="flex: ${u}">${POWER}</i>`;
+    const word = [...label].length > 1 && !/^[←→↑↓]+$/.test(label);
+    return `<i class="${word ? 'word' : ''}" style="flex: ${u}">${label}</i>`;
+  };
+  const keys = rows.map((row, i) => `<div class="kb-row${i ? '' : ' fn'}">${row.map(keyHtml).join('')}</div>`).join('');
 
   document.open();
   document.write(`<!doctype html><html><head><meta charset="utf-8"><style>
@@ -102,14 +107,29 @@ const director = ({ stage, screenW, screenH }) => {
     #rig { position: absolute; left: ${(W - lidW) / 2}px; top: ${(H - lidH) / 2}px; width: ${lidW}px; height: ${lidH}px; transform-style: preserve-3d; }
     #lid { position: absolute; inset: 0; box-sizing: border-box; padding: ${BEZEL}px ${BEZEL}px ${CHIN}px; border-radius: 22px 22px 8px 8px;
       background: #0b0c10; box-shadow: 0 0 0 2px #3b3e46, inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+    /* 화면 아래 테두리 가운데의 노트북 로고(서비스 이름을 새긴 것처럼 옅게) */
+    #lid::after { content: '.wavmix'; position: absolute; left: 0; right: 0; bottom: ${CHIN / 2 - 8}px; text-align: center;
+      font: 600 16px/16px 'Segoe UI', Arial, sans-serif; letter-spacing: 0.06em; color: #4a4d56; }
     #lid::before { content: ''; position: absolute; left: 50%; top: ${BEZEL / 2 - 3}px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #1d2027; box-shadow: inset 0 0 0 1px #2a2e37; }
     #screen { display: block; width: ${screenW}px; height: ${screenH}px; border: 0; border-radius: 4px; background: #1c1c1e; }
     #deck { position: absolute; left: ${(lidW - deckW) / 2}px; top: 100%; width: ${deckW}px; height: ${deckD}px; transform-origin: 50% 0; transform: rotateX(80deg);
       transform-style: preserve-3d; border-radius: 6px 6px 30px 30px; background: linear-gradient(180deg, #1c1e23 0, #33363d 5%, #2b2d33 100%);
       box-shadow: 0 30px 120px 10px rgba(20, 24, 40, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
-    #deck::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 18px; transform-origin: 50% 0; transform: rotateX(-90deg);
-      border-radius: 0 0 14px 14px; background: linear-gradient(180deg, #24262b, #121317); }
-    .kb { position: absolute; left: 50%; top: 46px; width: ${Math.round(deckW * 0.76)}px; margin-left: -${Math.round(deckW * 0.38)}px; display: grid; gap: 9px;
+    /* 위에서만 보이는 윗면(키보드, 트랙패드)과 아래에서만 보이는 밑판. 아래에서 올려다볼 때 키보드가 뒤집혀 비치지 않게 뒷면을 숨긴다. */
+    #deck, .kb, .pad { backface-visibility: hidden; }
+    /* 앞 모서리: 바닥판 끝에서 밑판까지 세운 띠. 가운데 위에 뚜껑을 여는 손가락 홈이 있다. */
+    .lip { position: absolute; left: 0; right: 0; top: 100%; height: ${THICK}px; transform-origin: 50% 0; transform: rotateX(-90deg);
+      border-radius: 0 0 14px 14px; background: linear-gradient(180deg, #2c2e34, #131418); }
+    .lip::before { content: ''; position: absolute; left: 50%; top: 0; width: 320px; height: 18px; margin-left: -160px; border-radius: 0 0 18px 18px;
+      background: linear-gradient(180deg, #55585f, #2c2e34); }
+    /* 밑판: 윗면에서 두께만큼 아래에 뒤집어 둔다. 고무발 넷과 작은 인쇄 글씨가 있다. */
+    .under { position: absolute; inset: 0; border-radius: 6px 6px 30px 30px; transform: translateZ(-${THICK}px) rotateX(180deg); backface-visibility: hidden;
+      background: linear-gradient(0deg, #1b1c21, #111216); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+    .under i { position: absolute; width: 120px; height: 14px; border-radius: 7px; background: #0a0a0c; }
+    .under i:nth-child(1) { left: 90px; top: 60px; } .under i:nth-child(2) { right: 90px; top: 60px; }
+    .under i:nth-child(3) { left: 90px; bottom: 60px; } .under i:nth-child(4) { right: 90px; bottom: 60px; }
+    .under p { position: absolute; left: 0; right: 0; top: 40px; margin: 0; text-align: center; font: 500 13px/1 'Segoe UI', Arial, sans-serif; letter-spacing: 0.12em; color: #3a3d45; }
+    .kb { position: absolute; left: 50%; top: 40px; width: ${Math.round(deckW * 0.76)}px; margin-left: -${Math.round(deckW * 0.38)}px; display: grid; gap: 9px;
       padding: 14px; border-radius: 14px; background: #1a1b20; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5); }
     .kb-row { display: flex; gap: 9px; height: 62px; }
     .kb-row.fn { height: 34px; }
@@ -118,10 +138,11 @@ const director = ({ stage, screenW, screenH }) => {
       color: rgba(226, 229, 236, 0.78); font: 500 21px/1 'Segoe UI', Arial, sans-serif; font-style: normal; }
     .kb-row i.word { align-items: flex-end; justify-content: flex-start; padding: 0 0 9px 11px; font-size: 13px; }
     .kb-row.fn i { font-size: 12px; }
-    .pad { position: absolute; left: 50%; bottom: 34px; width: ${Math.round(deckW * 0.34)}px; height: ${Math.round(deckD * 0.3)}px; margin-left: -${Math.round(deckW * 0.17)}px;
-      border-radius: 14px; background: #30333a; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 3px rgba(0, 0, 0, 0.35); }
+    .kb-row i.power { color: rgba(236, 238, 242, 0.9); }
+    .pad { position: absolute; left: 50%; bottom: 40px; width: ${Math.round(deckW * 0.36)}px; height: 190px; margin-left: -${Math.round(deckW * 0.18)}px;
+      border-radius: 16px; background: linear-gradient(180deg, #34373e, #2e3137); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.1), inset 0 2px 4px rgba(0, 0, 0, 0.3); }
   </style></head><body>
-    <div id="rig"><div id="lid"><iframe id="screen"></iframe></div><div id="deck"><div class="kb">${keys}</div><div class="pad"></div></div></div>
+    <div id="rig"><div id="lid"><iframe id="screen"></iframe></div><div id="deck"><div class="kb">${keys}</div><div class="pad"></div><div class="lip"></div><div class="under"><i></i><i></i><i></i><i></i><p>WAVMIX  MODEL WM-16  DESIGNED FOR REMIXING</p></div></div></div>
   </body></html>`);
   document.close();
 
@@ -151,13 +172,14 @@ const director = ({ stage, screenW, screenH }) => {
   const ring = cursor.firstElementChild;
   const arrow = cursor.lastElementChild;
 
-  const cam = { fx: W / 2, fy: H / 2, s: 1, rx: 0, ry: 0, rz: 0 };
+  const cam = { fx: W / 2, fy: H / 2, oy: 0, s: 1, rx: 0, ry: 0, rz: 0 };
   const EDGE_BLUR = 6;   // 늘 있는 가장자리 흐림(px). 장면을 바꿀 때만 더 세게 흐린다.
   const view = { blur: EDGE_BLUR, veil: 1 };
   const mouse = { x: W * 0.62, y: H * 1.1, size: 1, on: false, target: null, dx: 0, dy: 0 };
 
   // 카메라: 초점(fx, fy)을 화면 가운데로 옮기고, 그 점을 중심으로 기울이고 키운다. rig의 왼쪽 위가 원점이 아니므로 rig 자리를 빼서 쓴다.
-  const transformOf = (c) => `translate(${W / 2 - c.fx}px, ${H / 2 - c.fy}px) perspective(1800px) rotateX(${c.rx}deg) rotateY(${c.ry}deg) rotateZ(${c.rz}deg) scale(${c.s})`;
+  // 눈은 늘 초점 앞에 있다. oy는 눈 높이는 그대로 두고 찍힌 그림만 위아래로 옮긴다(낮은 눈높이로 올려다보면서 화면은 위쪽에 두고 싶을 때).
+  const transformOf = (c) => `translate(${W / 2 - c.fx}px, ${H / 2 - c.fy + c.oy}px) perspective(1800px) rotateX(${c.rx}deg) rotateY(${c.ry}deg) rotateZ(${c.rz}deg) scale(${c.s})`;
   const origin = () => [cam.fx - rig.offsetLeft, cam.fy - rig.offsetTop];
 
   // 찾을 것: '@선택자'는 무대의 요소(노트북 부품), '~글'은 그 글이 든 클립, 나머지는 화면 칸(iframe) 안의 요소다.
@@ -265,8 +287,10 @@ const director = ({ stage, screenW, screenH }) => {
   const focusBlur = (to = EDGE_BLUR, ms = 300) => tween(view, { blur: to }, ms);
   const hide = () => { mouse.on = false; mouse.target = null; draw(); };
   const point = (selector, dx = 0.5, dy = 0.5) => pointOf(selector, dx, dy);
+  /** 화살표를 화면 좌표(x, y)에 바로 놓는다. 끌기처럼 Node가 마우스를 조금씩 옮길 때 쓴다. */
+  const cursorAt = (x, y) => { Object.assign(mouse, { target: null, x, y, on: true }); draw(); };
 
-  window.director = { camera, moveTo, tap, fade, focusBlur, hide, open, point };
+  window.director = { camera, moveTo, tap, fade, focusBlur, hide, open, point, cursorAt };
   draw();
 };
 
@@ -404,6 +428,24 @@ const click = async (selector, ms = 700, dx = 0.5, dy = 0.5) => {
   await wait(160);
 };
 
+/** 화살표를 요소로 옮겨 누른 채 위로 rise만큼 끌고 놓는다(노브 돌리기). */
+const drag = async (selector, rise, ms) => {
+  const [x, y] = await d(`moveTo(${JSON.stringify(selector)}, 650)`);
+  d('tap()');
+  await wait(90);
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+  const steps = 16;
+  let at = y;
+  for (let i = 1; i <= steps; i += 1) {
+    const t = i / steps;
+    at = y - rise * (1 - (1 - t) ** 2);
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: at, button: 'left', buttons: 1 });
+    await d(`cursorAt(${x}, ${at})`);
+    await wait(ms / steps);
+  }
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y: at, button: 'left', clickCount: 1 });
+};
+
 /** 고른 칸의 글을 모두 지우고 한 글자씩 친다. gap이 0이면 한 번에 넣는다. */
 const type = async (text, gap = 110) => {
   await inside('document.activeElement.select?.()');
@@ -462,7 +504,7 @@ try {
   await remember({
     'acapella-bpm-v2': JSON.stringify({ bpm: { bi: '67', bv: '73' } }),
     'acapella-playground-inspector-pane': 'clip',
-    'acapella-playground-layout': JSON.stringify({ inspector: 236, head: 220, console: 230, busShare: 0.3, samples: 380, sampleList: 220 }),
+    'acapella-playground-layout': JSON.stringify({ inspector: 236, head: 220, console: 300, busShare: 0.3, samples: 380, sampleList: 220 }),
     'acapella-playground-welcome': 'off',
   });
   await d(`open('${base}playground.html')`);
@@ -502,10 +544,19 @@ try {
   // 재생: 재생 단추를 누르고 노트북 전체가 보이게 물러난다.
   d('camera({ focus: "#play", dy: 3.5, s: 1.5, rx: -8, ry: 4 }, 750)');
   await click('#play', 750);
+  // 콘솔: 카메라가 바닥판 높이까지 낮게 내려간다. 화면 아래 테두리의 로고, 바닥판 앞 모서리와 손가락 홈이 보인다.
+  // 눈은 화면 아래 테두리 높이에 두고(focus), 찍힌 그림만 조금 내려(oy) 콘솔이 화면 가운데쯤 오게 한다.
+  // 재생 중이라 미터가 움직이는 가운데 아카펠라 채널의 EQ HI 노브를 위로 끌어 올린다.
+  const strip = '.strip[data-id="vid-vocal"]';
+  d('focusBlur(3, 900)');
+  d('camera({ focus: "@#lid", dx: 0.4, dy: 0.97, oy: 80, s: 1.2, rx: 5, ry: -10, rz: 0 }, 1100)');
+  await wait(250);
+  await drag(`${strip} .knob[data-k="eq.high"]`, 70, 750);
+  await wait(450);
   d('hide()');
   // 노트북 전체가 보이는 장면에서는 가장자리 흐림을 줄여 키보드 자판 글씨가 은은하게 읽히게 한다.
   d('focusBlur(2.5, 1000)');
-  await d('camera({ focus: "@#lid", dy: 0.56, s: 0.76, rx: -22, ry: -16, rz: 1 }, 1400)');
+  await d('camera({ focus: "@#lid", dy: 1.02, oy: -40, s: 0.42, rx: -28, ry: -16, rz: 1 }, 1500)');
   await wait(1300);
   d('focusBlur(10, 450)');
   await d('fade(1, 450)');
