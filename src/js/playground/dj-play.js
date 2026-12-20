@@ -1,5 +1,6 @@
 // DJ 플레이 모드. 덱 두 개에 곡을 하나씩 올려 따로 재생하며 이어 섞는다. 프로젝트의 재생선과는 상관없다.
-// 왼쪽부터 덱 A, 믹서, 덱 B이고 그 아래에 효과음 패드와 곡 목록이 있다. 소리는 play-engine.js가 낸다.
+// 맨 위에 두 덱의 파형을 위아래로 놓은 박 맞춤 칸(dj-lanes.js)이 있고, 그 아래 왼쪽부터 덱 A, 믹서, 덱 B,
+// 그 아래에 효과음 패드와 곡 목록이 있다. 소리는 play-engine.js가 낸다.
 //
 // - 덱마다 재생 / 정지, 자리, 템포, 반복, 효과가 따로다. 정지하면 멈춘 자리에 그대로 선다.
 // - 믹서의 크로스페이더로 왼쪽 곡에서 오른쪽 곡으로 넘어간다. 가운데에서는 둘 다 들린다.
@@ -15,6 +16,7 @@ import {
   addEqSteps, bindPlatter, bindTouch, bindWave, channelHtml, clockText, createKnobs, createWave, eqHtml, eqKeysOf, fxKeysOf, icon, keyHtml,
   knobAt, knobKeyOf, knobValueAt, loopHtml, LOOPS, moveDeck, platterHtml, setText, showEqSteps, showLoop, stepFrom, touchHtml, waveHtml,
 } from './dj-deck.js';
+import { createLanes, lanesHtml } from './dj-lanes.js';
 import { createSongs, SONG_TYPE } from './dj-songs.js';
 import { createTakes } from './dj-takes.js';
 import { createPlayEngine } from './play-engine.js';
@@ -368,7 +370,8 @@ export const createPlay = ({ host, root, onChange }) => {
 
   const build = () => {
     built = true;
-    root.innerHTML = deckHtml('a') + mixerHtml() + deckHtml('b');
+    root.innerHTML = lanesHtml() + deckHtml('a') + mixerHtml() + deckHtml('b');
+    views.lanes = createLanes(root.querySelector('.booth-lanes'), sound.decks, COLORS);
     const mixer = root.querySelector('.booth-mixer');
 
     SIDES.forEach((side) => {
@@ -533,13 +536,15 @@ export const createPlay = ({ host, root, onChange }) => {
     onChange();
   }
 
-  /** 매 화면마다: 판, 바늘, 재생선, 노브, 미터, 녹음 줄 */
+  /** 매 화면마다: 판, 바늘, 재생선, 박 맞춤 칸, 노브, 미터, 녹음 줄 */
   const frame = () => {
+    const places = {};   // 덱마다 지금 자리(곡의 초)
     SIDES.forEach((side) => {
       const deck = deckOf(side);
       const view = views[side];
       const total = deck.song?.duration ?? 0;
       const at = view.scrub ?? deck.position();
+      places[side] = at;
       // 움직임을 줄이면 판이 저절로 돌지 않는다. 손으로 돌릴 때만 따라온다.
       moveDeck(view.el, total ? at / total : 0, still.matches && deck.isMoving() && !deck.isHeld() ? null : at);
       setText(view.time, total ? `${clockText(Math.max(0, at))} / ${clockText(total)}` : '');
@@ -547,6 +552,7 @@ export const createPlay = ({ host, root, onChange }) => {
       view.touch.draw();
       drawVertical(view.meter, levels.hold(side, deck.levels()));
     });
+    views.lanes.draw(places);
     drawLevelBar(views.out, levels.hold('out', sound.masterLevels()));
     takes.frame();
   };
