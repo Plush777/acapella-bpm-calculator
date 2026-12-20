@@ -27,7 +27,7 @@ const FPS = 30;
 const RATE = 44100;
 const BEAT_BPM = 67;
 const VOCAL_BPM = 73;
-const STAGE = '#11162a';   // 화면 둘레의 바탕. 소개 페이지 첫 화면 띠의 남색(--ld-top-bg)과 같다.
+const STAGE = '#ffffff';   // 노트북 둘레의 바탕(흰색). 소개 페이지의 영상 칸 바탕(.ld-hero-video video)과 같다.
 
 /* ---------- 보여 줄 프로젝트 ---------- */
 
@@ -80,21 +80,25 @@ const director = ({ stage, screenW, screenH }) => {
   const deckW = Math.round(lidW * 1.06);
   const deckD = Math.round(lidH * 0.62);   // 바닥판의 앞뒤 길이
 
-  // 키보드: 줄마다 키 폭(1 = 보통 키)을 적는다. 모든 줄의 합은 15다. 맨 윗줄은 낮은 기능 키 줄이다.
+  // 키보드: 줄마다 [자판 글씨, 키 폭(1 = 보통 키)]을 적는다. 모든 줄의 폭 합은 15다. 맨 윗줄은 낮은 기능 키 줄이다.
+  // 글자 하나인 키는 가운데에 크게, 낱말인 키(tab, shift 등)는 왼쪽 아래에 작게 적는다(.word).
+  const one = (labels) => [...labels].map((label) => [label, 1]);
   const rows = [
-    Array(15).fill(1),
-    [...Array(13).fill(1), 2],
-    [1.5, ...Array(12).fill(1), 1.5],
-    [1.8, ...Array(11).fill(1), 2.2],
-    [2.3, ...Array(10).fill(1), 2.7],
-    [1, 1, 1, 1.3, 5.4, 1.3, 1, 1, 1, 1],
+    [['esc', 1], ...Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, 1]), ['prt', 1], ['del', 1]],
+    [...one('`1234567890-='), ['backspace', 2]],
+    [['tab', 1.5], ...one('QWERTYUIOP[]'), ['\\', 1.5]],
+    [['caps', 1.8], ...one("ASDFGHJKL;'"), ['enter', 2.2]],
+    [['shift', 2.3], ...one('ZXCVBNM,./'), ['shift', 2.7]],
+    [['fn', 1], ['ctrl', 1], ['win', 1], ['alt', 1.3], ['', 5.4], ['alt', 1.3], ['ctrl', 1], ['←', 1], ['↑↓', 1], ['→', 1]],
   ];
-  const keys = rows.map((row, i) => `<div class="kb-row${i ? '' : ' fn'}">${row.map((u) => `<i style="flex: ${u}"></i>`).join('')}</div>`).join('');
+  const keys = rows.map((row, i) => `<div class="kb-row${i ? '' : ' fn'}">${row
+    .map(([label, u]) => `<i class="${[...label].length > 1 && !/^[←→↑↓]+$/.test(label) ? 'word' : ''}" style="flex: ${u}">${label}</i>`)
+    .join('')}</div>`).join('');
 
   document.open();
   document.write(`<!doctype html><html><head><meta charset="utf-8"><style>
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
-    body { background: radial-gradient(ellipse 70% 60% at 50% 38%, #1f2747 0%, ${stage} 72%); }
+    body { background: ${stage}; }
     #rig { position: absolute; left: ${(W - lidW) / 2}px; top: ${(H - lidH) / 2}px; width: ${lidW}px; height: ${lidH}px; transform-style: preserve-3d; }
     #lid { position: absolute; inset: 0; box-sizing: border-box; padding: ${BEZEL}px ${BEZEL}px ${CHIN}px; border-radius: 22px 22px 8px 8px;
       background: #0b0c10; box-shadow: 0 0 0 2px #3b3e46, inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
@@ -102,14 +106,18 @@ const director = ({ stage, screenW, screenH }) => {
     #screen { display: block; width: ${screenW}px; height: ${screenH}px; border: 0; border-radius: 4px; background: #1c1c1e; }
     #deck { position: absolute; left: ${(lidW - deckW) / 2}px; top: 100%; width: ${deckW}px; height: ${deckD}px; transform-origin: 50% 0; transform: rotateX(80deg);
       transform-style: preserve-3d; border-radius: 6px 6px 30px 30px; background: linear-gradient(180deg, #1c1e23 0, #33363d 5%, #2b2d33 100%);
-      box-shadow: 0 0 140px 30px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+      box-shadow: 0 30px 120px 10px rgba(20, 24, 40, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
     #deck::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 18px; transform-origin: 50% 0; transform: rotateX(-90deg);
       border-radius: 0 0 14px 14px; background: linear-gradient(180deg, #24262b, #121317); }
     .kb { position: absolute; left: 50%; top: 46px; width: ${Math.round(deckW * 0.76)}px; margin-left: -${Math.round(deckW * 0.38)}px; display: grid; gap: 9px;
       padding: 14px; border-radius: 14px; background: #1a1b20; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5); }
     .kb-row { display: flex; gap: 9px; height: 62px; }
     .kb-row.fn { height: 34px; }
-    .kb-row i { border-radius: 7px; background: linear-gradient(180deg, #17181c, #0f1013); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 0 rgba(0, 0, 0, 0.6); }
+    .kb-row i { display: flex; align-items: center; justify-content: center; border-radius: 7px; background: linear-gradient(180deg, #17181c, #0f1013);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 0 rgba(0, 0, 0, 0.6);
+      color: rgba(226, 229, 236, 0.78); font: 500 21px/1 'Segoe UI', Arial, sans-serif; font-style: normal; }
+    .kb-row i.word { align-items: flex-end; justify-content: flex-start; padding: 0 0 9px 11px; font-size: 13px; }
+    .kb-row.fn i { font-size: 12px; }
     .pad { position: absolute; left: 50%; bottom: 34px; width: ${Math.round(deckW * 0.34)}px; height: ${Math.round(deckD * 0.3)}px; margin-left: -${Math.round(deckW * 0.17)}px;
       border-radius: 14px; background: #30333a; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 3px rgba(0, 0, 0, 0.35); }
   </style></head><body>
@@ -128,7 +136,7 @@ const director = ({ stage, screenW, screenH }) => {
     return el;
   };
   // 둘레를 흐리게 해 가운데로 눈이 가게 한다(사진기의 얕은 초점). 가운데는 또렷하다.
-  const blur = layer('z-index: 10; mask-image: radial-gradient(ellipse 62% 58% at 50% 50%, transparent 45%, #000 100%);');
+  const blur = layer('z-index: 10; mask-image: radial-gradient(ellipse 58% 56% at 50% 48%, transparent 42%, rgba(0, 0, 0, 0.7) 72%, #000 100%);');
   // 장면을 바꿀 때 덮는 막
   const veil = layer(`z-index: 12; background: ${stage}; opacity: 1;`);
   // 마우스 화살표와 누를 때 퍼지는 고리
@@ -144,7 +152,8 @@ const director = ({ stage, screenW, screenH }) => {
   const arrow = cursor.lastElementChild;
 
   const cam = { fx: W / 2, fy: H / 2, s: 1, rx: 0, ry: 0, rz: 0 };
-  const view = { blur: 0, veil: 1 };
+  const EDGE_BLUR = 6;   // 늘 있는 가장자리 흐림(px). 장면을 바꿀 때만 더 세게 흐린다.
+  const view = { blur: EDGE_BLUR, veil: 1 };
   const mouse = { x: W * 0.62, y: H * 1.1, size: 1, on: false, target: null, dx: 0, dy: 0 };
 
   // 카메라: 초점(fx, fy)을 화면 가운데로 옮기고, 그 점을 중심으로 기울이고 키운다. rig의 왼쪽 위가 원점이 아니므로 rig 자리를 빼서 쓴다.
@@ -252,7 +261,8 @@ const director = ({ stage, screenW, screenH }) => {
   });
 
   const fade = (to, ms) => tween(view, { veil: to }, ms);
-  const focusBlur = (to, ms) => tween(view, { blur: to }, ms);
+  /** 가장자리 흐림의 세기. 값을 주지 않으면 늘 있는 세기로 돌아간다. */
+  const focusBlur = (to = EDGE_BLUR, ms = 300) => tween(view, { blur: to }, ms);
   const hide = () => { mouse.on = false; mouse.target = null; draw(); };
   const point = (selector, dx = 0.5, dy = 0.5) => pointOf(selector, dx, dy);
 
@@ -394,9 +404,13 @@ const click = async (selector, ms = 700, dx = 0.5, dy = 0.5) => {
   await wait(160);
 };
 
-/** 고른 칸의 글을 모두 지우고 한 글자씩 친다. */
+/** 고른 칸의 글을 모두 지우고 한 글자씩 친다. gap이 0이면 한 번에 넣는다. */
 const type = async (text, gap = 110) => {
   await inside('document.activeElement.select?.()');
+  if (!gap) {
+    await send('Input.insertText', { text });
+    return;
+  }
   for (const char of text) {
     await send('Input.insertText', { text: char });
     await wait(gap);
@@ -427,9 +441,10 @@ try {
   d('fade(0, 500)');
   await d('camera({ focus: ".calc-bpms", s: 1.5, rx: -10, ry: -10, rz: 0 }, 1300)');
   await click('#bi', 550, 0.6, 0.55);
-  await type('67', 100);
+  // 한 자리(6, 7)는 계산기가 받지 않는 BPM이라 한 글자씩 치면 빨간 안내가 잠깐 뜬다. 두 자리를 한 번에 넣는다.
+  await type('67', 0);
   await click('#bv', 450, 0.6, 0.55);
-  await type('73', 100);
+  await type('73', 0);
   d('camera({ focus: "#result", dx: 0.45, s: 1.85, rx: -7, ry: 8, rz: 0 }, 950)');
   await d('moveTo("#copy", 950, 0.5, 0.5)');
   await click('#copy', 250);
@@ -440,7 +455,7 @@ try {
   await d('fade(1, 420)');
   await rec.pause();
   await d('hide()');
-  await d('focusBlur(0, 1)');
+  await d('focusBlur(undefined, 1)');
 
   // 2. 플레이그라운드: 계산기 값(67 BPM)으로 열린 프로젝트에서 아카펠라 클립을 108.96%로 늘여 비트에 맞춘다.
   await run('localStorage.clear()');
@@ -488,6 +503,8 @@ try {
   d('camera({ focus: "#play", dy: 3.5, s: 1.5, rx: -8, ry: 4 }, 750)');
   await click('#play', 750);
   d('hide()');
+  // 노트북 전체가 보이는 장면에서는 가장자리 흐림을 줄여 키보드 자판 글씨가 은은하게 읽히게 한다.
+  d('focusBlur(2.5, 1000)');
   await d('camera({ focus: "@#lid", dy: 0.56, s: 0.76, rx: -22, ry: -16, rz: 1 }, 1400)');
   await wait(1300);
   d('focusBlur(10, 450)');
