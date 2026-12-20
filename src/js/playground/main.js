@@ -40,7 +40,7 @@ import { createDj, playPadOf } from './dj.js';
 import { playControlOf } from './dj-play.js';
 import { knobKeyOf } from './dj-deck.js';
 import { isApp, SITE } from './platform.js';
-import { createSoloPlay } from './solo-play.js';
+import { createSoloPlay } from '../features/solo-play.js';
 
 const AUDIO_FILE = /\.(mp3|wav|wave|ogg|oga|opus|m4a|aac|flac|webm|aif|aiff)$/i;
 const HISTORY_LIMIT = 100;
@@ -303,7 +303,7 @@ const stopTransport = () => {
   arranger.movePlayhead(view.playhead);
 };
 
-// 다른 브라우저 창이나 탭의 플레이그라운드에서 재생을 시작하면 여기서 나던 소리를 모두 멈춘다(solo-play.js).
+// 다른 브라우저 창이나 탭의 계산기, DAW에서 재생을 시작하면 여기서 나던 소리를 모두 멈춘다(features/solo-play.js).
 // 프로젝트 재생, 타임라인 덱, 플레이 모드의 두 덱, 패드 소리까지. 멈춘 것이 있을 때만 알린다.
 const solo = createSoloPlay({
   onTakenOver: () => {
