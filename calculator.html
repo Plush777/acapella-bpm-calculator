@@ -36,9 +36,11 @@
 
   <div class="calc-app">
 
-    <!-- 머리: 로고와 앱 이름. 플레이그라운드의 메뉴 줄과 같은 줄이다. -->
+    <!-- 머리: 로고와 앱 이름. 플레이그라운드의 메뉴 줄과 같은 줄이다.
+         오른쪽 끝은 DAW로 바로 가는 단추다. 계산을 건너뛰고 싶은 사람을 위한 것이다. 앱에서는 주소를 features/daw.js가 바꾼다. -->
     <header class="calc-bar">
       <h1><img src="/img/logo.png" alt="" width="16" height="16">아카펠라 박자 계산기</h1>
+      <a class="ibtn calc-daw" id="daw" href="playground.html?daw">DAW로 바로 가기</a>
     </header>
 
     <main class="calc-main">
@@ -181,6 +183,17 @@
         </div>
       </section>
 
+      <!-- DAW에서 이어서 하기: 계산기에 넣은 반주 BPM으로 새 프로젝트를 만들어 DAW로 간다(features/daw.js) -->
+      <section class="calc-panel" aria-label="DAW에서 이어서 하기">
+        <div class="calc-head">
+          <h2><svg class="icon" aria-hidden="true"><use href="img/icons.svg#wave"/></svg>DAW에서 이어서 하기</h2>
+        </div>
+        <div class="calc-body calc-next">
+          <p>반주 BPM으로 새 프로젝트를 만들어 DAW에서 엽니다. 아카펠라와 반주를 올리고 비트에 맞춰 보세요.</p>
+          <a class="win-btn default calc-next-btn" id="daw-new" href="playground.html?daw=new">이 BPM으로 DAW 시작하기</a>
+        </div>
+      </section>
+
       <!-- 사용 안내 -->
       <section class="calc-panel" aria-label="사용 안내">
         <div class="calc-head">
@@ -236,6 +249,24 @@
       <div id="sheet-body"></div>
       <button type="button" class="win-btn default" id="sheet-done">완료</button>
     </div>
+  </dialog>
+
+  <!-- 확인 창 (플레이그라운드의 ask.js를 함께 쓴다). 플레이그라운드 입구로 들어왔는데 작업하던 기록이 있으면 DAW로 갈지 묻는다. -->
+  <dialog class="win-dialog ask" id="ask" aria-labelledby="ask-title" aria-describedby="ask-message">
+    <div class="win-titlebar">
+      <h2 id="ask-title"></h2>
+      <button type="button" class="win-close" data-act="close" title="취소 (Esc)" aria-label="취소">
+        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+      </button>
+    </div>
+    <div class="ask-body">
+      <svg class="ask-icon" aria-hidden="true"><use href="img/icons.svg#alert"/></svg>
+      <div class="ask-text">
+        <p class="ask-message" id="ask-message"></p>
+        <ul class="ask-items" id="ask-items" hidden></ul>
+      </div>
+    </div>
+    <div class="ask-buttons" id="ask-buttons"></div>
   </dialog>
 </body>
 </html>

@@ -654,7 +654,8 @@ const heroVideo = async () => {
     'acapella-playground-layout': JSON.stringify({ inspector: 236, head: 220, console: 300, busShare: 0.3, samples: 380, sampleList: 220 }),
     'acapella-playground-welcome': 'off',
   });
-  await d(`open('${base}playground.html')`);
+  // ?daw: 플레이그라운드 입구(계산기)를 거치지 않고 DAW를 바로 연다. 아래 다른 장면도 같다.
+  await d(`open('${base}playground.html?daw')`);
   await wait(2000);
   const { result: input } = await send('Runtime.evaluate', { expression: `frames[0].document.getElementById('file-project')` });
   await send('DOM.setFileInputFiles', { files: [projectFile], objectId: input.objectId });
@@ -728,7 +729,7 @@ const flowVideo = async () => {
     'acapella-playground-layout': JSON.stringify({ inspector: 228, head: 232, console: 286, busShare: 0.3, samples: 380, sampleList: 220 }),
     'acapella-playground-welcome': 'off',
   });
-  await send('Page.navigate', { url: `${base}playground.html` });
+  await send('Page.navigate', { url: `${base}playground.html?daw` });
   await wait(2500);
   const { result: input } = await send('Runtime.evaluate', { expression: `document.getElementById('file-project')` });
   await send('DOM.setFileInputFiles', { files: [flowFile], objectId: input.objectId });
@@ -766,7 +767,7 @@ const phoneVideo = async () => {
     'acapella-playground-layout': JSON.stringify({ inspector: 228, head: 190, console: 360, busShare: 0.3, samples: 380, sampleList: 220 }),
     'acapella-playground-welcome': 'off',
   });
-  await send('Page.navigate', { url: `${base}playground.html` });
+  await send('Page.navigate', { url: `${base}playground.html?daw` });
   await wait(2500);
   const { result: input } = await send('Runtime.evaluate', { expression: `document.getElementById('file-project')` });
   await send('DOM.setFileInputFiles', { files: [flowFile], objectId: input.objectId });

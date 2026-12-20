@@ -1723,6 +1723,29 @@ const askSaveBeforeClose = async (tab) => {
   return !view.dirty;
 };
 
+/**
+ * 플레이그라운드를 떠나기 전에(PC 앱의 창 닫기, 계산기로 가기) 저장하지 않은 프로젝트마다 저장할지 묻는다.
+ * 모두 답하면(저장 또는 저장 안 함) true, 하나라도 취소하면 false.
+ */
+const confirmLeave = async () => {
+  for (const tab of tabs.filter((t) => hasUnsaved(t))) {
+    // eslint-disable-next-line no-await-in-loop
+    if (!(await askSaveBeforeClose(tab))) return false;
+  }
+  if (!dj.play.hasUnsaved()) return true;
+  return confirmAsk('저장하지 않은 믹스', 'DJ 플레이 모드에서 녹음한 믹스를 파일로 저장하지 않았습니다. 그대로 나가면 사라집니다.', { ok: '나가기', danger: true });
+};
+
+/**
+ * 계산기로 간다. 모바일 앱의 화면은 브라우저의 '사이트에서 나가시겠습니까?' 경고를 띄우지 못할 수 있어서,
+ * 웹과 앱 모두 저장하지 않은 것이 있으면 먼저 직접 묻는다.
+ */
+const goCalculator = async () => {
+  if (!(await confirmLeave())) return;
+  leaving = true;
+  window.location.href = 'calculator.html';
+};
+
 /** 탭을 닫는다. 마지막 탭을 닫으면 열린 탭이 없는 빈 화면이 된다. */
 const closeTab = async (id, { force = false } = {}) => {
   if (id === WELCOME_ID) {
@@ -2032,7 +2055,7 @@ const bindMenubar = () => {
     'export-wav': () => exportMix('wav'),
     'export-mp3': () => exportMix('mp3'),
     'export-stems': exportStems,
-    home: () => { window.location.href = 'calculator.html'; },
+    home: goCalculator,
     // 작업 중인 화면을 떠나지 않게 새 창으로 연다. 앱에는 이 페이지가 없어 웹사이트를 기본 브라우저로 연다.
     privacy: () => window.open(isApp() ? `${SITE}privacy.html` : 'privacy.html', '_blank', 'noopener'),
     undo,
@@ -2073,13 +2096,12 @@ const bindMenubar = () => {
   const notInPlay = ['undo', 'redo', 'copy', 'paste', 'delete', 'merge', 'transpose', 'select-all', 'deselect', 'snap', 'zoom-in', 'zoom-out',
     'add-track', 'move-track-up', 'move-track-down', 'remove-track', 'remove-all-tracks', 'play', 'rewind', 'back', 'forward', 'loop', 'metronome'];
 
-  // 앱에는 플레이그라운드만 있다. 계산기로 가는 길(로고 링크, 파일 메뉴 항목)을 없앤다.
-  if (isApp()) {
-    const home = document.querySelector('.mb-menu [data-act="home"]');
-    home.previousElementSibling.remove();
-    home.remove();
-    ['href', 'title', 'aria-label'].forEach((name) => byId('mb-app').removeAttribute(name));
-  }
+  // 로고와 시작 화면의 계산기 카드도 계산기로 가기 전에 저장하지 않은 것을 묻는다. Ctrl, 가운데 단추로 새 탭에 여는 것은 막지 않는다.
+  [byId('mb-app'), byId('wl-calc')].forEach((link) => link.addEventListener('click', (event) => {
+    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    goCalculator();
+  }));
 
   // 빈 화면과 시작 화면의 단추는 메뉴와 같은 명령을 부른다.
   ['no-project', 'welcome'].forEach((id) => byId(id).addEventListener('click', (event) => {
@@ -2735,12 +2757,7 @@ const bindKeys = () => {
     if (askingClose) return;   // 묻는 동안 닫기 단추를 또 누른 때
     askingClose = true;
     try {
-      for (const tab of tabs.filter((t) => hasUnsaved(t))) {
-        if (!(await askSaveBeforeClose(tab))) return;
-      }
-      if (dj.play.hasUnsaved() && !(await confirmAsk(
-        '저장하지 않은 믹스', 'DJ 플레이 모드에서 녹음한 믹스를 파일로 저장하지 않았습니다. 그대로 닫으면 사라집니다.', { ok: '닫기', danger: true },
-      ))) return;
+      if (!(await confirmLeave())) return;
       leaving = true;
       window.pgApp.close();
     } finally {
@@ -2811,10 +2828,25 @@ requestAnimationFrame(frame);
     welcomeActive = Boolean(start?.active);
     rememberWelcome(welcomeOpen, welcomeActive);
     if (welcomeOpen) welcomePage.refresh();
+    await startFromCalculator();
     renderTitle();
     document.documentElement.classList.remove('loading');
   }
 })();
+
+/**
+ * 계산기의 '이 BPM으로 DAW 시작하기'로 왔으면(주소가 ?daw=new) 계산기에 넣은 반주 BPM으로 새 프로젝트 탭을 만들어 보인다.
+ * 박자는 계산기 값이 DAW에도 있는 3/4, 4/4일 때만 따르고, 나머지는 4/4로 한다.
+ * 시작 화면 탭이 열려 있어도 그 뒤에 두고 새 프로젝트를 보인다. 새로고침할 때 또 만들지 않게 주소는 ?daw로 바꿔 둔다.
+ */
+async function startFromCalculator() {
+  if (new URLSearchParams(window.location.search).get('daw') !== 'new') return;
+  window.history.replaceState(null, '', '?daw');
+  const bpm = calculator.bpm.bi;
+  const beatsPerBar = [3, 4].includes(calculator.beatsPerBar) ? calculator.beatsPerBar : 4;
+  const base = createProject(bpm);
+  await addTab({ ...base, beatsPerBar, loop: { ...base.loop, end: (60 / bpm) * beatsPerBar * 4 } });
+}
 
 async function restoreTabs() {
   let stored = null;

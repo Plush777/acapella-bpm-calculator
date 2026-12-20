@@ -121,7 +121,8 @@ const openPlayground = async ({ pane, layout }) => {
   await remember({
     'acapella-playground-inspector-pane': pane, 'acapella-playground-layout': JSON.stringify(layout), 'acapella-playground-welcome': 'off',
   });
-  await send('Page.navigate', { url: `${base}playground.html` });
+  // ?daw: 플레이그라운드 입구(계산기)를 거치지 않고 DAW를 바로 연다.
+  await send('Page.navigate', { url: `${base}playground.html?daw` });
   await wait(2500);
   const { root } = await send('DOM.getDocument');
   const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#file-project' });
