@@ -444,7 +444,7 @@ PC 앱에서 사이트를 패널 안에 띄우지 못할 때는 안내 카드가
 | FX ON/OFF | FX 고르기 옆 단추. 켜면 고른 효과를 패드 한가운데 값(50%)으로 걸어 두고, 다시 누르면 끈다(0%). 처음에는 OFF다(아래 'FX ON/OFF') |
 | 레코드판 | 재생하면 돌고(한 바퀴 1.8초) 바늘이 안쪽으로 들어온다. 잡으면 음악이 멈추고, 돌리면 판 돌아가는 소리와 함께 덱의 재생 위치가 앞뒤로 움직인다. 떼면 그 자리에서 이어 재생한다(아래 '레코드판 소리') |
 | 세로 믹서 | 콘솔의 그 트랙 칸과 같은 모양과 값이다. 위에서부터 EQ(LO, MID, HI), 볼륨 페이더와 미터, 볼륨 값과 미터 피크. 어느 쪽에서 바꿔도 함께 바뀐다. M, S는 트랙 화면에 있으므로 두지 않는다. EQ 노브 아래에 단계 단추가 있고, `Z`(HI) `C`(MID) `V`(LO)로도 돌린다 |
-| 효과음 패드 | Air Horn, Siren, Laser, Scratch, Riser, Down Sweep, Impact, Clap, Backspin(패드 이름은 늘 영어). 숫자 키 `1`~`9`도 같다. 오른쪽 끝에 **DJ FX 종류 설정**(패드마다 낼 소리 고르기)과 **소리 멈춤**(나는 소리가 없으면 꺼져 있다)이 있다(아래 '효과음 패드') |
+| 효과음 패드 | Air Horn, Siren, Laser, Scratch, Riser, Down Sweep, Impact, Clap, Backspin, Vox(패드 이름은 늘 영어). 숫자 키 `1`~`0`도 같다. 오른쪽 끝에 **DJ FX 종류 설정**(패드마다 낼 소리 고르기)과 **소리 멈춤**(나는 소리가 없으면 꺼져 있다)이 있다(아래 '효과음 패드') |
 
 - **덱에 올린 트랙에 소리(클립)가 없으면** 함께 듣기, ⏮, ▶, 반복 단추와 REC가 꺼진다. 오디오를 끌어 놓거나 소리가 있는 트랙을 고르면 켜진다.
   재생 중에 클립을 지웠으면 멈출 수 있게 그대로 둔다. EQ와 볼륨은 소리가 없어도 바꿀 수 있다.
@@ -533,17 +533,17 @@ YOUDJ 같은 디제잉 프로그램처럼 두 곡을 섞는 화면이다(`dj-pla
 
 #### 덱마다 패드
 
-DJ 컨트롤러처럼 덱마다 효과음 패드 아홉 개가 따로 있다. 타임라인 모드는 덱이 하나라 패드도 한 줄이다.
+DJ 컨트롤러처럼 덱마다 효과음 패드 열 개가 따로 있다. 타임라인 모드는 덱이 하나라 패드도 한 줄이다.
 
 - **소리는 그 덱을 지난다.** 덱 A의 패드는 덱 A의 EQ, 볼륨 페이더, 크로스페이더, 효과 노브와 터치 패드를 지나 나간다(곡과 같은 채널 입구로 넣는다, `play-engine.js`의 `deck.shoot`).
   그래서 크로스페이더를 B 끝까지 밀면 덱 A의 패드는 들리지 않고, 덱 A에 에코를 걸어 두면 A의 패드 소리에도 에코가 걸린다. 덱에 곡이 없어도 패드는 난다.
 - **두 덱은 같은 소리를 낸다.** 'DJ FX 종류 설정' 창은 하나이고, 고른 소리와 넣은 파일은 두 덱의 같은 번호 패드에 함께 들어간다. 패드에 파일을 끌어 놓으면 두 덱의 그 패드가 함께 바뀐다.
-- **단축키도 덱마다 따로다.** 덱 A의 패드는 숫자 키 `1`~`9`, 덱 B의 패드는 가운데(홈) 줄 `A` `S` `D` `F` `G` `H` `J` `K` `L`이다. 패드마다 왼쪽 위에 그 키를 적는다.
+- **단축키도 덱마다 따로다.** 덱 A의 패드는 숫자 키 `1`~`0`, 덱 B의 패드는 가운데(홈) 줄 `A` `S` `D` `F` `G` `H` `J` `K` `L` `;`이다. 패드마다 왼쪽 위에 그 키를 적는다.
   덱 B에 홈 줄을 쓰는 것은 플레이 모드의 다른 단축키(`Space`, `I`, `X`, `B`, `Esc`)와 겹치지 않고 `Shift` 없이 칠 수 있어서다. 패드를 눌러도 `Space`가 듣는 덱(마지막에 만진 덱)은 바뀌지 않는다.
   패드 판 바깥쪽의 덱 글자 칸(A, B)은 덱 색으로 늘 켜져 있어 어느 덱의 패드인지 보인다.
 - 소리가 나는 동안 반쯤 켜진 불은 누른 덱의 패드에만 켜진다. **소리 멈춤**은 두 덱의 패드 소리를 모두 멈춘다.
 - 믹서 아래의 두 단추는 패드와 같은 검은 판에 크게 넣어 칸을 채운다. 패드가 두 줄이면 단추도 위아래로 두 줄, 한 줄이면 나란히 둔다.
-- DJ 화면 폭이 1856px보다 좁으면(덱 하나가 780px보다 좁으면) 다섯 개씩 두 줄, 넓으면 아홉 개 한 줄이다. DJ 화면 폭이 860px 이하면 두 덱의 패드를 나란히 두고 단추를 그 아래 오른쪽에 둔다. 560px 이하면 덱 A 패드, 덱 B 패드, 단추를 위아래로 쌓는다.
+- DJ 화면 폭이 1856px보다 좁으면(덱 하나가 780px보다 좁으면) 다섯 개씩 두 줄, 넓으면 열 개 한 줄이다. DJ 화면 폭이 860px 이하면 두 덱의 패드를 나란히 두고 단추를 그 아래 오른쪽에 둔다. 560px 이하면 덱 A 패드, 덱 B 패드, 단추를 위아래로 쌓는다.
 
 #### 곡 목록
 
@@ -642,12 +642,12 @@ YOUDJ에서 나가는 소리를 시험음으로 재서 맞췄다(`turntable.js`�
 
 ### 효과음 패드
 
-- 누르면 바로 소리가 난다. 마우스는 누르는 순간 나고, 키보드는 패드에서 `Enter`나 `Space`, 또는 DJ 화면이 열려 있는 동안 **숫자 키 `1`~`9`** 이다(플레이 모드는 덱 A가 `1`~`9`, 덱 B가 `A`~`L`의 홈 줄).
+- 누르면 바로 소리가 난다. 마우스는 누르는 순간 나고, 키보드는 패드에서 `Enter`나 `Space`, 또는 DJ 화면이 열려 있는 동안 **숫자 키 `1`~`0`** 이다(플레이 모드는 덱 A가 `1`~`0`, 덱 B가 `A`~`;`의 홈 줄).
   누르고 있어 되풀이되는 키 입력은 받지 않는다.
 - 패드마다 색이 있다(DJ 컨트롤러의 RGB 패드처럼). 누른 패드는 잠깐 그 색으로 꽉 차게 빛나고, 소리가 끝날 때까지(또는 **소리 멈춤**을 누를 때까지) 반쯤 켜진 채 남는다.
 - 'DJ 효과음' 트랙이 있으면 그 트랙(페이더, 효과)을 거쳐 나고, 없으면 마스터로 바로 낸다. 플레이 모드에서는 누른 패드가 놓인 덱의 채널을 거쳐 나가고 믹스 녹음에 담긴다(위 '덱마다 패드').
-- 패드마다 소리가 네 가지 있고 첫 번째가 기본이다(아래 'DJ FX 종류 설정'). 모두 가장 큰 소리를 -6dB에 맞춰 음악 위에 얹어도 넘치지 않게 했다.
-  DJ 화면을 열거나 REC를 켤 때 고른 소리 아홉 개를 미리 받아 두어 처음 누를 때 늦지 않다.
+- 패드마다 소리가 네 가지(Vox는 다섯 가지) 있고 첫 번째가 기본이다(아래 'DJ FX 종류 설정'). 모두 가장 큰 소리를 -6dB에 맞춰 음악 위에 얹어도 넘치지 않게 했다.
+  DJ 화면을 열거나 REC를 켤 때 고른 소리 열 개를 미리 받아 두어 처음 누를 때 늦지 않다.
 - **소리 멈춤**: 2분짜리 Siren 패드의 Tornado처럼 긴 소리도 있어서, 패드 옆(플레이 모드는 믹서 아래)의 **소리 멈춤**으로 나고 있는 소리를 모두 멈춘다.
   녹화 중에 멈추면 놓인 클립도 들은 데까지로 줄어든다(클립 오른쪽 끝을 끌면 다시 늘어난다). 덱이나 프로젝트의 재생을 정지하거나, DJ 화면을 닫거나, 모드를 바꿔도 멈추는데, 이때 클립은 소리 길이 그대로 남는다.
 - **내 파일 넣기**: 패드에 오디오 파일이나 샘플 브라우저의 '받은 샘플'을 끌어 놓거나, 오른쪽 클릭해 **오디오 파일로 바꾸기…** 를 고른다.
@@ -658,7 +658,7 @@ YOUDJ에서 나가는 소리를 시험음으로 재서 맞췄다(`turntable.js`�
 
 ### DJ FX 종류 설정
 
-패드마다 네 가지 소리를 들어 보고 하나를 고르는 창이다(`dj-kinds.js`). 패드 옆(플레이 모드는 믹서 아래)의 **DJ FX 종류 설정**, 보기 메뉴의 **DJ FX 종류 설정…**, 패드를 오른쪽 클릭한 메뉴에서 연다. 오른쪽 클릭으로 열면 그 패드의 줄이 맨 위에 오게 내려 준다.
+패드마다 네다섯 가지 소리를 들어 보고 하나를 고르는 창이다(`dj-kinds.js`). 패드 옆(플레이 모드는 믹서 아래)의 **DJ FX 종류 설정**, 보기 메뉴의 **DJ FX 종류 설정…**, 패드를 오른쪽 클릭한 메뉴에서 연다. 오른쪽 클릭으로 열면 그 패드의 줄이 맨 위에 오게 내려 준다.
 
 - 샘플 목록처럼 **소리마다 한 줄**이다. 왼쪽부터 재생 단추, 이름과 꼬리표(첫 번째 소리는 '기본', 넣은 파일은 '내 파일'), 파형, 길이, 고른 표시(✓)다. 맨 위에 열 이름(소리, 길이)이 있다.
 - 한 패드의 소리끼리 테두리를 두른 **묶음**으로 모으고, 묶음끼리 틈을 띄워 떼어 놓는다. 묶음 위의 **머리 줄**에 패드 번호(패드와 같은 색)와 이름을 한 번만 적는다.
@@ -675,19 +675,21 @@ YOUDJ에서 나가는 소리를 시험음으로 재서 맞췄다(`turntable.js`�
 - 소리를 받지 못하면(인터넷이 끊겼을 때) 창 아래에 알린다. 앱은 소리를 함께 담고 있어 인터넷 없이도 난다.
 - 소리 이름은 패드 이름처럼 영어로 쓰고, 줄 앞의 패드 이름은 되풀이하지 않는다(Air Horn 줄의 Classic). 같은 뜻은 같은 낱말로 쓴다(기본 소리는 Classic, 미래적인 소리는 Futuristic).
 
-| 패드 | 첫 번째(기본) | 두 번째 | 세 번째 | 네 번째 |
-|---|---|---|---|---|
-| 1 Air Horn `horn` | Classic `classic` | Long Blast `long` | Synth `synth` | Alarm `alarm` |
-| 2 Siren `siren` | Military `military` | Classic `basic` | Tornado `tornado` (2분) | Trap `trap` |
-| 3 Laser `laser` | Bubble `bubble` | Laser Shot `shot` | Hip-Hop Zap `zap-hiphop` | Short Zap `zap-toksin` |
-| 4 Scratch `scratch` | Hard `strong` | Quirky `quirky` | Long Vinyl `vinyl` | Quick Drop `downward` |
-| 5 Riser `riser` | Noise `noise` | Hard `hard` | Long `long` | Tense `tense` |
-| 6 Down Sweep `down` | Hit Sweep `hit` | Futuristic `futuristic` | Granular `granular` | Classic `basic` |
-| 7 Impact `impact` | Clap Hit `clap` | Futuristic `futuristic` | Kick `kick` | Glass Crash `glass` |
-| 8 Clap `clap` | 808 `808` | Slap House `slap-house` | Trap `trap` | Wet Snap `snap` |
-| 9 Backspin `backspin` | Turntable `turntable` | Jersey 1 `jersey` | Jersey 2 `jersey-2` | Vinyl `record` |
+| 패드 | 첫 번째(기본) | 두 번째 | 세 번째 | 네 번째 | 다섯 번째 |
+|---|---|---|---|---|---|
+| 1 Air Horn `horn` | Classic `classic` | Long Blast `long` | Synth `synth` | Alarm `alarm` | |
+| 2 Siren `siren` | Military `military` | Classic `basic` | Tornado `tornado` (2분) | Trap `trap` | |
+| 3 Laser `laser` | Bubble `bubble` | Laser Shot `shot` | Hip-Hop Zap `zap-hiphop` | Short Zap `zap-toksin` | |
+| 4 Scratch `scratch` | Hard `strong` | Quirky `quirky` | Long Vinyl `vinyl` | Quick Drop `downward` | |
+| 5 Riser `riser` | Noise `noise` | Hard `hard` | Long `long` | Tense `tense` | |
+| 6 Down Sweep `down` | Hit Sweep `hit` | Futuristic `futuristic` | Granular `granular` | Classic `basic` | |
+| 7 Impact `impact` | Clap Hit `clap` | Futuristic `futuristic` | Kick `kick` | Glass Crash `glass` | |
+| 8 Clap `clap` | 808 `808` | Slap House `slap-house` | Trap `trap` | Wet Snap `snap` | |
+| 9 Backspin `backspin` | Turntable `turntable` | Jersey 1 `jersey` | Jersey 2 `jersey-2` | Vinyl `record` | |
+| 10 Vox `vox` | Hey DJ `hey-dj` | Yo DJ `yo-dj` | Go `go` | Let Me Show You `show-you` | Mixtape Tag `mixtape` |
 
-소리 파일은 `src/audio/dj/<패드>/<소리>.mp3`에 있다. 원본 WAV(모두 38MB)는 저장소에 두지 않고, `npm run dj:sounds -- <WAV 폴더>`가 MP3(모두 4.8MB)로 바꿔 넣는다.
+소리 파일은 `src/audio/dj/<패드>/<소리>.mp3`에 있다. 원본 WAV(모두 40MB)는 저장소에 두지 않고, `npm run dj:sounds -- <WAV 폴더>`가 MP3(모두 5.1MB)로 바꿔 넣는다.
+폴더 뒤에 패드를 적으면(`npm run dj:sounds -- <WAV 폴더> vox`) 그 패드의 소리만 새로 만들고 나머지 MP3는 그대로 둔다. 원본 WAV를 다 갖고 있지 않아도 패드 하나를 더하거나 바꿀 수 있다.
 어느 WAV가 어느 소리인지는 `scripts/dj-sounds.mjs`의 `SOUNDS`에 적혀 있다. 이 스크립트는 들리지 않는 끝을 자르고, 크기를 맞추고, MP3 앞뒤에 붙는 빈 소리의 길이를 파일에 적어 패드를 눌렀을 때 늦지 않게 한다.
 화면에 보이는 이름과 길이, 순서는 `dj-sounds.js`의 `PAD_SOUNDS`에 있다. 고르는 창의 파형은 `npm run dj:peaks`(`scripts/dj-peaks.mjs`)가 MP3를 화면 없는 Chrome으로 풀어 `dj-peaks.js`에 소리마다 64글자로 적는다. 소리를 바꿨으면 함께 돌린다. 원본은 Sample Focus와 Native Instruments에서 받은 샘플이라 이 저장소의 MIT 라이선스에 들어가지 않는다.
 
@@ -926,7 +928,7 @@ Google 계정으로 로그인하면 저장할 때 클라우드(Firebase)에도 �
 | `ask.js` **[feat2]** | 확인 창 |
 | `splitter.js` | 패널 경계 손잡이 |
 | `dj.js` | DJ 화면의 모드 바꾸기, 효과 값 걸기, 녹화(노브 움직임을 그래프로, 패드를 클립으로), 효과음 패드와 고른 소리 기억 |
-| `dj-kinds.js` | DJ FX 종류 설정 창: 패드마다 네 가지 소리 들어 보고 고르기. 샘플 목록처럼 소리마다 한 줄(파형, 길이), 패드마다 머리 줄 |
+| `dj-kinds.js` | DJ FX 종류 설정 창: 패드마다 네다섯 가지 소리 들어 보고 고르기. 샘플 목록처럼 소리마다 한 줄(파형, 길이), 패드마다 머리 줄 |
 | `dj-bars.js` | 효과음 파형을 막대 높이로 줄이기, 막대를 글로 적고 되읽기 |
 | `dj-peaks.js` | 기본 효과음의 파형(막대 높이). `npm run dj:peaks`가 만든다 |
 | `dj-booth.js` | DJ 타임라인 모드의 덱: 올린 트랙, 덱만의 재생 위치와 반복, 파형, 레코드판, 세로 믹서, 효과와 EQ의 단계 단추. 녹화와 패드는 `dj.js`가 맡는다 |

@@ -3,7 +3,7 @@
 // - 타임라인: 프로젝트의 트랙 하나를 덱에 올려 디제잉 효과(필터, 에코, 리버브, 플랜저, 페이저)와 효과음을 입힌다(dj-booth.js).
 // - 플레이: 프로젝트와 상관없이 덱 두 개에 곡을 올려 따로 재생하며 섞는다(dj-play.js). 여기서는 REC 단추, 상태 글, 패드만 함께 쓴다.
 //   패드는 덱 A와 덱 B 아래에 한 벌씩 있고, 두 벌이 같은 소리를 낸다. 소리는 그 덱의 EQ, 볼륨, 크로스페이더, 효과를 지난다.
-//   단축키도 덱마다 따로다: 덱 A는 숫자 줄 1~9, 덱 B는 가운데(홈) 줄 A~L. 효과, EQ 단축키는 dj-deck.js, 크로스페이더는 dj-play.js에 있다.
+//   단축키도 덱마다 따로다: 덱 A는 숫자 줄 1~0, 덱 B는 가운데(홈) 줄 A~;. 효과, EQ 단축키는 dj-deck.js, 크로스페이더는 dj-play.js에 있다.
 //   REC는 덱에 곡이 하나 이상 올라가야 켤 수 있다. 타임라인 모드도 덱에 올린 트랙에 소리가 있어야 켤 수 있다.
 //
 // 타임라인 모드:
@@ -12,7 +12,7 @@
 //   그래프는 볼륨, 팬 그래프처럼 점을 옮기고 지우며 고친다. 녹화한 구간에 있던 점은 새 움직임으로 바뀐다.
 // - 패드를 누르면 효과음이 바로 나고, 녹화 중이면 'DJ 효과음' 트랙의 그 자리에 클립으로 놓인다.
 // - 녹화 한 번(재생부터 정지까지)은 실행 취소 한 번으로 되돌린다.
-// - 패드마다 소리가 네 가지 있다(dj-sounds.js). 'DJ FX 종류 설정' 창(dj-kinds.js)에서 하나를 고르고, 오디오 파일을 끌어 놓으면 그 소리로 바꾼다.
+// - 패드마다 소리가 네 가지(Vox는 다섯 가지) 있다(dj-sounds.js). 'DJ FX 종류 설정' 창(dj-kinds.js)에서 하나를 고르고, 오디오 파일을 끌어 놓으면 그 소리로 바꾼다.
 //   고른 것과 파일은 이 브라우저에 기억한다.
 
 import { loadKind, PAD_SOUNDS } from './dj-sounds.js';
@@ -42,11 +42,12 @@ const OWN = 'own';
 
 // 패드 단축키. 패드에 이 글자를 적는다. 타임라인 모드와 플레이 모드의 덱 A는 숫자 줄, 덱 B는 가운데(홈) 줄이다.
 // 덱 B에 홈 줄을 쓰는 것은 플레이 모드에서 쓰는 다른 단축키(Space, I, X, B, Esc)와 겹치지 않고 Shift 없이 칠 수 있어서다.
-const PAD_KEYS = { a: '123456789', b: 'ASDFGHJKL' };
+// 열 번째 패드(Vox)는 숫자 줄의 0, 홈 줄의 L 오른쪽 ;이다. 자판 순서 그대로라 손이 옆으로 한 칸만 간다.
+const PAD_KEYS = { a: '1234567890', b: 'ASDFGHJKL;' };
 
 /** 플레이 모드에서 키(event.code)가 누르는 패드 { side, i }. 패드 키가 아니면 null */
 export const playPadOf = (code) => {
-  const char = /^(?:Digit|Key)(.)$/.exec(code)?.[1];
+  const char = code === 'Semicolon' ? ';' : /^(?:Digit|Key)(.)$/.exec(code)?.[1];
   if (!char) return null;
   const side = Object.keys(PAD_KEYS).find((s) => PAD_KEYS[s].includes(char));
   return side ? { side, i: PAD_KEYS[side].indexOf(char) } : null;
@@ -293,7 +294,7 @@ export const createDj = (host) => {
   /** 패드 판: 타임라인 모드는 한 줄, 플레이 모드는 덱마다 */
   const boardOf = (side) => (side ? deckPads[side].querySelector('.dj-pads') : padsEl);
 
-  /** 패드 아홉 개. keys는 패드마다 적을 단축키 글자 */
+  /** 패드 열 개. keys는 패드마다 적을 단축키 글자 */
   const padsHtml = (keys) => pads.map((pad, i) => `<button type="button" class="dj-pad${isOwn(pad) ? ' custom' : ''}" data-i="${i}"
         title="${escapeHtml(isOwn(pad) ? padName(pad) : `${pad.name}: ${kindOf(pad).name}`)} (${keys[i]} 키). 누르면 소리가 나고, 녹화 중이면 함께 남습니다. 오디오 파일을 끌어 놓거나 오른쪽 클릭해 소리를 바꿉니다.">
         <kbd class="dj-pad-key">${keys[i]}</kbd><span class="dj-pad-name">${escapeHtml(padName(pad))}</span>

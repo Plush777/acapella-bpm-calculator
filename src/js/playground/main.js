@@ -2615,7 +2615,7 @@ const playKeys = (event) => {
     KeyB: samples.toggle,
     Escape: () => showDj(null),
   };
-  // 효과음 패드: 덱 A는 숫자 키 1~9, 덱 B는 A S D F G H J K L
+  // 효과음 패드: 덱 A는 숫자 키 1~0, 덱 B는 A S D F G H J K L ;
   const pad = playPadOf(event.code);
   // 효과와 EQ 노브(덱 A는 Q W E R T, Z C V, 덱 B는 Y U O P [, N M ,), 크로스페이더(← →). Shift와 함께 누르면 반대쪽으로 돌린다.
   const control = pad ? null : playControlOf(event.code);
@@ -2684,10 +2684,11 @@ const bindKeys = () => {
     }
     if (mod || event.altKey) return;
 
-    // DJ 화면을 열어 두었으면 숫자 키 1~9이 효과음 패드다. 누르고 있어 되풀이되는 입력은 받지 않는다.
-    if (/^Digit[1-9]$/.test(event.code) && dj.mode()) {
+    // DJ 화면을 열어 두었으면 숫자 키 1~0이 효과음 패드다(플레이 모드의 덱 A와 같은 키). 누르고 있어 되풀이되는 입력은 받지 않는다.
+    const padKey = dj.mode() ? playPadOf(event.code) : null;
+    if (padKey?.side === 'a') {
       event.preventDefault();
-      if (!event.repeat) dj.trigger(Number(event.code.slice(5)) - 1);
+      if (!event.repeat) dj.trigger(padKey.i);
       return;
     }
 
