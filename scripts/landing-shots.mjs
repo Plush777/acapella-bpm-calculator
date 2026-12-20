@@ -1,15 +1,14 @@
 // 소개 페이지(index.html)에 넣을 그림을 만든다.
 //   npm run landing:images  ->  src/img/landing/*.webp, *.svg
 // 플레이그라운드를 화면 없는 Chrome으로 열고, 합성한 소리로 만든 프로젝트를 넣어 실제 화면을 찍는다.
-// 플레이그라운드 모양을 바꿨으면 이 스크립트를 다시 돌린다. Chrome이 다른 곳에 있으면 CHROME 환경 변수로 알려 준다.
+// 플레이그라운드 모양을 바꿨으면 이 스크립트를 다시 돌린다. Chrome 조종은 chrome.mjs에 있다.
 
-import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { createServer } from 'vite';
+import { openChrome, wait } from './chrome.mjs';
 import { packProject } from '../src/js/playground/project-file.js';
 import { createClip, createProject, createTrack, stretchClip } from '../src/js/playground/project.js';
 import { encodeWav } from '../src/js/playground/wav.js';
@@ -19,17 +18,6 @@ const OUT = 'src/img/landing';
 const RATE = 44100;
 const BEAT_BPM = 67;
 const VOCAL_BPM = 73;
-
-const CHROME = [
-  process.env.CHROME,
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/google-chrome',
-].find((file) => file && existsSync(file));
-if (!CHROME) throw new Error('Chrome을 찾지 못했습니다. CHROME 환경 변수에 실행 파일 위치를 넣어 주세요.');
-
-const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 /* ---------- 보여 줄 프로젝트 ---------- */
 
@@ -86,48 +74,6 @@ const waveSvg = (samples, color) => {
   const upper = peaks.map((_, i) => point(i, -1)).join('L');
   const lower = peaks.map((_, i) => point(count - 1 - i, 1)).join('L');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${count - 1} 100" preserveAspectRatio="none"><path fill="${color}" d="M${upper}L${lower}Z"/></svg>\n`;
-};
-
-/* ---------- Chrome 조종 (개발자 도구 명령) ---------- */
-
-const openChrome = async (dir) => {
-  const port = 9300 + Math.floor(Math.random() * 400);
-  const child = spawn(CHROME, [
-    '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`,
-    '--hide-scrollbars', '--no-first-run', '--autoplay-policy=no-user-gesture-required', 'about:blank',
-  ], { stdio: 'ignore' });
-  let target;
-  for (let i = 0; i < 60 && !target; i += 1) {
-    await wait(250);
-    const list = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).catch(() => []);
-    target = list.find((item) => item.type === 'page');
-  }
-  if (!target) throw new Error('Chrome에 연결하지 못했습니다.');
-
-  const socket = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
-  const waiting = new Map();
-  let id = 0;
-  socket.onmessage = ({ data }) => {
-    const message = JSON.parse(data);
-    const entry = waiting.get(message.id);
-    if (!entry) return;
-    waiting.delete(message.id);
-    if (message.error) entry.reject(new Error(message.error.message));
-    else entry.resolve(message.result);
-  };
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    id += 1;
-    waiting.set(id, { resolve, reject });
-    socket.send(JSON.stringify({ id, method, params }));
-  });
-  const run = async (expression) => {
-    const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
-    return result.value;
-  };
-  const close = async () => { socket.close(); child.kill(); await wait(800); };
-  return { send, run, close };
 };
 
 /* ---------- 찍기 ---------- */
