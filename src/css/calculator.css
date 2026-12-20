@@ -24,7 +24,12 @@ html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어
 
 /* 메뉴 줄과 같은 줄 */
 .calc-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding-top: env(safe-area-inset-top, 0px);
+  padding-right: max(4px, env(safe-area-inset-right, 0px));
   background: #1c1c1e;
   border-bottom: 1px solid var(--line);
 }
@@ -33,11 +38,23 @@ html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   height: 28px;
   padding-inline: max(10px, env(safe-area-inset-left, 0px)) 10px;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
 }
+
+/* 오른쪽 끝의 'DAW로 바로 가기'. 메뉴 줄 높이(28px)에 맞춰 낮게 둔다. */
+.calc-daw { flex: none; height: 20px; padding: 0 8px; text-decoration: none; }
+
+/* 'DAW에서 이어서 하기' 판: 설명 글 오른쪽에 단추. 좁은 화면에서는 아래로 내린다. */
+.calc-body.calc-next { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+
+.calc-next p { color: var(--tx-2); }
+
+.calc-next-btn { text-decoration: none; }
 
 .calc-main {
   display: grid;
@@ -289,6 +306,15 @@ html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어
 
   .calc-bar h1 { height: 40px; font-size: 13px; }
 
+  .calc-daw { height: 30px; padding: 0 12px; font-size: 12px; }
+
+  .calc-next-btn { height: 40px; padding: 0 16px; font-size: 13px; }
+
+  /* 확인 창도 손가락으로 누르기 좋게 키운다 */
+  .calc .ask-message { font-size: 13.5px; }
+
+  .calc .ask-buttons .win-btn { height: 36px; min-width: 88px; font-size: 13px; }
+
   .calc-head { height: 44px; }
 
   .calc-head h2 { font-size: 13px; }
@@ -340,6 +366,8 @@ html:has(> .calc) { color-scheme: dark; }   /* 페이지 스크롤 막대도 어
   .calc-main { gap: 10px; padding-top: 10px; padding-inline: max(10px, env(safe-area-inset-left, 0px)) max(10px, env(safe-area-inset-right, 0px)); padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 
   .calc-body { padding: 12px; }
+
+  .calc-body.calc-next { grid-template-columns: minmax(0, 1fr); }
 
   .calc-facts dt { font-size: 11px; }
 

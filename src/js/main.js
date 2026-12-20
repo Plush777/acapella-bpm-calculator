@@ -6,6 +6,7 @@ import { dehydrate, hydrate, reducer } from './core/state.js';
 import { createStore } from './core/store.js';
 import { createClickPlayer } from './features/click-player.js';
 import { attachCopy } from './features/clipboard.js';
+import { askDawAtEntry, bindDawLinks } from './features/daw.js';
 import { createHintToast } from './features/hint-toast.js';
 import { attachSheet } from './features/sheet.js';
 import { load, save } from './features/storage.js';
@@ -103,6 +104,8 @@ subscribe((next, prev) => {
 
 bindInputs();
 bindFeatures();
+bindDawLinks();
 render(getState());
 byId('boot').remove();
-revealWhenReady();
+// 화면이 보인 뒤에 묻는다. 플레이그라운드 입구로 들어왔고 작업하던 기록이 있으면 DAW로 갈지 묻는다.
+revealWhenReady().then(askDawAtEntry);
