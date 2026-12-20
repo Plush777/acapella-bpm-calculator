@@ -6,6 +6,7 @@
 //   소리가 겹치지 않도록, 한쪽을 재생하면 다른 쪽은 멈춘다.
 // - 정지하면 판이 느려지며 선 자리에 그대로 선다. 트랙 끝에 닿으면 스스로 멈춘다.
 // - 효과 노브와 터치 패드는 덱이 재생하는 동안 움직이고 정지할 때까지 붙잡는다. 녹화하면 그래프로 남는다(dj.js).
+//   효과 노브 다섯은 덱 위(DJ 화면 머리 줄 바로 아래)에 가로 한 줄로 놓는다.
 // - 오른쪽 세로 믹서의 EQ와 볼륨 페이더는 콘솔의 그 트랙 칸과 같은 값이고 모양도 같다. 녹화에는 남지 않는다.
 // - 효과 노브와 세로 믹서의 EQ는 플레이 모드처럼 아래의 단계 단추나 단축키(덱 A와 같은 Q W E R T, Z C V)로 한 단계씩 돌린다.
 // - 덱에 올린 트랙에 소리(클립)가 없으면 함께 듣기, 처음으로, 재생, 반복을 끈다.
@@ -14,7 +15,7 @@
 
 import { bindMixControls, drawStripMeter, eqRowHtml, faderHtml, faderValue, setKnob } from './console.js';
 import {
-  addEqSteps, bindPlatter, bindTouch, bindWave, clockText, createKnobs, createWave, eqKeysOf, escapeHtml, fxKeysOf, icon, knobAt, knobValueAt,
+  addEqSteps, bindPlatter, bindTouch, bindWave, clockText, createKnobs, createWave, eqKeysOf, escapeHtml, fxKeysOf, fxRowHtml, icon, knobAt, knobValueAt,
   loopHtml, LOOPS, moveDeck, platterHtml, setText, showEqSteps, showLoop, stepFrom, touchHtml, waveHtml,
 } from './dj-deck.js';
 import { CLIP_GAIN, dbAt, isFlat } from './envelope.js';
@@ -39,7 +40,6 @@ const deckHtml = () => `<section class="deck" data-side="a" aria-label="덱">
     </div>
     ${waveHtml('누르거나 끌면 덱의 재생 위치를 그 자리로 옮깁니다.')}
     <div class="deck-body">
-      <div class="dj-knobs deck-knobs"></div>
       ${touchHtml('덱')}
       ${platterHtml('DJ', '잡으면 음악이 멈추고, 돌리면 판 돌아가는 소리와 함께 재생 위치가 앞뒤로 움직입니다. 놓으면 그 자리에서 이어 재생합니다.')}
       <div class="booth-strip" role="group" aria-label="덱 믹서"
@@ -84,7 +84,7 @@ const waveOf = (clips, library, span, width) => {
  */
 export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped, onChange }) => {
   const { engine, library, view, actions } = host;
-  root.innerHTML = deckHtml();
+  root.innerHTML = `<div class="booth-fx">${fxRowHtml('a', '덱')}</div>${deckHtml()}`;   // 효과 노브 줄은 덱 위에 전체 너비로
 
   const at = (selector) => root.querySelector(selector);
   const deck = at('.deck');
@@ -100,7 +100,7 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped, on
   const startButton = at('[data-act="start"]');
   const shorterButton = at('[data-act="shorter"]');
   const longerButton = at('[data-act="longer"]');
-  const knobs = createKnobs(at('.deck-knobs'), { ...fx, steps: true, keys: fxKeysOf('a') });
+  const knobs = createKnobs(at('.booth-fx .deck-knobs'), { ...fx, steps: true, keys: fxKeysOf('a') });
   addEqSteps(strip.querySelector('.eq'), '덱', EQ_KEYS);
   const drawWave = createWave(wave);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
