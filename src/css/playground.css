@@ -801,7 +801,7 @@ select.lcd-input option { color: #000; }
 
 .dj-status { margin: 0; font-size: 11px; line-height: 1.45; color: var(--tx-3); word-break: keep-all; }
 
-/* 효과 노브 다섯: 노브 아래에 이름과 값. 덱에서는 필터를 크게 놓고 나머지를 두 칸씩 놓는다(.deck .deck-knobs).
+/* 효과 노브 다섯: 노브 아래에 이름과 값(기본 모양). DJ 화면 맨 위의 효과 노브 줄(.booth-fx)에서는 노브 옆으로 눕힌다.
    재생 중에 돌려 붙잡은 노브는 노란 테두리(오토메이션 색) */
 .dj-knobs {
   display: flex;
