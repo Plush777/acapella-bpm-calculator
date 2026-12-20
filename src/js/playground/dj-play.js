@@ -82,7 +82,7 @@ const deckHtml = (side) => {
     <div class="deck-body">
       <div class="dj-knobs deck-knobs"></div>
       ${touchHtml(`덱 ${name}`)}
-      ${platterHtml(name, '잡으면 음악이 멈추고, 돌리면 판 돌아가는 소리와 함께 재생 위치가 앞뒤로 움직입니다. 놓으면 그 자리에서 이어 재생합니다.')}
+      ${platterHtml(null, '잡으면 음악이 멈추고, 돌리면 판 돌아가는 소리와 함께 재생 위치가 앞뒤로 움직입니다. 놓으면 그 자리에서 이어 재생합니다.')}
     </div>
   </section>`;
 };
@@ -395,6 +395,7 @@ export const createPlay = ({ host, root, onChange }) => {
         scrub: null,   // 파형을 끄는 동안의 자리(초)
         song: at('.deck-song'),
         bpm: at('.deck-bpm'),
+        hub: at('.deck-hub b'),   // 레코드판 가운데의 템포
         time: at('.deck-time'),
         body: at('.deck-body'),
         rate: at('.deck-rate'),
@@ -518,6 +519,7 @@ export const createPlay = ({ host, root, onChange }) => {
       view.play.setAttribute('aria-label', `${name} ${playing ? '정지' : '재생'}`);
       const bpm = deck.bpm();
       view.bpm.textContent = bpm ? bpm.toFixed(1) : '-';
+      view.hub.textContent = view.bpm.textContent;
       view.percent.textContent = percentText(deck.tempo);
       view.rate.value = String(rateValue(deck.tempo));
       view.rate.setAttribute('aria-valuetext', `${percentText(deck.tempo)}${bpm ? `, ${bpmText(bpm)} BPM` : ''}`);
