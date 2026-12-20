@@ -98,6 +98,7 @@ const simplify = (points, scale, eps = SIMPLIFY) => {
 /**
  * @param {object} host main.js가 넘기는 것들
  *   getProject(), view, engine, library, actions(콘솔과 같은 조작), levelOf(id), clearPeak(id), stopProject(): 프로젝트 재생 멈추기,
+ *   claimSound(): 덱 재생을 시작했다고 다른 브라우저 창에 알려 그쪽 소리를 멈추게 하기,
  *   toast(text, ms), confirmAsk(title, message, options), menu(html, x, y, label, onPick), placeFile(file): 새 트랙에 놓기,
  *   sampleFile(id): 받은 샘플을 File로, apply(next): 실행 취소 기록 없이 바꾸기,
  *   finishTake(base, next, info): 녹화 한 번을 실행 취소 한 번으로 남기기

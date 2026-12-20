@@ -40,6 +40,7 @@ import { createDj, playPadOf } from './dj.js';
 import { playControlOf } from './dj-play.js';
 import { knobKeyOf } from './dj-deck.js';
 import { isApp, SITE } from './platform.js';
+import { createSoloPlay } from './solo-play.js';
 
 const AUDIO_FILE = /\.(mp3|wav|wave|ogg|oga|opus|m4a|aac|flac|webm|aif|aiff)$/i;
 const HISTORY_LIMIT = 100;
@@ -289,6 +290,7 @@ const startPlay = () => {
   view.playFrom = view.playhead;
   engine.play(view.playhead);
   renderTransport();
+  solo.claim();
 };
 
 /** 재생 중이면 정지하고 재생을 시작한 자리로 돌아간다. */
@@ -300,6 +302,19 @@ const stopTransport = () => {
   renderTransport();
   arranger.movePlayhead(view.playhead);
 };
+
+// 다른 브라우저 창이나 탭의 플레이그라운드에서 재생을 시작하면 여기서 나던 소리를 모두 멈춘다(solo-play.js).
+// 프로젝트 재생, 타임라인 덱, 플레이 모드의 두 덱, 패드 소리까지. 멈춘 것이 있을 때만 알린다.
+const solo = createSoloPlay({
+  onTakenOver: () => {
+    const playing = engine.isPlaying() || engine.isDeckPlaying() || dj.play.isPlaying();
+    stopTransport();
+    dj.deck.stop({ brake: false });
+    dj.play.stop();
+    dj.hush();
+    if (playing) toast('다른 창에서 재생을 시작해서 여기 재생을 멈췄습니다.', 4000);
+  },
+});
 
 const togglePlay = () => (engine.isPlaying() ? stopTransport() : startPlay());
 
@@ -658,6 +673,7 @@ const dj = createDj({
   levelOf: mixer.levelOf,
   clearPeak: mixer.clearPeak,
   stopProject: stopTransport,
+  claimSound: () => solo.claim(),   // 덱 재생을 시작할 때 다른 창의 소리를 멈추게 한다
   toast,
   confirmAsk: (...args) => confirmAsk(...args),
   menu: (html, x, y, label, onPick) => openCustomMenu(html, x, y, label, onPick),
