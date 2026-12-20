@@ -42,7 +42,7 @@ export default {
   'flow.s3.body': 'Export finished work straight to WAV. If there is still something to fix, save it as a project file and pick it up again next time.',
   'dj.title': 'Apply DJ sound effects right away too',
   'dj.body': 'You don’t need to install separate professional DJ software. Put sound effects straight onto the audio file itself.',
-  'dj.shot': 'The DJ timeline in the playground. Below the track’s waveform are five knobs for filter, echo, reverb, flanger, and phaser, a touch pad, a turntable, and a volume fader, with nine sound effect pads such as Air Horn and Siren at the bottom.',
+  'dj.shot': 'The DJ timeline in the playground. While the track plays, a finger rubs the touch pad to sweep the filter and echo, taps sound effect pads such as Air Horn, Scratch, and Clap, and turns the reverb knob.',
   'samples.title': 'Bring in outside samples with ease',
   'samples.body': 'Go from picking a sample to finishing your remix in one smooth flow. With the Splice and Sample Focus accounts you already use, download the samples you like and add them straight to a track.',
   'samples.note': 'You download samples from each site with your own account, and .wavmix only provides the feature that brings them into your tracks.\nHow you may use the samples is governed by each site’s terms.',

@@ -1,9 +1,10 @@
 // 소개 페이지(index.html)의 사용 영상 셋을 만든다.
-//   npm run landing:video  ->  src/img/landing/hero-video.mp4, flow-video.mp4, phone-video.mp4와 영상 대신 보일 그림(*.webp)
-//   npm run landing:video -- hero  ->  첫 화면 영상만 (flow면 작동 방식 영상만, phone이면 강점 구역의 폰 영상만)
+//   npm run landing:video  ->  src/img/landing/hero-video.mp4, flow-video.mp4, phone-video.mp4, dj-video.mp4와 영상 대신 보일 그림(*.webp)
+//   npm run landing:video -- hero  ->  첫 화면 영상만 (flow면 작동 방식 영상만, phone이면 강점 구역의 폰 영상만, dj면 강점 구역의 DJ 영상만)
 //   npm run landing:video -- --sheet  ->  확인용으로 0.5초마다 한 장씩 모은 그림(*-video-sheet.png)도 만든다.
 // 작동 방식 영상(flow)은 노트북 없이 플레이그라운드 화면만 찍는다: 늘인 아카펠라 클립을 고른 채 비트와 함께 재생하는 10초.
 // 폰 영상(phone)은 폰 크기 창에서 연 플레이그라운드가 재생되는 10초다. 폰 틀과 상태 표시줄은 소개 페이지의 CSS가 그린다.
+// DJ 영상(dj)은 DJ 타임라인의 덱과 효과음 패드만 잘라, 터치 패드와 효과음 패드와 노브를 만지는 10초다.
 // 계산기와 플레이그라운드를 화면 없는 Chrome으로 열어 실제로 조작하고, 그 화면을 개발자 도구의 화면 중계(screencast)로 받아 영상으로 굳힌다.
 // 흐름: 계산기에 두 BPM을 넣어 길이 비율(108.96%)을 얻고 -> 플레이그라운드에서 아카펠라 클립을 그 비율로 늘여 비트에 맞추고 -> 재생한다.
 // 두 페이지는 CSS로 그린 노트북의 화면 칸(iframe)에 열린다. 노트북을 조금 낮은 곳에서 비스듬히 보는 카메라, 손이 가는 곳으로 다가가는 움직임, 마우스 화살표는 찍을 때 더한 연출이다(director 아래).
@@ -500,12 +501,14 @@ const ff = (args, feed) => new Promise((resolve, reject) => {
 
 /**
  * 고른 장면들을 MP4(H.264)로 굳히고(name.mp4), 영상 대신 보일 그림(name.webp)을 posterAt초 장면으로 남긴다. 음수면 끝에서 센다.
+ * crop({ x, y, w, h }, 화소)을 주면 장면에서 그 부분만 잘라 굳힌다.
  * 장면은 칸 순서대로 ffmpeg에 바로 흘려 넣는다(초당 30칸, 같은 장면이 여러 칸이면 그만큼 되풀이).
  * 그림 목록(concat)으로 넘기면 그림마다 시각이 1/25초 단위로 반올림되어, 30칸으로 다시 나눌 때 여섯 칸에 한 번 장면이 멈췄다가 건너뛰었다.
  */
-const encode = async (list, name, posterAt) => {
+const encode = async (list, name, posterAt, crop) => {
   const seconds = list.reduce((sum, [, count]) => sum + count, 0) / FPS;
-  await ff(['-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-vf', 'format=yuv420p', '-an',
+  const filter = [crop && `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y}`, 'format=yuv420p'].filter(Boolean).join(',');
+  await ff(['-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-vf', filter, '-an',
     '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '26', '-tune', 'animation', '-movflags', '+faststart', `${OUT}/${name}.mp4`], async (stdin) => {
     for (const [file, count] of list) {
       const jpeg = await readFile(file);
@@ -534,7 +537,7 @@ const projectFile = path.join(work, 'remix.abpm');
 await writeFile(projectFile, await makeProject());
 const flowFile = path.join(work, 'flow.abpm');
 await writeFile(flowFile, await makeProject({ stretched: true }));
-const only = process.argv.slice(2).find((arg) => !arg.startsWith('--'));   // hero 또는 flow. 없으면 둘 다
+const only = process.argv.slice(2).find((arg) => !arg.startsWith('--'));   // hero, flow, phone, dj 중 하나. 없으면 모두
 const want = (name) => !only || only === name;
 
 const server = await createServer({ server: { port: 5392, strictPort: false }, logLevel: 'error' });
@@ -783,10 +786,113 @@ const phoneVideo = async () => {
   await encode(await rec.stop(), 'phone-video', 0);
 };
 
+/** DJ 영상에서 마우스를 누른 채 points(화면 좌표)를 차례로 지나 ms 동안 끌고 놓는다. 점 사이는 부드럽게 잇는다. */
+const sweep = async (points, ms) => {
+  const mouse = (type, [x, y], buttons) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: 1 });
+  await mouse('mousePressed', points[0], 1);
+  const steps = Math.round(ms / 40);
+  const started = Date.now();
+  let at = points[0];
+  for (let i = 1; i <= steps; i += 1) {
+    // 점 사이를 코사인으로 이어 손끝이 꺾이는 곳에서도 속도가 부드럽게 바뀌게 한다.
+    const t = (i / steps) * (points.length - 1);
+    const n = Math.min(Math.floor(t), points.length - 2);
+    const k = (1 - Math.cos((t - n) * Math.PI)) / 2;
+    at = [0, 1].map((j) => points[n][j] + (points[n + 1][j] - points[n][j]) * k);
+    await mouse('mouseMoved', at, 1);
+    // 보내는 데 걸린 시간만큼 덜 기다려 전체 길이가 ms에 맞게 한다.
+    await wait(Math.max(0, started + (ms * i) / steps - Date.now()));
+  }
+  await mouse('mouseReleased', at, 0);
+};
+
+/**
+ * 강점 구역의 DJ 영상: DJ 타임라인의 덱과 효과음 패드만 잘라 찍는다(landing-shots.mjs가 찍던 dj.webp와 같은 배치).
+ * 600 x 900 창을 2배로 받고, 화면 중계 장면에서 DJ 화면(#dj-booth) 부분만 잘라 영상으로 굳힌다.
+ * 덱을 재생하는 동안 터치 패드를 문지르고, 효과음 패드 몇 개를 두드리고, 리버브 노브를 올렸다 되돌린다.
+ * 영상이 되풀이될 때 튀지 않게, 끝날 때 노브와 패드는 처음 모습으로 돌아온다(터치 패드는 떼면 누르기 전 값으로 돌아간다).
+ */
+const djVideo = async () => {
+  await launch('dj', ['--force-device-scale-factor=2']);
+  const rec = recorder(chrome, path.join(frames, 'dj'));
+  await mkdir(path.join(frames, 'dj'));
+  await send('Emulation.setDeviceMetricsOverride', { width: 600, height: 900, deviceScaleFactor: 2, mobile: false });
+  await send('Page.navigate', { url: `${base}privacy.html` });
+  await wait(1000);
+  await run('localStorage.clear()');
+  await remember({
+    'acapella-playground-inspector-pane': 'clip',
+    'acapella-playground-layout': JSON.stringify({ inspector: 228, head: 232, console: 28, busShare: 0.3, samples: 380, sampleList: 220 }),
+    'acapella-playground-welcome': 'off',
+  });
+  await send('Page.navigate', { url: `${base}playground.html?daw` });
+  await wait(2500);
+  const { result: input } = await send('Runtime.evaluate', { expression: `document.getElementById('file-project')` });
+  await send('DOM.setFileInputFiles', { files: [flowFile], objectId: input.objectId });
+  // 늘인 아카펠라를 계산하고 알림이 사라질 때까지 기다린다.
+  await wait(10000);
+  await run(`document.querySelector('.mb-menu [data-act="dj-timeline"]').click()`);
+  await wait(800);
+  // 연 바로 뒤에는 재생 명령이 덱에 듣는다. 아카펠라가 들어오는 둘째 마디(3.6초)를 지나도록 조금 재생한 뒤 노브를 맞춘다.
+  await run(`document.querySelector('.mb-menu [data-act="play"]').click()`);
+  await wait(2500);
+
+  const centerOf = (selector, index = 0, fx = 0.5, fy = 0.5) => run(`(() => {
+    const r = document.querySelectorAll(${JSON.stringify(selector)})[${index}].getBoundingClientRect();
+    return [r.left + r.width * ${fx}, r.top + r.height * ${fy}];
+  })()`);
+  const knob = (index) => centerOf('#booth-timeline .dj-knob', index);
+  /** 노브를 누른 채 위로 rise만큼(음수면 아래로) ms 동안 끌어 돌린다. */
+  const turn = async (index, rise, ms = 320) => {
+    const [x, y] = await knob(index);
+    await sweep([[x, y], [x, y - rise]], ms);
+  };
+  // 처음 모습: 필터는 LP 쪽, 에코와 리버브는 조금 건다(dj.webp와 같다). 에코가 걸려 있어 터치 패드 옆 단추가 ON이 된다.
+  await turn(0, -26);
+  await turn(1, 46);
+  await turn(2, 30);
+  // 패드 소리는 처음 누를 때 받아 풀므로, 영상에서 쓸 패드를 미리 한 번씩 눌러 두고 소리가 끝날 때까지 기다린다.
+  const PADS = { horn: 0, laser: 2, scratch: 3, clap: 7, vox: 9 };
+  const pad = async (name) => press(await centerOf('#dj-pads .dj-pad', PADS[name]));
+  for (const name of Object.keys(PADS)) await pad(name);
+  await wait(3500);
+  await run('document.activeElement.blur()');
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+  await wait(400);
+
+  // 잘라 낼 칸: DJ 화면(#dj-booth). CSS 픽셀을 2배 한 화소로 바꾼다. 정수 CSS 픽셀의 2배라 늘 짝수다(영상 yuv420p는 가로세로가 짝수여야 한다).
+  const box = await run(`(() => { const r = document.getElementById('dj-booth').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()`);
+  const [x, y, w, h] = box.map((v) => Math.round(v) * 2);
+  const crop = { x, y, w, h };
+
+  const touch = (fx, fy) => centerOf('#booth-timeline .deck-pad', 0, fx, fy);
+  await rec.start(1200, 1800);
+  await rec.resume();
+  await wait(600);
+  // 터치 패드: 왼쪽 아래에서 위로 쓸어 올렸다가 오른쪽으로 넘기고 내려온다. 노브의 필터와 에코 값이 손끝을 따라 움직인다.
+  await sweep(await Promise.all([[0.3, 0.8], [0.18, 0.4], [0.45, 0.15], [0.8, 0.3], [0.65, 0.75]].map(([fx, fy]) => touch(fx, fy))), 2400);
+  await wait(400);
+  // 효과음 패드: 소리가 나는 동안 패드에 불이 켜진다. 짧은 소리만 골라 영상이 끝나기 전에 모두 꺼지게 한다.
+  for (const [name, gap] of [['horn', 650], ['scratch', 450], ['clap', 450], ['vox', 650], ['laser', 550], ['scratch', 450], ['clap', 500]]) {
+    await pad(name);
+    await wait(gap);
+  }
+  // 리버브 노브를 올렸다가 같은 만큼 내려 처음 값으로 돌린다.
+  await turn(2, 44, 700);
+  await wait(300);
+  await turn(2, -44, 700);
+  await run('document.activeElement.blur()');
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+  await wait(700);
+  // 그림은 첫 장면이라 영상이 시작될 때 튀지 않는다.
+  await encode(await rec.stop(), 'dj-video', 0, crop);
+};
+
 try {
   if (want('hero')) await heroVideo();
   if (want('flow')) await flowVideo();
   if (want('phone')) await phoneVideo();
+  if (want('dj')) await djVideo();
 } catch (error) {
   console.error(error);
   process.exitCode = 1;
