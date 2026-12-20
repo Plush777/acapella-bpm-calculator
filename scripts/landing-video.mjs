@@ -301,6 +301,9 @@ const director = ({ stage, screenW, screenH }) => {
     arrow.style.transform = `scale(${mouse.size * (0.7 + 0.3 * cam.s)})`;
   };
 
+  // 렌즈(p)는 움직이는 동안 되도록 망원 쪽에 머문다. 다가갈 때는 끝 무렵에야 짧아지고, 물러날 때는 처음부터 바로 길어진다.
+  // 렌즈가 일찍 짧아지면 다가가는 도중에 카메라 가까운 키보드가 화면보다 크게 부풀어 보이기 때문이다.
+  const lensEase = (e, from, to) => (to < from ? e ** 3 : 1 - (1 - e) ** 3);
   /** 값 묶음(obj)을 ms 동안 to로 옮긴다. 매 장면 다시 그린다. */
   const tween = (obj, to, ms) => new Promise((done) => {
     const from = Object.fromEntries(Object.keys(to).map((k) => [k, obj[k]]));
@@ -308,7 +311,7 @@ const director = ({ stage, screenW, screenH }) => {
     const step = (now) => {
       const t = Math.min(1, (now - t0) / ms);
       const e = ease(t);
-      for (const k of Object.keys(to)) obj[k] = lerp(from[k], to[k], e);
+      for (const k of Object.keys(to)) obj[k] = lerp(from[k], to[k], k === 'p' ? lensEase(e, from.p, to.p) : e);
       draw();
       if (t < 1) requestAnimationFrame(step);
       else done();
