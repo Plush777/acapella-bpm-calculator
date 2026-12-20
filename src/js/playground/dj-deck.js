@@ -1,6 +1,7 @@
 // DJ 화면의 덱과 믹서 부품. 타임라인 모드(dj-booth.js, 덱 하나)와 플레이 모드(dj-play.js, 덱 두 개)가 함께 쓴다.
 // 여기에는 모양과 손동작만 있다. 무엇을 움직이는지는 부르는 쪽이 정한다.
-// - createKnobs: 효과 노브 다섯. 노브 아래에 단계 단추(0, 25, 50, 75, 100%)와 단축키 글자를 둔다. EQ에는 addEqSteps로 붙인다.
+// - createKnobs: 효과 노브 다섯. 노브 옆에 이름과 단축키 글자, 값, 단계 단추(0, 25, 50, 75, 100%)를 둔다. EQ에는 addEqSteps로 붙인다.
+//   노브 다섯은 덱 안이 아니라 DJ 화면 맨 위의 가로 줄(fxRowHtml)에 놓는다.
 // - bindTouch: 터치 패드. 누르고 있는 동안만 필터와 고른 효과를 건다. 옆의 ON/OFF 단추는 고른 효과를 패드 가운데 값으로 켜 둔다.
 // - bindPlatter: 레코드판. 손이 돌린 만큼을 초로 알려 준다.
 
@@ -101,6 +102,14 @@ export const addEqSteps = (root, name, keys, dbOf = (value) => value) => root.qu
 export const showEqSteps = (knob) => showSteps(knob.parentElement.querySelector('.dj-steps'), knobAt(knob));
 
 /* ---------- 모양 ---------- */
+
+/**
+ * 효과 노브 줄 하나. DJ 화면 머리 줄(모드 단추) 바로 아래에 가로로 눕혀 둔다(rekordbox의 FX 줄처럼).
+ * 타임라인은 줄 하나가 전체 너비를 쓰고, 플레이는 덱 A와 덱 B의 줄을 반씩 나란히 둔다.
+ * letter를 주면 바깥쪽에 덱의 색으로 덱 글자 칸을 세운다(아래 효과음 패드와 같다). 노브는 createKnobs로 안쪽 .deck-knobs에 그린다.
+ */
+export const fxRowHtml = (side, name, letter = '') => `<div class="booth-fx-deck" data-side="${side}" role="group" aria-label="${name} 효과">${
+  letter ? `<span class="deck-letter" aria-hidden="true" title="${name}의 효과 노브">${letter}</span>` : ''}<div class="dj-knobs deck-knobs"></div></div>`;
 
 /** 터치 패드와 그 아래 효과 고르기. name은 '덱 A'처럼 읽어 줄 이름이다. */
 export const touchHtml = (name) => {

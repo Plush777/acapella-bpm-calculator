@@ -1,5 +1,6 @@
 // DJ 플레이 모드. 덱 두 개에 곡을 하나씩 올려 따로 재생하며 이어 섞는다. 프로젝트의 재생선과는 상관없다.
-// 맨 위에 두 덱의 파형을 위아래로 놓은 박 맞춤 칸(dj-lanes.js)이 있고, 그 아래 왼쪽부터 덱 A, 믹서, 덱 B,
+// 맨 위에 덱 A와 덱 B의 효과 노브 줄을 반씩 나란히 두고, 그 아래 두 덱의 파형을 위아래로 놓은 박 맞춤 칸(dj-lanes.js),
+// 그 아래 왼쪽부터 덱 A, 믹서, 덱 B,
 // 그 아래에 효과음 패드와 곡 목록이 있다. 소리는 play-engine.js가 낸다.
 //
 // - 덱마다 재생 / 정지, 자리, 템포, 반복, 효과가 따로다. 정지하면 멈춘 자리에 그대로 선다.
@@ -8,12 +9,12 @@
 // - REC를 켜고 재생하면 들리는 믹스가 그대로 담기고, 끄면 아래에 한 줄로 남아 WAV나 MP3로 저장할 수 있다(dj-takes.js).
 //   덱에 곡이 하나도 없으면 REC를 켤 수 없다.
 // - 재생 중인 덱에는 곡을 올리지 않는다. 틀고 있던 곡이 잘못 눌러서 끊기지 않게 한다.
-// - 곡이 없는 덱은 재생 줄(처음으로, 재생, 반복, SYNC, 템포)을 끈다. 노브와 터치 패드도 흐리게 두고 누를 수 없다.
+// - 곡이 없는 덱은 재생 줄(처음으로, 재생, 반복, SYNC, 템포)을 끈다. 그 덱의 효과 노브 줄과 터치 패드도 흐리게 두고 누를 수 없다.
 // - 효과 노브와 EQ 노브는 아래의 단계 단추나 단축키로 0, 25, 50, 75, 100% 자리에 바로 놓는다(dj-deck.js의 STEPS).
 
 import { bindMixControls, createHolds, drawLevelBar, drawVertical, faderDb, faderValue, setKnob } from './console.js';
 import {
-  addEqSteps, bindPlatter, bindTouch, bindWave, channelHtml, clockText, createKnobs, createWave, eqHtml, eqKeysOf, fxKeysOf, icon, keyHtml,
+  addEqSteps, bindPlatter, bindTouch, bindWave, channelHtml, clockText, createKnobs, createWave, eqHtml, eqKeysOf, fxKeysOf, fxRowHtml, icon, keyHtml,
   knobAt, knobKeyOf, knobValueAt, loopHtml, LOOPS, moveDeck, platterHtml, setText, showEqSteps, showLoop, stepFrom, touchHtml, waveHtml,
 } from './dj-deck.js';
 import { createLanes, lanesHtml } from './dj-lanes.js';
@@ -80,12 +81,14 @@ const deckHtml = (side) => {
         title="템포를 곡의 원래 빠르기(0%)로 되돌립니다. 템포 슬라이더를 더블클릭해도 됩니다.">RESET</button>
     </div>
     <div class="deck-body">
-      <div class="dj-knobs deck-knobs"></div>
       ${touchHtml(`덱 ${name}`)}
       ${platterHtml(name, '잡으면 음악이 멈추고, 돌리면 판 돌아가는 소리와 함께 재생 위치가 앞뒤로 움직입니다. 놓으면 그 자리에서 이어 재생합니다.', { hub: true })}
     </div>
   </section>`;
 };
+
+/** 맨 위의 효과 노브 줄: 덱 A와 덱 B의 줄을 반씩 나란히 */
+const fxHtml = () => `<div class="booth-fx">${SIDES.map((side) => fxRowHtml(side, nameOf(side), side.toUpperCase())).join('')}</div>`;
 
 /** EQ 노브 값을 dB로. 왼쪽은 EQ_CUT까지 깎고, 키우는 쪽은 절반(12dB)까지만 */
 const eqDb = (value) => (value > 0 ? value / 2 : value);
@@ -370,7 +373,7 @@ export const createPlay = ({ host, root, onChange }) => {
 
   const build = () => {
     built = true;
-    root.innerHTML = lanesHtml() + deckHtml('a') + mixerHtml() + deckHtml('b');
+    root.innerHTML = fxHtml() + lanesHtml() + deckHtml('a') + mixerHtml() + deckHtml('b');
     views.lanes = createLanes(root.querySelector('.booth-lanes'), sound.decks, COLORS);
     const mixer = root.querySelector('.booth-mixer');
 
@@ -378,6 +381,7 @@ export const createPlay = ({ host, root, onChange }) => {
       const deck = deckOf(side);
       const el = root.querySelector(`.deck[data-side="${side}"]`);
       const channel = mixer.querySelector(`.booth-ch[data-side="${side}"]`);
+      const fxRow = root.querySelector(`.booth-fx-deck[data-side="${side}"]`);
       const at = (selector) => el.querySelector(selector);
       const fx = {
         read: (key) => ({ value: deck.fx[key], latched: false }),
@@ -410,12 +414,13 @@ export const createPlay = ({ host, root, onChange }) => {
         fader: channel.querySelector('.fader'),
         db: channel.querySelector('.booth-db'),
         meter: channel.querySelector('canvas'),
-        knobs: createKnobs(at('.deck-knobs'), { ...fx, steps: true, keys: fxKeysOf(side) }),
+        fxRow,
+        knobs: createKnobs(fxRow.querySelector('.deck-knobs'), { ...fx, steps: true, keys: fxKeysOf(side) }),
         touch: bindTouch(el, fx),
         drawWave: createWave(wave),
       };
       views[side] = view;
-      [el, channel, mixer.querySelector(`.booth-eq[data-side="${side}"]`)].forEach((part) => part.style.setProperty('--c', COLORS[side]));
+      [el, channel, fxRow, mixer.querySelector(`.booth-eq[data-side="${side}"]`)].forEach((part) => part.style.setProperty('--c', COLORS[side]));
       bindPlatter(el, deck);
       // 재생 중에는 손을 뗄 때 한 번만 옮겨 소리가 잘게 끊기지 않게 한다.
       bindWave(wave, (ratio, done) => {
@@ -425,7 +430,7 @@ export const createPlay = ({ host, root, onChange }) => {
         if (done) view.scrub = null;
       });
 
-      el.addEventListener('pointerdown', () => { focus = side; });
+      [el, fxRow].forEach((part) => part.addEventListener('pointerdown', () => { focus = side; }));
       el.addEventListener('click', (event) => {
         const act = event.target.closest('button[data-act]')?.dataset.act;
         if (act) acts[act](side);
@@ -509,10 +514,11 @@ export const createPlay = ({ host, root, onChange }) => {
       const { song, loop, beats } = deck;
       const playing = deck.isPlaying();
       const name = nameOf(side);
-      view.el.classList.toggle('empty', !song);
+      [view.el, view.fxRow].forEach((part) => part.classList.toggle('empty', !song));
       // 곡이 없으면 재생 줄을 끄고 노브, 터치 패드, 레코드판은 Tab으로도 닿지 않게 한다.
       [view.start, view.play, view.loop, view.sync, view.rate].forEach((control) => { control.disabled = !song; });
       view.body.inert = !song;
+      view.fxRow.inert = !song;
       view.song.textContent = loading[side] ? `'${loading[side].name}' 올리는 중…` : song?.name ?? '곡을 끌어 놓거나 아래 목록에서 올립니다';   // 빈 덱은 곡을 어떻게 올리는지 흐린 글로 알린다
       view.song.title = song?.name ?? '';
       view.play.querySelector('use').setAttribute('href', `img/icons.svg#${playing ? 'stop' : 'play'}`);

@@ -401,8 +401,8 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-mac img { width: 100%; }
 /* 작동 방식 영상: 영상이 오기 전에도 같은 16:9 칸과 플레이그라운드 바탕색이 보이게 한다. */
 .ld-mac video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #1c1c1e; }
-/* DJ 영상: 덱과 패드만 잘라 찍어 거의 정사각형(1200 x 1080)이다. */
-.ld-mac video.ld-mac-dj { aspect-ratio: 10 / 9; }
+/* DJ 영상: 효과 노브 줄, 덱, 패드만 잘라 찍어 거의 정사각형(1200 x 1188)이다. */
+.ld-mac video.ld-mac-dj { aspect-ratio: 100 / 99; }
 
 /* 순서가 있는 세 단계라서 번호(01. 02. 03.)를 붙인다. */
 .ld-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 40px; list-style: none; counter-reset: step; }
