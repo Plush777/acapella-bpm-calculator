@@ -1,66 +1,14 @@
-// 소개 페이지(index.html)에 넣을 그림을 만든다.
-//   npm run landing:images  ->  src/img/landing/*.webp, *.svg
-// 플레이그라운드를 화면 없는 Chrome으로 열고, 합성한 소리로 만든 프로젝트를 넣어 실제 화면을 찍는다.
-// 플레이그라운드 모양을 바꿨으면 이 스크립트를 다시 돌린다. Chrome 조종은 chrome.mjs에 있다.
+// 소개 페이지(index.html)에 넣을 작은 그림을 만든다.
+//   npm run landing:images  ->  src/img/landing/wave-vocal.svg, wave-beat.svg, logo.webp
+// 들어 보기 구역의 파형 그림 둘은 합성한 소리(sounds.js)에서 그린다. 소리를 바꿨으면 이 스크립트를 다시 돌린다.
+// 플레이그라운드 화면(작동 방식, 강점 구역의 폰 화면과 DJ 화면)은 그림이 아니라 영상이다. landing-video.mjs가 찍는다.
 
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
-import { createServer } from 'vite';
-import { openChrome, wait } from './chrome.mjs';
-import { packProject } from '../src/js/playground/project-file.js';
-import { createClip, createProject, createTrack, stretchClip } from '../src/js/playground/project.js';
-import { encodeWav } from '../src/js/playground/wav.js';
-import { BEATS, peaksOf, renderBass, renderBeat, renderDrums, renderKeys, renderVocal } from '../src/js/landing/sounds.js';
+import { BEATS, peaksOf, renderBeat, renderVocal } from '../src/js/landing/sounds.js';
 
 const OUT = 'src/img/landing';
-const RATE = 44100;
 const BEAT_BPM = 67;
-const VOCAL_BPM = 73;
-
-/* ---------- 보여 줄 프로젝트 ---------- */
-
-const wav = (samples) => encodeWav({ numberOfChannels: 1, length: samples.length, sampleRate: RATE, getChannelData: () => samples });
-
-/** 73 BPM 보컬을 67 BPM 비트에 맞춰 늘여 얹은 프로젝트(.abpm) */
-const makeProject = async () => {
-  const beat = 60 / BEAT_BPM;
-  const bar = beat * 4;
-  const sounds = {
-    vocal: ['vocal_73bpm.wav', renderVocal(60 / VOCAL_BPM, RATE), VOCAL_BPM],
-    drums: ['beat_drums_67bpm.wav', renderDrums(beat, RATE), BEAT_BPM],
-    bass: ['beat_bass_67bpm.wav', renderBass(beat, RATE), BEAT_BPM],
-    keys: ['beat_keys_67bpm.wav', renderKeys(beat, RATE), BEAT_BPM],
-  };
-  const project = { ...createProject(BEAT_BPM), name: '새벽 리믹스', metronome: false };
-  project.tracks = [['Vocal', 1], ['Drums', 0], ['Bass', 2], ['Keys', 4]]
-    .map(([name, color]) => ({ ...createTrack(color, name), id: `shot-${name.toLowerCase()}` }));
-  project.tracks[0].automation = {
-    lanes: ['volume'],
-    read: { volume: true },
-    pan: [],
-    volume: [[0, -18], [1.6, -2], [13.4, 0], [14.6, -9], [15.6, 0], [28, 0], [31, -14]].map(([t, db]) => ({ t, db })),
-  };
-
-  const place = (key, bars) => bars.map((at) => {
-    const [name, samples] = sounds[key];
-    return createClip({ trackId: `shot-${key}`, sourceId: key, name, start: at * bar, duration: samples.length / RATE });
-  });
-  project.clips = [
-    ...place('vocal', [1, 5]).map((clip) => stretchClip(clip, VOCAL_BPM / BEAT_BPM)),
-    ...place('drums', [0, 4, 8]),
-    ...place('bass', [1, 5]),
-    ...place('keys', [0, 4, 8]),
-  ];
-  project.tempos = Object.fromEntries(Object.entries(sounds).map(([id, [, , bpm]]) => [id, { bpm, from: 'user' }]));
-
-  const sources = await Promise.all(Object.entries(sounds).map(async ([id, [name, samples]]) => {
-    const file = wav(samples);
-    return { id, name, type: 'audio/wav', bytes: file instanceof Blob ? await file.arrayBuffer() : file };
-  }));
-  return Buffer.from(await packProject(project, sources).arrayBuffer());
-};
 
 /* ---------- 파형 그림 ---------- */
 
@@ -76,11 +24,8 @@ const waveSvg = (samples, color) => {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${count - 1} 100" preserveAspectRatio="none"><path fill="${color}" d="M${upper}L${lower}Z"/></svg>\n`;
 };
 
-/* ---------- 찍기 ---------- */
+/* ---------- 만들기 ---------- */
 
-const work = await mkdtemp(path.join(tmpdir(), 'landing-shots-'));
-const projectFile = path.join(work, 'remix.abpm');
-await writeFile(projectFile, await makeProject());
 await mkdir(OUT, { recursive: true });
 
 await writeFile(`${OUT}/wave-vocal.svg`, waveSvg(renderVocal(60 / BEAT_BPM, 24000), '#ff6166'));
@@ -89,94 +34,6 @@ console.log(`파형 그림 2개 (${BEATS}박)`);
 
 // 머리와 바닥에 쓰는 작은 풀 로고. 브랜드 가이드 페이지 그림(1280px)은 여기에 쓰기에 크다.
 await sharp('public/img/brand/service-logo-default.webp').resize({ width: 400 }).webp({ quality: 92 }).toFile(`${OUT}/logo.webp`);
+console.log(`${OUT}/logo.webp`);
 
-const server = await createServer({ server: { port: 5391, strictPort: false }, logLevel: 'error' });
-await server.listen();
-const base = server.resolvedUrls.local[0];
-const chrome = await openChrome(path.join(work, 'profile'));
-const { send, run } = chrome;
-
-const size = (width, height, scale, mobile = false) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile });
-
-/** 화면 전체나 한 부분만 찍어 WebP로 저장한다. box는 그 부분의 처음과 끝 요소, below는 아래에 더 남길 높이 */
-const shoot = async (file, box, below = 0) => {
-  const clip = box && await run(`(() => {
-    const rects = ${JSON.stringify(box)}.map((s) => document.querySelector(s).getBoundingClientRect());
-    const x = Math.min(...rects.map((r) => r.left)), y = Math.min(...rects.map((r) => r.top));
-    return { x, y, width: Math.max(...rects.map((r) => r.right)) - x, height: Math.max(...rects.map((r) => r.bottom)) - y + ${below}, scale: 1 };
-  })()`);
-  const { data } = await send('Page.captureScreenshot', { format: 'png', ...(clip && { clip }) });
-  const info = await sharp(Buffer.from(data, 'base64')).webp({ quality: 88, effort: 6 }).toFile(`${OUT}/${file}`);
-  console.log(`${OUT}/${file}  ${info.width} x ${info.height}  ${(info.size / 1024).toFixed(0)}KB`);
-};
-
-const remember = (values) => run(`Object.entries(${JSON.stringify(values)}).forEach(([key, value]) => localStorage.setItem(key, value))`);
-
-/** 플레이그라운드를 열고 만들어 둔 프로젝트를 연다. pane은 인스펙터에 보일 내용, layout은 패널 크기 */
-const openPlayground = async ({ pane, layout }) => {
-  await send('Page.navigate', { url: `${base}privacy.html` });   // 같은 출처의 가벼운 페이지에서 화면 배치를 먼저 정해 둔다.
-  await wait(1200);
-  await run('localStorage.clear()');
-  // 시작 화면은 끈다. 켜 두면 처음 들어온 것으로 보고 탭 줄 맨 앞에 시작 화면 탭이 열려 그림에 찍힌다.
-  await remember({
-    'acapella-playground-inspector-pane': pane, 'acapella-playground-layout': JSON.stringify(layout), 'acapella-playground-welcome': 'off',
-  });
-  // ?daw: 플레이그라운드 입구(계산기)를 거치지 않고 DAW를 바로 연다.
-  await send('Page.navigate', { url: `${base}playground.html?daw` });
-  await wait(2500);
-  const { root } = await send('DOM.getDocument');
-  const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#file-project' });
-  await send('DOM.setFileInputFiles', { files: [projectFile], nodeId });
-  // 73 BPM 보컬을 늘이는 계산이 끝나고 알림이 사라질 때까지 기다린다.
-  await wait(10000);
-};
-
-const act = (name) => run(`document.querySelector('.mb-menu [data-act="${name}"]').click()`);
-
-/** 재생을 시작하고 seconds초 기다린다. 재생 중인 화면을 찍을 때 쓴다. */
-const playFor = async (seconds) => { await act('play'); await wait(seconds * 1000); };
-
-/** DJ 덱의 효과 노브를 위로 끌어 돌린다. */
-const turn = async (index, dy) => {
-  const [x, y] = await run(`(() => { const r = document.querySelectorAll('#booth-timeline .dj-knob')[${index}].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
-  const mouse = (type, at, buttons) => send('Input.dispatchMouseEvent', { type, x, y: at, button: 'left', buttons, clickCount: 1 });
-  await mouse('mousePressed', y, 1);
-  for (let i = 1; i <= 8; i += 1) await mouse('mouseMoved', y - (dy * i) / 8, 1);
-  await mouse('mouseReleased', y - dy, 0);
-};
-
-const only = process.argv[2];   // 하나만 다시 찍을 때: npm run landing:images -- dj
-const want = (name) => !only || only === name;
-
-try {
-  await send('Page.enable');
-  await send('DOM.enable');
-
-  // 작동 방식 구역의 플레이그라운드 전체 화면은 그림이 아니라 영상이다. landing-video.mjs(flow)가 찍는다.
-
-  // 1. DJ 타임라인. 소개 페이지에서는 작게 보이므로, 부품이 크게 보이도록 좁은 창에서 덱과 패드만 찍는다.
-  if (want('dj')) {
-    await size(600, 900, 2);
-    await openPlayground({ pane: 'clip', layout: { inspector: 228, head: 232, console: 28, busShare: 0.3, samples: 380, sampleList: 220 } });
-    await act('dj-timeline');
-    await wait(800);
-    await playFor(4);   // 연 바로 뒤에는 재생 명령이 덱에 듣는다.
-    await turn(0, -26);
-    await turn(1, 46);
-    await turn(2, 30);
-    await run('document.activeElement.blur()');
-    await wait(400);
-    await shoot('dj.webp', ['#dj-booth']);
-  }
-
-  // 외부 샘플 구역에는 화면 그림 대신 Splice, Sample Focus 로고(splice.svg, samplefocus.webp)를 둔다. 이 스크립트로 찍지 않는다.
-  // 강점 구역의 폰 화면도 그림이 아니라 영상이다. landing-video.mjs(phone)가 찍는다.
-} catch (error) {
-  console.error(error);
-  process.exitCode = 1;
-} finally {
-  await chrome.close();
-  await server.close();
-  await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch(() => {});
-}
-process.exit();
+// 외부 샘플 구역의 Splice, Sample Focus 로고(splice.svg, samplefocus.webp)는 이 스크립트로 만들지 않는다.
