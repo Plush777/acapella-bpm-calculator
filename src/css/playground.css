@@ -155,10 +155,16 @@ select.lcd-input option { color: #000; }
 
 .tmeter::after { background: repeating-linear-gradient(90deg, transparent 0 2px, #0a0a0b 2px 3px); }
 
+/*
+ * 재생 중 dB 숫자 칸(.master-db, .tpeak, .readouts .peak)은 크기를 고정한다.
+ * 숫자가 4자(-9.8)와 5자(-58.0) 사이를 오가거나 -∞(다른 글꼴의 글자라 줄 높이가 다르다)로 바뀔 때 칸 크기가 1px이라도 바뀌면,
+ * 화면 전체를 다시 배치하고 그리느라 화면이 잠깐(0.1초 남짓) 멈춘다.
+ */
 .master-db {
-  min-width: 38px;
+  width: 44px;
+  height: 17px;
   padding: 2px 4px;
-  font: 500 11px var(--num);
+  font: 500 11px/13px var(--num);
   font-variant-numeric: tabular-nums;
   text-align: right;
   color: var(--tx-2);
@@ -2339,7 +2345,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .tpeak {
   flex: none;
-  min-width: 30px;
+  width: 36px;
   height: 15px;
   padding: 0 3px;
   font: 500 10px/15px var(--num);
@@ -2367,7 +2373,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
   .tmeter { flex: none; order: 1; width: 100%; max-width: none; height: 5px; }
 
-  .tpeak { min-width: 0; height: 11px; padding: 0 2px 0 0; font-size: 9px; line-height: 11px; }
+  .tpeak { width: auto; height: 11px; padding: 0 2px 0 0; font-size: 9px; line-height: 11px; }
 }
 
 /*
@@ -3266,7 +3272,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .readouts .db { font-size: 12px; color: var(--tx-2); }
 
-.readouts .peak { align-self: center; cursor: pointer; }
+.readouts .peak { align-self: center; height: 14px; line-height: 12px; cursor: pointer; }   /* 크기 고정: .master-db 위 설명 */
 
 .readouts .peak.over { color: #fff; background: var(--rec); }
 
