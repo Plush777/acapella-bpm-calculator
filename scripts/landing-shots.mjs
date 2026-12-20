@@ -135,14 +135,6 @@ const act = (name) => run(`document.querySelector('.mb-menu [data-act="${name}"]
 /** 재생을 시작하고 seconds초 기다린다. 재생 중인 화면을 찍을 때 쓴다. */
 const playFor = async (seconds) => { await act('play'); await wait(seconds * 1000); };
 
-/** 화면의 한 점을 마우스로 누른다. */
-const press = async (selector, dx, dy) => {
-  const [x, y] = await run(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [r.left + ${dx}, r.top + ${dy}]; })()`);
-  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
-  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
-  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
-};
-
 /** DJ 덱의 효과 노브를 위로 끌어 돌린다. */
 const turn = async (index, dy) => {
   const [x, y] = await run(`(() => { const r = document.querySelectorAll('#booth-timeline .dj-knob')[${index}].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
@@ -159,18 +151,9 @@ try {
   await send('Page.enable');
   await send('DOM.enable');
 
-  // 1. 클립을 고르고 재생하는 전체 화면
-  if (want('playground')) {
-    await size(1440, 810, 2);
-    await openPlayground({ pane: 'clip', layout: { inspector: 228, head: 232, console: 286, busShare: 0.3, samples: 380, sampleList: 220 } });
-    await act('zoom-out');
-    await wait(500);
-    await press('.clip', 60, 40);
-    await playFor(9.2);
-    await shoot('playground.webp');
-  }
+  // 작동 방식 구역의 플레이그라운드 전체 화면은 그림이 아니라 영상이다. landing-video.mjs(flow)가 찍는다.
 
-  // 2. DJ 타임라인. 소개 페이지에서는 작게 보이므로, 부품이 크게 보이도록 좁은 창에서 덱과 패드만 찍는다.
+  // 1. DJ 타임라인. 소개 페이지에서는 작게 보이므로, 부품이 크게 보이도록 좁은 창에서 덱과 패드만 찍는다.
   if (want('dj')) {
     await size(600, 900, 2);
     await openPlayground({ pane: 'clip', layout: { inspector: 228, head: 232, console: 28, busShare: 0.3, samples: 380, sampleList: 220 } });
@@ -187,7 +170,7 @@ try {
 
   // 외부 샘플 구역에는 화면 그림 대신 Splice, Sample Focus 로고(splice.svg, samplefocus.webp)를 둔다. 이 스크립트로 찍지 않는다.
 
-  // 3. 폰 화면
+  // 2. 폰 화면
   if (want('phone')) {
     await size(400, 800, 2, true);
     await openPlayground({ pane: 'clip', layout: { inspector: 228, head: 190, console: 360, busShare: 0.3, samples: 380, sampleList: 220 } });

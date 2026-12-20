@@ -946,6 +946,6 @@ Google 계정으로 로그인하면 저장할 때 클라우드(Firebase)에도 �
 | `wav.js`, `zip.js` | WAV, ZIP 만들기 |
 | `mp3.js`, `mp3-worker.js` | WAV를 MP3로 바꾸기, 그것을 돌리는 워커 |
 
-소개 페이지의 화면 그림과 첫 화면의 사용 영상은 이 화면을 찍은 것이다. 모양을 바꿨으면 `npm run landing:images`와 `npm run landing:video`로 다시 찍는다.
+소개 페이지의 화면 그림과 사용 영상(첫 화면, 작동 방식)은 이 화면을 찍은 것이다. 모양을 바꿨으면 `npm run landing:images`와 `npm run landing:video`로 다시 찍는다.
 
 화면 구조는 `playground.html`, 모양은 `src/css/playground.css`와 계산기와 함께 쓰는 `src/css/studio.css`, 아이콘은 `public/img/icons.svg`에 있다.
