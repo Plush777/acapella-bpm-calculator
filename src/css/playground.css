@@ -1454,19 +1454,35 @@ select.lcd-input option { color: #000; }
 
 /*
  * 플레이 모드의 판 가운데 템포. 판과 함께 돌면 읽을 수 없어서 판 위에 따로 얹고 돌리지 않는다.
- * 숫자는 가운데 핀 위에, BPM은 핀 아래에 둔다. 글자 크기는 판의 폭(cqi)을 따른다.
+ * 가운데 원(.deck-label.hub)은 검게 칠하고 테두리만 덱의 색이다. 그 위에 흰 숫자와 BPM을 위아래로 둔다.
+ * 글자 크기는 판의 폭(cqi)을 따른다.
  */
+.deck-label.hub { fill: #111113; stroke: var(--c); stroke-width: 3.5; }
+
 .deck-platter:has(.deck-hub) { container-type: inline-size; }
 
-.deck-hub { position: absolute; top: 53%; left: 47%; width: 0; height: 0; color: rgb(0 0 0 / 0.78); pointer-events: none; }
+.deck-hub {
+  position: absolute;
+  top: 53%;
+  left: 47%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2cqi;
+  translate: -50% -50%;
+  font-family: var(--num);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  color: #fff;
+  pointer-events: none;
+}
 
-.deck-hub :is(b, small) { position: absolute; left: 0; translate: -50% 0; white-space: nowrap; font-family: var(--num); font-variant-numeric: tabular-nums; }
+.deck-hub b { font-size: 10.5cqi; font-weight: 800; letter-spacing: -0.03em; }
 
-.deck-hub b { bottom: 2cqi; font-size: 7.6cqi; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+.deck-hub small { font-size: 4.8cqi; font-weight: 700; letter-spacing: 0.08em; color: rgb(255 255 255 / 0.75); }
 
 .deck.empty .deck-hub { display: none; }   /* 곡이 없는 덱은 판 가운데를 비운다 */
-
-.deck-hub small { top: 2.3cqi; font-size: 4cqi; font-weight: 700; letter-spacing: 0.06em; line-height: 1; }
 
 .deck-shine {
   background: conic-gradient(from 20deg, transparent, rgb(255 255 255 / 0.17) 25deg, transparent 55deg 180deg, rgb(255 255 255 / 0.12) 205deg, transparent 235deg);

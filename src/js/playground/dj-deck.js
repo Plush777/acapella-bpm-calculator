@@ -118,16 +118,18 @@ export const touchHtml = (name) => {
 
 /**
  * 레코드판. title은 마우스를 올리면 보일 설명이다.
- * letter는 판 가운데에 적을 글자이고 판과 함께 돈다. null이면 글자 대신 템포 칸(.deck-hub)을 두고, 읽을 수 있게 돌리지 않는다.
+ * letter는 판 가운데에 적을 글자이고 판과 함께 돈다. 흰 눈금과 가운데 핀이 판이 도는 것을 보인다.
+ * letter가 null이면 템포 칸(.deck-hub)을 돌지 않게 얹는다. 숫자를 크게 쓰도록 가운데 원을 넓히고(검은 원에 덱 색 테두리),
+ * 숫자를 가리는 눈금과 핀은 두지 않는다.
  */
 export const platterHtml = (letter, title) => `<div class="deck-platter" title="${title}">
     <svg class="deck-disc" viewBox="0 0 180 180" aria-hidden="true">
       <circle cx="90" cy="90" r="90" fill="#0c0c0d"/>
       ${[86, 81, 76, 71, 66, 61, 56, 51, 46, 41].map((r) => `<circle class="deck-groove" cx="90" cy="90" r="${r}"/>`).join('')}
-      <circle class="deck-label" cx="90" cy="90" r="31"/>
+      ${letter === null ? '<circle class="deck-label hub" cx="90" cy="90" r="38"/>' : `<circle class="deck-label" cx="90" cy="90" r="31"/>
       <path class="deck-mark" d="M90 61v10"/>
-      ${letter === null ? '' : `<text class="deck-name" x="90" y="107">${letter}</text>`}
-      <circle cx="90" cy="90" r="3" fill="#d9d9dc"/>
+      <text class="deck-name" x="90" y="107">${letter}</text>
+      <circle cx="90" cy="90" r="3" fill="#d9d9dc"/>`}
     </svg>
     <i class="deck-shine"></i>
     ${letter === null ? '<span class="deck-hub" aria-hidden="true"><b></b><small>BPM</small></span>' : ''}
