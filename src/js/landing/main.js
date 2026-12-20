@@ -4,7 +4,7 @@ import './menu.js';
 import { watchHeader } from './header.js';
 import { createDemo } from './demo.js';
 import { bindLanguage } from './lang.js';
-import { startReveal } from './reveal.js';
+import { startReveal, openEndOnce } from './reveal.js';
 import { startHeroArt } from './hero-art.js';
 import { startVideos } from './videos.js';
 
@@ -12,5 +12,6 @@ watchHeader();
 const demo = createDemo();
 bindLanguage({ onChange: demo.render });
 startReveal();   // 고른 언어로 글을 바꾼 다음에 시작한다.
+openEndOnce();
 startHeroArt();
 startVideos();
