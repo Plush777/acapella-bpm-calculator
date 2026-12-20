@@ -130,7 +130,7 @@ const waveOf = (song, width) => {
 /* ---------- 화면 ---------- */
 
 /**
- * @param {object} deps host: createDj가 받은 것(getProject, engine, library, toast, confirmAsk, sampleFile, placeFile),
+ * @param {object} deps host: createDj가 받은 것(getProject, engine, library, toast, confirmAsk, sampleFile, placeFile, claimSound),
  *   root: 덱과 믹서를 그릴 곳, onChange(): 재생이나 녹음 상태가 바뀌어 REC 단추와 상태 글을 다시 그려야 할 때
  */
 export const createPlay = ({ host, root, onChange }) => {
@@ -198,6 +198,7 @@ export const createPlay = ({ host, root, onChange }) => {
     else {
       if (armed) startTape();
       deck.play();
+      host.claimSound();   // 다른 브라우저 창의 소리는 멈추게 한다
     }
     render();
   };
@@ -582,6 +583,12 @@ export const createPlay = ({ host, root, onChange }) => {
     canRec,
     isArmed: () => armed,
     isPlaying: () => built && sound.isPlaying(),
+    /** 재생 중인 덱을 모두 멈춘다. 다른 브라우저 창에서 재생을 시작했을 때 부른다. 녹음은 그대로 둔다. */
+    stop: () => {
+      if (!built) return;
+      SIDES.forEach((side) => { if (deckOf(side).isPlaying()) deckOf(side).stop(); });
+      render();
+    },
     /** 녹음한 시간(초). 녹음 중이 아니면 null */
     taped: () => sound.taped(),
     /** 덱 side의 효과음 패드 소리를 내고 멈추는 함수를 돌려준다. REC를 켜고 기다리는 중이면 여기서부터 담는다. */
