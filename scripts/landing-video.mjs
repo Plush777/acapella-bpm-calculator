@@ -393,9 +393,33 @@ const director = ({ stage, screenW, screenH }) => {
 /* ---------- 녹화: 화면 중계를 받아 초당 30장으로 고른다 ---------- */
 
 /**
+ * 화면 중계가 장면을 건너뛰지 않게, 녹화하는 동안 화면 전체를 매 장면 아주 조금씩 바꾼다. 페이지 안에서 돈다.
+ * Chrome의 화면 중계는 화면에서 계속 바뀌는 영역을 지켜보며 장면을 고르는데, 바뀌는 영역의 모양이 달라지면
+ * 잠깐(정확히 0.25초) 장면을 보내지 않는다. 페이지는 그동안에도 매끄럽게 그려지므로 방문자 화면에는 없는, 녹화에만 생기는 끊김이다.
+ * 플레이그라운드에서는 마디의 첫 박 램프가 켜질 때마다 그랬다(폰 영상의 3.6초, 7.2초, 10.8초).
+ * 화면 전체를 덮는 거의 투명한 막(알파 0.002)의 색을 매 장면 한 단계씩 바꾸면 늘 화면 전체가 바뀌는 것으로 보여 건너뛰지 않는다.
+ * 막은 눈에 보이지 않고 누르기를 가로막지 않는다. 한 페이지에 한 번만 깐다.
+ */
+const steadyCapture = () => {
+  if (document.getElementById('rec-steady')) return;
+  const veil = document.createElement('div');
+  veil.id = 'rec-steady';
+  veil.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; background: rgb(0 0 0 / 0.002);';
+  document.documentElement.append(veil);
+  let odd = false;
+  const step = () => {
+    odd = !odd;
+    veil.style.background = odd ? 'rgb(1 0 0 / 0.002)' : 'rgb(0 0 0 / 0.002)';
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+};
+
+/**
  * Chrome은 화면이 바뀔 때마다 장면을 보낸다(초당 수십 장, 바뀌지 않으면 보내지 않는다).
  * 영상의 칸(1/30초)마다 그 시각에 화면에 있던 마지막 장면을 고른다. 쉬는 동안(pause) 온 장면은 버리고, 영상 시간도 멈춘다.
  * 장면에 붙은 시각(metadata.timestamp)은 실제 시계(초)와 같다.
+ * 녹화하는 동안은 steadyCapture로 화면이 늘 바뀌므로 장면이 0.1초 넘게 오지 않으면 끊긴 것이다. 끝날 때 그런 곳을 알려 준다.
  */
 const recorder = (chrome, dir) => {
   const list = [];   // [파일, 몇 칸] 순서
@@ -406,6 +430,7 @@ const recorder = (chrome, dir) => {
   let since = 0;      // 다시 찍기 시작한 시각. 이보다 먼저 그려진 장면은 늦게 도착해도 버린다.
   let slots = 0;     // 지금까지 채운 칸 수
   let saving = Promise.resolve();
+  const gaps = [];   // 장면이 0.1초 넘게 오지 않은 곳 [영상 시각, 길이(초)]
 
   /** 영상 시간 t까지 마지막 장면으로 칸을 채운다. */
   const fill = (t) => {
@@ -425,6 +450,7 @@ const recorder = (chrome, dir) => {
     if (!on || metadata.timestamp < since) return;
     if (offset === null) offset = metadata.timestamp - clock;
     const t = metadata.timestamp - offset;
+    if (last && t - last.t > 0.1) gaps.push([last.t, t - last.t]);
     fill(t);
     last = { data, t };
     clock = t;
@@ -441,6 +467,7 @@ const recorder = (chrome, dir) => {
     },
     /** 다시 찍는다. 연출을 입히기 전 화면이 늦게 도착하는 일이 있어, 잠깐 기다려 밀린 장면을 흘려보낸 뒤 시작한다. */
     resume: async () => {
+      await chrome.run(`(${steadyCapture})()`);
       await wait(700);
       on = true;
       offset = null;
@@ -451,6 +478,9 @@ const recorder = (chrome, dir) => {
       await chrome.send('Page.stopScreencast');
       fill(clock + 1 / FPS);
       await saving;
+      console.log(gaps.length
+        ? `장면이 끊긴 곳 ${gaps.length}개: ${gaps.map(([t, s]) => `${t.toFixed(2)}초(${Math.round(s * 1000)}ms)`).join(', ')}`
+        : '장면이 끊긴 곳 없음');
       return list;
     },
   };
