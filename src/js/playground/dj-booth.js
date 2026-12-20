@@ -200,6 +200,7 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped, on
     const from = head() >= span() - 0.02 ? cue() : place;   // 끝에 서 있으면 처음부터
     coast = null;
     engine.playDeck(from, owner());
+    host.claimSound();   // 다른 브라우저 창의 소리는 멈추게 한다
     onStart();
   };
 
@@ -239,6 +240,7 @@ export const createBooth = ({ host, root, fx, onStart, onStopping, onStopped, on
     grab: () => {
       if (engine.isHeld()) return false;
       host.stopProject();
+      host.claimSound();   // 판을 잡아 내는 소리도 다른 창과 겹치지 않게
       const from = head();
       coast = null;
       hand = engine.grab(from, owner());
