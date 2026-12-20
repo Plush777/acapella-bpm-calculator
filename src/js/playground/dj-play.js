@@ -82,7 +82,7 @@ const deckHtml = (side) => {
     <div class="deck-body">
       <div class="dj-knobs deck-knobs"></div>
       ${touchHtml(`덱 ${name}`)}
-      ${platterHtml(null, '잡으면 음악이 멈추고, 돌리면 판 돌아가는 소리와 함께 재생 위치가 앞뒤로 움직입니다. 놓으면 그 자리에서 이어 재생합니다.')}
+      ${platterHtml(name, '잡으면 음악이 멈추고, 돌리면 판 돌아가는 소리와 함께 재생 위치가 앞뒤로 움직입니다. 놓으면 그 자리에서 이어 재생합니다.', { hub: true })}
     </div>
   </section>`;
 };
