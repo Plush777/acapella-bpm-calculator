@@ -1151,12 +1151,54 @@ select.lcd-input option { color: #000; }
 .booth-decks[hidden] { display: none; }
 
 /*
- * 플레이 모드 맨 위의 박 맞춤 칸(dj-lanes.js): 덱 A(위)와 덱 B(아래)의 파형을 가운데 재생선에 맞춰 크게 겹쳐 본다.
+ * 효과 노브 줄(dj-deck.js의 fxRowHtml): 머리 줄 바로 아래에 효과 노브 다섯을 가로로 눕혀 둔다(rekordbox의 FX 줄처럼).
+ * 칸마다 왼쪽에 노브, 오른쪽에 이름과 단축키, 값, 단계 단추를 쌓고, 칸 사이는 가는 홈으로 나눈다.
+ * 타임라인은 줄 하나가 전체 너비를 쓰고, 플레이는 덱 A와 덱 B의 줄을 반씩 나란히 두며
+ * 아래 효과음 패드처럼 바깥쪽에 덱의 색으로 덱 글자 칸을 세운다. 곡이 없는 덱의 줄은 덱처럼 흐리고 누를 수 없다.
+ */
+.booth-fx { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
+
+#booth-play .booth-fx { grid-row: 1; grid-column: 1 / -1; }
+
+.booth-fx-deck { display: flex; gap: 6px; min-width: 0; }
+
+.booth-fx-deck[data-side="b"] { flex-direction: row-reverse; }
+
+.booth-fx-deck .deck-letter { display: flex; align-items: center; justify-content: center; line-height: 1; }
+
+.booth-fx-deck.empty .deck-knobs { opacity: 0.45; pointer-events: none; }
+
+.booth-fx .deck-knobs { flex: 1; flex-wrap: nowrap; gap: 0; padding: 6px 0; }
+
+.booth-fx .dj-knob-cell {
+  grid-template-rows: repeat(3, auto);
+  grid-template-columns: auto auto;
+  align-content: center;
+  justify-content: center;
+  justify-items: start;
+  gap: 1px 8px;
+  padding: 0 4px;
+  border-left: 1px solid #141415;
+  box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.04);
+}
+
+.booth-fx .dj-knob-cell:first-child { border-left: 0; box-shadow: none; }
+
+.booth-fx .dj-knob { grid-area: 1 / 1 / 4 / 2; align-self: center; width: 34px; }
+
+.booth-fx .knob-lab { grid-area: 1 / 2; }
+
+.booth-fx .dj-knob-out { grid-area: 2 / 2; }
+
+.booth-fx .dj-steps { grid-area: 3 / 2; margin-left: -2px; }
+
+/*
+ * 플레이 모드 효과 노브 줄 아래의 박 맞춤 칸(dj-lanes.js): 덱 A(위)와 덱 B(아래)의 파형을 가운데 재생선에 맞춰 크게 겹쳐 본다.
  * 캔버스가 파형, 박 선, 재생선을 그리고, 덱 글자 칸과 맞춤 글은 그 위에 얹는다.
  */
 .booth-lanes {
   position: relative;
-  grid-row: 1;
+  grid-row: 2;
   grid-column: 1 / -1;
   height: 92px;
   overflow: hidden;
@@ -1193,10 +1235,10 @@ select.lcd-input option { color: #000; }
 .booth-lanes-state[data-state="off"] { color: #e8c547; }
 
 /*
- * 타임라인 모드: 덱 하나가 전체 너비를 쓴다. 맨 위는 트랙 고르기와 덱의 재생 단추, 그 아래는 끝에서 끝까지 펼친 파형,
- * 그 아래에 노브, 터치 패드, 레코드판, 그리고 콘솔의 트랙 칸과 같은 세로 믹서를 놓는다.
+ * 타임라인 모드: 맨 위에 효과 노브 줄, 그 아래 덱 하나가 전체 너비를 쓴다. 덱의 맨 위는 트랙 고르기와 덱의 재생 단추,
+ * 그 아래는 끝에서 끝까지 펼친 파형, 그 아래에 터치 패드, 레코드판, 그리고 콘솔의 트랙 칸과 같은 세로 믹서를 놓는다.
  */
-.booth-one { padding: 8px 8px 0; }
+.booth-one { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 0; }
 
 .booth-one[hidden] { display: none; }
 
@@ -1355,19 +1397,10 @@ select.lcd-input option { color: #000; }
 /* 곡이나 파일을 끌고 온 덱 */
 .deck.drop { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue), inset 0 0 30px rgb(63 140 240 / 0.25); }
 
-/* 노브, 터치 패드, 레코드판. 레코드판이 믹서 쪽에 오도록 덱 B는 순서를 뒤집는다. */
+/* 터치 패드와 레코드판(효과 노브는 맨 위의 효과 노브 줄에 있다). 레코드판이 믹서 쪽에 오도록 덱 B는 순서를 뒤집는다. */
 .deck-body { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 .deck[data-side="b"] .deck-body { flex-direction: row-reverse; }
-
-/* 노브: 필터를 맨 위에 크게, 나머지 넷은 두 칸씩 */
-.deck .deck-knobs { display: grid; flex: 0 0 128px; grid-template-columns: 1fr 1fr; gap: 5px 4px; padding: 7px 4px 5px; }
-
-.deck-knobs .dj-knob-cell:first-child { grid-column: 1 / -1; }
-
-.deck-knobs .dj-knob { --c: #6fb1ff; width: 38px; }
-
-.deck-knobs .dj-knob-cell:first-child .dj-knob { width: 48px; }
 
 /* 터치 패드: 검은 유리판에 십자 눈금. 손을 대면 그 자리에 불이 켜진다. */
 .deck-touch { display: grid; flex: 1 1 130px; gap: 6px; min-width: 96px; max-width: 190px; }
@@ -1517,7 +1550,7 @@ select.lcd-input option { color: #000; }
 
 .booth-ch .fader-area { flex: none; gap: 5px; height: 240px; padding: 0; }
 
-#booth-play .deck-touch { max-width: 230px; }
+#booth-play .deck-touch { max-width: 300px; }   /* 효과 노브가 맨 위 줄로 올라가 비운 자리를 터치 패드가 채운다 */
 
 .booth-db { font: 500 11px var(--num); color: var(--tx-2); }
 
@@ -1710,15 +1743,16 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .songs-empty b { display: block; font-size: 13px; color: var(--tx-2); }
 
-/* 자리가 좁으면(작은 창, 샘플 브라우저를 함께 열었을 때) 노브를 패드와 레코드판 아래 한 줄로 내린다. */
+/*
+ * 자리가 좁으면(작은 창, 샘플 브라우저를 함께 열었을 때) 믹서를 줄이고 터치 패드와 레코드판을 작게 한다.
+ * 플레이 모드의 효과 노브 줄은 반쪽에 노브 옆 글자가 들어가지 않으므로 이름, 값, 단계 단추를 노브 아래로 내린다.
+ */
 @container booth (max-width: 1150px) {
   .booth-decks, .booth-pads.two { grid-template-columns: minmax(0, 1fr) 244px minmax(0, 1fr); }
 
-  #booth-play .deck-body { flex-wrap: wrap; justify-content: center; }
+  #booth-play .booth-fx .dj-knob-cell { grid-template-rows: none; grid-template-columns: none; justify-items: center; gap: 2px; padding: 0 2px; }
 
-  #booth-play .deck-knobs { display: flex; flex: 1 0 100%; order: 1; gap: 4px; }
-
-  #booth-play .dj-knob-cell .dj-knob { width: 34px; }
+  #booth-play .booth-fx .dj-knob-cell > * { grid-area: auto; margin: 0; }
 
   #booth-play .deck-pad { height: 130px; }
 
@@ -1730,7 +1764,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   .booth-decks { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 
   #booth-play .booth-mixer {
-    grid-row: 3;   /* 1은 박 맞춤 칸, 2는 두 덱 */
+    grid-row: 4;   /* 1은 효과 노브 줄, 2는 박 맞춤 칸, 3은 두 덱 */
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -1771,9 +1805,14 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
   .deck-body { flex-wrap: wrap; justify-content: center; }
 
-  .deck .deck-knobs { display: flex; flex: 1 0 100%; order: 1; gap: 4px; }
+  /* 효과 노브 줄도 덱 A, 덱 B를 위아래로 쌓고, 덱 글자 칸은 왼쪽에 둔다. 노브 옆 글자는 노브 아래로 내린다. */
+  .booth-fx { grid-auto-flow: row; }
 
-  .deck-knobs .dj-knob, .deck-knobs .dj-knob-cell:first-child .dj-knob { width: 34px; }
+  .booth-fx-deck[data-side="b"] { flex-direction: row; }
+
+  .booth-fx .dj-knob-cell { grid-template-rows: none; grid-template-columns: none; justify-items: center; gap: 2px; padding: 0 2px; }
+
+  .booth-fx .dj-knob-cell > * { grid-area: auto; margin: 0; }
 
   .booth-pads { flex-direction: column; }
 
