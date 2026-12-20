@@ -40,6 +40,34 @@ const showOnScroll = (items) => {
   end.observe(document.querySelector('.ld-footer'));
 };
 
+/**
+ * 마무리 띠가 펼쳐지는 움직임(landing.css)을 한 번만 보이게 한다. 그 움직임은 스크롤에 묶여 있어 그대로 두면 올릴 때마다 되감긴다.
+ * 띠 전체가 화면에 들어오면(움직임이 끝나는 entry 100%) ld-end-done을 붙여 움직임을 뗀다. 띠가 화면보다 크면 띠 위 끝이 화면 위 끝에 닿을 때다.
+ * 이미 지나친 자리에서 열었을 때(새로고침)도 처음 계산에서 바로 붙는다.
+ */
+export const openEndOnce = () => {
+  const band = document.querySelector('.ld-end');
+  if (!band) return;
+  let queued = false;
+  const check = () => {
+    queued = false;
+    const { top, bottom } = band.getBoundingClientRect();
+    if (bottom > window.innerHeight && top > 0) return;
+    band.classList.add('ld-end-done');
+    removeEventListener('scroll', queue);
+    removeEventListener('resize', queue);
+  };
+  // 스크롤할 때마다 화면을 그리기 전에 한 번만 잰다.
+  function queue() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(check);
+  }
+  addEventListener('scroll', queue, { passive: true });
+  addEventListener('resize', queue);
+  check();
+};
+
 export const startReveal = () => {
   clearTimeout(window.ldMotionOff);
   if (!document.documentElement.classList.contains('ld-motion')) return;
