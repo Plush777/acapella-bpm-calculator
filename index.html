@@ -198,12 +198,23 @@
           <h2 id="any-title" data-i18n="light.any.title">어디서든 편하게 작업해요</h2>
           <p data-i18n="light.any.body">웹, Windows, 안드로이드를 모두 지원해요. DAW를 설치하기 어려운 환경에서도 바로 작업할 수 있어요.</p>
         </div>
-        <!-- 폰 그림은 폰 틀(ld-phone) 안에 둔다. 틀의 위쪽만 보이고 아래는 카드에서 잘린다.
-             넓은 화면에서는 왼쪽 칸(글 카드 둘의 높이)에 놓이고, 폰(600px 이하)에서는 글 카드 아래에 쌓인다. -->
+        <!-- 폰 화면은 폰 틀(ld-phone) 안에 둔다. 틀의 위쪽만 보이고 아래는 카드에서 잘린다.
+             넓은 화면에서는 왼쪽 칸(글 카드 둘의 높이)에 놓이고, 폰(600px 이하)에서는 글 카드 아래에 쌓인다.
+             화면 맨 위는 상태 표시줄(시각, 신호, 와이파이, 배터리)이다. 꾸밈이라 낭독기에 읽히지 않게 한다.
+             그 아래는 플레이그라운드가 재생되는 짧은 영상(npm run landing:video -- phone)이고, 재생은 videos.js가 맡는다. -->
         <div class="ld-cell ld-cell-phone" data-reveal>
           <div class="ld-phone">
-            <img src="/src/img/landing/phone.webp" width="800" height="1600" loading="lazy" decoding="async"
-              data-i18n-attr="alt:light.any.shot" alt="폰에서 연 플레이그라운드. 트랙과 콘솔이 위아래로 보인다.">
+            <div class="ld-phone-bar" aria-hidden="true">
+              <span>9:41</span>
+              <span class="ld-phone-icons">
+                <svg viewBox="0 0 18 12" width="17" height="11" fill="currentColor"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" width="3" height="12" rx="1"/></svg>
+                <svg viewBox="0 0 16 12" width="15" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1.5 4.6a9.2 9.2 0 0 1 13 0"/><path d="M4.1 7.3a5.6 5.6 0 0 1 7.8 0"/><circle cx="8" cy="10.2" r="1.4" fill="currentColor" stroke="none"/></svg>
+                <svg viewBox="0 0 26 12" width="25" height="12" fill="currentColor"><rect x="0.6" y="0.6" width="22" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/><rect x="2.4" y="2.4" width="18.4" height="7.2" rx="1.7"/><path d="M24.2 4v4a2 2 0 0 0 0-4z" opacity="0.45"/></svg>
+              </span>
+            </div>
+            <video id="phone-video" data-autoplay src="/src/img/landing/phone-video.mp4" poster="/src/img/landing/phone-video.webp" width="600" height="1200"
+              muted loop playsinline preload="metadata" disablepictureinpicture
+              data-i18n-attr="aria-label:light.any.shot" aria-label="폰에서 연 플레이그라운드. 트랙과 콘솔이 위아래로 보인다."></video>
           </div>
         </div>
       </div>

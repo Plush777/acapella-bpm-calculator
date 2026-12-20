@@ -446,12 +446,17 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
 .ld-cell p { max-width: 520px; color: var(--ld-gray-900); font-size: 18px; line-height: 28px; }
 .ld-bento > .ld-cell-phone { grid-area: 1 / 1 / 5 / 2; position: relative; overflow: hidden; }
 .ld-cell-phone::before { content: ''; display: block; box-sizing: content-box; margin-inline: 1px; padding-top: 34px; aspect-ratio: 1200 / 1026; }
-/* 폰 틀. 검은 테두리(베젤) 안에 화면이 있고, 화면 위쪽은 상태 표시줄 자리(그림의 padding)에 다이내믹 아일랜드를 둔다.
-   틀은 카드 아래로 이어져 잘리므로 아래쪽 테두리와 둥글기가 없다. 카드가 그림보다 길면 틀이 카드 바닥까지 늘고 그림은 위를 맞춰 채운다.
+/* 폰 틀. 검은 테두리(베젤) 안에 화면이 있고, 화면 위쪽 40px는 상태 표시줄(.ld-phone-bar)이며 그 가운데에 다이내믹 아일랜드를 둔다.
+   틀은 카드 아래로 이어져 잘리므로 아래쪽 테두리와 둥글기가 없다. 카드가 영상보다 길면 틀이 카드 바닥까지 늘고 영상은 위를 맞춰 채운다.
    가운데 맞춤은 transform으로 한다. 나타나는 움직임(ld-lift)이 translate를 쓰므로 서로 겹치지 않는다. */
 .ld-phone { position: absolute; top: 32px; left: 50%; display: flex; flex-direction: column; width: min(300px, 100% - 64px); min-height: calc(100% - 32px); padding: 10px 10px 0; background: #000; border: 1px solid var(--ld-gray-500); border-bottom: 0; border-radius: 48px 48px 0 0; transform: translateX(-50%); }
 .ld-phone::before { content: ''; position: absolute; top: 19px; left: 50%; width: 76px; height: 22px; background: #000; border-radius: 11px; transform: translateX(-50%); }
-.ld-phone img { flex: 1 0 auto; width: 100%; padding-top: 40px; object-fit: cover; object-position: left top; background: #1c1c1e; border-radius: 38px 38px 0 0; }
+/* 상태 표시줄: 화면 위쪽 둥근 모서리 안에서 왼쪽에 시각, 오른쪽에 신호, 와이파이, 배터리. 가운데는 아일랜드 자리라 비운다.
+   글자와 아이콘은 아일랜드(위 9px, 높이 22px)와 같은 높이 가운데에 온다. 화면 바탕(#1c1c1e)은 플레이그라운드 메뉴 줄과 이어진다. */
+.ld-phone-bar { display: flex; flex: none; align-items: center; justify-content: space-between; height: 40px; padding: 0 22px 0 30px; color: #fff; background: #1c1c1e; border-radius: 38px 38px 0 0; font-size: 14px; font-weight: 600; line-height: 1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ld-phone-icons { display: flex; align-items: center; gap: 5px; }
+.ld-phone-icons svg { display: block; }
+.ld-phone video { flex: 1 0 auto; width: 100%; height: auto; object-fit: cover; object-position: left top; background: #1c1c1e; }
 
 /* 핵심 기능 */
 .ld-features { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px 72px; }
@@ -716,6 +721,10 @@ html:has(> .ld) { background: #000; color-scheme: dark; scroll-padding-top: 88px
   .ld-cell-phone { height: 400px; }
   .ld-cell-phone::before { display: none; }
   .ld-phone { top: 24px; width: 280px; }
+  /* 틀이 좁아지면 오른쪽 아이콘이 아일랜드에 붙으므로 상태 표시줄을 조금 줄인다. */
+  .ld-phone-bar { padding: 0 16px 0 26px; font-size: 13px; }
+  .ld-phone-icons { gap: 4px; }
+  .ld-phone-icons svg { width: auto; height: 10px; }
   .ld-mac { --ld-mac-bar: 22px; --ld-mac-dot: 8px; }
   .ld-features dl > div { --ld-feature-icon: 36px; padding: 24px 24px 24px calc(24px + var(--ld-feature-icon) + 16px); }
   .ld-feature-icon { left: 24px; padding: 8px; }
