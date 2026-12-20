@@ -199,12 +199,12 @@
         </div>
         <!-- 폰 화면은 폰 틀(ld-phone) 안에 둔다. 틀의 위쪽만 보이고 아래는 카드에서 잘린다.
              넓은 화면에서는 왼쪽 칸(글 카드 둘의 높이)에 놓이고, 폰(600px 이하)에서는 글 카드 아래에 쌓인다.
-             화면 맨 위는 상태 표시줄(시각, 신호, 와이파이, 배터리)이다. 꾸밈이라 낭독기에 읽히지 않게 한다.
+             화면 맨 위는 상태 표시줄(시각, 신호, 와이파이, 배터리)이다. 시각은 phone-clock.js가 지금 한국 시각으로 바꾼다. 꾸밈이라 낭독기에 읽히지 않게 한다.
              그 아래는 플레이그라운드가 재생되는 짧은 영상(npm run landing:video -- phone)이고, 재생은 videos.js가 맡는다. -->
         <div class="ld-cell ld-cell-phone" data-reveal>
           <div class="ld-phone">
             <div class="ld-phone-bar" aria-hidden="true">
-              <span>9:41</span>
+              <span data-phone-clock>09:41</span>
               <span class="ld-phone-icons">
                 <svg viewBox="0 0 18 12" width="17" height="11" fill="currentColor"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" width="3" height="12" rx="1"/></svg>
                 <svg viewBox="0 0 16 12" width="15" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1.5 4.6a9.2 9.2 0 0 1 13 0"/><path d="M4.1 7.3a5.6 5.6 0 0 1 7.8 0"/><circle cx="8" cy="10.2" r="1.4" fill="currentColor" stroke="none"/></svg>
