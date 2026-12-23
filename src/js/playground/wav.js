@@ -9,7 +9,7 @@ const clip = (value) => Math.max(-1, Math.min(1, value));
 
 /**
  * WAV 파일의 머리(소리 앞에 붙는 정보). 이 뒤에 frames개의 소리를 그대로 이어 붙이면 파일이 된다.
- * DJ 플레이 모드의 녹음(play-engine.js)은 소리를 토막으로 받아 두었다가 이 머리를 붙인다.
+ * DJ 모드의 녹음(play-engine.js)은 소리를 토막으로 받아 두었다가 이 머리를 붙인다.
  * @param {{ channels: number, frames: number, sampleRate: number, bitDepth: 16 | 24 | 32 }} format
  * @returns {ArrayBuffer}
  */

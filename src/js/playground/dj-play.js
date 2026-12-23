@@ -1,4 +1,4 @@
-// DJ 플레이 모드. 덱 두 개에 곡을 하나씩 올려 따로 재생하며 이어 섞는다. 프로젝트의 재생선과는 상관없다.
+// DJ 모드. 덱 두 개에 곡을 하나씩 올려 따로 재생하며 이어 섞는다. 프로젝트의 재생선과는 상관없다.
 // 맨 위에 덱 A와 덱 B의 효과 노브 줄을 반씩 나란히 두고, 그 아래 두 덱의 파형을 위아래로 놓은 박 맞춤 칸(dj-lanes.js),
 // 그 아래 왼쪽부터 덱 A, 믹서, 덱 B,
 // 그 아래에 효과음 패드와 곡 목록이 있다. 소리는 play-engine.js가 낸다.
@@ -27,7 +27,7 @@ import { bpmText } from './tempo.js';
 
 const SIDES = ['a', 'b'];
 export const COLORS = { a: '#4a90e2', b: '#e5743c' };   // 덱 A, B의 색. 덱 아래 패드의 글자 칸에도 쓴다(dj.js).
-const EQ_CUT = 24;           // 플레이 모드의 EQ는 왼쪽으로 끝까지 돌리면 이만큼(dB) 깎는다. 곡을 넘길 때 저음을 바꿔치기할 수 있게 콘솔보다 깊다.
+const EQ_CUT = 24;           // DJ 모드의 EQ는 왼쪽으로 끝까지 돌리면 이만큼(dB) 깎는다. 곡을 넘길 때 저음을 바꿔치기할 수 있게 콘솔보다 깊다.
 const RATE_STEPS = 1000;     // 템포 슬라이더 한쪽의 칸 수
 const RATE_MAX = 50;         // 템포 슬라이더 끝의 값(%)
 
@@ -39,7 +39,7 @@ const nameOf = (side) => `덱 ${side.toUpperCase()}`;
 const CROSS_KEYS = { ArrowLeft: -1, ArrowRight: 1 };
 
 /**
- * 플레이 모드에서 키(event.code)가 다루는 것. 아니면 null
+ * DJ 모드에서 키(event.code)가 다루는 것. 아니면 null
  * { side, fx: 효과 key } | { side, eq: 'high' | 'mid' | 'low' } | { cross: -1 | 1 }
  */
 export const playControlOf = (code) => (CROSS_KEYS[code] ? { cross: CROSS_KEYS[code] } : knobKeyOf(code));
@@ -168,7 +168,7 @@ export const createPlay = ({ host, root, onChange }) => {
     const take = await sound.stopTape();
     if (take) {
       takes.add(take);
-      toast(`${clockText(take.seconds)} 길이의 믹스를 녹음했습니다. ${leaving ? '플레이 모드를 다시 열면 파일로 저장할 수 있습니다.' : '위에서 WAV나 MP3로 저장하세요.'}`, 5000);
+      toast(`${clockText(take.seconds)} 길이의 믹스를 녹음했습니다. ${leaving ? 'DJ 모드를 다시 열면 파일로 저장할 수 있습니다.' : '위에서 WAV나 MP3로 저장하세요.'}`, 5000);
     } else if (recording) toast('녹음된 소리가 없어 남기지 않았습니다.');
     onChange();
   };
@@ -568,7 +568,7 @@ export const createPlay = ({ host, root, onChange }) => {
   /* ---------- 열고 닫기 ---------- */
 
   return {
-    /** 플레이 모드를 연다. 소리 처리기를 쓸 수 없는 브라우저면 false */
+    /** DJ 모드를 연다. 소리 처리기를 쓸 수 없는 브라우저면 false */
     open: async () => {
       if (!(await sound.open())) return false;
       if (!built) build();

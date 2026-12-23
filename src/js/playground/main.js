@@ -215,7 +215,7 @@ const importFiles = async (files, trackId, time) => {
     openProjectFile(projectFile);
     return;
   }
-  // DJ 플레이 모드에서는 트랙 화면이 보이지 않으므로 곡 목록에 넣는다.
+  // DJ 모드에서는 트랙 화면이 보이지 않으므로 곡 목록에 넣는다.
   if (dj.mode() === 'play') {
     dj.play.addFiles(files);
     return;
@@ -276,8 +276,7 @@ const warnNotDownloaded = () => {
 
 /* ---------- 재생 ---------- */
 //
-// 여기는 컨트롤 바의 재생이다. 프로젝트 전체를 낸다. DJ 타임라인 모드의 덱은 자기 재생, 자리, 반복 구간을 따로 가진다(dj-booth.js).
-// 소리가 겹치지 않도록 한쪽을 재생하면 다른 쪽은 멈춘다.
+// 프로젝트 전체를 낸다. DJ 타임라인의 효과, 녹화, 레코드판도 이 재생에 맞물려 돈다(dj.js). DJ 모드의 두 덱은 따로 재생한다.
 
 const renderTransport = () => {
   const playing = engine.isPlaying();
@@ -286,9 +285,9 @@ const renderTransport = () => {
 };
 
 const startPlay = () => {
-  dj.deck.stop({ brake: false });
   view.playFrom = view.playhead;
   engine.play(view.playhead);
+  dj.onPlay();
   renderTransport();
   solo.claim();
 };
@@ -296,20 +295,20 @@ const startPlay = () => {
 /** 재생 중이면 정지하고 재생을 시작한 자리로 돌아간다. */
 const stopTransport = () => {
   if (!engine.isPlaying()) return;
+  dj.onStopping();
   engine.stop();
-  dj.hush();
+  dj.onStopped();
   view.playhead = view.playFrom;
   renderTransport();
   arranger.movePlayhead(view.playhead);
 };
 
 // 다른 브라우저 창이나 탭의 계산기, DAW에서 재생을 시작하면 여기서 나던 소리를 모두 멈춘다(features/solo-play.js).
-// 프로젝트 재생, 타임라인 덱, 플레이 모드의 두 덱, 패드 소리까지. 멈춘 것이 있을 때만 알린다.
+// 프로젝트 재생, DJ 모드의 두 덱, 패드 소리까지. 멈춘 것이 있을 때만 알린다.
 const solo = createSoloPlay({
   onTakenOver: () => {
-    const playing = engine.isPlaying() || engine.isDeckPlaying() || dj.play.isPlaying();
+    const playing = engine.isPlaying() || dj.play.isPlaying();
     stopTransport();
-    dj.deck.stop({ brake: false });
     dj.play.stop();
     dj.hush();
     if (playing) toast('다른 창에서 재생을 시작해서 여기 재생을 멈췄습니다.', 4000);
@@ -327,29 +326,15 @@ const seek = (time) => {
   arranger.movePlayhead(view.playhead);
 };
 
-/** 재생선을 seconds초만큼 앞뒤로 옮긴다(컨트롤 바의 1초 이전, 1초 다음). 재생선이 화면 밖으로 나가면 따라간다. */
-const nudge = (seconds) => {
-  seek(view.playhead + seconds);
+/** 재생선을 time초로 옮기고, 화면 밖으로 나가면 따라간다. */
+const seekInView = (time) => {
+  seek(time);
   arranger.extend(view.playhead);
   arranger.follow(view.playhead);
 };
 
-// DJ 타임라인 모드에는 재생 단추가 둘이라(덱, 컨트롤 바), 단축키와 메뉴는 마지막에 만진 쪽에 듣는다.
-let touchedDeck = false;
-const onDeck = () => dj.mode() === 'timeline' && touchedDeck;
-['pointerdown', 'focusin'].forEach((type) => document.addEventListener(type, ({ target }) => {
-  if (target.closest?.('#dj-booth')) touchedDeck = true;
-  else if (target.closest?.('.bar, .arranger-wrap')) touchedDeck = false;
-}, true));
-
-// Space, Home, L 키와 재생 메뉴. 어느 쪽이든 재생 중이면 Space는 먼저 그것을 멈춘다.
-const pressPlay = () => {
-  if (engine.isPlaying()) stopTransport();
-  else if (engine.isDeckPlaying() || onDeck()) dj.deck.toggle();
-  else startPlay();
-};
-const pressStart = () => (onDeck() ? dj.deck.toStart() : seek(0));
-const pressLoop = () => (onDeck() ? dj.deck.toggleLoop() : byId('loop').click());
+/** 재생선을 seconds초만큼 앞뒤로 옮긴다(컨트롤 바의 1초 이전, 1초 다음). */
+const nudge = (seconds) => seekInView(view.playhead + seconds);
 
 /* ---------- 트랙 화면과 콘솔에서 오는 조작 ---------- */
 
@@ -639,7 +624,7 @@ const arranger = createArranger({
 
 const mixer = createConsole({ root: byId('strips'), getProject, actions });
 
-/* ---------- DJ 화면 (dj.js) ---------- */
+/* ---------- DJ 타임라인과 DJ 모드 (dj.js) ---------- */
 
 /**
  * DJ 타임라인의 녹화 한 번을 마친다. 녹화를 시작하기 전 상태(base)를 실행 취소 기록에 하나만 남겨 한 번에 되돌린다.
@@ -669,16 +654,13 @@ const dj = createDj({
   view,
   engine,
   library,
-  actions,
-  levelOf: mixer.levelOf,
-  clearPeak: mixer.clearPeak,
-  stopProject: stopTransport,
-  claimSound: () => solo.claim(),   // 덱 재생을 시작할 때 다른 창의 소리를 멈추게 한다
+  scrub: seekInView,   // 정지 중에 DJ 타임라인의 레코드판을 돌리면 재생선이 따라온다
+  claimSound: () => solo.claim(),   // 덱을 재생하거나 레코드판을 잡을 때 다른 창의 소리를 멈추게 한다
   toast,
   confirmAsk: (...args) => confirmAsk(...args),
   menu: (html, x, y, label, onPick) => openCustomMenu(html, x, y, label, onPick),
   sampleFile: (id) => samples.fileOf(id),
-  // 플레이 모드에서 녹음한 믹스를 새 트랙의 처음부터 놓는다.
+  // DJ 모드에서 녹음한 믹스를 새 트랙의 처음부터 놓는다.
   placeFile: (file) => placeFiles([file], null, 0),
   apply: (next) => commit(next, { record: false }),
   finishTake: finishDjTake,
@@ -1549,8 +1531,8 @@ const renderTabs = () => {
   const empty = !tabs.length;
   byId('no-project').hidden = !empty;
   document.body.classList.toggle('no-tabs', empty);
-  // DJ 화면도 닫아, 다음에 연 프로젝트가 느닷없이 DJ 화면으로 열리지 않게 한다.
-  if (empty) showDj(null, { force: true });
+  // DJ 모드와 DJ 타임라인도 닫아, 다음에 연 프로젝트가 느닷없이 그 화면으로 열리지 않게 한다.
+  if (empty) closeDj();
 };
 
 /**
@@ -1605,7 +1587,7 @@ const restore = (tab) => {
   persistTabs();
 };
 
-/** 탭을 바꾸거나 닫기 전에 재생 중이면 멈추고, DJ 덱에 올린 트랙도 내린다. */
+/** 탭을 바꾸거나 닫기 전에 재생 중이면 멈추고, DJ 패드 소리도 멈춘다. */
 const leaveTab = async () => {
   stopTransport();
   dj.leave();
@@ -1679,7 +1661,7 @@ const confirmLeave = async () => {
     if (!(await askSaveBeforeClose(tab))) return false;
   }
   if (!dj.play.hasUnsaved()) return true;
-  return confirmAsk('저장하지 않은 믹스', 'DJ 플레이 모드에서 녹음한 믹스를 파일로 저장하지 않았습니다. 그대로 나가면 사라집니다.', { ok: '나가기', danger: true });
+  return confirmAsk('저장하지 않은 믹스', 'DJ 모드에서 녹음한 믹스를 파일로 저장하지 않았습니다. 그대로 나가면 사라집니다.', { ok: '나가기', danger: true });
 };
 
 /**
@@ -1946,10 +1928,10 @@ const showConsole = (open) => {
   byId('split-console').hidden = !open;
 };
 
-/** 콘솔을 보이고 숨긴다. 메뉴(보기 > 콘솔)와 X 키로 쓴다. DJ 화면에는 콘솔 자리가 없으므로 열려 있으면 닫고 콘솔을 보인다. */
+/** 콘솔을 보이고 숨긴다. 메뉴(보기 > 콘솔)와 X 키로 쓴다. DJ 모드에는 콘솔 자리가 없으므로 열려 있으면 닫고 콘솔을 보인다. */
 const toggleConsole = async () => {
   const open = byId('console').hidden;
-  if (!(await showDj(null))) return;
+  if (!(await showDj(false))) return;
   showConsole(open);
 };
 
@@ -1961,8 +1943,14 @@ let layoutSamples = () => {};
 // 인스펙터를 열고 클립 내용을 보인다(클립 더블클릭). 실제 내용은 bindLayout에서 채운다.
 let showClipInspector = () => {};
 
-// DJ 화면을 펴거나('timeline', 'play') 닫는다(null). 바꾸지 못했으면 false로 끝난다. 실제 내용은 bindLayout에서 채운다.
+// DJ 모드를 열거나(true) 닫는다(false). 바꾸지 못했으면 false로 끝난다. 실제 내용은 bindLayout에서 채운다.
 let showDj = async () => true;
+
+// DJ 타임라인을 펴고 접는다(컨트롤 바의 단추, 보기 메뉴). 실제 내용은 bindLayout에서 채운다.
+let toggleTimeline = async () => {};
+
+// DJ 모드와 DJ 타임라인을 묻지 않고 모두 닫는다(탭을 모두 닫았을 때). 실제 내용은 bindLayout에서 채운다.
+let closeDj = async () => {};
 
 const samples = createSamples({
   toast,
@@ -2011,8 +1999,8 @@ const bindMenubar = () => {
     inspector: () => byId('show-inspector').click(),
     console: toggleConsole,
     samples: samples.toggle,
-    'dj-timeline': () => showDj(dj.mode() === 'timeline' ? null : 'timeline'),
-    'dj-play': () => showDj(dj.mode() === 'play' ? null : 'play'),
+    'dj-timeline': () => toggleTimeline(),
+    'dj-play': () => showDj(dj.mode() !== 'play'),
     'dj-kinds': dj.openKinds,
     'zoom-in': () => zoomBy(1.25),
     'zoom-out': () => zoomBy(0.8),
@@ -2021,17 +2009,17 @@ const bindMenubar = () => {
     'move-track-up': () => actions.moveTrack(view.track, trackIndex() - 1),
     'move-track-down': () => actions.moveTrack(view.track, trackIndex() + 1),
     'remove-all-tracks': actions.removeAllTracks,
-    play: pressPlay,
-    rewind: pressStart,
+    play: togglePlay,
+    rewind: () => seek(0),
     back: () => nudge(-1),
     forward: () => nudge(1),
-    loop: pressLoop,
+    loop: () => byId('loop').click(),
     metronome: () => byId('metro').click(),
     help: openHelp,
   };
   // 열린 탭이 없는 빈 화면에서도 쓸 수 있는 명령. 나머지는 보이는 프로젝트가 있어야 하므로 끈다.
   const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'import', 'home', 'help', 'privacy']);
-  // DJ 플레이 모드에서는 트랙 화면과 프로젝트 재생이 보이지 않으므로, 보이지 않는 것을 바꾸는 명령은 끈다.
+  // DJ 모드에서는 트랙 화면과 프로젝트 재생이 보이지 않으므로, 보이지 않는 것을 바꾸는 명령은 끈다.
   const notInPlay = ['undo', 'redo', 'copy', 'paste', 'delete', 'merge', 'transpose', 'select-all', 'deselect', 'snap', 'zoom-in', 'zoom-out',
     'add-track', 'move-track-up', 'move-track-down', 'remove-track', 'remove-all-tracks', 'play', 'rewind', 'back', 'forward', 'loop', 'metronome'];
 
@@ -2061,10 +2049,6 @@ const bindMenubar = () => {
       delete: view.envSel ? '고른 그래프 점 지우기' : '',
       copy: view.envSel ? '그래프 구간 복사' : '',
       paste: view.copied === 'env' && view.envClipboard ? '그래프 붙여넣기' : '',
-      // DJ 타임라인에서 덱을 만지고 있었으면 같은 명령이 덱에 듣는다.
-      play: onDeck() ? '덱 재생 / 정지' : '',
-      rewind: onDeck() ? '덱 처음으로' : '',
-      loop: onDeck() ? '덱 반복' : '',
     },
     disabled: new Set([
       ...(tabs.length ? [] : Object.keys(commands).filter((act) => !withoutTabs.has(act))),
@@ -2093,7 +2077,7 @@ const bindMenubar = () => {
       samples: samples.isOpen(),
       'dj-timeline': dj.mode() === 'timeline',
       'dj-play': dj.mode() === 'play',
-      loop: onDeck() ? dj.deck.isLooping() : project.loop.on,
+      loop: project.loop.on,
       metronome: project.metronome,
     },
   });
@@ -2118,7 +2102,9 @@ const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 450, busShare: 0.52
 const OLD_CONSOLE_FULL = 350;   // 예전 콘솔의 가장 큰 높이. 이 값으로 기억한 사람은 새 가장 큰 높이로 연다.
 const BAR_HEIGHT = 52 + 28 + 34;   // 컨트롤 바, 메뉴 줄, 탭 줄 높이를 더한 값
 const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
+const TIMELINE_ARRANGER = 260;   // DJ 타임라인을 펼 때 트랙 화면이 이보다 낮아지면 콘솔을 접는다.
 const CONSOLE_BAR = 28;     // 콘솔을 끝까지 줄였을 때 남는 바 높이. playground.css의 --console-bar와 같다.
+const CONSOLE_OPEN = 260;   // DJ 타임라인을 펴 둔 채 콘솔을 폈을 때 남기는 높이
 const CONSOLE_SNAP = 120;   // 이보다 낮게 줄이면 바만 남긴다.
 const INSPECTOR_MIN = 170;   // 인스펙터를 펼쳐 둘 때 가장 좁은 폭
 const INSPECTOR_SNAP = 120;  // 이보다 좁게 줄이고 손을 떼면 인스펙터를 닫는다.
@@ -2143,9 +2129,13 @@ const loadLayout = () => {
 const layout = loadLayout();
 if (layout.console === OLD_CONSOLE_FULL) layout.console = LAYOUT_DEFAULT.console;
 
+// DJ 타임라인을 펴느라 접어 둔 콘솔의 접기 전 높이. 접어 둔 것이 없으면 null.
+// 잠시 접은 것이라 접힌 높이 대신 이 높이를 기억한다. 그래서 새로고침하면 콘솔이 원래대로 열린다.
+let consoleWas = null;
+
 const saveLayout = () => {
   try {
-    localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify({ ...layout, console: consoleWas ?? layout.console }));
   } catch {
     // 저장하지 못하면 다음에 처음 크기로 열린다.
   }
@@ -2170,17 +2160,19 @@ const bindLayout = () => {
   const inspectorTabs = [...document.querySelectorAll('#insp-bar [role="tab"]')];
   let inspectorOpen = Math.max(INSPECTOR_MIN, layout.inspector);   // 닫기 전 폭. 다시 열 때 쓴다.
   // 인스펙터에 보이는 내용(clip, ext, tips). 세로 단추 줄에서 고르고, 다음에 열 때도 이어서 보인다.
-  // 같은 줄의 DJ 단추는 인스펙터가 아니라 트랙 화면 위에 DJ 화면을 연다. 그래서 기억하지 않는다.
+  // 같은 줄의 DJ 단추는 인스펙터가 아니라 트랙 화면 자리에 DJ 모드를 연다. 그래서 기억하지 않는다.
   const panes = inspectorTabs.map((tab) => tab.dataset.insp).filter((key) => key !== 'dj');
   let inspectorPane = panes.includes(localStorage.getItem(INSPECTOR_PANE_KEY)) ? localStorage.getItem(INSPECTOR_PANE_KEY) : 'clip';
 
-  /** 세로 단추 줄의 표시를 지금 보이는 것에 맞춘다. DJ 화면을 열었으면 DJ 단추, 아니면 인스펙터가 열려 있을 때 그 내용의 단추다. */
+  const isDjMode = () => dj.mode() === 'play';
+
+  /** 세로 단추 줄의 표시를 지금 보이는 것에 맞춘다. DJ 모드를 열었으면 DJ 단추, 아니면 인스펙터가 열려 있을 때 그 내용의 단추다. */
   const renderInspectorBar = () => {
     const open = !inspector.hidden;
-    const shown = dj.mode() ? 'dj' : inspectorPane;
+    const shown = isDjMode() ? 'dj' : inspectorPane;
     inspectorTabs.forEach((tab) => {
       const { insp } = tab.dataset;
-      tab.setAttribute('aria-selected', String((open || Boolean(dj.mode())) && insp === shown));
+      tab.setAttribute('aria-selected', String((open || isDjMode()) && insp === shown));
       tab.tabIndex = insp === shown ? 0 : -1;
       if (insp !== 'dj') byId(tab.getAttribute('aria-controls')).hidden = insp !== inspectorPane;
     });
@@ -2210,15 +2202,15 @@ const bindLayout = () => {
 
   /**
    * 세로 단추 줄의 내용 단추. 닫혀 있으면 그 내용으로 열고, 이미 그 내용을 보고 있으면 닫고, 아니면 그 내용으로 바꾼다.
-   * 키보드로 옮길 때(toggle: false)는 닫지 않는다. DJ 단추는 DJ 화면을 열고, 열려 있으면 닫는다.
+   * 키보드로 옮길 때(toggle: false)는 닫지 않는다. DJ 단추는 DJ 모드를 열고, 열려 있으면 닫는다.
    */
   const pickInspectorPane = async (key, { toggle = true } = {}) => {
-    const wasDj = Boolean(dj.mode());
+    const wasDj = isDjMode();
     if (key === 'dj') {
-      await showDj(wasDj ? null : lastMode);
+      await showDj(!wasDj);
       return;
     }
-    if (!(await showDj(null))) return;   // DJ 화면을 닫고 그 내용을 보인다
+    if (!(await showDj(false))) return;   // DJ 모드를 닫고 그 내용을 보인다
     const same = key === inspectorPane && !inspector.hidden && !wasDj;
     inspectorPane = key;
     try { localStorage.setItem(INSPECTOR_PANE_KEY, key); } catch { /* 기억하지 못해도 괜찮다 */ }
@@ -2228,78 +2220,82 @@ const bindLayout = () => {
   };
 
   // 닫혀 있으면 열고, 다른 내용(확장, 사용법)을 보고 있으면 클립으로 바꾼다. 이미 클립을 보고 있으면 그대로 둔다.
-  // DJ 화면을 열어 두었으면 트랙 화면을 더블클릭했다고 DJ 화면이 닫히지 않게 아무것도 하지 않는다.
-  showClipInspector = () => {
-    if (!dj.mode()) pickInspectorPane('clip', { toggle: false });
-  };
+  showClipInspector = () => pickInspectorPane('clip', { toggle: false });
 
-  // DJ 화면. 인스펙터와 콘솔을 잠시 접고 트랙 화면 위에 편다. 접은 것은 닫을 때 그대로 되돌리므로, 잘못 눌렀어도 다시 누르면 된다.
+  // DJ 모드. 인스펙터와 콘솔을 잠시 접고 트랙 화면 자리에 편다. 접은 것은 닫을 때 그대로 되돌리므로, 잘못 눌렀어도 다시 누르면 된다.
   // 새로고침한 뒤에는 이어서 열지 않는다. 화면이 크게 바뀌는 일은 늘 사용자가 눌렀을 때만 일어나게 한다.
-  let before = null;           // 열기 전 배치 { inspector, console }
-  let lastMode = 'timeline';   // DJ 단추로 열 모드. 이 창에서 마지막으로 쓴 모드다.
+  let before = null;        // DJ 모드를 열기 전 배치 { inspector, console }
+  let timelineOn = false;   // DJ 타임라인을 켜 두었는지. DJ 모드에 다녀와도 켜 둔 대로 다시 보인다.
 
-  // 타임라인 모드에서는 컨트롤 바를 트랙 화면 바로 위로 내린다. 위쪽은 덱, 아래쪽은 프로젝트로 나뉘어 어느 재생 단추인지 헷갈리지 않는다.
-  const bar = document.querySelector('.bar');
-  const barHome = document.createComment('컨트롤 바 자리');
-  bar.before(barHome);
-  const placeBar = (mode) => {
-    if (mode === 'timeline') document.querySelector('.arranger-wrap').before(bar);
-    else barHome.after(bar);
-  };
-
-  /** 플레이 모드를 떠나면 두 덱이 멈춘다. 음악이 나가고 있으면 잘못 누른 것일 수 있으니 먼저 묻는다. */
+  /** DJ 모드를 떠나면 두 덱이 멈춘다. 음악이 나가고 있으면 잘못 누른 것일 수 있으니 먼저 묻는다. */
   const leavePlay = () => {
     const taped = dj.play.taped() !== null;
-    if (dj.mode() !== 'play' || !(dj.play.isPlaying() || taped)) return true;
+    if (!isDjMode() || !(dj.play.isPlaying() || taped)) return true;
     return confirmAsk(
-      '플레이 모드 나가기',
-      `${dj.play.isPlaying() ? '두 덱의 재생을 멈추고' : '녹음을 끝내고'} 나갈까요?${taped ? ' 여기까지 녹음한 믹스는 지워지지 않고 플레이 모드에 남습니다.' : ''}`,
+      'DJ 모드 나가기',
+      `${dj.play.isPlaying() ? '두 덱의 재생을 멈추고' : '녹음을 끝내고'} 나갈까요?${taped ? ' 여기까지 녹음한 믹스는 지워지지 않고 DJ 모드에 남습니다.' : ''}`,
       { ok: '나가기' },
     );
   };
 
   // force면 묻지 않는다(탭을 모두 닫았을 때).
-  showDj = async (mode, { force = false } = {}) => {
-    const was = dj.mode();
-    if (mode === was) return true;
-    if (!force && !(await leavePlay())) return false;
-    if (dj.mode() !== was) return dj.mode() === mode;   // 묻는 동안 다른 길로 이미 바뀌었다
-    if (mode === 'play') stopTransport();   // 프로젝트 재생과 덱이 겹쳐 들리지 않게
-    if (!was) before = { inspector: !inspector.hidden, console: !consolePanel.hidden };
-    const inside = byId('dj-booth').contains(document.activeElement);
-    if (!(await dj.setMode(mode))) return false;
-    placeBar(mode);
-    document.body.classList.toggle('dj-playing', mode === 'play');
-    document.body.classList.toggle('dj-timeline', mode === 'timeline');
-    byId('booth-modes').querySelectorAll('button').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
-    if (mode) {
-      lastMode = mode;
-      showConsole(false);
-      showInspector(false);
-      byId('dj-booth').scrollTop = 0;
-      byId('dj-booth').focus({ preventScroll: true });   // 키보드로도 바로 DJ 화면 안을 옮겨 다닐 수 있게
-      touchedDeck = true;   // 열자마자 누르는 Space는 덱에 듣는다
-      if (was === 'play') arranger.render();   // 가려져 있던 트랙 화면을 다시 그린다
-      return true;
+  showDj = async (open, { force = false } = {}) => {
+    if (open === isDjMode()) return true;
+    if (!open && !force && !(await leavePlay())) return false;
+    if (open === isDjMode()) return true;   // 묻는 동안 다른 길로 이미 바뀌었다
+    if (open) {
+      stopTransport();   // 프로젝트 재생과 덱이 겹쳐 들리지 않게
+      before = { inspector: !inspector.hidden, console: !consolePanel.hidden };
     }
-    mixer.render();   // DJ 화면을 연 동안 덱에서 바꾼 볼륨과 EQ를 콘솔에도 보인다.
-    showConsole(before.console);
-    showInspector(before.inspector);
-    arranger.render();
-    if (inside) byId('insp-tab-dj').focus({ preventScroll: true });
+    const booth = byId('dj-booth');
+    const inside = booth.contains(document.activeElement);
+    if (!(await dj.setMode(open ? 'play' : timelineOn ? 'timeline' : null))) return false;
+    document.body.classList.toggle('dj-playing', open);
+    showConsole(!open && before.console);
+    showInspector(!open && before.inspector);
+    if (open) {
+      booth.scrollTop = 0;
+      booth.focus({ preventScroll: true });   // 키보드로도 바로 DJ 모드 안을 옮겨 다닐 수 있게
+    } else {
+      arranger.render();   // 가려져 있던 트랙 화면을 다시 그린다
+      if (inside) byId('insp-tab-dj').focus({ preventScroll: true });
+    }
     return true;
   };
-  on('booth-modes', 'click', ({ target }) => {
-    const mode = target.closest('button')?.dataset.mode;
-    if (mode) showDj(mode);
-  });
-  on('dj-close', 'click', () => showDj(null));
+  on('dj-close', 'click', () => showDj(false));
+
+  // DJ 타임라인. 트랙 화면 위에 펴고 접는다. 프로젝트 재생, 인스펙터, 콘솔은 그대로 쓴다.
+  // 창이 낮아 트랙 화면이 너무 작아지면 콘솔을 바만 남기고 접어 두고, 닫을 때 그 높이로 되돌린다. 그사이 콘솔 높이를 직접 바꿨으면 건드리지 않는다.
+  const showTimeline = async (open) => {
+    timelineOn = open;
+    setPressed('djt-toggle', open);
+    if (isDjMode()) return;
+    await dj.setMode(open ? 'timeline' : null);
+    if (open && !consolePanel.hidden && !isFolded() && byId('arranger').clientHeight < TIMELINE_ARRANGER) {
+      consoleWas = layout.console;
+      splitters[2].apply(CONSOLE_BAR);
+    } else if (!open && consoleWas) {
+      splitters[2].apply(consoleWas);
+      consoleWas = null;
+    }
+  };
+  // DJ 모드에서 메뉴로 골랐으면 DJ 모드를 닫고 편다.
+  toggleTimeline = async () => {
+    const open = dj.mode() !== 'timeline';
+    if (await showDj(false)) await showTimeline(open);
+  };
+  on('djt-toggle', 'click', () => toggleTimeline());
+
+  closeDj = async () => {
+    await showDj(false, { force: true });
+    await showTimeline(false);
+  };
 
   // 맨 위 ◀◀ / ▶▶ 단추는 인스펙터를 열고 닫는다. 메뉴와 I 키도 이 단추를 누른다.
-  // DJ 화면을 열어 두었으면 닫고 인스펙터를 연다.
+  // DJ 모드를 열어 두었으면 닫고 인스펙터를 연다.
   inspectorButton.addEventListener('click', async () => {
     const open = inspector.hidden;
-    if (await showDj(null)) showInspector(open);
+    if (await showDj(false)) showInspector(open);
   });
   inspectorTabs.forEach((tab) => tab.addEventListener('click', () => pickInspectorPane(tab.dataset.insp)));
   // 내용 단추 사이는 위아래 화살표와 Home, End로 옮긴다. 옮기면 바로 그 내용을 보인다(닫혀 있으면 연다).
@@ -2347,6 +2343,16 @@ const bindLayout = () => {
     showBus();
   };
 
+  /**
+   * 콘솔의 가장 큰 높이. 처음 높이보다 크게는 늘리지 않고, 트랙 영역과 펴 둔 DJ 타임라인을 남긴다.
+   * 창이 낮아 둘 다 남길 수 없으면 콘솔을 폈을 때 노브와 페이더가 보일 만큼(CONSOLE_OPEN)은 주고, DJ 타임라인이 줄어 안에서 스크롤한다.
+   */
+  const consoleMax = () => {
+    const room = window.innerHeight - BAR_HEIGHT - MIN_ARRANGER;
+    const left = Math.max(room - byId('dj-timeline').scrollHeight, Math.min(room, CONSOLE_OPEN));   // 접혀 있으면 scrollHeight는 0
+    return Math.max(CONSOLE_BAR, Math.min(LAYOUT_DEFAULT.console, left));
+  };
+
   const splitters = [
     attachSplitter(splitInspector, {
       axis: 'x',
@@ -2385,10 +2391,10 @@ const bindLayout = () => {
       get: () => layout.console,
       set: setConsole,
       min: () => CONSOLE_BAR,
-      // 처음 높이보다 크게는 늘리지 않는다. 창이 낮으면 트랙 영역을 남길 만큼만 늘린다.
-      max: () => Math.max(CONSOLE_BAR, Math.min(LAYOUT_DEFAULT.console, window.innerHeight - BAR_HEIGHT - MIN_ARRANGER)),
+      max: consoleMax,
       // 끄는 도중의 높이가 아니라 다 끈 뒤의 높이를 기억한다.
       onEnd: () => {
+        consoleWas = null;
         if (!isFolded()) lastOpen = layout.console;
         saveLayout();
       },
@@ -2482,6 +2488,7 @@ const bindLayout = () => {
 
   const toggleFold = () => {
     splitters[2].apply(isFolded() ? lastOpen : CONSOLE_BAR);
+    consoleWas = null;
     saveLayout();
   };
   fold.addEventListener('click', toggleFold);
@@ -2562,7 +2569,7 @@ const bindInspector = () => {
 const isTyping = (target) =>
   target.matches?.('input:not([type=range]):not([type=checkbox]), select, textarea');
 
-/** DJ 플레이 모드의 단축키. 보이지 않는 트랙 화면을 바꾸는 편집 단축키는 듣지 않는다. */
+/** DJ 모드의 단축키. 보이지 않는 트랙 화면을 바꾸는 편집 단축키는 듣지 않는다. */
 const playKeys = (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const handlers = {
@@ -2570,7 +2577,7 @@ const playKeys = (event) => {
     KeyI: () => byId('show-inspector').click(),
     KeyX: toggleConsole,
     KeyB: samples.toggle,
-    Escape: () => showDj(null),
+    Escape: () => showDj(false),
   };
   // 효과음 패드: 덱 A는 숫자 키 1~0, 덱 B는 A S D F G H J K L ;
   const pad = playPadOf(event.code);
@@ -2641,38 +2648,34 @@ const bindKeys = () => {
     }
     if (mod || event.altKey) return;
 
-    // DJ 화면을 열어 두었으면 숫자 키 1~0이 효과음 패드다(플레이 모드의 덱 A와 같은 키). 누르고 있어 되풀이되는 입력은 받지 않는다.
-    const padKey = dj.mode() ? playPadOf(event.code) : null;
+    // DJ 타임라인을 펴 두었으면 숫자 키 1~0이 효과음 패드다(DJ 모드의 덱 A와 같은 키). 누르고 있어 되풀이되는 입력은 받지 않는다.
+    const timeline = dj.mode() === 'timeline';
+    const padKey = timeline ? playPadOf(event.code) : null;
     if (padKey?.side === 'a') {
       event.preventDefault();
       if (!event.repeat) dj.trigger(padKey.i);
       return;
     }
 
-    // DJ 타임라인 모드: 효과 노브는 Q W E R T, 세로 믹서의 EQ는 Z C V로 한 단계씩 돌린다. Shift와 함께 누르면 반대쪽으로 돌린다.
-    // 덱이 하나라 플레이 모드의 덱 A 키를 쓴다.
-    const knob = dj.mode() === 'timeline' ? knobKeyOf(event.code) : null;
-    if (knob?.side === 'a') {
+    // DJ 타임라인의 효과 노브는 DJ 모드의 덱 A처럼 Q W E R T로 한 단계씩 돌린다. Shift와 함께 누르면 반대쪽으로 돌린다. EQ는 콘솔에 있어 단축키가 없다.
+    const knob = timeline ? knobKeyOf(event.code) : null;
+    if (knob?.side === 'a' && knob.fx) {
       event.preventDefault();
-      if (!event.repeat) dj.deck.nudge(knob, event.shiftKey ? -1 : 1);
+      if (!event.repeat) dj.timeline.step(knob.fx, event.shiftKey ? -1 : 1);
       return;
     }
 
     const handlers = {
-      Space: pressPlay,
-      KeyL: pressLoop,
+      Space: togglePlay,
+      KeyL: () => byId('loop').click(),
       KeyM: () => byId('metro').click(),
       KeyI: () => byId('show-inspector').click(),
       KeyX: toggleConsole,
       KeyB: samples.toggle,
-      Home: pressStart,
+      Home: () => seek(0),
       Delete: deleteSelected,
       Backspace: deleteSelected,
-      // 고른 것이 있으면 먼저 풀고, 없으면 DJ 화면을 닫는다.
-      Escape: () => {
-        if (dj.mode() && !view.selection.length && !view.envSel) showDj(null);
-        else actions.select(null);
-      },
+      Escape: () => actions.select(null),
     };
     const handle = handlers[event.code];
     if (!handle) return;
@@ -2717,8 +2720,7 @@ const frame = () => {
   drawMasterBar();
   arranger.drawMeters(mixer.levelOf);
   arranger.drawLaneValues(view.playhead);   // 레인 값 상자: 재생선 자리의 실제 값(재생하면 그래프를 따라간다)
-  dj.frame();   // DJ 화면: 덱의 자리, 녹화 기록, 효과 노브 표시
-  arranger.moveDeckHead(dj.mode() === 'timeline' ? dj.deck.needle() : null, engine.isDeckPlaying());
+  dj.frame();   // DJ 타임라인과 DJ 모드: 레코드판, 녹화 기록, 효과 노브 표시
   requestAnimationFrame(frame);
 };
 

@@ -1,7 +1,7 @@
-// DJ 화면의 덱과 믹서 부품. 타임라인 모드(dj-booth.js, 덱 하나)와 플레이 모드(dj-play.js, 덱 두 개)가 함께 쓴다.
+// 디제잉 장비 부품. DJ 타임라인(dj-timeline.js)과 DJ 모드(dj-play.js, 덱 두 개와 믹서)가 함께 쓴다.
 // 여기에는 모양과 손동작만 있다. 무엇을 움직이는지는 부르는 쪽이 정한다.
 // - createKnobs: 효과 노브 다섯. 노브 옆에 이름과 단축키 글자, 값, 단계 단추(0, 25, 50, 75, 100%)를 둔다. EQ에는 addEqSteps로 붙인다.
-//   노브 다섯은 덱 안이 아니라 DJ 화면 맨 위의 가로 줄(fxRowHtml)에 놓는다.
+//   노브 다섯은 덱 안이 아니라 맨 위의 가로 줄(fxRowHtml)에 놓는다.
 // - bindTouch: 터치 패드. 누르고 있는 동안만 필터와 고른 효과를 건다. 옆의 ON/OFF 단추는 고른 효과를 패드 가운데 값으로 켜 둔다.
 // - bindPlatter: 레코드판. 손이 돌린 만큼을 초로 알려 준다.
 
@@ -55,8 +55,8 @@ export const knobValueAt = (knob, at) => Number(knob.dataset.min) + at * (Number
 /* ---------- 노브 단축키 ---------- */
 
 // 효과 노브와 EQ 노브의 단축키. Q 줄은 효과, Z 줄은 EQ이고, 키보드 왼쪽이 덱 A, 오른쪽이 덱 B다(패드는 숫자 줄이 A, 가운데 줄이 B).
-// 타임라인 모드는 덱이 하나라 덱 A의 키를 쓴다. 패드도 덱 A와 같은 숫자 줄이다.
-// 두 모드에서 이미 쓰는 I(인스펙터), X(콘솔), B(샘플 브라우저)는 건너뛴다. 글자는 노브 이름 옆에 적는다.
+// DJ 타임라인의 효과 노브는 덱 A의 키를 쓴다. 패드도 덱 A와 같은 숫자 줄이다. EQ는 콘솔에 있어 키가 없다.
+// 이미 쓰는 I(인스펙터), X(콘솔), B(샘플 브라우저)는 건너뛴다. 글자는 노브 이름 옆에 적는다.
 // 누르면 한 단계(25%) 오른쪽으로, Shift와 함께 누르면 왼쪽으로 돌린다. 꺼진 효과는 처음 누르면 50%로 켠다.
 const FX_KEYS = { a: 'QWERT', b: 'YUOP[' };   // Filter, Echo, Reverb, Flanger, Phaser 순서(DJ_PARAMS)
 const EQ_KEYS = { a: 'ZCV', b: 'NM,' };       // HI, MID, LO 순서
@@ -87,10 +87,9 @@ export const knobKeyOf = (code) => {
 const eqStepsHtml = (name, label, knob, dbOf) => stepsHtml(`${name} EQ ${label}`, (at) => `${label} ${formatDb(dbOf(knobValueAt(knob, at)))}dB`, knobAt(knob));
 
 /**
- * 이미 그린 콘솔 모양 EQ 노브 칸(.knob-cell)마다 단계 단추와 단축키 글자를 붙인다.
- * 타임라인의 세로 믹서는 콘솔과 같은 EQ(console.js의 eqRowHtml)를 그대로 쓰므로 그린 뒤에 더한다.
+ * 이미 그린 EQ 노브 칸(eqHtml의 .knob-cell)마다 단계 단추와 단축키 글자를 붙인다.
  */
-export const addEqSteps = (root, name, keys, dbOf = (value) => value) => root.querySelectorAll('.knob-cell').forEach((cell) => {
+export const addEqSteps = (root, name, keys, dbOf) => root.querySelectorAll('.knob-cell').forEach((cell) => {
   const knob = cell.querySelector('.knob');
   const band = knob.dataset.k.slice(3);
   const label = EQ.find(([b]) => b === band)[1];
@@ -104,8 +103,8 @@ export const showEqSteps = (knob) => showSteps(knob.parentElement.querySelector(
 /* ---------- 모양 ---------- */
 
 /**
- * 효과 노브 줄 하나. DJ 화면 머리 줄(모드 단추) 바로 아래에 가로로 눕혀 둔다(rekordbox의 FX 줄처럼).
- * 타임라인은 줄 하나가 전체 너비를 쓰고, 플레이는 덱 A와 덱 B의 줄을 반씩 나란히 둔다.
+ * 효과 노브 줄 하나. 맨 위에 가로로 눕혀 둔다(rekordbox의 FX 줄처럼).
+ * DJ 타임라인은 줄 하나가 전체 너비를 쓰고, DJ 모드는 덱 A와 덱 B의 줄을 반씩 나란히 둔다.
  * letter를 주면 바깥쪽에 덱의 색으로 덱 글자 칸을 세운다(아래 효과음 패드와 같다). 노브는 createKnobs로 안쪽 .deck-knobs에 그린다.
  */
 export const fxRowHtml = (side, name, letter = '') => `<div class="booth-fx-deck" data-side="${side}" role="group" aria-label="${name} 효과">${
@@ -128,7 +127,7 @@ export const touchHtml = (name) => {
 /**
  * 레코드판. title은 마우스를 올리면 보일 설명이다.
  * letter는 판 가운데에 적을 글자이고 판과 함께 돈다. 흰 눈금과 가운데 핀이 판이 도는 것을 보인다.
- * hub를 켜면(플레이 모드) 곡이 있는 동안 그 가운데를 템포 칸(.deck-hub)으로 바꾼다. 곡이 없는 덱(.deck.empty)은 위와 같은 모양이다.
+ * hub를 켜면(DJ 모드) 곡이 있는 동안 그 가운데를 템포 칸(.deck-hub)으로 바꾼다. 곡이 없는 덱(.deck.empty)은 위와 같은 모양이다.
  * 템포 칸은 숫자를 크게 쓰도록 넓힌 원(흐린 덱 색 바탕에 덱 색 테두리)에 돌지 않게 얹고, 숫자를 가리는 눈금과 핀은 두지 않는다.
  */
 export const platterHtml = (letter, title, { hub = false } = {}) => `<div class="deck-platter" title="${title}">
@@ -166,7 +165,7 @@ export const loopHtml = (name) => `<span class="seg-group deck-loops" role="grou
   </span>`;
 
 /** 믹서의 EQ 노브 셋. range는 노브가 도는 범위다. 단계 단추와 단축키 글자는 그린 뒤 addEqSteps로 붙인다. */
-export const eqHtml = (side, name, title, range = 12) => `<div class="booth-eq" data-side="${side}" title="${title}">${
+export const eqHtml = (side, name, title, range) => `<div class="booth-eq" data-side="${side}" title="${title}">${
   EQ.map(([band, label]) => `<div class="knob-cell">${
     knobHtml({ key: `eq.${band}`, min: -range, max: range, step: 0.5, value: 0, label: `${name} EQ ${label}`, size: 'md' })
   }<span class="knob-lab">${label}</span></div>`).join('')}</div>`;
