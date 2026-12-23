@@ -811,7 +811,7 @@ select.lcd-input option { color: #000; }
 
 .dj-status { margin: 0; font-size: 11px; line-height: 1.45; color: var(--tx-3); word-break: keep-all; }
 
-/* 효과 노브 다섯: 노브 아래에 이름과 값(기본 모양). 맨 위의 효과 노브 줄(.booth-fx)에서는 노브 옆으로 눕힌다.
+/* 효과 노브 다섯: 칸마다 위에서부터 이름, 노브, 값, 단계 단추를 쌓는다.
    재생 중에 돌려 붙잡은 노브는 노란 테두리(오토메이션 색) */
 .dj-knobs {
   display: flex;
@@ -850,7 +850,7 @@ select.lcd-input option { color: #000; }
   white-space: nowrap;
 }
 
-/* 단계 단추: 노브 바로 아래 0, 25, 50, 75, 100% 자리의 눈금 다섯. 누르면 노브가 그 자리로 간다.
+/* 단계 단추: 노브 아래 0, 25, 50, 75, 100% 자리의 눈금 다섯. 누르면 노브가 그 자리로 간다.
    노브 값이 그 자리에 있으면 노브의 값 호와 같은 색(--c)으로 켜진다. 누르는 칸은 눈금보다 넉넉하다.
    DJ 타임라인의 효과 노브는 재생하는 동안에만 움직이므로, 정지 중이면 노브처럼 흐리다. */
 .dj-steps { display: flex; gap: 1px; }
@@ -1149,8 +1149,8 @@ select.lcd-input option { color: #000; }
 }
 
 /*
- * 효과 노브 줄(dj-deck.js의 fxRowHtml): 맨 위(DJ 모드는 머리 줄 바로 아래)에 효과 노브 다섯을 가로로 눕혀 둔다(rekordbox의 FX 줄처럼).
- * 칸마다 왼쪽에 노브, 오른쪽에 이름과 단축키, 값, 단계 단추를 쌓고, 칸 사이는 가는 홈으로 나눈다.
+ * 효과 노브 줄(dj-deck.js의 fxRowHtml): 맨 위(DJ 모드는 머리 줄 바로 아래)에 효과 노브 다섯을 가로로 나란히 둔다(rekordbox의 FX 줄처럼).
+ * 칸마다 위에서부터 이름과 단축키, 노브, 값, 단계 단추를 쌓고, 칸 사이는 가는 홈으로 나눈다.
  * DJ 타임라인은 줄 하나가 전체 너비를 쓰고, DJ 모드는 덱 A와 덱 B의 줄을 반씩 나란히 두며
  * 아래 효과음 패드처럼 바깥쪽에 덱의 색으로 덱 글자 칸을 세운다. 곡이 없는 덱의 줄은 덱처럼 흐리고 누를 수 없다.
  */
@@ -1166,29 +1166,17 @@ select.lcd-input option { color: #000; }
 
 .booth-fx-deck.empty .deck-knobs { opacity: 0.45; pointer-events: none; }
 
-.booth-fx .deck-knobs { flex: 1; flex-wrap: nowrap; gap: 0; padding: 6px 0; }
+.booth-fx .deck-knobs { flex: 1; flex-wrap: nowrap; gap: 0; padding: 4px 0 3px; }
 
 .booth-fx .dj-knob-cell {
-  grid-template-rows: repeat(3, auto);
-  grid-template-columns: auto auto;
-  align-content: center;
-  justify-content: center;
-  justify-items: start;
-  gap: 1px 8px;
-  padding: 0 4px;
+  padding: 0 2px;
   border-left: 1px solid #141415;
   box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.04);
 }
 
 .booth-fx .dj-knob-cell:first-child { border-left: 0; box-shadow: none; }
 
-.booth-fx .dj-knob { grid-area: 1 / 1 / 4 / 2; align-self: center; width: 34px; }
-
-.booth-fx .knob-lab { grid-area: 1 / 2; }
-
-.booth-fx .dj-knob-out { grid-area: 2 / 2; }
-
-.booth-fx .dj-steps { grid-area: 3 / 2; margin-left: -2px; }
+.booth-fx .dj-knob { width: 34px; }
 
 /*
  * DJ 모드 효과 노브 줄 아래의 박 맞춤 칸(dj-lanes.js): 덱 A(위)와 덱 B(아래)의 파형을 가운데 재생선에 맞춰 크게 겹쳐 본다.
@@ -1625,7 +1613,8 @@ select.lcd-input option { color: #000; }
 
 /* ----- 곡 목록 (dj-songs.js) ----- */
 
-.songs { display: flex; flex: 1 1 180px; flex-direction: column; min-height: 130px; background: var(--bg-1); container: songs / inline-size; }
+/* 창이 낮으면 덱과 패드가 덜 가려지게, 안에서 스크롤하는 곡 목록이 먼저 가장 낮은 높이까지 줄어든다. */
+.songs { display: flex; flex: 1 1 130px; flex-direction: column; min-height: 130px; background: var(--bg-1); container: songs / inline-size; }
 
 .songs[hidden] { display: none; }
 
@@ -1698,14 +1687,9 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 /*
  * 자리가 좁으면(작은 창, 샘플 브라우저를 함께 열었을 때) 믹서를 줄이고 터치 패드와 레코드판을 작게 한다.
- * DJ 모드의 효과 노브 줄은 반쪽에 노브 옆 글자가 들어가지 않으므로 이름, 값, 단계 단추를 노브 아래로 내린다.
  */
 @container booth (max-width: 1150px) {
   .booth-decks, .booth-pads.two { grid-template-columns: minmax(0, 1fr) 244px minmax(0, 1fr); }
-
-  #booth-play .booth-fx .dj-knob-cell { grid-template-rows: none; grid-template-columns: none; justify-items: center; gap: 2px; padding: 0 2px; }
-
-  #booth-play .booth-fx .dj-knob-cell > * { grid-area: auto; margin: 0; }
 
   #booth-play .deck-pad { height: 130px; }
 
@@ -1763,14 +1747,10 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
   .djt-rec .dj-status { min-height: 80px; font-size: 10.5px; }
 
-  /* 효과 노브 줄도 덱 A, 덱 B를 위아래로 쌓고, 덱 글자 칸은 왼쪽에 둔다. 노브 옆 글자는 노브 아래로 내린다. */
+  /* 효과 노브 줄도 덱 A, 덱 B를 위아래로 쌓고, 덱 글자 칸은 왼쪽에 둔다. */
   .booth-fx { grid-auto-flow: row; }
 
   .booth-fx-deck[data-side="b"] { flex-direction: row; }
-
-  .booth-fx .dj-knob-cell { grid-template-rows: none; grid-template-columns: none; justify-items: center; gap: 2px; padding: 0 2px; }
-
-  .booth-fx .dj-knob-cell > * { grid-area: auto; margin: 0; }
 
   .booth-pads { flex-direction: column; }
 
