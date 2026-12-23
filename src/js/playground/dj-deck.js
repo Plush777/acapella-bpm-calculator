@@ -1,6 +1,6 @@
 // 디제잉 장비 부품. DJ 타임라인(dj-timeline.js)과 DJ 모드(dj-play.js, 덱 두 개와 믹서)가 함께 쓴다.
 // 여기에는 모양과 손동작만 있다. 무엇을 움직이는지는 부르는 쪽이 정한다.
-// - createKnobs: 효과 노브 다섯. 노브 옆에 이름과 단축키 글자, 값, 단계 단추(0, 25, 50, 75, 100%)를 둔다. EQ에는 addEqSteps로 붙인다.
+// - createKnobs: 효과 노브 다섯. 노브 위에 이름과 단축키 글자, 아래에 값과 단계 단추(0, 25, 50, 75, 100%)를 둔다. EQ에는 addEqSteps로 붙인다.
 //   노브 다섯은 덱 안이 아니라 맨 위의 가로 줄(fxRowHtml)에 놓는다.
 // - bindTouch: 터치 패드. 누르고 있는 동안만 필터와 고른 효과를 건다. 옆의 ON/OFF 단추는 고른 효과를 패드 가운데 값으로 켜 둔다.
 // - bindPlatter: 레코드판. 손이 돌린 만큼을 초로 알려 준다.
@@ -103,7 +103,7 @@ export const showEqSteps = (knob) => showSteps(knob.parentElement.querySelector(
 /* ---------- 모양 ---------- */
 
 /**
- * 효과 노브 줄 하나. 맨 위에 가로로 눕혀 둔다(rekordbox의 FX 줄처럼).
+ * 효과 노브 줄 하나. 맨 위에 노브 다섯을 가로로 나란히 둔다(rekordbox의 FX 줄처럼).
  * DJ 타임라인은 줄 하나가 전체 너비를 쓰고, DJ 모드는 덱 A와 덱 B의 줄을 반씩 나란히 둔다.
  * letter를 주면 바깥쪽에 덱의 색으로 덱 글자 칸을 세운다(아래 효과음 패드와 같다). 노브는 createKnobs로 안쪽 .deck-knobs에 그린다.
  */
@@ -256,21 +256,21 @@ const keyTip = (key, shortcut) => (key === 'filter'
   : `${shortcut} 키를 누르면 ${MIDDLE}%로 켜고, 다시 누를 때마다 25%씩 올립니다. Shift+${shortcut}는 25%씩 내려 0%(끔)까지 갑니다.`);
 
 const fxKnobHtml = ({ key, label, scale }, how, { steps, keys }) => `<div class="dj-knob-cell">
+    <span class="knob-lab">${label}${keyHtml(keys[key])}</span>
     <div class="knob md dj-knob" role="slider" tabindex="0" aria-label="${label}"
       title="${KNOB_TIPS[key]} ${how} 위아래로 끌어 돌리고(Shift는 세밀하게), 더블클릭하면 끕니다.${
   steps ? ' 노브 아래 칸 다섯을 누르면 0, 25, 50, 75, 100% 자리에 바로 놓습니다.' : ''}${keys[key] ? ` ${keyTip(key, keys[key])}` : ''}"
       aria-valuemin="${scale.min}" aria-valuemax="${scale.max}" aria-valuenow="0" aria-valuetext="${scale.text(0)}"
       ${keys[key] ? `aria-keyshortcuts="${keys[key]} Shift+${keys[key]}" ` : ''}data-k="${key}" data-value="0">${knobSvg(0, scale.min, scale.max)}</div>
-    ${steps ? stepsHtml(label, (at) => `${label} ${scale.text(scale.toValue(at))}`, scale.toLevel(0)) : ''}
-    <span class="knob-lab">${label}${keyHtml(keys[key])}</span>
     <output class="dj-knob-out" data-k="${key}">${scale.text(0)}</output>
+    ${steps ? stepsHtml(label, (at) => `${label} ${scale.text(scale.toValue(at))}`, scale.toLevel(0)) : ''}
   </div>`;
 
 /**
  * 효과 노브 다섯 개를 el 안에 만든다.
  * @param {object} deck read(key): { value, latched(재생 중에 붙잡은 값인지) }, write(key, value): 움직였으면 true,
  *   how: 설명에서 '위아래로 끌어' 앞에 붙일 말,
- *   steps: 노브 아래에 단계 단추(STEPS)를 둘지, keys: 노브마다 적을 단축키 글자 { filter: 'Q', … }
+ *   steps: 값 아래에 단계 단추(STEPS)를 둘지, keys: 노브마다 적을 단축키 글자 { filter: 'Q', … }
  * @returns {{ draw: () => void, step: (key, dir) => boolean }} draw는 노브를 지금 값에 맞춘다.
  *   step은 노브 key를 dir쪽(1, -1)으로 한 단계 돌린다(단축키). 움직였으면 true
  */
