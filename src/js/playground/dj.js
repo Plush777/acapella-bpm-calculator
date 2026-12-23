@@ -15,6 +15,7 @@
 // - 녹화 한 번(재생부터 정지까지)은 실행 취소 한 번으로 되돌린다.
 // - 패드마다 소리가 네 가지(Vox는 다섯 가지) 있다(dj-sounds.js). 'DJ FX 종류 설정' 창(dj-kinds.js)에서 하나를 고르고, 오디오 파일을 끌어 놓으면 그 소리로 바꾼다.
 //   고른 것과 파일은 이 브라우저에 기억한다.
+// - 소리마다 녹음된 크기가 달라서, 풀 때 음량을 재어 서로 비슷한 크기로 낸다(loudness.js). 놓는 클립에는 같은 값을 클립 게인으로 적는다.
 
 import { loadKind, PAD_SOUNDS } from './dj-sounds.js';
 import { BARS, barsOf } from './dj-bars.js';
@@ -23,8 +24,10 @@ import { createKinds } from './dj-kinds.js';
 import { COLORS as DECK_COLORS, createPlay } from './dj-play.js';
 import { AUDIO_FILE } from './dj-songs.js';
 import { createTimeline } from './dj-timeline.js';
-import { DJ_PARAMS, dbAt, pasteRange, paramOf, pointsOf, readMap, readPoints, lanesOf } from './envelope.js';
+import { defaultPair, DJ_PARAMS, dbAt, pasteRange, paramOf, pointsOf, readMap, readPoints, lanesOf } from './envelope.js';
 import { createDb } from './idb.js';
+import { padGain } from './loudness.js';
+import { loudnessOf } from './loudness-job.js';
 import { SAMPLE_TYPE } from './samples.js';
 import { createClip, createTrack } from './project.js';
 
@@ -277,9 +280,10 @@ export const createDj = (host) => {
 
   /* ---------- 패드 ---------- */
 
-  // 패드마다 { key, name(기본 이름), kinds, pick: 고른 소리 id, custom: 사용자가 넣은 파일 { name, type, bytes } | null, buffer, sourceId, job }
+  // 패드마다 { key, name(기본 이름), kinds, pick: 고른 소리 id, custom: 사용자가 넣은 파일 { name, type, bytes } | null,
+  // sound: 풀어 둔 소리 { buffer, db(크기 맞추기) } | null, sourceId, job }
   const picks = readPicks();
-  const pads = PAD_SOUNDS.map((sound) => ({ ...sound, pick: picks[sound.key] ?? null, custom: null, buffer: null, sourceId: null, job: null }));
+  const pads = PAD_SOUNDS.map((sound) => ({ ...sound, pick: picks[sound.key] ?? null, custom: null, sound: null, sourceId: null, job: null }));
 
   /** 사용자가 넣은 파일로 소리를 내는지. 파일을 둔 채 다른 소리를 고를 수 있다. */
   const isOwn = (pad, pick = pad.pick) => Boolean(pad.custom) && (pick === null || pick === OWN);
@@ -314,21 +318,27 @@ export const createDj = (host) => {
     return engine.ensureContext().decodeAudioData(bytes.slice(0));
   };
 
-  /** 패드 소리(AudioBuffer)를 푼다. 한 번 푼 것은 다시 쓴다. */
-  const bufferOf = (pad) => {
-    if (pad.buffer) return Promise.resolve(pad.buffer);
+  /** 패드 소리를 풀고 음량을 잰다. pick을 주면 그 소리, 주지 않으면 지금 고른 소리 */
+  const prepare = async (pad, pick) => {
+    const buffer = await decode(pad, pick);
+    return { buffer, db: padGain(await loudnessOf(buffer)) };
+  };
+
+  /** 패드에서 낼 소리 { buffer, db }. 한 번 준비한 것은 다시 쓴다. */
+  const soundOf = (pad) => {
+    if (pad.sound) return Promise.resolve(pad.sound);
     if (!pad.job) {
-      const job = decode(pad);
+      const job = prepare(pad);
       pad.job = job;
       // 푸는 동안 다른 소리로 바꿨으면(job이 달라졌으면) 옛 소리를 담아 두지 않는다.
-      job.then((buffer) => { if (pad.job === job) pad.buffer = buffer; }, () => {})
+      job.then((sound) => { if (pad.job === job) pad.sound = sound; }, () => {})
         .finally(() => { if (pad.job === job) pad.job = null; });
     }
     return pad.job;
   };
 
   /** 녹화를 켜거나 DJ 타임라인, DJ 모드를 열 때 패드 소리를 미리 받아 풀어 둔다. 처음 누를 때 늦게 나지 않게 한다. */
-  const preparePads = () => pads.forEach((pad) => bufferOf(pad).catch(() => {}));
+  const preparePads = () => pads.forEach((pad) => soundOf(pad).catch(() => {}));
 
   /** 클립으로 놓을 수 있게 패드 소리를 프로젝트 소리 보관함(library)에 넣는다. 저장하면 프로젝트 파일에 함께 들어간다. */
   const sourceOf = async (pad) => {
@@ -417,9 +427,9 @@ export const createDj = (host) => {
     flash(i, deck);
     const recording = Boolean(take) && engine.isPlaying();
     const at = recording ? engine.position() : null;
-    let buffer;
+    let sound;
     try {
-      buffer = await bufferOf(pad);
+      sound = await soundOf(pad);
     } catch {
       host.toast(isOwn(pad) ? `'${padName(pad)}' 소리를 열 수 없습니다. 다른 오디오 파일로 바꿔 주세요.`
         : `'${padName(pad)}' 소리를 받지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.`, 4000);
@@ -427,17 +437,19 @@ export const createDj = (host) => {
     }
     if (mode === 'play') {
       const to = deck ?? 'a';   // 소리를 받는 동안 DJ 타임라인에서 DJ 모드로 바뀌었으면 덱 A
-      shoot(i, to, (onEnd) => play.playOneShot(to, buffer, onEnd));
+      shoot(i, to, (onEnd) => play.playOneShot(to, sound, onEnd));
       return;
     }
     const trackId = recording ? ensurePadTrack() : padTrack()?.id ?? null;
-    const shot = shoot(i, null, (onEnd) => engine.playOneShot(buffer, trackId, onEnd));
+    const shot = shoot(i, null, (onEnd) => engine.playOneShot(sound, trackId, onEnd));
     if (!recording) return;
     const source = await sourceOf(pad);
     const project = host.getProject();
     if (!take || !project.tracks.some((track) => track.id === trackId)) return;
     const duration = Math.min(source.duration, shot.heard ?? Infinity);
     const clip = createClip({ trackId, sourceId: source.id, name: padName(pad), start: at, duration });
+    // 다시 재생하거나 내보낼 때도 누를 때와 같은 크기로 난다.
+    if (sound.db) clip.gain = defaultPair(0, source.duration).map((point) => ({ ...point, db: sound.db }));
     shot.clipId = clip.id;
     take.clips += 1;
     host.apply({ ...project, clips: [...project.clips, clip] });
@@ -463,14 +475,14 @@ export const createDj = (host) => {
   /** 패드에서 낼 소리를 고르고 이 브라우저에 기억한다. pick은 소리 id, OWN(사용자가 넣은 파일), null(기본) */
   const pickKind = (pad, pick) => {
     pad.pick = pick;
-    pad.buffer = null;
+    pad.sound = null;
     pad.job = null;
     pad.sourceId = null;
     try {
       localStorage.setItem(PICKS_KEY, JSON.stringify(Object.fromEntries(pads.filter((p) => p.pick).map((p) => [p.key, p.pick]))));
     } catch { /* 기억하지 못해도 이번에는 고른 소리가 난다 */ }
     renderPads();
-    bufferOf(pad).catch(() => {});   // 처음 누를 때 늦지 않게 미리 받아 둔다. 못 받았으면 누를 때 다시 받고 알린다.
+    soundOf(pad).catch(() => {});   // 처음 누를 때 늦지 않게 미리 받아 둔다. 못 받았으면 누를 때 다시 받고 알린다.
   };
 
   const savePad = async (pad, custom) => {
@@ -562,7 +574,7 @@ export const createDj = (host) => {
     if (!custom || pad.custom) return;
     pad.custom = custom;
     // 파일을 읽기 전에 기본 소리를 먼저 풀어 두었으면 버린다.
-    pad.buffer = null;
+    pad.sound = null;
     pad.job = null;
   })).then(renderPads);
 
@@ -592,7 +604,7 @@ export const createDj = (host) => {
     measure: (i) => ownWave(pads[i]),
     choose: (i, id) => pickKind(pads[i], id),
     // 프로젝트의 마스터로 낸다. DJ 모드에서 믹스를 녹음하고 있어도 들어 보는 소리는 담기지 않는다.
-    play: async (i, id, onEnd) => engine.playOneShot(await decode(pads[i], id), null, onEnd),
+    play: async (i, id, onEnd) => engine.playOneShot(await prepare(pads[i], id), null, onEnd),
   });
   padRows.forEach((row) => row.querySelector('[data-act="kinds"]').addEventListener('click', () => kinds.open()));
 
