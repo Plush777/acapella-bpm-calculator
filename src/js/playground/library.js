@@ -7,7 +7,7 @@ import { keyFromTag } from './key-tag.js';
 
 const PEAK_SAMPLES = 256;   // 파형 요약 한 칸에 담는 샘플 수
 
-/** 파형을 그릴 때 쓰는 요약. 칸마다 가장 큰 소리 크기를 담는다. DJ 플레이 모드의 곡 목록(dj-songs.js)도 쓴다. */
+/** 파형을 그릴 때 쓰는 요약. 칸마다 가장 큰 소리 크기를 담는다. DJ 모드의 곡 목록(dj-songs.js)도 쓴다. */
 export const computePeaks = (buffer) => {
   const count = Math.ceil(buffer.length / PEAK_SAMPLES);
   const peaks = new Float32Array(count);
