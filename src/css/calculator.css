@@ -78,7 +78,7 @@ html:has(> .calc dialog:modal) { overflow: hidden; }
 
 /* ---------- 판 ---------- */
 
-/* DJ 화면의 덱과 같은 면에 인스펙터와 같은 제목 줄을 얹는다. */
+/* DJ 모드의 덱과 같은 면에 인스펙터와 같은 제목 줄을 얹는다. */
 .calc-panel {
   min-width: 0;
   background: linear-gradient(#333336, #29292c);

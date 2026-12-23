@@ -4,7 +4,7 @@
 //   npm run landing:video -- --sheet  ->  확인용으로 0.5초마다 한 장씩 모은 그림(*-video-sheet.png)도 만든다.
 // 작동 방식 영상(flow)은 노트북 없이 플레이그라운드 화면만 찍는다: 늘인 아카펠라 클립을 고른 채 비트와 함께 재생하는 10초.
 // 폰 영상(phone)은 폰 크기 창에서 연 플레이그라운드가 재생되는 10초다. 폰 틀과 상태 표시줄은 소개 페이지의 CSS가 그린다.
-// DJ 영상(dj)은 DJ 타임라인의 덱과 효과음 패드만 잘라, 터치 패드와 효과음 패드와 노브를 만지는 10초다.
+// DJ 영상(dj)은 DJ 타임라인과 그 아래 트랙 화면을 잘라, 터치 패드와 효과음 패드와 노브를 만지는 10초다.
 // 계산기와 플레이그라운드를 화면 없는 Chrome으로 열어 실제로 조작하고, 그 화면을 개발자 도구의 화면 중계(screencast)로 받아 영상으로 굳힌다.
 // 흐름: 계산기에 두 BPM을 넣어 길이 비율(108.96%)을 얻고 -> 플레이그라운드에서 아카펠라 클립을 그 비율로 늘여 비트에 맞추고 -> 재생한다.
 // 두 페이지는 CSS로 그린 노트북의 화면 칸(iframe)에 열린다. 노트북을 조금 낮은 곳에서 비스듬히 보는 카메라, 손이 가는 곳으로 다가가는 움직임, 마우스 화살표는 찍을 때 더한 연출이다(director 아래).
@@ -804,9 +804,9 @@ const sweep = async (points, ms) => {
 };
 
 /**
- * 강점 구역의 DJ 영상: DJ 타임라인의 덱과 효과음 패드만 잘라 찍는다(landing-shots.mjs가 찍던 dj.webp와 같은 배치).
- * 600 x 900 창을 2배로 받고, 화면 중계 장면에서 DJ 화면(#dj-booth) 부분만 잘라 영상으로 굳힌다.
- * 덱을 재생하는 동안 터치 패드를 문지르고, 효과음 패드 몇 개를 두드리고, 리버브 노브를 올렸다 되돌린다.
+ * 강점 구역의 DJ 영상: 트랙 화면 위에 편 DJ 타임라인을 찍는다.
+ * 600 x 900 창을 2배로 받고, 화면 중계 장면에서 DJ 타임라인(#dj-timeline) 맨 위부터 트랙 화면까지 600 x 594만 잘라 영상으로 굳힌다.
+ * 프로젝트를 재생하는 동안 터치 패드를 문지르고, 효과음 패드 몇 개를 두드리고, 리버브 노브를 올렸다 되돌린다.
  * 영상이 되풀이될 때 튀지 않게, 끝날 때 노브와 패드는 처음 모습으로 돌아온다(터치 패드는 떼면 누르기 전 값으로 돌아간다).
  */
 const djVideo = async () => {
@@ -829,7 +829,7 @@ const djVideo = async () => {
   await wait(10000);
   await run(`document.querySelector('.mb-menu [data-act="dj-timeline"]').click()`);
   await wait(800);
-  // 연 바로 뒤에는 재생 명령이 덱에 듣는다. 아카펠라가 들어오는 둘째 마디(3.6초)를 지나도록 조금 재생한 뒤 노브를 맞춘다.
+  // 효과는 첫 트랙(아카펠라)에 걸린다. 아카펠라가 들어오는 둘째 마디(3.6초)를 지나도록 조금 재생한 뒤 노브를 맞춘다.
   await run(`document.querySelector('.mb-menu [data-act="play"]').click()`);
   await wait(2500);
 
@@ -837,13 +837,13 @@ const djVideo = async () => {
     const r = document.querySelectorAll(${JSON.stringify(selector)})[${index}].getBoundingClientRect();
     return [r.left + r.width * ${fx}, r.top + r.height * ${fy}];
   })()`);
-  const knob = (index) => centerOf('#booth-timeline .dj-knob', index);
+  const knob = (index) => centerOf('#djt-panel .dj-knob', index);
   /** 노브를 누른 채 위로 rise만큼(음수면 아래로) ms 동안 끌어 돌린다. */
   const turn = async (index, rise, ms = 320) => {
     const [x, y] = await knob(index);
     await sweep([[x, y], [x, y - rise]], ms);
   };
-  // 처음 모습: 필터는 LP 쪽, 에코와 리버브는 조금 건다(dj.webp와 같다). 에코가 걸려 있어 터치 패드 옆 단추가 ON이 된다.
+  // 처음 모습: 필터는 LP 쪽, 에코와 리버브는 조금 건다. 에코가 걸려 있어 터치 패드 옆 단추가 ON이 된다.
   await turn(0, -26);
   await turn(1, 46);
   await turn(2, 30);
@@ -856,12 +856,12 @@ const djVideo = async () => {
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
   await wait(400);
 
-  // 잘라 낼 칸: DJ 화면(#dj-booth). CSS 픽셀을 2배 한 화소로 바꾼다. 정수 CSS 픽셀의 2배라 늘 짝수다(영상 yuv420p는 가로세로가 짝수여야 한다).
-  const box = await run(`(() => { const r = document.getElementById('dj-booth').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()`);
+  // 잘라 낼 칸: DJ 타임라인 맨 위부터 594픽셀(index.html의 영상 크기 1200 x 1188). CSS 픽셀을 2배 한 화소로 바꾼다. 정수 CSS 픽셀의 2배라 늘 짝수다(영상 yuv420p는 가로세로가 짝수여야 한다).
+  const box = await run(`(() => { const r = document.getElementById('dj-timeline').getBoundingClientRect(); return [r.left, r.top, r.width, 594]; })()`);
   const [x, y, w, h] = box.map((v) => Math.round(v) * 2);
   const crop = { x, y, w, h };
 
-  const touch = (fx, fy) => centerOf('#booth-timeline .deck-pad', 0, fx, fy);
+  const touch = (fx, fy) => centerOf('#djt-panel .deck-pad', 0, fx, fy);
   await rec.start(1200, 1800);
   await rec.resume();
   await wait(600);
