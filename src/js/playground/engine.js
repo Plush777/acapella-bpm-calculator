@@ -446,13 +446,13 @@ export const createEngine = ({ getProject, library }) => {
   const latchedValue = (trackId, key) => channels.get(trackId)?.latched.get(key) ?? null;
 
   /**
-   * 효과음(DJ 패드)을 바로 내고, 멈추는 함수를 돌려준다.
+   * 효과음(DJ 패드) sound { buffer, db(크기 맞추기) }를 바로 내고, 멈추는 함수를 돌려준다.
    * trackId 트랙('DJ 효과음')이 있으면 그 트랙(페이더, 효과)을 거치고, 없으면 마스터로 보낸다. onEnd는 소리가 끝나거나 멈췄을 때 부른다.
    */
-  const playOneShot = (buffer, trackId = null, onEnd = undefined) => {
+  const playOneShot = (sound, trackId = null, onEnd = undefined) => {
     ensureContext();
     syncMix();
-    return startShot(context, buffer, channels.get(trackId)?.input ?? master.input, onEnd);
+    return startShot(context, sound, channels.get(trackId)?.input ?? master.input, onEnd);
   };
 
   const schedulePass = (pass) => {

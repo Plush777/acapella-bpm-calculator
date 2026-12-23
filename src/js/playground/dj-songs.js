@@ -3,12 +3,14 @@
 // - '이 프로젝트의 소리'는 지금 프로젝트에 놓은 오디오이고, '가져온 곡'은 여기서 더한 파일이다.
 // - 가져온 곡은 이 브라우저(IndexedDB)에 기억한다. 곡 정보(songs)와 파일(files)을 따로 두어 목록을 그릴 때 파일까지 읽지 않는다.
 // - 템포는 파일 이름에 있으면 그 값을, 없으면 소리를 분석해 어림한다. 틀리면 목록에서 바로 고친다.
+// - 덱에 처음 올릴 때 곡의 음량을 재서 곡 정보에 함께 기억한다. 덱이 이 값으로 곡마다 크기를 맞춘다(play-engine.js).
 // - 줄을 덱으로 끌거나 A, B 단추를 누르면 올라간다. 더블클릭하면 비었거나 멈춰 있는 덱에 올린다.
 
 import { refineBpm } from './dj-beats.js';
 import { clockText, escapeHtml, icon } from './dj-deck.js';
 import { createDb } from './idb.js';
 import { computePeaks } from './library.js';
+import { loudnessOf } from './loudness-job.js';
 import { newId } from './project.js';
 import { bpmFromName, bpmText, estimateBpm, MAX_BPM, MIN_BPM, sourceTempo } from './tempo.js';
 
@@ -37,7 +39,7 @@ export const createSongs = ({ root, host, load, loaded, onTempo }) => {
   const emptyEl = root.querySelector('#songs-empty');
   const fileInput = root.querySelector('#songs-file');
 
-  let songs = [];               // 가져온 곡 { id, name, size, duration, bpm, peaks, perPeak, addedAt }. 새로 더한 것이 앞이다.
+  let songs = [];               // 가져온 곡 { id, name, size, duration, bpm, peaks, perPeak, addedAt, loudness }. 새로 더한 것이 앞이다.
   const bytes = new Map();      // 이 브라우저에 담지 못한 곡의 파일. 창을 닫으면 사라진다.
   const fromProject = new Map();   // 프로젝트의 소리로 만든 곡(소리 id → 곡). 덱에 올린 곡과 같은 것인지 알 수 있게 다시 쓴다.
   let ready = null;
@@ -75,10 +77,22 @@ export const createSongs = ({ root, host, load, loaded, onTempo }) => {
     return engine.ensureContext().decodeAudioData(file.slice(0));
   };
 
-  /** 덱에 넘길 곡의 소리(왼쪽, 오른쪽). 처리기로 넘기면 사라지므로 늘 새로 베낀다. */
+  /**
+   * 바뀐 곡 정보를 이 브라우저에 다시 적는다. 그사이 목록에서 뺐거나 파일을 담지 못한 곡은 적지 않는다.
+   * 정보만 남으면 다음에 열리지 않는 곡이 목록에 생긴다.
+   */
+  const remember = async (song) => {
+    if (songs.includes(song) && !bytes.has(song.id)) await db('songs', 'readwrite', (meta) => meta.put(song, song.id)).catch(() => {});
+  };
+
+  /** 덱에 넘길 곡의 소리(왼쪽, 오른쪽). 처리기로 넘기면 사라지므로 늘 새로 베낀다. 처음이면 곡의 음량(song.loudness)도 잰다. */
   const channelsOf = async (song) => {
     const buffer = await bufferOf(song);
     fresh = null;
+    if (song.loudness === undefined) {
+      song.loudness = await loudnessOf(buffer);
+      if (song.loudness !== undefined) remember(song);
+    }
     return Array.from({ length: Math.min(2, buffer.numberOfChannels) }, (_, c) => buffer.getChannelData(c).slice());
   };
 
@@ -200,7 +214,7 @@ export const createSongs = ({ root, host, load, loaded, onTempo }) => {
     song.bpm = bpm;
     target.value = bpmText(bpm);
     onTempo(song);
-    await db('songs', 'readwrite', (meta) => meta.put(song, song.id)).catch(() => {});
+    await remember(song);
   });
   listEl.addEventListener('keydown', (event) => {
     if (!event.target.matches('input')) return;

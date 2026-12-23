@@ -1,10 +1,12 @@
 // DJ 모드의 소리. 덱 두 개가 프로젝트의 재생선과 상관없이 따로 돈다.
 //
-//   덱: 곡 전체(처리기 dj-deck) → EQ → 볼륨 페이더 → 크로스페이더 → 디제잉 효과 → 플레이 마스터(리미터) → 스피커
+//   덱: 곡 전체(처리기 dj-deck) → 음량 맞추기 → EQ → 볼륨 페이더 → 크로스페이더 → 디제잉 효과 → 플레이 마스터(리미터) → 스피커
 //   효과음 패드: 패드 소리 → 그 덱의 EQ부터 같은 길
 //
 // - 채널, 효과, 리미터는 프로젝트 재생과 같은 것(engine.js의 createChannel)을 써서 소리가 같다. 크로스페이더는 채널의
 //   오토메이션 게인(auto) 자리에 건다. 마스터는 프로젝트의 것과 따로라 프로젝트의 마스터 페이더나 뮤트에 영향받지 않는다.
+// - 곡마다 녹음된 크기가 달라서, 덱에 올릴 때 잰 음량으로 기준 크기에 맞추고 효과음이 들릴 자리(헤드룸)를 비운다(loudness.js).
+//   페이더와 따로라 페이더 값은 그대로다.
 // - 에코와 리버브도 덱마다 따로 둔다. 에코 간격이 그 덱의 템포를 따라야 하기 때문이다.
 // - 템포를 바꾸면 레코드판처럼 음높이도 함께 바뀐다.
 // - SYNC를 켠 덱은 다른 덱의 템포를 따라가고, 재생을 시작하거나 자리를 옮길 때 박을 맞춘다.
@@ -14,6 +16,7 @@ import { beatNear } from './dj-beats.js';
 import { loadDjFx } from './dj-fx.js';
 import { createChannel, createReturns, effectOf, LIVE_SMOOTH } from './engine.js';
 import { DJ_PARAMS } from './envelope.js';
+import { songGain } from './loudness.js';
 import { startShot } from './one-shot.js';
 import { clamp, dbToGain, gainToDb } from './project.js';
 import { createHandPace, RECORD } from './turntable.js';
@@ -49,7 +52,8 @@ export const createPlayEngine = ({ engine }) => {
     const node = new AudioWorkletNode(context, 'dj-deck', {
       numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: RECORD,
     });
-    node.connect(channel.input);
+    const trim = context.createGain();   // 곡의 음량 맞추기와 헤드룸. 효과음 패드는 거치지 않는다.
+    node.connect(trim).connect(channel.input);
     const rate = context.sampleRate;
 
     const deck = {
@@ -143,12 +147,13 @@ export const createPlayEngine = ({ engine }) => {
       isHeld: () => held,
       levels: () => channel.meter.read().peaks,
       /** 이 덱의 효과음 패드. 곡과 같은 채널 입구로 넣어 EQ, 볼륨 페이더, 크로스페이더, 디제잉 효과를 함께 거친다. 멈추는 함수를 돌려준다. */
-      shoot: (buffer, onEnd) => startShot(context, buffer, channel.input, onEnd),
+      shoot: (sound, onEnd) => startShot(context, sound, channel.input, onEnd),
       /** 곡을 올린다. channels는 곡의 소리(Float32Array 하나나 둘)이고 처리기로 넘긴다. */
       load: (song, channels) => {
         deck.song = song;
         deck.loop = null;
         deck.tempo = 1;
+        trim.gain.value = dbToGain(songGain(song.loudness));
         post('load', { channels }, channels.map((channel_) => channel_.buffer));
         last = { pos: 0, speed: 0, mode: 'stop', playing: false, time: 0 };
         if (deck.sync) deck.tempo = matched() ?? 1;
@@ -365,7 +370,7 @@ export const createPlayEngine = ({ engine }) => {
     },
     masterLevels: () => master.meter.read().peaks,
     /** 덱 side('a', 'b')의 효과음 패드. 그 덱의 채널을 지나 마스터로 나가고 녹음에도 담긴다. 멈추는 함수를 돌려준다. */
-    playOneShot: (side, buffer, onEnd) => decks[side].shoot(buffer, onEnd),
+    playOneShot: (side, sound, onEnd) => decks[side].shoot(sound, onEnd),
     startTape,
     stopTape,
     /** 녹음한 시간(초). 녹음 중이 아니면 null */

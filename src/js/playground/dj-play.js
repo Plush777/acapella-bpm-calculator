@@ -606,9 +606,9 @@ export const createPlay = ({ host, root, onChange }) => {
     /** 녹음한 시간(초). 녹음 중이 아니면 null */
     taped: () => sound.taped(),
     /** 덱 side의 효과음 패드 소리를 내고 멈추는 함수를 돌려준다. REC를 켜고 기다리는 중이면 여기서부터 담는다. */
-    playOneShot: (side, buffer, onEnd) => {
+    playOneShot: (side, shot, onEnd) => {
       if (armed) startTape();
-      const stop = sound.playOneShot(side, buffer, onEnd);
+      const stop = sound.playOneShot(side, shot, onEnd);
       onChange();
       return stop;
     },
