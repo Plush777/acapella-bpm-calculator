@@ -6,8 +6,8 @@
 //   마디 눈금의 0박에서 시작하고 반복할 때마다 같은 자리에서 같은 소리가 난다.
 // - dj-echo, dj-reverb: 모든 트랙이 함께 쓰는 리턴. 들어온 소리의 메아리와 울림만 낸다(원래 소리는 트랙이 그대로 낸다).
 // - dj-record: 레코드판. 곡의 토막을 받아 두고 손이 돌리는 빠르기대로 앞뒤로 읽는다(turntable.js가 토막을 보낸다). 트랙마다 출력 하나를 쓴다.
-// - dj-deck: 플레이 모드의 덱. 곡 전체를 받아 두고 따로 재생한다. 템포, 반복, 자리 옮기기, 레코드판을 모두 여기서 한다(play-engine.js).
-// - dj-tape: 플레이 모드의 녹음. 들어온 소리를 16비트로 바꿔 토막으로 보낸다.
+// - dj-deck: DJ 모드의 덱. 곡 전체를 받아 두고 따로 재생한다. 템포, 반복, 자리 옮기기, 레코드판을 모두 여기서 한다(play-engine.js).
+// - dj-tape: DJ 모드의 녹음. 들어온 소리를 16비트로 바꿔 토막으로 보낸다.
 // - master-limiter: 마스터 끝에 끼워 소리가 0dBFS를 넘으려는 순간에만 줄인다.
 // 귀로 맞추는 값은 dj-fx.js의 FX에 있고 processorOptions로 받는다.
 // 이 파일은 따로 불러오는 모듈이라(audioWorklet.addModule) 다른 파일을 import하지 않는다.
@@ -560,7 +560,6 @@ const SWITCH = 0.004;    // 보통 재생과 주고받을 때 겹치는 시간(�
 /**
  * 바늘이 판 위를 지나는 대로 소리를 낸다. 위치는 모두 프로젝트 처음부터 센 샘플 수다.
  * - hand: 손이 준 자리까지 곧게 옮겨 가며(over) 두 번 걸러 따라간다. 화면이 손의 자리를 띄엄띄엄 알려 줘도 빠르기가 고르다.
- * - brake: 빠르기가 곧게 줄어 선다. 소리 크기도 빠르기를 따라 준다.
  * - end: 그 빠르기 그대로 아주 짧게 잦아든다.
  * - join: 정한 시각에 정한 자리를 제 빠르기로 지나게 이어 간 뒤, 그때 시작하는 보통 재생과 겹치며 빠진다.
  */
@@ -593,9 +592,6 @@ class RecordProcessor extends AudioWorkletProcessor {
     else if (data.type === 'turn') {
       this.goal = data.to;
       this.over = Math.max(1, Math.round(data.seconds * sampleRate));
-    } else if (data.type === 'brake') {
-      this.mode = 'brake';
-      this.slow = 1 / (data.seconds * sampleRate);
     } else if (data.type === 'join') {
       this.mode = 'join';
       const until = Math.round(data.when * sampleRate);
@@ -609,9 +605,7 @@ class RecordProcessor extends AudioWorkletProcessor {
 
   /** 샘플 하나만큼 바늘을 옮긴다. frame은 지금 샘플의 시각이다. */
   next(frame) {
-    if (this.mode === 'brake') {
-      this.speed = Math.max(0, this.speed - this.slow);
-    } else if (this.mode === 'join') {
+    if (this.mode === 'join') {
       const { path } = this;
       if (path.at === null) path.at = Math.min(frame, path.until - 1);
       const length = path.until - path.at;
@@ -636,7 +630,6 @@ class RecordProcessor extends AudioWorkletProcessor {
   gain(frame) {
     const pace = Math.abs(this.speed);
     const slow = Math.min(1, pace / SLOW);
-    if (this.mode === 'brake') return this.speed > 0 ? pace ** FADING * slow : -1;
     if (this.mode === 'join') {
       const left = 1 - (frame - this.path.until) / (SWITCH * sampleRate);
       return left > 0 ? Math.min(1, left) * (left < 1 ? 1 : slow) : -1;
@@ -696,7 +689,7 @@ class RecordProcessor extends AudioWorkletProcessor {
   }
 }
 
-/* ---------- 플레이 모드의 덱 ---------- */
+/* ---------- DJ 모드의 덱 ---------- */
 
 const EASE = 0.01;     // 손에서 떼거나 템포를 바꿨을 때 새 빠르기로 옮겨 가는 시간(초)
 const REPORT = 8;      // 지금 자리를 알리는 간격(128 샘플 덩어리 수). 48kHz에서 약 21ms
@@ -883,7 +876,7 @@ class DeckProcessor extends AudioWorkletProcessor {
   }
 }
 
-/* ---------- 플레이 모드의 녹음 ---------- */
+/* ---------- DJ 모드의 녹음 ---------- */
 
 /**
  * 들어온 소리(마스터에서 나가는 소리 그대로)를 16비트로 바꿔 토막(size 샘플)마다 보낸다.

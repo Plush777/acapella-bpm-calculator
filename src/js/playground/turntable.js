@@ -1,16 +1,16 @@
-// 레코드판 소리. 판을 손으로 돌리거나(스크래치) 판이 느려지며 설 때, 그 빠르기 그대로 곡을 앞뒤로 읽어 낸다.
+// DJ 타임라인의 레코드판 소리. 판을 손으로 돌리면(스크래치) 그 빠르기 그대로 곡을 앞뒤로 읽어 낸다.
 //
 // 보통 재생은 클립마다 정해진 빠르기로 예약해 두는 방식이라 거꾸로 돌리거나 손을 따라갈 수 없다. 그래서 판을 잡는 동안에는
 // 예약한 소리를 멈추고, 여기서 트랙마다 소리를 짧은 토막으로 섞어 처리기(dj-worklet.js의 dj-record)에 보낸다.
 // 토막은 트랙 채널의 입력으로 들어가므로 EQ, 페이더, 디제잉 효과가 그대로 걸린다.
-// 플레이 모드의 덱(play-engine.js)은 곡 전체를 처리기에 넘겨 두고 돌려서 토막을 쓰지 않는다. 판이 서는 시간과 손을 따라가는 빠르기만 함께 쓴다.
+// DJ 모드의 덱(play-engine.js)은 곡 전체를 처리기에 넘겨 두고 돌려서 토막을 쓰지 않는다. 판이 서는 시간과 손을 따라가는 빠르기만 함께 쓴다.
 
 import { CLIP_GAIN, dbAt, isFlat } from './envelope.js';
 import { clipEnd, dbToGain } from './project.js';
 
 // YOUDJ에서 나가는 소리를 재서 맞춘 값이다(2026-12-17, 1000Hz 시험음).
 export const RECORD = {
-  brake: 0.75,    // 정지를 누르고 판이 서기까지(초). 빠르기가 곧은 선으로 줄고 소리 크기도 따라 준다.
+  brake: 0.75,    // DJ 모드에서 정지를 누르고 판이 서기까지(초). 빠르기가 곧은 선으로 줄고 소리 크기도 따라 준다.
   hand: 0.015,    // 판이 손을 따라가는 시간(초). 두 번 거르므로 손보다 두 배쯤 늦고, 잡으면 약 0.06초 만에 선다.
 };
 
@@ -145,18 +145,6 @@ export const createRecord = ({ context, library, project, inputs, near }) => {
     feed,
     /** 손이 판을 at(초)으로 옮겼다. 손의 자리가 오는 사이만큼에 걸쳐 옮겨 가게 해서 빠르기가 출렁이지 않게 한다. */
     turn: (at) => post({ type: 'turn', to: at * rate, seconds: pace() }),
-    /**
-     * 판을 놓아둔 채 멈춘다. at(초)에서 서기 시작한다.
-     * 서는 동안에는 화면이 토막을 더 보내지 않으므로(feed는 판을 잡고 있을 때만 부른다), 판이 서기까지 지나갈 만큼을 지금 다 보낸다.
-     * 빠르기가 1에서 0으로 곧게 줄어 RECORD.brake의 반만큼 나아간다. 모자라면 다 서기 전에 소리가 뚝 끊긴다.
-     */
-    brake: (at) => {
-      // 서라는 말을 먼저 보낸다. 토막을 섞는 동안 판이 돌기 시작해도 제 빠르기로 내달리지 않고 바로 느려진다.
-      post({ type: 'brake', seconds: RECORD.brake });
-      const first = Math.floor((at * rate) / size);
-      const last = Math.floor(((at + RECORD.brake / 2) * rate) / size) + 1;   // 토막 하나를 더 두어 빠르기가 조금 달라도 남게 한다
-      for (let index = first; index <= last; index += 1) send(index);
-    },
     /** 오디오 시각 when에 at(초)을 제 빠르기로 지나도록 이어 돌고, 그때 보통 재생에 넘긴다. */
     join: (time, at) => post({ type: 'join', when: time, to: at * rate }),
     /** 손을 뗀 자리에서 조용히 끝낸다. */
