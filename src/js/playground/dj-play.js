@@ -415,7 +415,7 @@ export const createPlay = ({ host, root, onChange }) => {
         db: channel.querySelector('.booth-db'),
         meter: channel.querySelector('canvas'),
         fxRow,
-        knobs: createKnobs(fxRow.querySelector('.deck-knobs'), { ...fx, steps: true, keys: fxKeysOf(side) }),
+        knobs: createKnobs(fxRow.querySelector('.deck-knobs'), { ...fx, steps: 'ticks', keys: fxKeysOf(side) }),
         touch: bindTouch(el, fx),
         drawWave: createWave(wave),
       };
