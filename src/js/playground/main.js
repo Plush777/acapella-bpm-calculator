@@ -12,6 +12,9 @@ import {
   MIN_PITCH, MIN_RATIO, newId, pitchOf, pitchText, projectEnd, splitClip, stretchClip, trackOf, transposeClip,
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
+import { nearestBar, sectionAt, tempoSections, withoutTempo, withTempo } from './tempo-map.js';
+import { retime } from './tempo-move.js';
+import { createTempoChange } from './tempo-change.js';
 import {
   deleteSave, download, EXTENSION, getCurrentSave, getSave, listSaves, migrateLegacy, packProject, putSave, renameSave,
   safeName, setCurrentSave, unpackProject,
@@ -96,6 +99,9 @@ createTooltip();
 
 // 피치 조절 창(transpose.js)
 const transposeDialog = createTranspose(byId('transpose'));
+
+// 템포 바꾸기 창(tempo-change.js)
+const tempoDialog = createTempoChange(byId('tempo-change'));
 
 let toastTimer = 0;
 const toast = (message, ms = 2600) => {
@@ -619,6 +625,15 @@ const actions = {
     view.pps = clamp(old * factor, MIN_PPS, MAX_PPS);
     if (view.pps !== old) arranger.zoomAround(old, clientX);
   },
+  /** 눈금자 오른쪽 클릭 메뉴. bar(0부터) 마디부터 템포를 바꾸거나, 이미 바꾼 마디면 고치고 지운다. */
+  tempoMenu: (bar, x, y) => {
+    const here = tempoSections(project).some((section) => section.bar === bar);
+    const item = (act, text) => `<button type="button" role="menuitem" data-act="${act}"><span>${text}</span></button>`;
+    const html = item('edit', tempoText(bar))
+      + (here && bar > 0 ? `<hr role="separator">${item('remove', `${bar + 1}마디의 템포 바꾸기 지우기`)}` : '');
+    openCustomMenu(html, x, y, '템포 메뉴', (act) => (act === 'remove' ? removeTempo(bar) : actions.editTempo(bar)));
+  },
+  editTempo: (bar) => editTempo(bar),
   dropFiles: importFiles,
   /** 샘플 브라우저의 '받은 샘플' 목록에서 끌어 온 샘플. 목록에 없으면(받은 기록이 없으면) 놓지 않는다. */
   dropSample: async (id, trackId, time) => {
@@ -933,6 +948,45 @@ const pasteEnvelope = (target = pasteTarget()) => {
   toast(`${graph.name} 그래프의 ${clock(graph.toProject(at))} 위치에 붙여넣었습니다.`);
 };
 
+/* ---------- 템포 (tempo-map.js, tempo-move.js) ---------- */
+//
+// 한 프로젝트 안에서 마디마다 템포를 다르게 할 수 있다. LCD의 템포는 재생선이 있는 구간의 것이고, 고치면 그 구간만 바뀐다.
+// 앞 구간의 템포나 박자를 고쳐 뒤 구간의 마디가 밀리면, 뒤 구간의 클립과 그래프도 함께 옮긴다.
+
+/** 템포나 박자(changes)를 바꾼다. message는 알림의 첫 문장이고, 없으면 함께 옮긴 클립이 있을 때만 알린다. */
+const applyTempo = (changes, message = '') => {
+  const { project: next, moved, shift } = retime(project, changes);
+  view.envSel = null;   // 고른 그래프 구간은 자리가 밀렸을 수 있다.
+  if (!engine.isPlaying()) view.playhead = shift(view.playhead);   // 멈춘 재생선도 있던 마디에 그대로 둔다.
+  commit(next, { clips: true });
+  const parts = [message, moved && `뒤 구간의 클립 ${moved}개도 마디를 따라 옮겼습니다.`].filter(Boolean);
+  if (parts.length) toast(`${parts.join(' ')} Ctrl+Z로 되돌릴 수 있습니다.`, moved ? 4500 : 3000);
+};
+
+/** bar(0부터) 마디의 템포를 바꾸는 메뉴 항목의 글 */
+const tempoText = (bar) => (tempoSections(project).some((section) => section.bar === bar)
+  ? `${bar + 1}마디 템포 고치기…` : `${bar + 1}마디부터 템포 바꾸기…`);
+
+const removeTempo = (bar) => {
+  const before = tempoSections(project).findLast((section) => section.bar < bar);
+  applyTempo(withoutTempo(project, bar), `${bar + 1}마디의 템포 바꾸기를 지웠습니다. 앞과 같은 ${bpmText(before.bpm)} BPM입니다.`);
+};
+
+/** 템포 바꾸기 창을 열고 bar(0부터) 마디부터의 템포를 바꾼다. */
+const editTempo = async (bar) => {
+  const result = await tempoDialog.open({ bar, sections: tempoSections(project) });
+  if (!result) return;
+  if (result.remove) {
+    removeTempo(bar);
+    return;
+  }
+  const known = tempoSections(project).find((section) => section.bar === result.bar);
+  if (result.bar === bar && known?.bpm === result.bpm) return;   // 그대로다
+  // 바꾼 마디를 옮겼으면 원래 자리의 것은 지운다.
+  const base = result.bar === bar ? project : { ...project, ...withoutTempo(project, bar) };
+  applyTempo({ tempoChanges: base.tempoChanges, ...withTempo(base, result.bar, result.bpm) }, `${result.bar + 1}마디부터 ${bpmText(result.bpm)} BPM으로 바꿨습니다.`);
+};
+
 /* ---------- 클립 합치기 ---------- */
 
 const SAME = 1e-3;   // 이보다 작은 차이는 같은 위치로 본다(초).
@@ -1115,23 +1169,32 @@ const renderInspector = () => {
     ? `어디서 얻었는지: ${TEMPO_FROM[tempo.from]}. 값을 고치면 이 소리의 원본 템포로 씁니다.`
     : '원본 템포를 넣으면 늘인 뒤의 템포를 보여 줍니다.';
   const now = byId('ins-tempo');
-  now.textContent = tempo ? `${bpmText(tempo.bpm)} BPM\n${tempo.match ? '프로젝트와 같음' : '프로젝트와 다름'}` : '-';
+  const place = tempoSections(project).length > 1 ? '이 구간' : '프로젝트';   // 템포가 여럿이면 클립이 시작하는 구간과 견준다.
+  now.textContent = tempo ? `${bpmText(tempo.bpm)} BPM\n${place}${tempo.match ? '과 같음' : '과 다름'}` : '-';
   now.classList.toggle('match', Boolean(tempo?.match));
   now.classList.toggle('off', Boolean(tempo && !tempo.match));
   const fit = byId('ins-fit');
-  const fitRatioValue = tempo ? tempo.source / project.bpm : 1;
+  const fitRatioValue = tempo ? tempo.source / tempo.target : 1;
   fit.hidden = !tempo || tempo.match || fitRatioValue < MIN_RATIO || fitRatioValue > MAX_RATIO;
-  fit.textContent = `${bpmText(project.bpm)} BPM에 맞추기`;
-  fit.title = tempo ? `프로젝트 템포에 맞춥니다. 원본 ${bpmText(tempo.source)} BPM을 ${percentText(fitRatioValue)}로 늘입니다.` : '';
+  fit.textContent = tempo ? `${bpmText(tempo.target)} BPM에 맞추기` : '';
+  fit.title = tempo ? `${place} 템포에 맞춥니다. 원본 ${bpmText(tempo.source)} BPM을 ${percentText(fitRatioValue)}로 늘입니다.` : '';
 };
 
 /* ---------- 도구 모음 ---------- */
 
 const setPressed = (id, on) => byId(id).setAttribute('aria-pressed', String(on));
 
+/** LCD의 템포: 재생선이 있는 구간의 템포. 고치는 중이면 그대로 둔다. */
+const renderTempo = () => {
+  const input = byId('bpm');
+  const { bar, bpm } = sectionAt(project, view.playhead);
+  if (document.activeElement !== input && input.value !== String(bpm)) input.value = String(bpm);
+  const title = project.tempoChanges.length ? `재생선이 있는 구간(${bar + 1}마디부터)의 템포. 고치면 이 구간만 바뀝니다.` : '';
+  if (input.title !== title) input.title = title;
+};
+
 const renderBar = () => {
-  const bpm = byId('bpm');
-  if (document.activeElement !== bpm) bpm.value = String(project.bpm);
+  renderTempo();
   byId('meter').value = String(project.beatsPerBar);
   setPressed('metro', project.metronome);
   setPressed('snap', project.snap);
@@ -1156,6 +1219,7 @@ const renderLcd = (time) => {
   // LCD에서는 1.1.000 대신 칸을 띄워 1 1 000으로 보여 준다.
   byId('pos-bars').textContent = barsBeats(project, time).split('.').join(' ');
   byId('pos-time').textContent = clock(time);
+  renderTempo();
 };
 
 /** 맨 위의 가로 마스터 미터 */
@@ -1893,6 +1957,8 @@ const editProjectSettings = async () => {
     bpm: project.bpm,
     beatsPerBar: project.beatsPerBar,
     exportFormat: project.exportFormat,
+    tempoNote: project.tempoChanges.length
+      ? `처음 구간의 템포입니다. 뒤에서 템포를 바꾼 ${project.tempoChanges.length}곳은 눈금자의 템포 표시를 눌러 고칩니다.` : '',
   });
   if (!options) return;
   const {
@@ -1901,9 +1967,11 @@ const editProjectSettings = async () => {
   const same = name === project.name && bpm === project.bpm && beatsPerBar === project.beatsPerBar
     && exportFormat.sampleRate === project.exportFormat.sampleRate && exportFormat.bitDepth === project.exportFormat.bitDepth;
   if (same) return;
-  commit({
-    ...project, name, bpm, beatsPerBar, exportFormat,
-  }, { clips: bpm !== project.bpm || beatsPerBar !== project.beatsPerBar });
+  const changes = {
+    name, bpm, beatsPerBar, exportFormat,
+  };
+  if (bpm !== project.bpm || beatsPerBar !== project.beatsPerBar) applyTempo(changes);
+  else commit({ ...project, ...changes });
 };
 
 /** 섞은 소리를 MP3로 바꾼다. 긴 곡은 몇 초 넘게 걸리므로 다 된 만큼을 10%마다 알린다. */
@@ -1970,14 +2038,16 @@ const exportStems = async () => {
       const data = new Uint8Array(await wav.arrayBuffer());
       files.push({ name: `${String(i + 1).padStart(digits, '0')} ${safeName(track.name)}.wav`, data });
     }
+    // 중간에 템포를 바꿨으면 바뀌는 마디도 적어, 다른 DAW에서 같은 자리에 템포를 넣을 수 있게 한다.
+    const tempos = tempoSections(project).map(({ bar, bpm }) => `${bar + 1}마디부터 ${bpmText(bpm)} BPM`);
     const info = [
       `프로젝트: ${project.name}`,
-      `템포: ${bpmText(project.bpm)} BPM`,
+      `템포: ${tempos.length > 1 ? tempos.join(', ') : `${bpmText(project.bpm)} BPM`}`,
       `박자: ${project.beatsPerBar}/4`,
       `형식: ${formatText(project.exportFormat)} WAV`,
       '',
       '트랙마다 WAV 파일이 하나씩 들어 있습니다. 모든 파일은 0초에서 시작하고 길이가 같습니다.',
-      'DAW에서 프로젝트 템포를 위 값으로 맞추고, 파일을 모두 0초 위치에 놓으면 그대로 맞습니다.',
+      `DAW에서 프로젝트 템포를 위 값으로 맞추고${tempos.length > 1 ? '(중간에 바뀌는 마디에는 템포 변경을 넣고)' : ''}, 파일을 모두 0초 위치에 놓으면 그대로 맞습니다.`,
       '플러그인, 볼륨, 팬, EQ, 마스터 볼륨이 적용된 소리이고, 뮤트나 솔로와 상관없이 모든 트랙을 담았습니다.',
       '',
       ...files.map((file) => file.name),
@@ -2012,15 +2082,20 @@ const bindBar = () => {
   on('metro', 'click', () => commit({ ...project, metronome: !project.metronome }));
   on('snap', 'click', () => commit({ ...project, snap: !project.snap }));
 
+  // 템포 칸을 누른 순간 재생선이 있던 구간을 고친다. 재생하면서 고치는 동안 재생선이 다음 구간으로 넘어가도 그 구간이다.
+  let tempoBar = 0;
+  on('bpm', 'focus', () => { tempoBar = sectionAt(project, view.playhead).bar; });
+  on('bpm', 'blur', renderTempo);
   on('bpm', 'change', ({ target }) => {
     const bpm = parseFloat(target.value);
-    if (bpm >= 20 && bpm <= 400) commit({ ...project, bpm }, { clips: true });
+    const section = tempoSections(project).find(({ bar }) => bar === tempoBar) ?? sectionAt(project, view.playhead);
+    if (bpm >= MIN_BPM && bpm <= MAX_BPM) applyTempo(withTempo(project, section.bar, bpm));
     else {
-      target.value = String(project.bpm);
-      toast('BPM은 20부터 400까지 넣을 수 있습니다.');
+      target.value = String(section.bpm);
+      toast(`BPM은 ${MIN_BPM}부터 ${MAX_BPM}까지 넣을 수 있습니다.`);
     }
   });
-  on('meter', 'change', ({ target }) => commit({ ...project, beatsPerBar: Number(target.value) }, { clips: true }));
+  on('meter', 'change', ({ target }) => applyTempo({ beatsPerBar: Number(target.value) }));
 
   on('file-audio', 'change', async ({ target }) => {
     const files = [...target.files];
@@ -2111,6 +2186,7 @@ const bindMenubar = () => {
     'select-all': selectAll,
     merge: mergeSelected,
     transpose: transposeSelected,
+    tempo: () => editTempo(nearestBar(project, view.playhead)),
     deselect: () => actions.select(null),
     snap: () => byId('snap').click(),
     inspector: () => byId('show-inspector').click(),
@@ -2138,7 +2214,7 @@ const bindMenubar = () => {
   // 열린 탭이 없는 빈 화면에서도 쓸 수 있는 명령. 나머지는 보이는 프로젝트가 있어야 하므로 끈다.
   const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'import', 'home', 'help', 'privacy']);
   // DJ 모드에서는 트랙 화면과 프로젝트 재생이 보이지 않으므로, 보이지 않는 것을 바꾸는 명령은 끈다.
-  const notInPlay = ['undo', 'redo', 'copy', 'paste', 'delete', 'merge', 'transpose', 'select-all', 'deselect', 'snap', 'zoom-in', 'zoom-out',
+  const notInPlay = ['undo', 'redo', 'copy', 'paste', 'delete', 'merge', 'transpose', 'select-all', 'deselect', 'tempo', 'snap', 'zoom-in', 'zoom-out',
     'add-track', 'move-track-up', 'move-track-down', 'remove-track', 'remove-all-tracks', ...PLUGIN_TYPES.map((type) => `plugin-${type}`), 'play', 'rewind', 'back', 'forward', 'loop', 'metronome'];
 
   // 로고도 계산기로 가기 전에 저장하지 않은 것을 묻는다. Ctrl, 가운데 단추로 새 탭에 여는 것은 막지 않는다.
@@ -2165,6 +2241,7 @@ const bindMenubar = () => {
   };
   const getState = () => ({
     labels: {
+      tempo: tempoText(nearestBar(project, view.playhead)),   // 재생선에서 가장 가까운 마디
       ...Object.fromEntries(PLUGIN_TYPES.map((type) => [`plugin-${type}`, pluginLabel(type)])),
       'remove-track': pickedTrack() ? `'${pickedTrack().name}' 트랙 지우기` : '',
       'move-track-up': pickedTrack() ? `'${pickedTrack().name}' 트랙 위로 옮기기` : '',
@@ -2680,7 +2757,7 @@ const bindInspector = () => {
   on('ins-fit', 'click', () => {
     const clip = selectedClip();
     const tempo = clip && clipTempo(project, clip, library.get(clip.sourceId));
-    if (tempo) setRatio(tempo.source / project.bpm);
+    if (tempo) setRatio(tempo.source / tempo.target);
   });
   // 원본 템포를 직접 고친다. 비우면 파일 이름이나 자동 추정 값으로 돌아간다.
   on('ins-bpm', 'change', ({ target }) => {
@@ -2774,7 +2851,7 @@ const bindKeys = () => {
       return;
     }
     if (isTyping(event.target) || byId('help').open || saves.isOpen() || asker.isOpen() || newProjectDialog.isOpen()
-      || transposeDialog.isOpen() || dj.isPicking()) return;
+      || transposeDialog.isOpen() || tempoDialog.isOpen() || dj.isPicking()) return;
     if (!tabs.length) return;   // 빈 화면에서는 재생, 편집 단축키를 받지 않는다.
     if (dj.mode() === 'play') {
       playKeys(event);

@@ -85,6 +85,12 @@ const REVERB_ENERGY = 3.5;
 
 const loader = createWorkletLoader(workletUrl);
 
+/** 오디오 시각 at부터 value로 정하고, 그 뒤에 예약해 둔 값은 지운다. */
+const setFrom = (param, value, at) => {
+  param.cancelScheduledValues(at);
+  param.setValueAtTime(value, at);
+};
+
 /** 이 오디오 장치에 효과 처리기를 불러온다. 쓸 수 있으면 true. 여러 번 불러도 한 번만 불러온다. */
 export const loadDjFx = loader.load;
 
@@ -135,7 +141,7 @@ const nodeFlanger = (context, input, output, amount, values) => {
   tone.connect(wet).connect(output);
   lfo.start();
   const set = (key, value, at) => {
-    if (key === 'bpm') lfo.frequency.setValueAtTime(value / 60 / cycleBeats, at);
+    if (key === 'bpm') setFrom(lfo.frequency, value / 60 / cycleBeats, at);
   };
   set('bpm', values.bpm, context.currentTime);
   return {
@@ -209,7 +215,7 @@ const nodePhaser = (context, input, output, amount, values) => {
   stages.reduce((prev, filter) => prev.connect(filter), input).connect(wet).connect(sum);
   peaks.reduce((prev, filter) => prev.connect(filter), sum).connect(output);
   const set = (key, value, at) => {
-    if (key === 'bpm') lfo.frequency.setValueAtTime(value / 60 / cycleBeats, at);
+    if (key === 'bpm') setFrom(lfo.frequency, value / 60 / cycleBeats, at);
   };
   set('bpm', values.bpm, context.currentTime);
   return {
@@ -237,7 +243,7 @@ const nodeEcho = (context, input, output, amount, values) => {
   input.connect(delay).connect(low).connect(high).connect(loop).connect(delay);
   high.connect(output);
   const set = (key, value, at) => {
-    if (key === 'bpm') delay.delayTime.setValueAtTime(Math.min(maxSeconds, (60 / value) * beats), at);
+    if (key === 'bpm') setFrom(delay.delayTime, Math.min(maxSeconds, (60 / value) * beats), at);
   };
   set('bpm', values.bpm, context.currentTime);
   return { set, dispose: () => [delay, loop, low, high].forEach((node) => node.disconnect()) };
@@ -287,7 +293,7 @@ const nodeReverb = (context, input, output) => {
  * 처리기 하나를 끼우는 자리.
  * insert면 트랙에 끼우는 효과다: 노브 값(amount)을 처리기의 두 번째 입력으로 넣고, 불러오는 동안은 소리를 그대로 통과시킨다.
  * 아니면 리턴이다: 불러오는 동안은 아무것도 내지 않는다.
- * values는 처리기 AudioParam의 처음 값이다. 끼우기 전에 바꾼 값은 기억해 두었다가 끼울 때 처음 값으로 준다.
+ * values는 처리기 AudioParam의 처음 값이다. 끼우기 전에 정한 값은 기억해 두었다가 끼울 때 차례로 넣는다(뒤에 바뀔 템포도 미리 예약한다).
  * fallback은 처리기를 쓸 수 없을 때 대신 끼울 노드를 만들고 { set?, dispose }를 돌려준다.
  */
 const createSlot = (context, { name, insert, values, options, fallback }) => {
@@ -302,9 +308,17 @@ const createSlot = (context, { name, insert, values, options, fallback }) => {
   let node = null;
   let alt = null;
   let disposed = false;
+  let waiting = [];   // 끼우기 전에 정한 값 [{ key, value, at }]. 항목마다 시각 순서다.
+
+  const put = ({ key, value, at }) => {
+    const param = node?.parameters.get(key);
+    if (param) setFrom(param, value, at);
+    alt?.set?.(key, value, at);
+  };
 
   const attach = (ok) => {
     if (disposed || node || alt) return;
+    waiting.forEach(({ key, value, at }) => { if (at <= context.currentTime) values[key] = value; });
     if (insert) input.disconnect(output);
     if (ok) {
       node = new AudioWorkletNode(context, name, {
@@ -320,6 +334,8 @@ const createSlot = (context, { name, insert, values, options, fallback }) => {
     } else {
       alt = fallback(context, input, output, amount, values);
     }
+    waiting.forEach(put);
+    waiting = [];
   };
   loader.whenLoaded(context, attach);
 
@@ -329,13 +345,8 @@ const createSlot = (context, { name, insert, values, options, fallback }) => {
     amount: amount?.offset ?? null,
     /** 처리기 값(bpm, at, from)을 오디오 시각 at부터 value로 바꾼다. 그 뒤에 예약해 둔 값은 지운다. */
     set: (key, value, at = context.currentTime) => {
-      values[key] = value;
-      const param = node?.parameters.get(key);
-      if (param) {
-        param.cancelScheduledValues(at);
-        param.setValueAtTime(value, at);
-      }
-      alt?.set?.(key, value, at);
+      if (node || alt) put({ key, value, at });
+      else waiting = [...waiting.filter((w) => w.key !== key || w.at < at), { key, value, at }];
     },
     dispose: () => {
       disposed = true;
