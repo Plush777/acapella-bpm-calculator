@@ -3,7 +3,7 @@
 import { hydrate } from '../core/state.js';
 import { load } from '../features/storage.js';
 import { byId, on } from '../views/dom.js';
-import { createArranger, percentText } from './arranger.js';
+import { createArranger, onScrollbar, percentText } from './arranger.js';
 import { createConsole, drawLevelBar } from './console.js';
 import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
@@ -2867,6 +2867,18 @@ const playKeys = (event) => {
   if (!event.repeat) handle();
 };
 
+// 트랙 화면 밖에서 아무것도 하지 않는 빈 바탕. 단추, 입력칸, 노브처럼 쓰는 것과 고른 클립을 다루는 인스펙터,
+// 고른 트랙에 효과를 거는 DJ 타임라인은 넣지 않는다. 그것을 쓰려고 누를 때 고른 것이 풀리면 안 된다.
+const BLANKS = '.menubar, .tabstrip, .bar, .bar-side, .bar-center, .insp-bar, .console-bar, .console-title, .strip-list, .bus-pane';
+
+/** 빈 바탕을 누르면 트랙 화면의 빈 곳을 누른 것처럼 고른 트랙과 클립을 푼다. */
+const bindDeselect = () => {
+  document.querySelector('.pg-app').addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !event.target.matches(BLANKS) || onScrollbar(event.target, event)) return;
+    if (dj.mode() !== 'play') arranger.deselectAll();   // DJ 모드에서는 트랙 화면이 보이지 않는다
+  });
+};
+
 const bindKeys = () => {
   window.addEventListener('keydown', (event) => {
     const mod = event.ctrlKey || event.metaKey;
@@ -3024,6 +3036,7 @@ bindBar();
 bindInspector();
 bindLayout();
 bindKeys();
+bindDeselect();
 renderAll();
 byId('boot').remove();
 requestAnimationFrame(frame);

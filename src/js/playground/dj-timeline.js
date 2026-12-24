@@ -7,7 +7,7 @@
 //   효과 노브 다섯은 맨 위에 가로 한 줄로 놓고, 값 양옆의 화살표(< 0% >)나 단축키(Q W E R T, dj-knob-keys.js)로 돌린다.
 // - 왼쪽 칸(.djt-side)은 아래 트랙 헤더와 폭을 맞춘다. 트랙 고르기, REC, 터치 패드 효과 고르기, 그 아래에 정사각형 터치 패드를 둔다.
 //   넓은 창에서 터치 패드가 옆으로 길게 퍼지지 않고, 효과를 고르는 곳 바로 아래에서 누르게 하려는 것이다.
-//   트랙 고르기는 트랙 화면에서 고른 트랙과 늘 같다. 어느 쪽에서 골라도 함께 바뀐다. ↑ ↓ 키로도 위아래 트랙으로 옮긴다(moveTrack).
+//   트랙 고르기는 트랙 화면에서 마지막에 고른 트랙과 늘 같다. 어느 쪽에서 골라도 함께 바뀐다. ↑ ↓ 키로도 위아래 트랙으로 옮긴다(moveTrack).
 // - 레코드판은 재생선을 따라 돈다. 잡으면 음악이 멈추고, 돌리면 그 빠르기대로 곡 소리가 앞뒤로 난다. 떼면 그 자리에서 이어 재생한다.
 //   소리는 engine.js와 turntable.js가 낸다.
 // - 효과음 패드와 레코드판은 오른쪽의 한 판(.djt-deck)에 나란히 놓는다. 패드의 두 단추(DJ FX 종류 설정, 소리 멈춤)는 패드 옆에 있다.
@@ -54,13 +54,16 @@ export const createTimeline = ({ host, root, fx }) => {
   const touch = bindTouch(root, fx);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  let last = null;   // 마지막으로 고른 트랙의 id
+
   /**
-   * 효과를 걸 트랙: 트랙 화면에서 고른 트랙. 아직 고르지 않았으면 소리가 있는 첫 트랙('DJ 효과음' 트랙은 빼고)이다.
-   * 트랙이 하나도 없으면 null
+   * 효과를 걸 트랙: 트랙 화면에서 고른 트랙. 트랙 바깥을 눌러 풀었으면 마지막에 고른 트랙이다(치는 도중에 다른 트랙으로 튀지 않게).
+   * 아직 고르지 않았으면 소리가 있는 첫 트랙('DJ 효과음' 트랙은 빼고)이다. 트랙이 하나도 없으면 null
    */
   const track = () => {
     const { tracks, clips } = host.getProject();
-    return tracks.find(({ id }) => id === view.track)
+    last = view.track ?? last;
+    return tracks.find(({ id }) => id === last)
       ?? tracks.find(({ id, djPads }) => !djPads && clips.some((clip) => clip.trackId === id))
       ?? tracks[0]
       ?? null;
