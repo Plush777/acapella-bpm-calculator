@@ -92,6 +92,12 @@ npm run preview   # 만든 배포용 파일 미리 보기
 npm run build:app # 앱에 담을 파일을 dist 폴더에 만들기 (플레이그라운드의 계산기와 DAW만)
 ```
 
+### DJ 효과음 파일
+
+DJ 패드의 효과음(`src/audio/dj`)은 받은 샘플이라 저장소에 올리지 않습니다(`.gitignore`). 저장소를 새로 받거나 작업 폴더(워크트리)를 새로 만들면 이 폴더가 없습니다.
+효과음이 있는 다른 작업 폴더에서 `src/audio/dj`를 복사하거나, 원본 WAV가 있으면 `npm run dj:sounds -- <WAV 폴더>`로 만듭니다.
+없어도 빌드는 되지만 DJ 패드의 기본 소리가 나지 않습니다. Render도 저장소에서 받아 빌드하므로 마찬가지입니다.
+
 ## 배포 설정 (Render)
 
 | 항목 | 값 |
@@ -269,7 +275,7 @@ npm run android          # Android Studio로 열기
 | `public/img/icons.svg` | 아이콘 (빌드할 때 그대로 복사) |
 | `public/img/brand` | 브랜드 가이드 페이지 그림 (`npm run brand:images`로 만든 것) |
 | `playground.html`, `src/js/playground`, `src/css/playground.css` | 플레이그라운드 ([docs/playground.md](docs/playground.md)) |
-| `src/audio/dj`, `scripts/dj-sounds.mjs` | 플레이그라운드 DJ 패드의 효과음과 만드는 스크립트 (`npm run dj:sounds -- <WAV 폴더>`) |
+| `src/audio/dj`(저장소에 없음), `scripts/dj-sounds.mjs` | 플레이그라운드 DJ 패드의 효과음과 만드는 스크립트 (`npm run dj:sounds -- <WAV 폴더>`) |
 | `scripts/dj-peaks.mjs` | DJ FX 종류 설정 창에 그리는 효과음 파형(`src/js/playground/dj-peaks.js`)을 만드는 스크립트 (`npm run dj:peaks`) |
 | `AGENTS.md`, `CLAUDE.md`, `.claude/skills` | 에이전트 작업 규칙과 스킬(화면 바꾸기, 클라우드 바꾸기, prod 시험 브랜치, 브랜드) |
 | `docs` | 문서: [플레이그라운드 기능](docs/playground.md), [로그인과 클라우드 저장](docs/cloud-login.md), [프로젝트 파일(.abpm)과 다른 DAW로 옮기기](docs/project-file.md), [디자인 시스템](docs/design-system.md) |
@@ -278,6 +284,6 @@ npm run android          # Android Studio로 열기
 
 [MIT License](LICENSE)
 
-`src/audio/dj`의 효과음은 Sample Focus와 Native Instruments에서 받은 샘플이라 MIT에 들어가지 않고, 각 출처의 사용 조건을 따릅니다.
+`src/audio/dj`의 효과음은 Sample Focus와 Native Instruments에서 받은 샘플이라 저장소에 올리지 않습니다. MIT에 들어가지 않고, 각 출처의 사용 조건을 따릅니다.
 
 MP3 변환에는 [LAME](https://lame.sourceforge.io)(LGPL)을 웹용으로 옮긴 [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders)(MIT)를 씁니다.
