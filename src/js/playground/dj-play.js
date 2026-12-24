@@ -10,12 +10,12 @@
 //   덱에 곡이 하나도 없으면 REC를 켤 수 없다.
 // - 재생 중인 덱에는 곡을 올리지 않는다. 틀고 있던 곡이 잘못 눌러서 끊기지 않게 한다.
 // - 곡이 없는 덱은 재생 줄(처음으로, 재생, 반복, SYNC, 템포)을 끈다. 그 덱의 효과 노브 줄과 터치 패드도 흐리게 두고 누를 수 없다.
-// - 효과 노브와 EQ 노브는 아래의 단계 단추나 단축키로 0, 25, 50, 75, 100% 자리에 바로 놓는다(dj-deck.js의 STEPS).
+// - 효과 노브와 EQ 노브는 값 양옆의 화살표 단추나 단축키로 0, 25, 50, 75, 100% 자리를 한 단계씩 옮긴다(dj-deck.js의 STEPS).
 
 import { bindMixControls, createHolds, drawLevelBar, drawVertical, faderDb, faderValue, setKnob } from './console.js';
 import {
-  addEqSteps, bindPlatter, bindTouch, bindWave, channelHtml, clockText, createKnobs, createWave, eqHtml, eqKeysOf, fxKeysOf, fxRowHtml, icon, keyHtml,
-  knobAt, knobKeyOf, knobValueAt, loopHtml, LOOPS, moveDeck, platterHtml, setText, showEqSteps, showLoop, stepFrom, touchHtml, waveHtml,
+  addEqArrows, bindPlatter, bindTouch, bindWave, channelHtml, clockText, createKnobs, createWave, eqHtml, eqKeysOf, fxKeysOf, fxRowHtml, icon, keyHtml,
+  knobAt, knobKeyOf, knobValueAt, loopHtml, LOOPS, moveDeck, platterHtml, setText, showEq, showLoop, stepFrom, touchHtml, waveHtml,
 } from './dj-deck.js';
 import { createLanes, lanesHtml } from './dj-lanes.js';
 import { createSongs, SONG_TYPE } from './dj-songs.js';
@@ -96,7 +96,7 @@ const eqDb = (value) => (value > 0 ? value / 2 : value);
 const eqTitle = (side) => {
   const { high: hi, mid, low: lo } = eqKeysOf(side);
   return `왼쪽으로 끝까지 돌리면 그 소리를 ${EQ_CUT}dB 깎고, 오른쪽은 12dB까지 키웁니다. 더블클릭하면 0으로 돌아갑니다. `
-    + `노브 아래 칸 다섯을 누르면 그 자리에 바로 놓습니다. ${hi}(HI), ${mid}(MID), ${lo}(LO) 키는 한 단계씩 키우고, Shift와 함께 누르면 한 단계씩 깎습니다.`;
+    + `값 양옆의 화살표를 누르면 한 단계씩 옮깁니다. ${hi}(HI), ${mid}(MID), ${lo}(LO) 키는 한 단계씩 키우고, Shift와 함께 누르면 한 단계씩 깎습니다.`;
 };
 const faderTitle = '이 덱의 볼륨입니다. 더블클릭하면 0dB로 돌아갑니다.';
 
@@ -240,15 +240,15 @@ export const createPlay = ({ host, root, onChange }) => {
     reset: (side) => setTempo(side, 1),
   };
 
-  /* ---------- 효과, EQ, 크로스페이더를 한 단계씩 (단계 단추와 단축키) ---------- */
+  /* ---------- 효과, EQ, 크로스페이더를 한 단계씩 (화살표 단추와 단축키) ---------- */
 
-  /** EQ 노브 하나를 value(노브 값)로 놓고 소리에 건다. 노브를 돌릴 때와 단계 단추, 단축키가 함께 쓴다. */
+  /** EQ 노브 하나를 value(노브 값)로 놓고 소리에 건다. 노브를 돌릴 때와 화살표 단추, 단축키가 함께 쓴다. */
   const setEq = (knob, value) => {
     const { side } = knob.closest('[data-side]').dataset;
     const db = eqDb(value);
     deckOf(side).setEq(knob.dataset.k.slice(3), db);
     knob.setAttribute('aria-valuetext', `${formatDb(db)}dB`);
-    showEqSteps(knob);
+    showEq(knob, db);
   };
 
   /** EQ 노브를 자리 at(0~1)에 놓는다. */
@@ -415,7 +415,7 @@ export const createPlay = ({ host, root, onChange }) => {
         db: channel.querySelector('.booth-db'),
         meter: channel.querySelector('canvas'),
         fxRow,
-        knobs: createKnobs(fxRow.querySelector('.deck-knobs'), { ...fx, steps: 'ticks', keys: fxKeysOf(side) }),
+        knobs: createKnobs(fxRow.querySelector('.deck-knobs'), { ...fx, keys: fxKeysOf(side) }),
         touch: bindTouch(el, fx),
         drawWave: createWave(wave),
       };
@@ -448,7 +448,7 @@ export const createPlay = ({ host, root, onChange }) => {
     });
 
     views.mixer = mixer;
-    mixer.querySelectorAll('.booth-eq').forEach((eq) => addEqSteps(eq, nameOf(eq.dataset.side), eqKeysOf(eq.dataset.side), eqDb));
+    mixer.querySelectorAll('.booth-eq').forEach((eq) => addEqArrows(eq, nameOf(eq.dataset.side), eqKeysOf(eq.dataset.side)));
     bindMixControls(mixer, (el, value) => {
       const { side } = el.closest('[data-side]').dataset;
       focus = side;
@@ -457,13 +457,14 @@ export const createPlay = ({ host, root, onChange }) => {
         setText(views[side].db, formatDb(value));
       } else setEq(el, value);
     });
-    // EQ 노브 아래 단계 단추: 누르면 그 자리에 바로 놓는다.
+    // EQ 값 양옆의 화살표 단추: 누른 쪽의 다음 단계로 옮긴다.
     mixer.addEventListener('click', (event) => {
-      const button = event.target.closest('.dj-step');
+      const button = event.target.closest('.dj-arrow');
       if (!button) return;
       const knob = button.closest('.knob-cell').querySelector('.knob');
       focus = knob.closest('[data-side]').dataset.side;
-      placeEq(knob, Number(button.dataset.at));
+      const next = stepFrom(knobAt(knob), Number(button.dataset.dir));
+      if (next !== null) placeEq(knob, next);
     });
 
     const xfader = mixer.querySelector('.booth-xfader');
