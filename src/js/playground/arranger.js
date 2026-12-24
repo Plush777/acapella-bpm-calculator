@@ -314,6 +314,29 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     return lanes.map((key) => laneHtml(track, key, lanes)).join('');
   };
 
+  let naming = null;   // 이름을 고치는 중이라 다시 그리지 않고 남겨 둔 트랙 헤더
+
+  /**
+   * 트랙 화면을 새로 그린 것으로 바꾼다. 트랙 이름을 고치는 중이면 그 트랙 헤더만 그대로 두고 앞뒤를 바꾼다.
+   * 파일을 다 불러왔을 때처럼 사용자가 고르지 않은 때에도 다시 그리는데, 입력 칸을 새로 만들면 적던 글과 커서가 사라진다.
+   */
+  const refill = (html) => {
+    const fresh = document.createElement('template');
+    fresh.innerHTML = html;
+    const input = document.activeElement;
+    naming = input?.matches('.tname') && sheet.contains(input) ? input.closest('.thead') : null;
+    const nodes = [...fresh.content.childNodes];
+    const at = naming ? nodes.findIndex((node) => node.dataset?.track === naming.dataset.track) : -1;
+    if (at < 0) {
+      naming = null;
+      sheet.replaceChildren(...nodes);
+      return;
+    }
+    [...sheet.childNodes].forEach((node) => { if (node !== naming) node.remove(); });
+    naming.before(...nodes.slice(0, at));
+    naming.after(...nodes.slice(at + 1));
+  };
+
   const render = () => {
     if (dragging) {
       deferred = true;
@@ -341,7 +364,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     ))].join(' ');
 
     const { loop } = project;
-    sheet.innerHTML = `
+    refill(`
       <div class="corner">
         <span class="corner-title">트랙 ${project.tracks.length}</span>
         <button type="button" class="cbtn small" data-act="add" title="트랙 추가" aria-label="트랙 추가">${icon('plus')}</button>
@@ -352,7 +375,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       <div class="lane drop-lane"></div>
       ${loop.on ? `<div class="loop-shade" style="left:${head() + px(loop.start)}px;width:${px(loop.end - loop.start)}px"></div>` : ''}
       <div class="playhead" id="playhead"></div>
-    `;
+    `);
 
     sheet.querySelectorAll('.clip').forEach((el) => {
       fillTags(el.querySelector('.clip-tags'), clipOf(project, el.dataset.clip));
@@ -1456,6 +1479,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   sheet.addEventListener('keydown', (event) => {
     if (event.target.dataset.act === 'rename' && event.key === 'Enter') event.target.blur();
   });
+
+  // 이름을 바꾸지 않고 나왔으면 남겨 두었던 헤더를 여기서 다시 그린다(바꿨으면 위 change가 이미 다시 그렸다).
+  // 다른 트랙의 이름 칸으로 바로 옮겨 갔으면 이번에는 그 칸을 남기도록, 포커스가 옮겨 간 뒤에 그린다.
+  sheet.addEventListener('focusout', () => { if (naming) setTimeout(render); });
 
   root.addEventListener('wheel', (event) => {
     if (!event.ctrlKey) return;
