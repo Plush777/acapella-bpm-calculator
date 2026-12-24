@@ -86,12 +86,14 @@ const openDb = () => new Promise((resolve, reject) => {
   request.onerror = () => reject(request.error);
 });
 
+/** 요청이 받아들여졌을 때가 아니라 다 쓴 다음(oncomplete)에 끝난다. 저장 공간이 모자라면 요청이 성공한 뒤에도 취소된다(onabort). */
 const transact = async (name, mode, run) => {
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const request = run(db.transaction(name, mode).objectStore(name));
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    const tx = db.transaction(name, mode);
+    const request = run(tx.objectStore(name));
+    tx.oncomplete = () => resolve(request.result);
+    tx.onabort = () => reject(tx.error);   // 요청이 실패했을 때도 여기로 온다
   }).finally(() => db.close());
 };
 
@@ -148,19 +150,17 @@ export const renameSave = async (id, name) => {
   await transact(SAVES, 'readwrite', (store) => store.put({ ...entry, name, blob }));
 };
 
-/** 예전 방식으로 하나만 저장해 둔 프로젝트가 있으면 목록으로 옮기고 그 칸의 id를 돌려준다. */
+/**
+ * 예전 방식으로 하나만 저장해 둔 프로젝트가 있으면 목록으로 옮기고 그 칸의 id를 돌려준다. 망가진 저장이면 옮기지 않고 지운다.
+ * 저장 공간이 모자라 옮기지 못하면 오류를 내고, 예전 것은 다음에 옮길 수 있게 남겨 둔다.
+ */
 export const migrateLegacy = async (id) => {
   const blob = await transact(STORE, 'readonly', (store) => store.get(LAST)).catch(() => null);
   if (!blob) return null;
-  try {
-    const { project } = (await readHeader(blob)).header;
-    await putSave(id, normalize(project), blob);
-  } catch {
-    // 망가진 저장이면 옮기지 않고 지운다.
-    id = null;
-  }
+  const project = await readHeader(blob).then(({ header }) => normalize(header.project)).catch(() => null);
+  if (project) await putSave(id, project, blob);
   await transact(STORE, 'readwrite', (store) => store.delete(LAST));
-  return id;
+  return project ? id : null;
 };
 
 export const getCurrentSave = () => {
