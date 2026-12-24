@@ -1099,6 +1099,20 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     });
   };
 
+  /** 트랙 화면 밖(DJ 타임라인의 트랙 고르기)에서 트랙을 고른다. 스크롤에 가려져 있으면 보이는 데까지만 위아래로 옮긴다. */
+  const pickTrack = (id) => {
+    selectTrack(id);
+    const head = sheet.querySelector(`.thead[data-track="${id}"]`);
+    if (!head) return;
+    const row = head.getBoundingClientRect();
+    const top = root.getBoundingClientRect().top + root.clientTop;
+    const ruler = sheet.querySelector('.ruler').offsetHeight;   // 눈금자는 위에 붙어 있어 그 아래부터 보인다
+    const above = row.top - top - ruler;
+    const below = row.bottom - top - root.clientHeight;
+    if (above < 0) root.scrollTop += above;
+    else if (below > 0) root.scrollTop += Math.min(below, above);
+  };
+
   /* ---------- 가위: Alt를 누른 채 클립 자르기 ---------- */
 
   /** 클립 안에서 자를 시간. 스냅이 켜져 있으면 박에 붙이고, 클립 밖으로 나가지 않게 막는다. */
@@ -1461,5 +1475,5 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   /** 화면 오른쪽 끝의 시간(초). 트랙 오토메이션 그래프를 켤 때 처음 점 한 쌍의 끝을 정한다. */
   const visibleEnd = () => (root.scrollLeft + root.clientWidth - head()) / view.pps;
 
-  return { render, movePlayhead, follow, extend, zoomAround, visibleEnd, drawMeters, drawLaneValues };
+  return { render, pickTrack, movePlayhead, follow, extend, zoomAround, visibleEnd, drawMeters, drawLaneValues };
 };
