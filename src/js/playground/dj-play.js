@@ -11,12 +11,14 @@
 // - 재생 중인 덱에는 곡을 올리지 않는다. 틀고 있던 곡이 잘못 눌러서 끊기지 않게 한다.
 // - 곡이 없는 덱은 재생 줄(처음으로, 재생, 반복, SYNC, 템포)을 끈다. 그 덱의 효과 노브 줄과 터치 패드도 흐리게 두고 누를 수 없다.
 // - 효과 노브와 EQ 노브는 값 양옆의 화살표 단추나 단축키로 0, 25, 50, 75, 100% 자리를 한 단계씩 옮긴다(dj-deck.js의 STEPS).
+//   단축키는 꾹 누르면 1%씩 돌고, 끝에서 다시 누르면 되돌아온다. DJ 타임라인과 같다(dj-knob-keys.js).
 
 import { bindMixControls, createHolds, drawLevelBar, drawVertical, faderDb, faderValue, setKnob } from './console.js';
 import {
   addEqArrows, bindPlatter, bindTouch, bindWave, channelHtml, clockText, createKnobs, createWave, eqHtml, eqKeysOf, fxKeysOf, fxRowHtml, icon, keyHtml,
   knobAt, knobKeyOf, knobValueAt, loopHtml, LOOPS, moveDeck, platterHtml, setText, showEq, showLoop, stepFrom, touchHtml, waveHtml,
 } from './dj-deck.js';
+import { bindKeysTip, createKnobKeys } from './dj-knob-keys.js';
 import { createLanes, lanesHtml } from './dj-lanes.js';
 import { createSongs, SONG_TYPE } from './dj-songs.js';
 import { createTakes } from './dj-takes.js';
@@ -96,7 +98,8 @@ const eqDb = (value) => (value > 0 ? value / 2 : value);
 const eqTitle = (side) => {
   const { high: hi, mid, low: lo } = eqKeysOf(side);
   return `왼쪽으로 끝까지 돌리면 그 소리를 ${EQ_CUT}dB 깎고, 오른쪽은 12dB까지 키웁니다. 더블클릭하면 0으로 돌아갑니다. `
-    + `값 양옆의 화살표를 누르면 한 단계씩 옮깁니다. ${hi}(HI), ${mid}(MID), ${lo}(LO) 키는 한 단계씩 키우고, Shift와 함께 누르면 한 단계씩 깎습니다.`;
+    + `값 양옆의 화살표를 누르면 한 단계씩 옮깁니다. ${hi}(HI), ${mid}(MID), ${lo}(LO) 키를 톡 누르면 한 단계, 꾹 누르면 1%씩 키웁니다. `
+    + '끝에서 다시 누르면 0까지 되돌아옵니다. Shift와 함께 누르면 깎습니다.';
 };
 const faderTitle = '이 덱의 볼륨입니다. 더블클릭하면 0dB로 돌아갑니다.';
 
@@ -145,6 +148,8 @@ export const createPlay = ({ host, root, onChange }) => {
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
   const levels = createHolds();
   const views = {};
+  const keys = createKnobKeys();
+  const hideTip = bindKeysTip(document.getElementById('djp-keys-btn'), document.getElementById('djp-keys-tip'));
   let focus = 'a';        // 마지막에 만진 덱. Space가 이 덱을 재생하고 멈춘다.
   let armed = false;      // REC를 켰는지. 멈춰 있을 때 켜면 첫 재생부터 담는다.
   let built = false;
@@ -251,14 +256,31 @@ export const createPlay = ({ host, root, onChange }) => {
     showEq(knob, db);
   };
 
-  /** EQ 노브를 자리 at(0~1)에 놓는다. */
-  const placeEq = (knob, at) => {
-    const value = knobValueAt(knob, at);
+  /** EQ 노브를 value(노브 값)에 놓는다. */
+  const moveEq = (knob, value) => {
     setKnob(knob, value);
     setEq(knob, value);
   };
 
-  const eqKnob = (side, band) => views.mixer.querySelector(`.booth-eq[data-side="${side}"] .knob[data-k="eq.${band}"]`);
+  /** EQ 노브를 dir쪽으로 한 단계 옮긴다. 더 갈 단계가 없으면 false */
+  const stepEq = (knob, dir) => {
+    const next = stepFrom(knobAt(knob), dir);
+    if (next !== null) moveEq(knob, knobValueAt(knob, next));
+    return next !== null;
+  };
+
+  /** 단축키로 돌릴 EQ 노브 묶음(dj-knob-keys.js). 가운데(0dB)에서 양 끝까지를 -100~100%로 센다. */
+  const eqKey = (knob) => ({
+    min: -100,
+    max: 100,
+    value: () => Math.round((Number(knob.dataset.value) / EQ_CUT) * 100),
+    live: () => true,   // 믹서라 곡이 없는 덱도 늘 듣는다
+    step: (dir) => stepEq(knob, dir),
+    move: (value) => {
+      moveEq(knob, (value * EQ_CUT) / 100);
+      return true;
+    },
+  });
 
   const crossTo = (value) => {
     views.xfader.value = String(value);
@@ -266,29 +288,20 @@ export const createPlay = ({ host, root, onChange }) => {
   };
 
   /**
-   * 단축키 하나(playControlOf가 찾은 것)로 한 단계 돌린다. dir은 1(오른쪽, 키우기)이나 -1(Shift, 왼쪽).
+   * 단축키 code를 누르기 시작했다. control은 playControlOf가 찾은 것, dir은 1(오른쪽, 키우기)이나 -1(Shift, 왼쪽)이다.
+   * 효과와 EQ 노브는 톡, 꾹 누르기를 dj-knob-keys.js가 가린다. 크로스페이더는 방향마다 키가 따로 있어 누르는 순간 한 단계 옮긴다.
    * 곡이 없는 덱의 효과는 노브처럼 듣지 않고 곡을 먼저 올리라고 알린다. EQ와 크로스페이더는 믹서라 늘 듣는다.
    * 패드처럼 Space가 듣는 덱(마지막에 만진 덱)은 바꾸지 않는다. 한 덱을 Space로 다루며 다른 덱의 효과를 키로 걸 수 있다.
    */
-  const nudge = (control, dir) => {
+  const press = (code, control, dir) => {
     if (!built) return;
     if (control.cross) {
       const next = stepFrom((Number(views.xfader.value) + 100) / 200, control.cross);
       if (next !== null) crossTo(next * 200 - 100);
       return;
     }
-    const { side } = control;
-    if (control.eq) {
-      const knob = eqKnob(side, control.eq);
-      const next = stepFrom(knobAt(knob), dir);
-      if (next !== null) placeEq(knob, next);
-      return;
-    }
-    if (!deckOf(side).song) {
-      toast(`${nameOf(side)}에 곡을 먼저 올려 주세요. 효과는 곡이 있는 덱에 겁니다.`);
-      return;
-    }
-    views[side].knobs.step(control.fx, dir);
+    const { knobs, eq } = views[control.side];
+    keys.press(code, control.eq ? eq[control.eq] : knobs.byKey[control.fx], dir);
   };
 
   /* ---------- 곡 올리기 ---------- */
@@ -386,10 +399,14 @@ export const createPlay = ({ host, root, onChange }) => {
       const fx = {
         read: (key) => ({ value: deck.fx[key], latched: false }),
         write: (key, value) => {
+          if (!deck.song) {   // 곡이 없는 덱의 노브와 터치 패드는 누를 수 없으므로 단축키로만 여기에 온다
+            toast(`${nameOf(side)}에 곡을 먼저 올려 주세요. 효과는 곡이 있는 덱에 겁니다.`);
+            return false;
+          }
           deck.setFx(key, value);
           return true;
         },
-        live: () => true,
+        live: () => Boolean(deck.song),
       };
       const wave = at('.deck-wave');
       const view = {
@@ -416,6 +433,7 @@ export const createPlay = ({ host, root, onChange }) => {
         meter: channel.querySelector('canvas'),
         fxRow,
         knobs: createKnobs(fxRow.querySelector('.deck-knobs'), { ...fx, keys: fxKeysOf(side) }),
+        eq: Object.fromEntries([...mixer.querySelectorAll(`.booth-eq[data-side="${side}"] .knob`)].map((knob) => [knob.dataset.k.slice(3), eqKey(knob)])),
         touch: bindTouch(el, fx),
         drawWave: createWave(wave),
       };
@@ -463,8 +481,7 @@ export const createPlay = ({ host, root, onChange }) => {
       if (!button) return;
       const knob = button.closest('.knob-cell').querySelector('.knob');
       focus = knob.closest('[data-side]').dataset.side;
-      const next = stepFrom(knobAt(knob), Number(button.dataset.dir));
-      if (next !== null) placeEq(knob, next);
+      stepEq(knob, Number(button.dataset.dir));
     });
 
     const xfader = mixer.querySelector('.booth-xfader');
@@ -545,8 +562,9 @@ export const createPlay = ({ host, root, onChange }) => {
     onChange();
   }
 
-  /** 매 화면마다: 판, 바늘, 재생선, 박 맞춤 칸, 노브, 미터, 녹음 줄 */
+  /** 매 화면마다: 꾹 누른 단축키, 판, 바늘, 재생선, 박 맞춤 칸, 노브, 미터, 녹음 줄 */
   const frame = () => {
+    keys.frame();
     const places = {};   // 덱마다 지금 자리(곡의 초)
     SIDES.forEach((side) => {
       const deck = deckOf(side);
@@ -578,8 +596,10 @@ export const createPlay = ({ host, root, onChange }) => {
       render();
       return true;
     },
-    /** 닫는다. 덱을 멈추고 녹음을 마친다. 올린 곡과 녹음한 믹스는 그대로 있다. */
+    /** 닫는다. 누르고 있던 단축키를 그만두고, 덱을 멈추고 녹음을 마친다. 올린 곡과 녹음한 믹스는 그대로 있다. */
     close: async () => {
+      keys.cancel();
+      hideTip();
       SIDES.forEach((side) => deckOf(side).cut());
       takes.stop();
       songsEl.hidden = true;
@@ -591,8 +611,8 @@ export const createPlay = ({ host, root, onChange }) => {
     },
     frame,
     toggle: () => play(focus),
-    /** 단축키로 효과, EQ, 크로스페이더를 한 단계 돌린다. control은 playControlOf가 찾은 것, dir은 1이나 -1(Shift) */
-    nudge,
+    /** 단축키 code로 효과나 EQ 노브, 크로스페이더를 누르기 시작했다. control은 playControlOf가 찾은 것, dir은 1이나 -1(Shift) */
+    press,
     toggleRec,
     /** REC를 누를 수 있는지(덱에 곡이 있거나, 이미 켰거나 녹음 중) */
     canRec,
