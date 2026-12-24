@@ -993,6 +993,7 @@ select.lcd-input option { color: #000; }
 :is(.dj-pad, .fxk-row):nth-child(10) { --pc: #dfe3ec; }
 
 .dj-pad {
+  --glow: 9px;   /* 테두리 안쪽으로 번지는 빛의 폭 */
   position: relative;
   display: flex;
   align-items: flex-end;
@@ -1008,7 +1009,7 @@ select.lcd-input option { color: #000; }
   border: 1.5px solid color-mix(in srgb, var(--pc), #000 30%);
   border-radius: 5px;
   box-shadow:
-    inset 0 0 9px -1px color-mix(in srgb, var(--pc), transparent 55%),
+    inset 0 0 var(--glow) -1px color-mix(in srgb, var(--pc), transparent 55%),
     inset 0 1px 0 rgb(255 255 255 / 0.1),
     0 1px 2px rgb(0 0 0 / 0.7);
   cursor: pointer;
@@ -1019,7 +1020,7 @@ select.lcd-input option { color: #000; }
 .dj-pad:hover {
   border-color: var(--pc);
   box-shadow:
-    inset 0 0 12px -1px color-mix(in srgb, var(--pc), transparent 35%),
+    inset 0 0 calc(var(--glow) + 3px) -1px color-mix(in srgb, var(--pc), transparent 35%),
     inset 0 1px 0 rgb(255 255 255 / 0.12),
     0 1px 2px rgb(0 0 0 / 0.7);
 }
@@ -1031,7 +1032,7 @@ select.lcd-input option { color: #000; }
     linear-gradient(color-mix(in srgb, var(--pc), #161618 50%), color-mix(in srgb, var(--pc), #0e0e10 64%));
   border-color: color-mix(in srgb, var(--pc), #fff 20%);
   box-shadow:
-    inset 0 0 12px color-mix(in srgb, var(--pc), transparent 40%),
+    inset 0 0 calc(var(--glow) + 3px) color-mix(in srgb, var(--pc), transparent 40%),
     inset 0 1px 0 rgb(255 255 255 / 0.14),
     0 0 10px color-mix(in srgb, var(--pc), transparent 55%);
 }
@@ -1387,16 +1388,38 @@ select.lcd-input option { color: #000; }
   flex: 1 1 calc(var(--djt-deck, 146px) + var(--djt-more));
   min-height: calc(96px + var(--djt-more));
   margin-bottom: 8px;
-  container-type: size;   /* 레코드판이 판의 폭과 높이를 재서 크기를 정한다 */
+  container: djt-deck / size;   /* 레코드판과 패드 글자가 판의 폭과 높이를 재서 크기를 정한다 */
 }
 
 .djt-deck .deck-body { flex: 1; flex-wrap: nowrap; gap: 12px; min-height: 0; }
 
 .djt-deck .booth-pads { flex: 1; flex-direction: row; align-self: stretch; min-width: 0; padding: 0; }
 
-.djt-deck .dj-pads { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+.djt-deck .dj-pads { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); container: djt-pads / inline-size; }
 
 .djt-deck .dj-pad { height: auto; min-height: 0; }
+
+/*
+ * 패드가 60px쯤보다 높으면 글자, 안쪽 여백, 빛 번짐을 함께 키운다. 44px 패드에 맞춘 크기 그대로면 글자가 구석에 붙고 가운데가 비어 보인다.
+ * 높이 조건은 판의 폭과 높이로 가른다: 두 단추가 패드 옆에 있으면(787px 이상) 늘 높고, 단추가 패드 아래에 있으면 판이 176px 이상일 때 높다.
+ * 더 좁으면(520px 이하인 오른쪽 칸, 휴대폰 폭) 패드가 44px이라 그대로 둔다.
+ */
+@container djt-deck (min-width: 787px) or ((min-width: 487px) and (min-height: 176px)) {
+  .djt-panel:not(.low) .dj-pad { --glow: 22px; padding: 0 9px 8px; font-size: 13px; border-radius: 6px; }
+
+  .djt-panel:not(.low) .dj-pad-name { letter-spacing: -0.02em; }
+
+  .pg .djt-panel:not(.low) .dj-pad-key { top: 8px; left: 9px; font-size: 12px; }
+
+  .djt-panel:not(.low) .dj-pad.custom::after { top: 9px; right: 9px; }
+}
+
+/* 패드 하나가 110px보다 넓으면 가장 긴 이름(Down Sweep)도 14px로 한 줄에 들어간다. */
+@container djt-pads (min-width: 588px) {
+  .djt-panel:not(.low) .dj-pad { padding: 0 10px 9px; font-size: 14px; }
+
+  .pg .djt-panel:not(.low) .dj-pad-key { top: 9px; left: 10px; font-size: 13px; }
+}
 
 .djt-deck .deck-platter { flex: none; height: 100%; min-width: 0; max-height: 25cqi; }
 
@@ -1596,8 +1619,10 @@ select.lcd-input option { color: #000; }
 /*
  * 레코드판: 도는 판(.deck-disc) 위에 돌지 않는 빛(.deck-shine)과 톤암을 얹는다. 빛은 늘 같은 쪽에서 비친다.
  * 판의 가운데(47% 53%)는 dj-deck.js의 bindPlatter와 같다. 각도는 --turn(판), --arm(톤암)으로 받는다.
+ * contain: layout: 둥근 판도 상자는 네모라, 돌면 모서리가 밖으로 나가 바깥 상자(.booth)의 스크롤 높이가 늘었다 줄었다 한다.
+ * 그러면 스크롤바가 나타났다 사라지며 화면이 밀리므로, 판이 넘친 것을 스크롤할 내용으로 세지 않게 한다(그림자는 잘리지 않는다).
  */
-.deck-platter { position: relative; flex: 0 1 206px; min-width: 130px; aspect-ratio: 1; cursor: grab; touch-action: none; }
+.deck-platter { position: relative; flex: 0 1 206px; min-width: 130px; aspect-ratio: 1; contain: layout; cursor: grab; touch-action: none; }
 
 .deck-platter.held { cursor: grabbing; }
 
