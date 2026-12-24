@@ -13,7 +13,7 @@
 import {
   bindPlatter, bindTouch, createKnobs, escapeHtml, freeSelect, fxKeysOf, fxPickHtml, fxRowHtml, moveDeck, platterHtml, touchHtml,
 } from './dj-deck.js';
-import { createKnobKeys } from './dj-knob-keys.js';
+import { bindKeysTip, createKnobKeys } from './dj-knob-keys.js';
 import { clamp, projectEnd } from './project.js';
 
 const DECK_MIN = 96;   // 터치 패드와 레코드판을 가장 낮게 줄인 높이(px). 이 절반보다 낮게 줄이면 둘을 숨긴다. playground.css의 .djt-deck과 같다.
@@ -26,11 +26,6 @@ const rigHtml = () => `<div class="booth-fx">${fxRowHtml('a', '고른 트랙')}<
       ${platterHtml('DJ', '잡으면 음악이 멈추고, 돌리면 판 돌아가는 소리와 함께 재생선이 앞뒤로 움직입니다. 놓으면 그 자리에서 이어 재생합니다.')}
     </div>
   </section>`;
-
-/** 노브 설명에 덧붙일 단축키 설명. 전체 설명은 노브 줄 오른쪽 끝의 ⓘ(#djt-keys-tip)에 있다. */
-const keyTip = (key, letter) => (key === 'filter'
-  ? `${letter} 키를 톡 누르면 HP 쪽으로 한 단계, 꾹 누르면 1씩 돌립니다. HP 100에서 다시 누르면 끔까지 되돌아옵니다. Shift+${letter}는 LP 쪽입니다.`
-  : `${letter} 키를 톡 누르면 한 단계(50, 75, 100%), 꾹 누르면 1%씩 올립니다. 100%에서 다시 누르면 내려갑니다. Shift+${letter}는 내립니다.`);
 
 /**
  * @param {object} deps host: createDj가 받은 것 그대로다. root: 판(#djt-panel), fx: 효과 노브와 터치 패드가 쓸 { read, write, live, how }
@@ -46,8 +41,8 @@ export const createTimeline = ({ host, root, fx }) => {
   const pads = main.querySelector('.booth-pads');
   const picker = side.querySelector('.djt-target select');
   const fxRow = main.querySelector('.booth-fx-deck');
-  const knobs = createKnobs(fxRow.querySelector('.deck-knobs'), { ...fx, keys: fxKeysOf('a'), tipOf: keyTip });
-  const keys = createKnobKeys({ read: fx.read, live: fx.live, step: knobs.step, move: knobs.move });
+  const knobs = createKnobs(fxRow.querySelector('.deck-knobs'), { ...fx, keys: fxKeysOf('a') });
+  const keys = createKnobKeys();
   const touch = bindTouch(root, fx);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -66,23 +61,9 @@ export const createTimeline = ({ host, root, fx }) => {
   freeSelect(picker);
   picker.addEventListener('change', () => host.pickTrack(picker.value));
 
-  /* ---------- 노브 단축키 설명 ---------- */
-
-  // 판은 넘치면 안에서 스크롤하고 트랙 화면 위에 얹히므로, 설명 상자는 잘리지 않게 판 밖(#djt-keys-tip)에 두고 ⓘ 아래에 띄운다.
+  // 노브 줄 오른쪽 끝의 단축키 설명 ⓘ
   fxRow.append(document.getElementById('djt-keys-btn').content.cloneNode(true));
-  const tipButton = fxRow.querySelector('.win-tip-btn');
-  const tipBox = document.getElementById('djt-keys-tip');
-  const showTip = () => {
-    const at = tipButton.getBoundingClientRect();
-    const { offsetWidth, offsetHeight } = tipBox;
-    tipBox.style.left = `${clamp(at.right - offsetWidth, 8, Math.max(8, window.innerWidth - offsetWidth - 8))}px`;
-    tipBox.style.top = `${clamp(at.bottom + 6, 8, Math.max(8, window.innerHeight - offsetHeight - 8))}px`;
-    tipBox.classList.add('show');
-  };
-  const hideTip = () => tipBox.classList.remove('show');
-  ['mouseenter', 'focus'].forEach((type) => tipButton.addEventListener(type, showTip));
-  tipButton.addEventListener('mouseleave', () => { if (document.activeElement !== tipButton) hideTip(); });
-  tipButton.addEventListener('blur', hideTip);
+  const hideTip = bindKeysTip(fxRow.querySelector('.dj-keys-btn'), document.getElementById('djt-keys-tip'));
 
   /* ---------- 높이 ---------- */
 
@@ -156,7 +137,7 @@ export const createTimeline = ({ host, root, fx }) => {
   return {
     track,
     /** 단축키 code로 효과 노브 key를 누르기 시작했다. dir은 1이나 -1(Shift). 톡, 꾹 누르기는 dj-knob-keys.js가 가린다. */
-    press: keys.press,
+    press: (code, key, dir) => keys.press(code, knobs.byKey[key], dir),
     /** 판을 접는다. 누르고 있던 단축키를 그만두고 설명을 닫는다. */
     cancelKeys: () => {
       keys.cancel();
