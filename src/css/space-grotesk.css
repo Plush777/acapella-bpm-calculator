@@ -1,0 +1,3 @@
+/* 브랜드 제목 글꼴 Space Grotesk(굵기 700)를 프로젝트 안에 포함한다. 브랜드 가이드 페이지(brand.html)에서 쓴다.
+   라틴 문자만 담겨 있어서 한글은 Pretendard(fonts.css)로 나온다. */
+@import '@fontsource/space-grotesk/700.css';
