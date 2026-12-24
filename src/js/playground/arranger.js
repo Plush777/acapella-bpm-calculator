@@ -811,60 +811,112 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   /* ---------- 트랙 순서 바꾸기 ---------- */
 
-  /** 트랙마다 화면에서 차지한 위아래 범위(트랙 헤더 줄과 펼친 오토메이션 레인까지) */
-  const trackBlocks = () => getProject().tracks.map((track) => {
-    const rects = [...sheet.querySelectorAll(`.thead[data-track="${track.id}"], .auto-head[data-track="${track.id}"]`)]
-      .map((el) => el.getBoundingClientRect());
-    return { id: track.id, top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom)) };
-  });
+  /** 트랙마다 그 줄의 요소(헤더와 트랙 줄, 펼친 오토메이션 레인), 첫 트랙에서 잰 위쪽 끝, 레인까지 더한 높이 */
+  const trackBlocks = () => {
+    const rows = [...sheet.children].filter((el) => el.dataset.track);
+    let top = 0;
+    return getProject().tracks.map(({ id }) => {
+      const els = rows.filter((el) => el.dataset.track === id);
+      const height = els.filter((el) => el.matches('.thead, .auto-head')).reduce((sum, el) => sum + el.offsetHeight, 0);
+      const block = { els, top, height };
+      top += height;
+      return block;
+    });
+  };
 
   /**
-   * 트랙 헤더를 위아래로 끌어 트랙 순서를 바꾼다. 끄는 동안 놓일 자리에 파란 선을 보이고, 손을 떼면 옮긴다(실행 취소 한 번).
+   * 트랙 헤더를 위아래로 끌어 트랙 순서를 바꾼다. 손을 떼면 옮긴다(실행 취소 한 번).
+   * 끄는 동안 트랙들을 놓았을 때의 순서로 미리 보인다. 끄는 트랙은 놓일 자리에 파란 점선으로 들어가 있고, 지나친 트랙은 비켜선다.
+   * 손을 따라오는 것은 헤더 바로 오른쪽의 이름표다. 인스펙터 세로 단추 줄(insp-order.js)과 같은 방식이다.
    * 트랙 번호는 자리 번호라 위에서부터 1, 2, 3 그대로이고, 이름, 색, 클립, 오토메이션, 콘솔 칸이 트랙과 함께 옮겨진다.
    */
   const dragTrack = (event, headEl) => {
     const id = headEl.dataset.track;
-    const startY = event.clientY;
     const from = getProject().tracks.findIndex((track) => track.id === id);
-    let marker = null;
+    const yOf = (clientY) => clientY - sheet.getBoundingClientRect().top;   // 스크롤해도 맞는 시트 안 자리
+    const startY = event.clientY;
+    const grabbed = yOf(startY);
+    let pointerY = startY;
+    let blocks = null;   // 끌기 시작할 때의 트랙들
+    let slots = [];      // 끄는 트랙을 0, 1, 2…번째에 놓았을 때 그 트랙의 위쪽 끝
+    let tag = null;
     let to = from;
     headEl.setPointerCapture(event.pointerId);
 
-    const onMove = (ev) => {
-      if (!marker && Math.abs(ev.clientY - startY) < DRAG_START) return;
-      if (!marker) {
-        dragging = true;
-        marker = document.createElement('div');
-        marker.className = 'track-drop';
-        sheet.append(marker);
-        headEl.classList.add('track-dragging');
-        sheet.classList.add('track-moving');
-      }
-      const blocks = trackBlocks();
-      // 놓을 틈: 마우스보다 가운데가 위에 있는 트랙 수(0이면 맨 위, blocks.length면 맨 아래)
-      const gap = blocks.filter((b) => (b.top + b.bottom) / 2 < ev.clientY).length;
-      to = gap > from ? gap - 1 : gap;
-      const y = gap < blocks.length ? blocks[gap].top : blocks[blocks.length - 1].bottom;
-      marker.style.top = `${y - sheet.getBoundingClientRect().top - 1}px`;
-      marker.hidden = to === from;
+    /** 끄는 트랙을 at번째에 놓았을 때의 모습으로 모든 트랙을 옮겨 보인다. 처음 자리(from)를 주면 원래대로다. */
+    const preview = (at) => {
+      const order = blocks.filter((block, i) => i !== from);
+      order.splice(at, 0, blocks[from]);
+      let top = 0;
+      order.forEach((block, i) => {
+        const shift = top - block.top;
+        block.els.forEach((el) => { el.style.transform = shift ? `translateY(${shift}px)` : ''; });
+        block.els[0].querySelector('.tnum').textContent = i + 1;
+        top += block.height;
+      });
     };
 
-    const onUp = () => {
+    const start = () => {
+      dragging = true;
+      blocks = trackBlocks();
+      const others = blocks.filter((block, i) => i !== from);
+      slots = blocks.map((block, at) => others.slice(0, at).reduce((sum, { height }) => sum + height, 0));
+      const { els } = blocks[from];
+      els.forEach((el) => el.classList.add('track-dragging'));
+      els.slice(-2).forEach((el) => el.classList.add('track-end'));   // 점선 상자의 아래쪽 끝이 되는 줄
+      sheet.classList.add('track-moving');
+      tag = document.createElement('div');
+      tag.className = 'drag-tag';
+      tag.setAttribute('aria-hidden', 'true');
+      tag.style.setProperty('--c', getProject().tracks[from].color);
+      tag.innerHTML = icon('wave');
+      tag.append(getProject().tracks[from].name || `트랙 ${from + 1}`);
+      sheet.append(tag);
+    };
+
+    const update = () => {
+      const y = yOf(pointerY);
+      // 끄는 트랙을 손이 움직인 만큼 옮겼을 때 가장 가까운 자리
+      const far = slots.map((slot) => Math.abs(slot - (blocks[from].top + y - grabbed)));
+      const next = far.indexOf(Math.min(...far));
+      if (next !== to) preview(next);
+      to = next;
+      // 이름표는 트랙이 있는 곳과 보이는 곳을 벗어나지 않는다. 가로로 스크롤해도 헤더 옆에 있다.
+      const ruler = sheet.querySelector('.corner').offsetHeight;
+      const last = blocks[blocks.length - 1];
+      const bottom = Math.min(ruler + last.top + last.height, root.scrollTop + root.clientHeight);
+      tag.style.top = `${clamp(y - tag.offsetHeight / 2, root.scrollTop + ruler, bottom - tag.offsetHeight)}px`;
+      tag.style.left = `${root.scrollLeft + head() + 8}px`;
+    };
+
+    const onMove = (ev) => {
+      pointerY = ev.clientY;
+      if (!tag && Math.abs(pointerY - startY) < DRAG_START) return;
+      if (!tag) start();
+      update();
+    };
+    // 끄는 채로 휠을 굴리면 손은 그대로여도 가리키는 트랙이 바뀐다.
+    const onScroll = () => { if (tag) update(); };
+
+    const onEnd = (ev) => {
       headEl.removeEventListener('pointermove', onMove);
-      headEl.removeEventListener('pointerup', onUp);
-      headEl.removeEventListener('pointercancel', onUp);
-      if (!marker) return;
+      headEl.removeEventListener('pointerup', onEnd);
+      headEl.removeEventListener('pointercancel', onEnd);
+      root.removeEventListener('scroll', onScroll);
+      if (!tag) return;
       dragging = false;
-      marker.remove();
-      headEl.classList.remove('track-dragging');
+      tag.remove();
       sheet.classList.remove('track-moving');
-      if (to !== from) actions.moveTrack(id, to);
+      blocks[from].els.forEach((el) => el.classList.remove('track-dragging', 'track-end'));
+      preview(from);
+      if (ev.type === 'pointerup' && to !== from) actions.moveTrack(id, to);   // 끊겼으면(pointercancel) 제자리에 둔다
       else if (deferred) render();
     };
 
     headEl.addEventListener('pointermove', onMove);
-    headEl.addEventListener('pointerup', onUp);
-    headEl.addEventListener('pointercancel', onUp);
+    headEl.addEventListener('pointerup', onEnd);
+    headEl.addEventListener('pointercancel', onEnd);
+    root.addEventListener('scroll', onScroll);
   };
 
   /* ---------- 그래프 오른쪽 클릭 메뉴와 값 입력 ---------- */

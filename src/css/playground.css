@@ -648,10 +648,9 @@ select.lcd-input option { color: #000; }
   outline-offset: -1px;
 }
 
-/* 손을 따라오는 이름표. 놓일 칸을 가리지 않게 줄 바로 바깥(오른쪽)에 뜬다. */
-.insp-drag-tag {
+/* 순서를 바꾸려고 끄는 동안 손을 따라오는 이름표(그림과 이름). 트랙 순서를 바꿀 때도 쓴다. 자리는 끄는 쪽(insp-order.js, arranger.js)이 정한다. */
+.drag-tag {
   position: absolute;
-  left: 34px;
   z-index: 20;
   display: flex;
   align-items: center;
@@ -668,7 +667,10 @@ select.lcd-input option { color: #000; }
   pointer-events: none;
 }
 
-.insp-drag-tag .icon { width: 16px; height: 16px; }
+.drag-tag .icon { width: 16px; height: 16px; }
+
+/* 놓일 칸을 가리지 않게 줄 바로 바깥(오른쪽)에 뜬다. */
+.insp-tabs .drag-tag { left: 34px; }
 
 @media (prefers-reduced-motion: reduce) {
   .insp-moving .insp-bar-btn { transition: none; }
@@ -2286,19 +2288,40 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .track-moving, .track-moving * { cursor: grabbing !important; }
 
-/* 끌고 있는 트랙 헤더는 흐리게 */
-.thead.track-dragging { opacity: 0.55; }
+/* 끄는 동안 트랙들은 놓았을 때의 순서로 미끄러져 옮겨 간다. */
+.track-moving > [data-track] { transition: transform 0.14s ease-out; }
 
-/* 놓일 자리: 트랙 사이의 2px 파란 선. 시트 폭 전체 */
-.track-drop {
+/* 끌고 있는 트랙: 놓일 자리에 파란 점선 상자로 미리 들어가 있다. 헤더, 트랙 줄, 오토메이션 레인이 저마다 제 쪽의 테두리를 그려 한 상자로 보인다.
+   비켜서는 트랙보다 위에 온다. 왼쪽 위 칸(.corner)은 그보다도 위라, 스크롤했을 때 눈금자 줄을 가리지 않는다. */
+.lane.track-dragging, .auto-lane.track-dragging { z-index: 1; }
+
+.thead.track-dragging, .auto-head.track-dragging { z-index: 7; }
+
+.track-moving > .corner { z-index: 8; }
+
+.track-dragging::after {
+  content: "";
   position: absolute;
-  left: 0;
-  z-index: 9;
-  width: 100%;
-  height: 2px;
-  background: var(--blue);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+  inset: 0;
+  z-index: 4;
+  background: rgb(63 140 240 / 0.2);
+  border: 0 dashed #7fb6ff;
   pointer-events: none;
+}
+
+.thead.track-dragging::after, .lane.track-dragging::after { border-top-width: 2px; }
+
+.thead.track-dragging::after, .auto-head.track-dragging::after { left: 3px; border-left-width: 2px; }   /* 왼쪽 끝의 트랙 색 띠는 가리지 않는다 */
+
+.lane.track-dragging::after, .auto-lane.track-dragging::after { border-right-width: 2px; }
+
+.track-dragging.track-end::after { border-bottom-width: 2px; }
+
+/* 트랙 이름표의 그림은 헤더의 그림처럼 트랙 색이다. */
+.sheet > .drag-tag .icon { color: color-mix(in srgb, var(--c), #fff 25%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .track-moving > [data-track] { transition: none; }
 }
 
 .ticon {

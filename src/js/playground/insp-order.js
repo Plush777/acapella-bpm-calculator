@@ -58,7 +58,7 @@ export const createInspectorOrder = (list) => {
     const start = () => {
       dragged = true;
       tag = document.createElement('div');
-      tag.className = 'insp-drag-tag';
+      tag.className = 'drag-tag';
       tag.setAttribute('aria-hidden', 'true');
       tag.append(tab.querySelector('.icon').cloneNode(true), tab.getAttribute('aria-label'));
       list.append(tag);
