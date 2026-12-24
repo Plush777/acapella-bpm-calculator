@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content=".wavmix는 웹은 물론 Windows와 안드로이드에서도 쓸 수 있어요. 모두 무료예요. 쓰는 환경을 골라 바로 시작하세요.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <title>.wavmix 앱 다운로드</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <!-- 링크 미리보기(메신저, SNS). 이미지는 전체 주소로 적어야 읽는다. -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content=".wavmix 앱 다운로드">
+  <meta property="og:description" content=".wavmix는 웹은 물론 Windows와 안드로이드에서도 쓸 수 있어요. 모두 무료예요. 쓰는 환경을 골라 바로 시작하세요.">
+  <meta property="og:image" content="https://acapella-bpm-calculator.onrender.com/og-image.png">
+  <meta property="og:image:width" content="1344">
+  <meta property="og:image:height" content="756">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>
+    // 아래 모듈의 blocking="render"를 모르는 옛 브라우저에서 다른 언어를 골라 둔 사람에게 한국어가 먼저 비치지 않게,
+    // 글을 바꿀 때까지 숨긴다(lang.js가 푼다). 아는 브라우저는 글을 바꾼 다음에 처음 그리므로 숨긴 화면이 보이지 않는다.
+    try {
+      if ((localStorage.getItem('wavmix-lang') || 'ko') !== 'ko') {
+        document.documentElement.classList.add('ld-wait');
+        setTimeout(() => document.documentElement.classList.remove('ld-wait'), 2500);
+      }
+    } catch {}
+  </script>
+
+  <!-- 계산기와 플레이그라운드(studio.css 등), 브랜드 가이드(.wm)의 CSS는 쓰지 않는다. 이 페이지의 모양은 landing.css에만 있다. -->
+  <link rel="stylesheet" href="/src/css/geist.css">
+  <link rel="stylesheet" href="/src/css/fonts.css">
+  <link rel="stylesheet" href="/src/css/landing.css">
+  <!-- blocking="render": 고른 언어로 글을 바꿀 때까지 첫 화면을 그리지 않는다. 그동안 브라우저는 앞의 화면을 그대로 둔다. 빌드할 때는 vite.config.js가 붙인다. -->
+  <script type="module" blocking="render" src="/src/js/landing/download.js"></script>
+</head>
+<!-- 다운로드 페이지. 웹에만 있고 앱에는 들어가지 않는다. 머리글, 바닥글, 모양(landing.css), 번역(src/js/landing/i18n)은 소개 페이지와 같이 쓴다.
+     머리글이나 바닥글을 고치면 index.html도 함께 고친다. 한국어 글을 고치면 글꼴도 다시 만든다(npm run landing:fonts). data-meta는 이 페이지의 탭 제목과 설명을 찾는 번역 이름이다. -->
+<body class="ld" data-meta="dl.meta">
+  <script>
+    // 글꼴은 CSS 안에 함께 오지만(geist.css), 브라우저는 글을 처음 놓아 볼 때에야 글꼴을 풀기 시작한다. 그러면 첫 화면보다 조금 늦어서
+    // 처음 방문했을 때 제목의 줄 수가 바뀌며 아래 내용이 밀린다. CSS가 온 바로 다음인 여기서 미리 풀게 한다.
+    document.fonts?.load('16px "Landing Latin"');
+    document.fonts?.load('16px "Landing Korean"', '가');
+  </script>
+  <a class="ld-skip" href="#main" data-i18n="skip">본문으로 바로 가기</a>
+
+  <!-- 공통 헤더 -->
+  <header class="ld-header">
+    <div class="ld-wrap ld-header-in">
+      <a class="ld-logo" href="./" data-i18n-attr="aria-label:logo" aria-label=".wavmix 소개 처음으로">
+        <img src="/src/img/landing/logo.webp" alt="" width="400" height="117">
+      </a>
+      <button type="button" class="ld-menu-btn" id="menu-btn" aria-expanded="false" aria-controls="nav" data-i18n-attr="aria-label:menu" aria-label="메뉴">
+        <svg class="ld-icon ld-menu-open" aria-hidden="true"><use href="img/icons.svg#menu"/></svg>
+        <svg class="ld-icon ld-menu-close" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+      </button>
+      <nav class="ld-nav" id="nav" data-i18n-attr="aria-label:menu" aria-label="메뉴">
+        <a href="./" data-i18n="nav.about">소개</a>
+        <!-- 가이드 페이지를 만들면 링크로 바꾼다. -->
+        <span class="ld-nav-soon"><span data-i18n="nav.guide">가이드</span> <small data-i18n="nav.soon">준비 중</small></span>
+        <a href="download.html" aria-current="page" data-i18n="nav.download">다운로드</a>
+        <a href="calculator.html" target="_blank" rel="noopener"><span data-i18n="nav.calculator">계산기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+        <a href="playground.html" target="_blank" rel="noopener"><span data-i18n="nav.playground">플레이그라운드</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="ld-wrap ld-dl">
+    <h1 data-i18n="dl.title">.wavmix 앱 다운로드</h1>
+    <p class="ld-lede"><b data-i18n="dl.lead1">.wavmix는 웹은 물론 Windows와 안드로이드에서도 쓸 수 있어요.</b> <span data-i18n="dl.lead2">모두 무료예요. 쓰는 환경을 골라 바로 시작하세요.</span></p>
+
+    <!-- 묶음마다 이름 아래에 카드를 둔다. 폰에서는 모바일 앱이 맨 위로 온다. 앱 파일은 GitHub 릴리스의 가장 새 버전 페이지에서 받는다.
+         아직 없는 환경은 주소 없이 두고 준비 중이라고 적는다. 앱이 나오면 링크로 바꾼다(index.html도 함께). -->
+    <div class="ld-dl-groups">
+      <section class="ld-dl-group" aria-labelledby="desktop-title">
+        <h2 id="desktop-title" data-i18n="dl.desktop">데스크톱 앱</h2>
+        <div class="ld-dl-tiles">
+          <a class="ld-tile" href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest" target="_blank" rel="noopener"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#windows"/></svg>Windows<span class="ld-sr"> <span data-i18n="cta.windows">Windows 앱 받기</span> <span data-i18n="newWindow">(새 창)</span></span></a>
+          <a class="ld-tile ld-tile-soon" role="link" aria-disabled="true"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#apple"/></svg>macOS <small data-i18n="nav.soon">준비 중</small></a>
+          <a class="ld-tile ld-tile-soon" role="link" aria-disabled="true"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#linux"/></svg>Linux <small data-i18n="nav.soon">준비 중</small></a>
+        </div>
+      </section>
+
+      <section class="ld-dl-group ld-dl-mobile" aria-labelledby="mobile-title">
+        <h2 id="mobile-title" data-i18n="dl.mobile">모바일 앱</h2>
+        <div class="ld-dl-tiles">
+          <a class="ld-tile" href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest" target="_blank" rel="noopener"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#android"/></svg>Android<span class="ld-sr"> <span data-i18n="cta.android">Android 앱 받기</span> <span data-i18n="newWindow">(새 창)</span></span></a>
+          <a class="ld-tile ld-tile-soon" role="link" aria-disabled="true"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#apple"/></svg>iOS <small data-i18n="nav.soon">준비 중</small></a>
+        </div>
+      </section>
+
+      <section class="ld-dl-group" aria-labelledby="browser-title">
+        <h2 id="browser-title" data-i18n="dl.browser">웹 브라우저</h2>
+        <div class="ld-dl-tiles">
+          <a class="ld-tile ld-tile-wide" href="playground.html" target="_blank" rel="noopener"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#wave"/></svg><span data-i18n="cta.playground">플레이그라운드 열기</span><span class="ld-sr"> <span data-i18n="newWindow">(새 창)</span></span></a>
+          <a class="ld-tile ld-tile-wide" href="calculator.html" target="_blank" rel="noopener"><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#metronome"/></svg><span data-i18n="cta.calculator">BPM 계산하기</span><span class="ld-sr"> <span data-i18n="newWindow">(새 창)</span></span></a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 공통 푸터 -->
+  <footer class="ld-footer">
+    <div class="ld-wrap ld-footer-in">
+      <a class="ld-logo" href="./" data-i18n-attr="aria-label:logo" aria-label=".wavmix 소개 처음으로">
+        <img src="/src/img/landing/logo.webp" alt="" width="400" height="117" loading="lazy">
+      </a>
+      <nav class="ld-footer-nav" data-i18n-attr="aria-label:footerMenu" aria-label="아래 메뉴">
+        <a href="./" data-i18n="nav.about">소개</a>
+        <span class="ld-nav-soon"><span data-i18n="nav.guide">가이드</span> <small data-i18n="nav.soon">준비 중</small></span>
+        <a href="download.html" data-i18n="nav.download">다운로드</a>
+        <a href="calculator.html" target="_blank" rel="noopener"><span data-i18n="nav.calculator">계산기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+        <a href="playground.html" target="_blank" rel="noopener"><span data-i18n="nav.playground">플레이그라운드</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+      </nav>
+      <p class="ld-footer-apps">
+        <a class="ld-btn ld-btn-small" href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest" target="_blank" rel="noopener"><span data-i18n="cta.windows">Windows 앱 받기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+        <a class="ld-btn ld-btn-small" href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest" target="_blank" rel="noopener"><span data-i18n="cta.android">Android 앱 받기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+      </p>
+      <div class="ld-footer-end">
+        <p>&copy; 2026 .wavmix</p>
+        <a href="privacy.html" data-i18n="privacy">개인정보처리방침</a>
+        <div class="ld-lang" id="lang">
+          <button type="button" class="ld-btn ld-btn-small" id="lang-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="lang-menu">
+            <svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#globe"/></svg><span class="ld-sr" data-i18n="language">언어 변경</span><span id="lang-now">한국어</span>
+          </button>
+          <div class="ld-lang-menu" id="lang-menu" role="menu" aria-labelledby="lang-btn" hidden>
+            <button type="button" role="menuitemradio" aria-checked="true" lang="ko" data-lang="ko">한국어</button>
+            <button type="button" role="menuitemradio" aria-checked="false" lang="en" data-lang="en">English</button>
+            <button type="button" role="menuitemradio" aria-checked="false" lang="ja" data-lang="ja">日本語</button>
+            <button type="button" role="menuitemradio" aria-checked="false" lang="zh-Hans" data-lang="zh-Hans">简体中文</button>
+            <button type="button" role="menuitemradio" aria-checked="false" lang="zh-Hant" data-lang="zh-Hant">繁體中文</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
