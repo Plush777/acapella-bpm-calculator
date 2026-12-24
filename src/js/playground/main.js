@@ -24,6 +24,7 @@ import {
 } from './envelope.js';
 import { createSaves } from './saves.js';
 import { createTabs } from './tabs.js';
+import { createTooltip } from './tooltip.js';
 import { createAsk } from './ask.js';
 import { createNewProject } from './new-project.js';
 import { createTranspose } from './transpose.js';
@@ -88,6 +89,9 @@ const confirmAsk = asker.confirm;
 
 // 새 프로젝트 창(new-project.js)
 const newProjectDialog = createNewProject(byId('new-project'));
+
+// 요소의 title을 기본 툴팁 대신 DAW 모양의 툴팁으로 보인다(tooltip.js).
+createTooltip();
 
 // 피치 조절 창(transpose.js)
 const transposeDialog = createTranspose(byId('transpose'));
