@@ -1291,7 +1291,7 @@ select.lcd-input option { color: #000; }
 
 /*
  * DJ 타임라인: 왼쪽 칸(.djt-side)의 맨 위 줄에 이름과 REC를, 그 아래에 트랙 고르기, 효과 고르기, 두 단추(종류 설정, 소리 멈춤)를 두고,
- * 오른쪽(.djt-main)에 위에서부터 효과 노브 줄, 효과음 패드와 정사각형 터치 패드를 놓은 판(.djt-deck)을 쌓는다.
+ * 오른쪽(.djt-main)에 위에서부터 효과 노브 줄, 정사각형 터치 패드와 효과음 패드를 놓은 판(.djt-deck)을 쌓는다.
  * 왼쪽 칸은 아래 트랙 헤더와 폭이 같아 두 화면의 세로 경계가 이어진다. 창이 좁은데 헤더를 넓혀 두었으면 절반을 넘지 않는다.
  * 재생, 반복, EQ, 볼륨은 컨트롤 바와 콘솔에 있어 두지 않는다.
  * 높이는 아래 경계(#split-timeline)를 끌어 바꾼다. 판이 --djt-deck만큼 늘고 줄고, 두 패드도 따라 커지고 작아진다. 창이 낮으면 그만큼 저절로 줄어든다.
@@ -1390,7 +1390,8 @@ select.lcd-input option { color: #000; }
 .dj-keys-tip .win-tip-list + .win-tip-p { margin-top: 8px; color: var(--tx-2); }
 
 /*
- * 효과음 패드와 터치 패드: 판의 높이를 채운다. 효과음 패드는 다섯 개씩 두 줄, 오른쪽 끝에 판 높이만큼의 정사각형 터치 패드다.
+ * 터치 패드와 효과음 패드: 판의 높이를 채운다. 왼쪽에 판 높이만큼의 정사각형 터치 패드, 그 오른쪽에 효과음 패드가 다섯 개씩 두 줄이다.
+ * 터치 패드가 왼쪽 칸의 FX 고르기와 가까워, 효과를 고르고 바로 누를 수 있다. 좁아서 위아래로 놓일 때는 효과음 패드가 위다.
  * --djt-more: 기억하는 높이(--djt-deck)에 더해 판의 높이가 되는 값. --djt-low: 끝까지 줄였을 때 판의 높이. dj-timeline.js가 읽어 경계를 끌 때 쓴다.
  */
 .djt-main .djt-deck {
@@ -1402,7 +1403,7 @@ select.lcd-input option { color: #000; }
   container: djt-deck / size;   /* 터치 패드와 효과음 패드의 글자가 판의 폭을 재서 크기를 정한다 */
 }
 
-.djt-deck .deck-body { flex: 1; flex-wrap: nowrap; gap: 12px; min-height: 0; }
+.djt-deck .deck-body { flex: 1; flex-flow: row-reverse nowrap; gap: 12px; min-height: 0; }
 
 .djt-deck .booth-pads { flex: 1; flex-direction: row; align-self: stretch; min-width: 0; padding: 0; }
 
