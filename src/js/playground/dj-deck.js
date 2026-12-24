@@ -1,7 +1,6 @@
 // 디제잉 장비 부품. DJ 타임라인(dj-timeline.js)과 DJ 모드(dj-play.js, 덱 두 개와 믹서)가 함께 쓴다.
 // 여기에는 모양과 손동작만 있다. 무엇을 움직이는지는 부르는 쪽이 정한다.
-// - createKnobs: 효과 노브 다섯. 노브 위에 이름과 단축키 글자, 아래에 값과 단계 단추(0, 25, 50, 75, 100%)를 둔다. EQ에는 addEqSteps로 붙인다.
-//   단계 단추는 DJ 모드에서는 눈금 다섯, DJ 타임라인에서는 값 양옆의 화살표(< 0% >)다.
+// - createKnobs: 효과 노브 다섯. 노브 위에 이름과 단축키 글자, 아래에 값과 그 양옆의 화살표 단추(< 0% >)를 둔다. 화살표는 한 단계(25%)씩 옮긴다. EQ에는 addEqArrows로 붙인다.
 //   노브 다섯은 덱 안이 아니라 맨 위의 가로 줄(fxRowHtml)에 놓는다.
 // - bindTouch: 터치 패드. 누르고 있는 동안만 필터와 고른 효과를 건다. 옆의 ON/OFF 단추는 고른 효과를 패드 가운데 값으로 켜 둔다.
 // - bindPlatter: 레코드판. 손이 돌린 만큼을 초로 알려 준다.
@@ -19,7 +18,7 @@ const EQ = [['high', 'HI'], ['mid', 'MID'], ['low', 'LO']];
 
 export const LOOPS = [1, 2, 4, 8, 16, 32];   // 반복 길이(박)
 
-// 단계 단추와 단축키가 고르는 노브 자리. 0은 왼쪽 끝, 0.5는 가운데, 1은 오른쪽 끝이다.
+// 화살표 단추와 단축키가 옮겨 다니는 노브 자리(단계). 0은 왼쪽 끝, 0.5는 가운데, 1은 오른쪽 끝이다.
 // 노브를 마우스나 방향키로 돌리기는 번거로워서 rekordbox처럼 클릭이나 키 한 번으로 이 자리에 놓는다.
 export const STEPS = [0, 0.25, 0.5, 0.75, 1];
 
@@ -30,28 +29,16 @@ export const clockText = (seconds) => `${Math.floor(seconds / 60)}:${String(Math
 /** 노브 자리 at(0~1)에서 dir쪽(1은 오른쪽, -1은 왼쪽)으로 다음 단계. 단계 사이에 있으면 가까운 쪽이 아니라 dir쪽 단계다. 끝이면 null */
 export const stepFrom = (at, dir) => (dir > 0 ? STEPS.find((s) => s > at + 0.001) : STEPS.findLast((s) => s < at - 0.001)) ?? null;
 
-/** 단계 단추 다섯. textOf(자리)는 단추마다 읽어 줄 글, at은 지금 자리. 키보드는 단축키와 노브의 방향키로 다루므로 Tab으로는 건너뛴다. */
-export const stepsHtml = (name, textOf, at) => `<span class="dj-steps" role="group" aria-label="${name} 단계">${
-  STEPS.map((s) => `<button type="button" class="dj-step" tabindex="-1" data-at="${s}" aria-pressed="${Math.abs(s - at) < 0.001}"
-    aria-label="${textOf(s)}" title="${textOf(s)}"></button>`).join('')}</span>`;
-
-/** 단계 단추의 켜짐을 지금 자리 at에 맞춘다. 단계 사이에 있으면 모두 끈다. */
-export const showSteps = (steps, at) => steps.querySelectorAll('.dj-step').forEach((button) => {
-  const on = String(Math.abs(Number(button.dataset.at) - at) < 0.001);
-  if (button.getAttribute('aria-pressed') !== on) button.setAttribute('aria-pressed', on);
-});
+const arrowHtml = (dir, tip, at) => `<button type="button" class="cbtn dj-arrow" tabindex="-1" data-dir="${dir}"
+      aria-disabled="${stepFrom(at, dir) === null}" aria-label="${tip}" title="${tip}">${icon('chevron')}</button>`;
 
 /**
- * 값 양옆의 화살표 단추(DJ 타임라인). dir쪽(-1은 왼쪽, 1은 오른쪽)으로 한 단계 옮긴다. 눈금보다 커서 누르기 쉽다. Tab으로는 눈금처럼 건너뛴다.
+ * 노브의 값과 그 양옆의 화살표 단추(< 0% >). 누르면 왼쪽이나 오른쪽으로 한 단계 옮긴다.
+ * 키보드는 단축키와 노브의 방향키로 다루므로 Tab으로는 건너뛴다.
  * 끝에 닿으면 흐려지기만 한다. disabled로 끄면 방금 누른 단추에서 포커스가 사라져 이어서 치는 단축키를 놓칠 수 있다.
+ * out은 값 칸, tips는 [왼쪽, 오른쪽] 단추를 읽어 줄 글, at은 지금 자리(0~1)
  */
-const arrowHtml = (dir, label, scale) => {
-  const tip = scale.min < 0
-    ? `${label} ${dir < 0 ? 'LP' : 'HP'} 쪽으로 한 단계`
-    : `${label} 한 단계(25%) ${dir < 0 ? '내리기' : '올리기'}`;
-  return `<button type="button" class="cbtn dj-arrow" tabindex="-1" data-dir="${dir}" aria-disabled="${stepFrom(scale.toLevel(0), dir) === null}"
-      aria-label="${tip}" title="${tip}">${icon('chevron')}</button>`;
-};
+const arrowsHtml = (out, [left, right], at) => `<span class="dj-arrows">${arrowHtml(-1, left, at)}${out}${arrowHtml(1, right, at)}</span>`;
 
 /** 화살표 단추의 흐림을 지금 자리 at에 맞춘다. 그쪽으로 더 갈 단계가 없으면 흐리다. */
 const showArrows = (cell, at) => cell.querySelectorAll('.dj-arrow').forEach((button) => {
@@ -102,22 +89,28 @@ export const knobKeyOf = (code) => {
   return null;
 };
 
-/** 콘솔 모양 EQ 노브 하나의 단계 단추. name은 '덱 A'처럼 읽어 줄 이름, dbOf(노브 값)는 단추에 읽어 줄 dB */
-const eqStepsHtml = (name, label, knob, dbOf) => stepsHtml(`${name} EQ ${label}`, (at) => `${label} ${formatDb(dbOf(knobValueAt(knob, at)))}dB`, knobAt(knob));
+/** EQ 노브 아래에 적는 dB. 칸이 좁아 소수점 아래가 0이면 뺀다(+6, -24). */
+const eqText = (db) => formatDb(db).replace('.0', '');
 
 /**
- * 이미 그린 EQ 노브 칸(eqHtml의 .knob-cell)마다 단계 단추와 단축키 글자를 붙인다.
+ * 이미 그린 EQ 노브 칸(eqHtml의 .knob-cell)마다 값, 화살표 단추, 단축키 글자를 붙인다.
+ * name은 '덱 A'처럼 읽어 줄 이름이다. 노브는 0dB에 있다.
  */
-export const addEqSteps = (root, name, keys, dbOf) => root.querySelectorAll('.knob-cell').forEach((cell) => {
+export const addEqArrows = (root, name, keys) => root.querySelectorAll('.knob-cell').forEach((cell) => {
   const knob = cell.querySelector('.knob');
   const band = knob.dataset.k.slice(3);
   const label = EQ.find(([b]) => b === band)[1];
-  knob.insertAdjacentHTML('afterend', eqStepsHtml(name, label, knob, dbOf));
+  const tips = ['깎기', '키우기'].map((what) => `${name} EQ ${label} 한 단계 ${what}`);
+  knob.insertAdjacentHTML('afterend', arrowsHtml(`<output class="dj-knob-out" title="${label}를 키우거나 깎은 크기(dB)">${eqText(0)}</output>`, tips, knobAt(knob)));
   cell.querySelector('.knob-lab').insertAdjacentHTML('beforeend', keyHtml(keys[band]));
 });
 
-/** 콘솔 모양 EQ 노브의 단계 단추를 노브의 지금 값에 맞춘다. */
-export const showEqSteps = (knob) => showSteps(knob.parentElement.querySelector('.dj-steps'), knobAt(knob));
+/** 콘솔 모양 EQ 노브 아래의 값(db)과 화살표 단추를 노브의 지금 자리에 맞춘다. */
+export const showEq = (knob, db) => {
+  const cell = knob.parentElement;
+  setText(cell.querySelector('.dj-knob-out'), eqText(db));
+  showArrows(cell, knobAt(knob));
+};
 
 /* ---------- 모양 ---------- */
 
@@ -183,7 +176,7 @@ export const loopHtml = (name) => `<span class="seg-group deck-loops" role="grou
     <button type="button" class="cbtn" data-act="longer" title="반복 길이를 두 배로" aria-label="반복 길이를 두 배로">${icon('plus')}</button>
   </span>`;
 
-/** 믹서의 EQ 노브 셋. range는 노브가 도는 범위다. 단계 단추와 단축키 글자는 그린 뒤 addEqSteps로 붙인다. */
+/** 믹서의 EQ 노브 셋. range는 노브가 도는 범위다. 값, 화살표 단추, 단축키 글자는 그린 뒤 addEqArrows로 붙인다. */
 export const eqHtml = (side, name, title, range) => `<div class="booth-eq" data-side="${side}" title="${title}">${
   EQ.map(([band, label]) => `<div class="knob-cell">${
     knobHtml({ key: `eq.${band}`, min: -range, max: range, step: 0.5, value: 0, label: `${name} EQ ${label}`, size: 'md' })
@@ -274,27 +267,20 @@ const keyTip = (key, shortcut) => (key === 'filter'
   ? `${shortcut} 키는 HP 쪽으로, Shift+${shortcut}는 LP 쪽으로 한 단계(25%)씩 돌립니다.`
   : `${shortcut} 키를 누르면 ${MIDDLE}%로 켜고, 다시 누를 때마다 25%씩 올립니다. Shift+${shortcut}는 25%씩 내려 0%(끔)까지 갑니다.`);
 
-const STEP_TIPS = {
-  ticks: ' 노브 아래 칸 다섯을 누르면 0, 25, 50, 75, 100% 자리에 바로 놓습니다.',
-  arrows: ' 값 양옆의 화살표를 누르면 한 단계(25%)씩 옮깁니다.',
-};
+/** 효과 노브의 화살표 단추를 읽어 줄 글 [왼쪽, 오른쪽] */
+const fxTips = ({ label, scale }) => (scale.min < 0
+  ? [`${label} LP 쪽으로 한 단계`, `${label} HP 쪽으로 한 단계`]
+  : [`${label} 한 단계(25%) 내리기`, `${label} 한 단계(25%) 올리기`]);
 
-/** 노브 아래의 값과 단계 단추. steps가 'arrows'면 < 값 > 한 줄, 'ticks'면 값 아래에 눈금 다섯 */
-const fxValueHtml = ({ key, label, scale }, steps) => {
-  const out = `<output class="dj-knob-out" data-k="${key}">${scale.text(0)}</output>`;
-  if (steps === 'arrows') return `<span class="dj-arrows">${arrowHtml(-1, label, scale)}${out}${arrowHtml(1, label, scale)}</span>`;
-  return out + stepsHtml(label, (at) => `${label} ${scale.text(scale.toValue(at))}`, scale.toLevel(0));
-};
-
-const fxKnobHtml = (param, how, { steps, keys }) => {
+const fxKnobHtml = (param, how, keys) => {
   const { key, label, scale } = param;
   return `<div class="dj-knob-cell">
     <span class="knob-lab">${label}${keyHtml(keys[key])}</span>
     <div class="knob md dj-knob" role="slider" tabindex="0" aria-label="${label}"
-      title="${KNOB_TIPS[key]} ${how} 위아래로 끌어 돌리고(Shift는 세밀하게), 더블클릭하면 끕니다.${STEP_TIPS[steps]}${keys[key] ? ` ${keyTip(key, keys[key])}` : ''}"
+      title="${KNOB_TIPS[key]} ${how} 위아래로 끌어 돌리고(Shift는 세밀하게), 더블클릭하면 끕니다. 값 양옆의 화살표를 누르면 한 단계(25%)씩 옮깁니다.${keys[key] ? ` ${keyTip(key, keys[key])}` : ''}"
       aria-valuemin="${scale.min}" aria-valuemax="${scale.max}" aria-valuenow="0" aria-valuetext="${scale.text(0)}"
       ${keys[key] ? `aria-keyshortcuts="${keys[key]} Shift+${keys[key]}" ` : ''}data-k="${key}" data-value="0">${knobSvg(0, scale.min, scale.max)}</div>
-    ${fxValueHtml(param, steps)}
+    ${arrowsHtml(`<output class="dj-knob-out" data-k="${key}">${scale.text(0)}</output>`, fxTips(param), scale.toLevel(0))}
   </div>`;
 };
 
@@ -302,12 +288,12 @@ const fxKnobHtml = (param, how, { steps, keys }) => {
  * 효과 노브 다섯 개를 el 안에 만든다.
  * @param {object} deck read(key): { value, latched(재생 중에 붙잡은 값인지) }, write(key, value): 움직였으면 true,
  *   how: 설명에서 '위아래로 끌어' 앞에 붙일 말,
- *   steps: 단계 단추(STEPS)의 모양. 'ticks'(값 아래 눈금 다섯)나 'arrows'(값 양옆 화살표), keys: 노브마다 적을 단축키 글자 { filter: 'Q', … }
+ *   keys: 노브마다 적을 단축키 글자 { filter: 'Q', … }
  * @returns {{ draw: () => void, step: (key, dir) => boolean }} draw는 노브를 지금 값에 맞춘다.
  *   step은 노브 key를 dir쪽(1, -1)으로 한 단계 돌린다(단축키). 움직였으면 true
  */
-export const createKnobs = (el, { read, write, how = '', steps = 'ticks', keys = {} }) => {
-  el.innerHTML = DJ_PARAMS.map((param) => fxKnobHtml(param, how, { steps, keys })).join('');
+export const createKnobs = (el, { read, write, how = '', keys = {} }) => {
+  el.innerHTML = DJ_PARAMS.map((param) => fxKnobHtml(param, how, keys)).join('');
 
   /** 노브 하나의 모양을 값에 맞춘다. latched면 재생 중에 붙잡은 값이라 표시를 바꾼다. */
   const show = (key, value, latched) => {
@@ -321,9 +307,7 @@ export const createKnobs = (el, { read, write, how = '', steps = 'ticks', keys =
     knob.setAttribute('aria-valuenow', String(rounded));
     knob.setAttribute('aria-valuetext', scale.text(rounded));
     el.querySelector(`.dj-knob-out[data-k="${key}"]`).textContent = scale.text(rounded);
-    const cell = knob.parentElement;
-    if (steps === 'arrows') showArrows(cell, scale.toLevel(rounded));
-    else showSteps(cell.querySelector('.dj-steps'), scale.toLevel(rounded));
+    showArrows(knob.parentElement, scale.toLevel(rounded));
   };
 
   const draw = () => DJ_PARAMS.forEach(({ key }) => {
@@ -345,14 +329,13 @@ export const createKnobs = (el, { read, write, how = '', steps = 'ticks', keys =
     return to !== null && move(key, scale.toValue(to));
   };
 
-  // 단계 단추: 눈금은 그 자리에 바로 놓고, 화살표는 다음 단계로 옮긴다.
-  // 화살표는 눈금에 있던 자리를 모두 지나가도록, 단축키와 달리 꺼진 효과도 25%부터 올린다.
+  // 화살표 단추: 누른 쪽의 다음 단계로 옮긴다. 모든 단계에 놓을 수 있도록, 단축키와 달리 꺼진 효과도 25%부터 올린다.
   el.addEventListener('click', (event) => {
-    const button = event.target.closest('.dj-step, .dj-arrow');
+    const button = event.target.closest('.dj-arrow');
     if (!button) return;
     const { k } = button.closest('.dj-knob-cell').querySelector('.dj-knob').dataset;
     const { scale } = paramOf(k);
-    const to = button.matches('.dj-arrow') ? stepFrom(scale.toLevel(read(k).value), Number(button.dataset.dir)) : Number(button.dataset.at);
+    const to = stepFrom(scale.toLevel(read(k).value), Number(button.dataset.dir));
     if (to !== null) move(k, scale.toValue(to));
   });
 

@@ -34,7 +34,7 @@ export const createTimeline = ({ host, root, fx }) => {
   const deck = root.querySelector('.deck');
   const target = root.querySelector('.djt-target');
   const targetName = target.querySelector('span');
-  const knobs = createKnobs(root.querySelector('.deck-knobs'), { ...fx, steps: 'arrows', keys: fxKeysOf('a') });
+  const knobs = createKnobs(root.querySelector('.deck-knobs'), { ...fx, keys: fxKeysOf('a') });
   const touch = bindTouch(deck, fx);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
