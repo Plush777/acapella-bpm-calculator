@@ -660,6 +660,7 @@ const dj = createDj({
   toast,
   confirmAsk: (...args) => confirmAsk(...args),
   menu: (html, x, y, label, onPick) => openCustomMenu(html, x, y, label, onPick),
+  showShots: (shots) => arranger.setShots(shots),   // 나고 있는 효과음을 트랙 화면에 클립 모양으로 보인다
   sampleFile: (id) => samples.fileOf(id),
   // DJ 모드에서 녹음한 믹스를 새 트랙의 처음부터 놓는다.
   placeFile: (file) => placeFiles([file], null, 0),
@@ -2759,6 +2760,7 @@ const frame = () => {
   arranger.drawMeters(mixer.levelOf);
   arranger.drawLaneValues(view.playhead);   // 레인 값 상자: 재생선 자리의 실제 값(재생하면 그래프를 따라간다)
   dj.frame();   // DJ 타임라인과 DJ 모드: 레코드판, 녹화 기록, 효과 노브 표시
+  arranger.fillShots();   // 나고 있는 효과음이 얼마나 났는지
   requestAnimationFrame(frame);
 };
 

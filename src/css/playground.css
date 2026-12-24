@@ -962,8 +962,11 @@ select.lcd-input option { color: #000; }
     0 0 10px color-mix(in srgb, var(--pc), transparent 55%);
 }
 
+/* DJ 타임라인에서 소리가 나고 있어 다시 누를 수 없는 패드. 눌러도 빛나지 않는다. */
+.dj-pad[aria-disabled="true"] { cursor: default; }
+
 /* 누르는 순간: 그 색으로 꽉 차게 빛나고 둘레로 번진다. */
-.dj-pad:active, .dj-pad.hit {
+.dj-pad:active:not([aria-disabled="true"]), .dj-pad.hit {
   color: #fff;
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
   background: radial-gradient(ellipse 90% 110% at 50% 40%, color-mix(in srgb, var(--pc), #fff 45%), var(--pc) 55%, color-mix(in srgb, var(--pc), #000 25%));
@@ -2779,6 +2782,69 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   pointer-events: none;
   z-index: 1;
 }
+
+/* 나고 있는 효과음(DJ 타임라인의 패드). 클립과 같은 모양이지만 누른 패드의 색(--pc)으로 불이 켜져 있고, 난 만큼 왼쪽부터 밝아진다.
+   여러 소리가 겹치면 줄을 칸(--slots)으로 나눠 위에서부터(--slot) 놓는다. 보여 주기만 하므로 마우스는 아래의 클립과 줄이 받는다. */
+.shot-clip {
+  position: absolute;
+  top: calc(2px + (100% - 4px) * var(--slot) / var(--slots));
+  z-index: 2;
+  min-width: 4px;
+  height: calc((100% - 4px) / var(--slots));
+  background: linear-gradient(color-mix(in srgb, var(--pc), #1c1c1f 42%), color-mix(in srgb, var(--pc), #121214 54%));
+  border: 1px solid color-mix(in srgb, var(--pc), #fff 45%);
+  border-radius: 4px;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--pc), transparent 45%);
+  pointer-events: none;
+}
+
+.shot-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(color-mix(in srgb, var(--pc), #fff 18%), color-mix(in srgb, var(--pc), #000 12%));
+  border-radius: 3px;
+  transform: scaleX(var(--p, 0));
+  transform-origin: 0 50%;
+}
+
+.shot-clip canvas {
+  position: absolute;
+  inset: 15px 0 0;
+  width: 100%;
+  height: calc(100% - 15px);
+}
+
+/* 이름과 길이. 짧은 소리는 클립이 몇 px뿐이라 글자가 오른쪽으로 넘쳐도 읽히게 어두운 바탕을 깐다. */
+.shot-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-height: 100%;
+  padding: 0 5px;
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 15px;
+  white-space: nowrap;
+  color: #fff;
+  background: rgb(0 0 0 / 0.6);
+  border-radius: 3px;
+}
+
+.shot-name b { margin-left: 3px; font-family: var(--num); font-variant-numeric: tabular-nums; }
+
+/* 소리가 끝나면 길이를 읽을 틈을 두고 사라진다. 시간은 arranger.js의 SHOT_LINGER와 맞춘다. */
+.shot-clip.done { opacity: 0; transition: opacity 0.4s 0.5s; }
+
+/* 효과음이 나는 줄. 스크롤에 가려 있으면 소리가 나는 동안 보이는 곳의 위나 아래 끝에 붙는다. */
+.lane.shot-row { position: sticky; top: var(--ruler); bottom: 0; z-index: 4; box-shadow: 0 -1px 0 var(--line); }
+
+.thead.shot-row { top: var(--ruler); bottom: 0; z-index: 7; }
+
+/* 'DJ 효과음' 트랙이 아직 없을 때 잠깐 두는 줄의 머리 */
+.shot-head .tname { grid-row: 1 / 3; align-self: center; line-height: 20px; }
+
+.shot-head .tname:hover { background: none; border-color: transparent; }
 
 /* 재생선: 눈금자 위의 삼각형과 흰 선 */
 .playhead {
