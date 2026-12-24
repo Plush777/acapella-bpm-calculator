@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "노래의 보컬을 다른 노래의 비트에 얹는 아카펠라 리믹스 서비스 .wavmix (소개, 박자 계산기, 플레이그라운드)",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -29,6 +29,7 @@
     "dj:fetch": "node scripts/dj-fetch.mjs",
     "dj:sounds": "node scripts/dj-sounds.mjs",
     "dj:peaks": "node scripts/dj-peaks.mjs",
+    "licenses": "node scripts/licenses.mjs",
     "store:graphics": "node scripts/store-graphics.mjs",
     "store:screenshots": "vite build && npm --prefix electron run shots"
   },

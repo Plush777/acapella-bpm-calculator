@@ -20,6 +20,7 @@
 | `npm run landing:fonts` | 소개, 다운로드 페이지의 글꼴 다시 만들기. 한국어 글을 바꿨을 때 |
 | `npm run landing:video` | 소개 페이지의 사용 영상(첫 화면, 작동 방식, 폰 화면, DJ 타임라인) 다시 찍기. 계산기나 플레이그라운드 모양을 바꿨을 때 |
 | `npm run landing:wave` | 소개 페이지 첫 화면의 물결 그림(SVG와 그것을 구운 AVIF, WebP) 다시 만들기. 원본 그림(`assets/landing/hero-wave.png`)을 바꿨을 때 |
+| `npm run licenses` | 외부 라이브러리와 글꼴의 저작권 고지(`public/licenses.txt`) 다시 만들기. 앱에 담는 라이브러리나 글꼴을 더하거나 판을 올렸을 때 |
 | `npm run desktop`, `npm run android:apk` 등 | 앱 빌드 (README "앱으로 만들기") |
 
 ## 문서
