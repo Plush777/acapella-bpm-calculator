@@ -3703,33 +3703,6 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .master .strip-name { color: #111; background: #c8c8cc; }
 
-/* ---------- 도움말 ---------- */
-
-.help {
-  width: min(600px, calc(100vw - 32px));
-  max-height: calc(100dvh - 48px);
-  padding: 20px 22px;
-  color: var(--tx-1);
-  background: #2c2c2f;
-  border: 1px solid #111;
-  border-radius: 12px;
-  box-shadow: 0 20px 60px rgb(0 0 0 / 0.6), inset 0 1px 0 var(--edge-hi);
-}
-
-.help::backdrop { background: rgb(0 0 0 / 0.45); }
-
-.help h2 { margin-bottom: 14px; font-size: 15px; }
-
-.help dl { display: grid; gap: 7px; margin-bottom: 14px; }
-
-.help dl div { display: grid; grid-template-columns: 190px 1fr; gap: 12px; }
-
-.help dt { color: var(--tx-2); }
-
-.help .note { color: var(--tx-3); font-size: 12px; }
-
-.help form { margin-top: 14px; text-align: right; }
-
 /* ---------- 대화상자: 저장한 프로젝트 창 ----------
    구성은 시스템 대화상자(제목 줄, 구역 머리, 목록과 오른쪽 세로 단추)를 따르고,
    색과 질감은 플레이그라운드의 나머지처럼 Logic Pro를 따른다: 어두운 회색 창, 위쪽 하이라이트,
@@ -3946,14 +3919,16 @@ select.np-input { width: 132px; }
 /* ---------- 대화상자: DJ FX 종류 설정 (dj-kinds.js) ----------
    샘플 목록처럼 소리마다 한 줄. 재생 단추, 이름과 꼬리표, 파형, 길이, 고른 표시 순서이고 맨 위에 열 이름이 있다.
    패드의 네 소리(+내 파일)가 한 묶음(.fxk-row)이고, 묶음끼리 틈을 두어 떼어 놓는다. 묶음마다 머리 줄(.fxk-pad)에 번호와 이름을 한 번만 적는다.
-   고른 줄은 파랗게 비친다. 목록을 내릴 때 위에 붙어 있는 것은 없다. */
+   고른 줄은 파랗게 비친다. 목록을 내릴 때 위에 붙어 있는 것은 없다.
+   판, 묶음, 머리 줄은 단축키와 사용법 창(.hlp-*)도 같은 모양을 쓴다. */
 
 .win-dialog.fxk {
   --fxk-cols: 24px minmax(0, 1fr) minmax(72px, 220px) 46px 14px;   /* 열 이름과 줄이 함께 쓰는 칸 나누기 */
   width: min(780px, calc(100vw - 24px));
 }
 
-.fxk-list {
+.fxk-list,
+.hlp-list {
   min-height: 0;
   margin: 12px 16px 0;   /* 제목 줄 바로 아래. 안내 글 없이 목록부터 보인다 */
   overflow-y: auto;
@@ -3972,9 +3947,11 @@ select.np-input { width: 132px; }
 .fxk-head span:nth-child(4) { text-align: right; }
 
 /* 패드 묶음. 묶음끼리 10px 틈을 두고 테두리를 둘러 하나씩 떼어 보이게 한다. */
-.fxk-rows { display: grid; gap: 10px; padding: 0 8px 8px; }
+.fxk-rows,
+.hlp-rows { display: grid; gap: 10px; padding: 0 8px 8px; }
 
-.fxk-row {
+.fxk-row,
+.hlp-group {
   overflow: hidden;
   scroll-margin-top: 8px;   /* 오른쪽 클릭으로 열어 그 패드로 내려갈 때 위에 조금 띄운다 */
   background: #232326;
@@ -3984,7 +3961,8 @@ select.np-input { width: 132px; }
 }
 
 /* 패드 머리 줄: 번호(효과음 패드와 같은 색)와 이름 */
-.fxk-pad {
+.fxk-pad,
+.hlp-head {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -4111,6 +4089,35 @@ select.np-input { width: 132px; }
   .fxk-head { padding: 0 19px; }
 
   .fxk-pad { padding: 0 10px 0 13px; }
+}
+
+/* ---------- 대화상자: 단축키와 사용법 ----------
+   DJ FX 종류 설정 창과 폭, 판, 묶음, 머리 줄이 같다(위의 .fxk-*와 함께 적은 .hlp-*). 묶음은 주제이고, 줄마다 왼쪽에 키나 동작, 오른쪽에 설명을 적는다.
+   고를 것이 없어 완료 단추 줄이 없다. 그만큼 판 아래에 여백을 두고, 열 이름이 없으므로 첫 묶음 위도 띄운다. */
+
+.win-dialog.hlp { width: min(780px, calc(100vw - 24px)); }
+
+.hlp-list { margin-bottom: 16px; }
+
+.hlp-rows { padding-top: 8px; }
+
+/* 창을 열면 화살표 키로 바로 내릴 수 있게 판에 포커스를 둔다. 고르는 곳이 아니므로 테두리는 그리지 않는다. */
+.win-dialog .hlp-list:focus-visible { outline: none; }
+
+.hlp-group dl { margin: 0; }
+
+.hlp-group dl div { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; padding: 9px 14px 9px 15px; line-height: 1.6; }
+
+.hlp-group dl div + div { border-top: 1px solid rgb(255 255 255 / 0.05); }
+
+.hlp-group dt { font-weight: 500; color: var(--tx-1); word-break: keep-all; }
+
+.hlp-group dd { margin: 0; color: var(--tx-2); word-break: keep-all; overflow-wrap: anywhere; }
+
+.hlp-group dd b { font-weight: 600; color: var(--tx-1); }
+
+@media (max-width: 560px) {
+  .hlp-group dl div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
 }
 
 .win-input {
