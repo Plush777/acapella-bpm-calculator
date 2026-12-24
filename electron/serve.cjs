@@ -6,6 +6,7 @@ const { pathToFileURL } = require('node:url');
 const { app, net, protocol } = require('electron');
 
 const SCHEME = 'app';
+// 앱용 빌드(vite build --mode app)의 index.html은 플레이그라운드다.
 const ENTRY = `${SCHEME}://local/index.html`;
 
 // 개발 중에는 ../dist, 설치된 앱에서는 앱 안에 복사된 web 폴더를 쓴다.

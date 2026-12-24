@@ -1,16 +1,15 @@
 // 플레이그라운드 시작점. 프로젝트 상태를 들고, 도구 모음, 트랙 화면, 콘솔, 소리 엔진을 이어 붙인다.
 
-import { fitRatio } from '../core/selectors.js';
 import { hydrate } from '../core/state.js';
 import { load } from '../features/storage.js';
 import { byId, on } from '../views/dom.js';
 import { createArranger, percentText } from './arranger.js';
-import { createConsole, meterLevel } from './console.js';
+import { createConsole, drawLevelBar } from './console.js';
 import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
 import {
-  barsBeats, clamp, clipOf, clock, createClip, createProject, createTrack, formatDb, MAX_RATIO, MIN_DB, MIN_RATIO,
-  newId, splitClip, stretchClip,
+  barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, formatDb, formatText, MAX_PITCH, MAX_RATIO,
+  MIN_PITCH, MIN_RATIO, newId, pitchOf, pitchText, projectEnd, splitClip, stretchClip, trackOf, transposeClip,
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
 import {
@@ -18,10 +17,33 @@ import {
   safeName, setCurrentSave, unpackProject,
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
+import { createContextMenu } from './context-menu.js';
+import {
+  AUTO_PARAMS, CLIP_GAIN, copyRange, dbText, defaultPair, isDefault, lanesOf, mergePoints, paramOf, pasteRange, pointsOf, readMap,
+  readState, removeRange,
+} from './envelope.js';
 import { createSaves } from './saves.js';
+import { createTabs } from './tabs.js';
+import { createTooltip } from './tooltip.js';
+import { createAsk } from './ask.js';
+import { createNewProject } from './new-project.js';
+import { createTranspose } from './transpose.js';
+import { changePlugin, createPlugin, PLUGIN_TYPES, pluginOf, PLUGINS } from './plugins.js';
+import { createPluginWindow } from './plugin-window.js';
+import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
+import {
+  cloudEnabled, cloudMessage, deleteCloud, downloadCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
+} from './cloud.js';
 import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
+import { encodeMp3, MP3_KBPS } from './mp3.js';
 import { encodeWav } from './wav.js';
+import { createSamples } from './samples.js';
+import { createDj, playPadOf } from './dj.js';
+import { playControlOf } from './dj-play.js';
+import { knobKeyOf } from './dj-deck.js';
+import { isApp, SITE } from './platform.js';
+import { createSoloPlay } from '../features/solo-play.js';
 
 const AUDIO_FILE = /\.(mp3|wav|wave|ogg|oga|opus|m4a|aac|flac|webm|aif|aiff)$/i;
 const HISTORY_LIMIT = 100;
@@ -30,32 +52,49 @@ const MAX_PPS = 800;
 
 /* ---------- 상태 ---------- */
 
-// 계산기에 넣어 둔 BPM으로 새 프로젝트의 템포와 '계산기 비율'을 정한다.
+// 계산기에 넣어 둔 반주 BPM을 새 프로젝트의 처음 템포로 쓴다.
 const calculator = hydrate(load());
-const calcRatio = fitRatio(calculator);
 
 const library = createLibrary();
 let project = createProject(calculator.bpm.bi);
 const view = {
   pps: 60,              // 1초를 몇 픽셀로 그릴지
-  selected: null,       // 고른 클립
+  selection: [],        // 고른 클립들의 id. Ctrl이나 Shift를 누른 채 누르면 여러 개를 고른다.
+  selected: null,       // 그중 마지막에 고른 클립. 하나만 골랐을 때 인스펙터에 보인다.
   track: null,          // 고른 트랙. 붙여넣기는 이 트랙에 한다.
-  clipboard: null,      // 복사한 클립
+  lanes: [],            // 오토메이션 레인을 펼친 트랙 id들(트랙 헤더의 오토메이션 단추)
+  gainEdit: [],         // 클립 편집 대상을 '게인'으로 고른 트랙 id들. 이 트랙의 클립에만 게인 그래프가 보인다.
+  clipboard: null,      // 복사한 클립들(배열)
+  envSel: null,         // 그래프에서 끌어 고른 구간 { kind: 'auto'(트랙 오토메이션) | 'gain'(클립 게인), id: 트랙이나 클립 id, param?: 'volume' | 'pan' | DJ 효과 항목(auto일 때, 없으면 volume), from, to }
+  envClipboard: null,   // 복사한 그래프 구간(envelope.js의 copyRange 값). 다른 트랙, 다른 탭에도 붙여 넣는다.
+  copied: null,         // 마지막에 복사한 것: 'clips' 또는 'env'. Ctrl+V는 이것을 붙여 넣는다.
   playhead: 0,          // 재생선 위치(초)
   playFrom: 0,          // 정지하면 돌아갈 위치
-  recordTracks: null,   // 녹음 중인 트랙들
   dirty: false,
   saveId: null,         // 저장 목록에서 지금 프로젝트가 들어 있는 칸. 아직 저장하지 않았으면 null
-  takes: 0,
 };
 const history = { past: [], future: [] };
-let mixBase = null;     // 페이더를 끄는 동안 실행 취소용으로 붙잡아 둔 처음 상태
+let mixBase = null;     // 페이더나 노브를 끄는 동안 실행 취소용으로 붙잡아 둔 처음 상태
 
 const getProject = () => project;
 
 const engine = createEngine({ getProject, library });
 
 /* ---------- 알림 ---------- */
+
+// 확인 창. 브라우저 기본 confirm 대신 플레이그라운드 모양으로 묻는다(ask.js).
+const asker = createAsk(byId('ask'));
+const { ask } = asker;
+const confirmAsk = asker.confirm;
+
+// 새 프로젝트 창(new-project.js)
+const newProjectDialog = createNewProject(byId('new-project'));
+
+// 요소의 title을 기본 툴팁 대신 DAW 모양의 툴팁으로 보인다(tooltip.js).
+createTooltip();
+
+// 피치 조절 창(transpose.js)
+const transposeDialog = createTranspose(byId('transpose'));
 
 let toastTimer = 0;
 const toast = (message, ms = 2600) => {
@@ -68,12 +107,21 @@ const toast = (message, ms = 2600) => {
 
 /* ---------- 바꾸기 ---------- */
 
+// 지난번 탭들을 다시 여는 동안에는 문서 제목을 바꾸지 않는다. playground.html이 미리 지난번 제목을 넣어 두므로,
+// 그 사이 빈 화면이나 다른 탭의 이름으로 잠깐 바뀌었다가 돌아오는 깜빡임을 막는다. 다 열면 맨 아래에서 false로 바꾼다.
+let restoringTabs = true;
+
 const renderTitle = () => {
-  // 저장하지 않은 내용이 있으면 이름 앞에 *를 붙인다.
-  document.title = `${view.dirty ? '*' : ''}${project.name} - 플레이그라운드`;
+  // 저장하지 않은 내용이 있으면 이름 앞에 *를 붙인다. 탭 줄의 이름과 표시도 함께 바꾼다.
+  if (!restoringTabs) {
+    document.title = tabs.length ? `${view.dirty ? '*' : ''}${project.name} - 플레이그라운드` : '플레이그라운드';
+  }
+  renderTabs();
 };
 
 const markDirty = () => {
+  // 열린 탭이 없는 빈 화면에서 무언가 바뀌면(소리 가져오기 등) 그 프로젝트를 탭으로 연다.
+  adoptTab();
   if (!view.dirty) {
     view.dirty = true;
     renderTitle();
@@ -105,10 +153,47 @@ const replaceTrack = (id, change) => ({
   tracks: project.tracks.map((track) => (track.id === id ? { ...track, ...change(track) } : track)),
 });
 
-const replaceClip = (clip) => ({
-  ...project,
-  clips: project.clips.map((c) => (c.id === clip.id ? clip : c)),
-});
+/** 페이더나 노브를 끄는 동안의 값을 넣는다. 소리만 바꾸고, 손을 떼면(final) 실행 취소 기록에 하나로 남긴다. */
+const turn = (next, final) => {
+  if (!mixBase) mixBase = project;
+  project = next;
+  markDirty();
+  engine.syncMix();
+  if (final) {
+    remember(mixBase);
+    mixBase = null;
+  }
+};
+
+const replaceClip = (clip) => replaceClips([clip]);
+
+/** 여러 클립을 한꺼번에 바꾼다. 함께 옮긴 클립들을 한 번의 실행 취소로 되돌리기 위해 쓴다. */
+const replaceClips = (clips) => {
+  const changed = new Map(clips.map((clip) => [clip.id, clip]));
+  return { ...project, clips: project.clips.map((c) => changed.get(c.id) || c) };
+};
+
+/* ---------- 고른 클립들 ---------- */
+//
+// view.selection에 고른 클립이 모두 들어 있고, view.selected는 그중 마지막에 고른 클립이다.
+// 하나만 골랐을 때는 둘이 같은 클립을 가리킨다. 아무것도 고르지 않았으면 []와 null이다.
+
+const setSelection = (ids, primary = ids[ids.length - 1] ?? null) => {
+  if (ids.length) view.envSel = null;   // 클립을 고르면 그래프에서 고른 구간은 푼다(둘 중 하나만 고른다).
+  view.selection = ids;
+  view.selected = ids.includes(primary) ? primary : ids[ids.length - 1] ?? null;
+};
+
+const isSelected = (id) => view.selection.includes(id);
+
+/** 고른 클립들을 시간 순서로 */
+const selectedClips = () => view.selection
+  .map((id) => clipOf(project, id))
+  .filter(Boolean)
+  .sort((a, b) => a.start - b.start);
+
+/** 실행 취소나 트랙 지우기로 없어진 클립을 고른 목록에서 뺀다. */
+const pruneSelection = () => setSelection(view.selection.filter((id) => clipOf(project, id)), view.selected);
 
 const undo = () => {
   if (!history.past.length) return;
@@ -126,7 +211,7 @@ const redo = () => {
 
 const afterHistory = () => {
   markDirty();
-  if (view.selected && !clipOf(project, view.selected)) view.selected = null;
+  pruneSelection();
   engine.syncMix();
   engine.refresh();
   renderAll();
@@ -148,9 +233,21 @@ const importFiles = async (files, trackId, time) => {
     openProjectFile(projectFile);
     return;
   }
+  // DJ 모드에서는 트랙 화면이 보이지 않으므로 곡 목록에 넣는다.
+  if (dj.mode() === 'play') {
+    dj.play.addFiles(files);
+    return;
+  }
+  await placeFiles(files, trackId, time);
+};
+
+/** 오디오 파일을 트랙에 놓는다(importFiles 참고). */
+const placeFiles = async (files, trackId, time) => {
   const audio = files.filter((file) => file.type.startsWith('audio/') || AUDIO_FILE.test(file.name));
   if (!audio.length) {
-    toast('mp3, wav 같은 오디오 파일만 놓을 수 있습니다.');
+    // 샘플 사이트에서 그림 같은 것을 바로 끌어 온 경우가 많으므로, 샘플 브라우저가 열려 있으면 먼저 받으라고 알린다.
+    if (samples.isOpen()) warnNotDownloaded();
+    else toast('mp3, wav 같은 오디오 파일만 놓을 수 있습니다.');
     return;
   }
 
@@ -191,94 +288,55 @@ const importFiles = async (files, trackId, time) => {
     : `${placed}개 파일을 놓았습니다.`, failed.length ? 5000 : 2600);
 };
 
-/* ---------- 재생과 녹음 ---------- */
+const warnNotDownloaded = () => {
+  toast('받지 않은 샘플은 트랙에 놓을 수 없습니다. 사이트에서 먼저 다운로드하면 \'받은 샘플\' 목록에 올라옵니다.', 5000);
+};
+
+/* ---------- 재생 ---------- */
+//
+// 프로젝트 전체를 낸다. DJ 타임라인의 효과, 녹화, 레코드판도 이 재생에 맞물려 돈다(dj.js). DJ 모드의 두 덱은 따로 재생한다.
 
 const renderTransport = () => {
   const playing = engine.isPlaying();
-  const recording = engine.isRecording();
   byId('playicon').setAttribute('href', `img/icons.svg#${playing ? 'stop' : 'play'}`);
   byId('play').setAttribute('aria-label', playing ? '정지' : '재생');
-  byId('record').setAttribute('aria-pressed', String(recording));
-  document.body.classList.toggle('is-recording', recording);
 };
 
 const startPlay = () => {
   view.playFrom = view.playhead;
   engine.play(view.playhead);
+  dj.onPlay();
   renderTransport();
+  solo.claim();
 };
 
-/** 녹음한 소리를 녹음 대기였던 트랙마다 클립으로 놓는다. */
-const addTake = async ({ blob, start }, trackIds) => {
-  view.takes += 1;
-  const name = `녹음 ${view.takes}`;
-  let source;
-  try {
-    source = await library.add(engine.ensureContext(), { name, bytes: await blob.arrayBuffer(), type: blob.type });
-  } catch {
-    toast('녹음한 소리를 열지 못했습니다.');
-    return;
-  }
-  // 지연을 당기다가 0초보다 앞으로 가면 그만큼 앞을 잘라 낸다.
-  const cut = Math.max(0, -start);
-  const clips = trackIds
-    .filter((id) => project.tracks.some((track) => track.id === id))
-    .map((trackId) => {
-      const clip = createClip({ trackId, sourceId: source.id, name, start: Math.max(0, start), duration: source.duration });
-      return { ...clip, offset: cut, length: Math.max(0.05, clip.length - cut) };
-    });
-  // 메트로놈에 맞춰 녹음했으므로 원본 템포는 녹음할 때의 프로젝트 템포다.
-  const tempos = { ...project.tempos, [source.id]: { bpm: project.bpm, from: 'record' } };
-  commit({ ...project, tempos, clips: [...project.clips, ...clips] });
-  toast(`${name}을(를) 놓았습니다.`);
-};
-
-const stopTransport = async () => {
-  if (engine.isRecording()) {
-    const trackIds = view.recordTracks;
-    view.recordTracks = null;
-    const take = await engine.finishRecording();
-    engine.stop();
-    arranger.showTakes(null);
-    view.playhead = view.playFrom;
-    renderTransport();
-    arranger.movePlayhead(view.playhead);
-    if (take) await addTake(take, trackIds);
-    return;
-  }
+/** 재생 중이면 정지하고 재생을 시작한 자리로 돌아간다. */
+const stopTransport = () => {
+  if (!engine.isPlaying()) return;
+  dj.onStopping();
   engine.stop();
+  dj.onStopped();
   view.playhead = view.playFrom;
   renderTransport();
   arranger.movePlayhead(view.playhead);
 };
 
-const togglePlay = () => (engine.isPlaying() ? stopTransport() : startPlay());
-
-const toggleRecord = async () => {
-  if (engine.isRecording()) {
+// 다른 브라우저 창이나 탭의 계산기, DAW에서 재생을 시작하면 여기서 나던 소리를 모두 멈춘다(features/solo-play.js).
+// 프로젝트 재생, DJ 모드의 두 덱, 패드 소리까지. 멈춘 것이 있을 때만 알린다.
+const solo = createSoloPlay({
+  onTakenOver: () => {
+    const playing = engine.isPlaying() || dj.play.isPlaying();
     stopTransport();
-    return;
-  }
-  const armed = project.tracks.filter((track) => track.arm).map((track) => track.id);
-  if (!armed.length) {
-    toast('녹음할 트랙의 R 버튼을 먼저 눌러 주세요.');
-    return;
-  }
-  if (engine.isPlaying()) engine.stop();
-  view.playFrom = view.playhead;
-  try {
-    await engine.startRecording(view.playhead);
-    view.recordTracks = armed;
-  } catch (error) {
-    engine.stop();
-    toast(error?.name === 'NotAllowedError' ? '마이크 사용을 허락해 주세요.' : error?.message || '녹음을 시작하지 못했습니다.', 4000);
-  }
-  renderTransport();
-};
+    dj.play.stop();
+    dj.hush();
+    if (playing) toast('다른 창에서 재생을 시작해서 여기 재생을 멈췄습니다.', 4000);
+  },
+});
+
+const togglePlay = () => (engine.isPlaying() ? stopTransport() : startPlay());
 
 const seek = (time) => {
   view.playhead = Math.max(0, time);
-  if (engine.isRecording()) return;
   if (engine.isPlaying()) {
     view.playFrom = view.playhead;
     engine.play(view.playhead);
@@ -286,38 +344,205 @@ const seek = (time) => {
   arranger.movePlayhead(view.playhead);
 };
 
+/** 재생선을 time초로 옮기고, 화면 밖으로 나가면 따라간다. */
+const seekInView = (time) => {
+  seek(time);
+  arranger.extend(view.playhead);
+  arranger.follow(view.playhead);
+};
+
+/** 재생선을 seconds초만큼 앞뒤로 옮긴다(컨트롤 바의 1초 이전, 1초 다음). */
+const nudge = (seconds) => seekInView(view.playhead + seconds);
+
 /* ---------- 트랙 화면과 콘솔에서 오는 조작 ---------- */
 
-const TOGGLES = new Set(['mute', 'solo', 'arm', 'phase']);
+const TOGGLES = new Set(['mute', 'solo', 'phase']);
 
 const actions = {
+  /** 클립 하나만 고른다. null이면 모두 놓는다. */
   select: (id) => {
-    view.selected = id;
-    arranger.render();
-    renderInspector();
+    if (!id) view.envSel = null;
+    setSelection(id ? [id] : []);
+    renderSelection();
   },
+  /** Ctrl이나 Shift를 누른 채 누른 클립. 고른 목록에 없으면 더하고, 있으면 뺀다. */
+  toggleSelect: (id) => {
+    setSelection(isSelected(id) ? view.selection.filter((c) => c !== id) : [...view.selection, id], id);
+    renderSelection();
+  },
+  isSelected,
+  /** 클립을 더블클릭하면 인스펙터를 열고 클립 내용을 보인다. 이미 열려 있으면 클립 내용으로만 바꾼다. */
+  openClipInspector: () => showClipInspector(),
+  /** 트랙 화면의 오른쪽 클릭. 클립 칸은 편집 메뉴, 트랙 칸은 트랙 메뉴 */
+  contextMenu: (kind, x, y) => openContextMenu(kind, x, y),
+  /** 메뉴 줄에 없는 오른쪽 클릭 메뉴(그래프 점 메뉴). html은 메뉴 항목들, onPick(act)는 고른 항목 */
+  customMenu: (html, x, y, label, onPick) => openCustomMenu(html, x, y, label, onPick),
+  /** 끌기를 시작할 때 함께 움직일 클립들. 누른 클립이 고른 목록에 있으면 고른 클립 모두, 아니면 그 클립만. */
+  dragGroup: (id) => (isSelected(id) && view.selection.length > 1 ? selectedClips() : [clipOf(project, id)]),
   seek,
   setLoop: (loop) => commit({ ...project, loop }, { clips: true }),
   updateClip: (clip, stretched) => {
     if (stretched) library.prepare(clip);
     commit(replaceClip(clip), { clips: true });
   },
+  /** 함께 끌어 옮긴 클립들. 한 번에 바꿔서 실행 취소도 한 번에 된다. */
+  updateClips: (clips) => commit(replaceClips(clips), { clips: true }),
+  /**
+   * 트랙의 오토메이션 그래프 하나(key: 'volume', 'pan')를 바꾼다. 재생 중이면 바로 들리게 다시 예약한다.
+   * 그 항목의 레인이 없으면(다른 트랙에서 붙여 넣을 때) 레인도 더한다.
+   */
+  setAutomation: (trackId, points, key = 'volume') => commit(
+    replaceTrack(trackId, (track) => {
+      const lanes = lanesOf(track);
+      return { automation: { ...track.automation, [key]: points, lanes: lanes.includes(key) ? lanes : [...lanes, key] } };
+    }),
+    { clips: true },
+  ),
+  /** 클립 게인 그래프를 바꾼다. */
+  setClipGain: (clipId, points) => {
+    const clip = clipOf(project, clipId);
+    if (clip) commit(replaceClip({ ...clip, gain: points }), { clips: true });
+  },
+  /**
+   * 트랙 아래의 오토메이션 레인들을 펼치거나 접는다. 펼친 상태는 화면 상태라 실행 취소 기록에 남기지 않는다.
+   * 비어 있는 그래프는 Cakewalk처럼 양 끝에 0 점 한 쌍(볼륨 0dB, 팬 C)을 넣어 켠다(이것은 실행 취소할 수 있다).
+   */
+  toggleLanes: (trackId) => {
+    const open = view.lanes.includes(trackId);
+    view.lanes = open ? view.lanes.filter((id) => id !== trackId) : [...view.lanes, trackId];
+    const track = project.tracks.find((t) => t.id === trackId);
+    const empty = open || !track ? [] : lanesOf(track).filter((key) => !pointsOf(track, key).length);
+    if (!empty.length) {
+      arranger.render();
+      return;
+    }
+    commit(replaceTrack(trackId, (t) => ({
+      automation: { ...t.automation, ...Object.fromEntries(empty.map((key) => [key, autoPair()])) },
+    })), { clips: true });
+  },
+  /** 레인의 초기화 단추. 그래프를 처음 켰을 때처럼 0 점 한 쌍으로 되돌린다. */
+  resetAutomation: (trackId, key = 'volume') => actions.setAutomation(trackId, autoPair(), key),
+  /**
+   * 레인의 + 단추. 아직 레인이 없는 첫 항목(Volume, Pan, Filter, Echo, Reverb, Flanger, Phaser 순서)의 레인을 그 레인 바로 아래에 더한다.
+   * 같은 항목은 두 번 두지 않는다. 새 그래프는 0 점 한 쌍이라 소리는 바뀌지 않는다.
+   */
+  addLane: (trackId, afterKey) => {
+    const track = project.tracks.find((t) => t.id === trackId);
+    const lanes = track ? lanesOf(track) : [];
+    const next = AUTO_PARAMS.find(({ key }) => !lanes.includes(key));
+    if (!next) return;
+    const at = lanes.indexOf(afterKey) + 1 || lanes.length;
+    commit(replaceTrack(trackId, (t) => ({
+      automation: {
+        ...t.automation,
+        [next.key]: pointsOf(t, next.key).length ? pointsOf(t, next.key) : autoPair(),
+        lanes: [...lanes.slice(0, at), next.key, ...lanes.slice(at)],
+      },
+    })), { clips: true });
+  },
+  /**
+   * 레인의 - 단추. 그 레인과 그래프를 지운다(그 항목은 다시 노브나 페이더 값 그대로). 실행 취소할 수 있다.
+   * 레인은 적어도 하나 남긴다.
+   */
+  removeLane: (trackId, key) => {
+    const track = project.tracks.find((t) => t.id === trackId);
+    const lanes = track ? lanesOf(track) : [];
+    if (lanes.length < 2 || !lanes.includes(key)) return;
+    if (view.envSel?.kind === 'auto' && view.envSel.id === trackId && (view.envSel.param || 'volume') === key) view.envSel = null;
+    commit(replaceTrack(trackId, (t) => ({
+      automation: { ...t.automation, [key]: [], lanes: lanes.filter((k) => k !== key) },
+    })), { clips: true });
+  },
+  /**
+   * 레인의 항목 셀렉트를 바꿨다. 그 레인을 다른 항목의 레인으로 바꾼다. 원래 항목의 그래프는 지우고(- 단추와 같다),
+   * 새 항목은 0 점 한 쌍으로 시작한다. 이미 다른 레인에 있는 항목으로는 바꾸지 않는다(셀렉트에서도 고를 수 없다).
+   */
+  changeLaneParam: (trackId, from, to) => {
+    const track = project.tracks.find((t) => t.id === trackId);
+    const lanes = track ? lanesOf(track) : [];
+    if (from === to || !lanes.includes(from) || lanes.includes(to)) {
+      arranger.render();
+      return;
+    }
+    if (view.envSel?.kind === 'auto' && view.envSel.id === trackId && (view.envSel.param || 'volume') === from) view.envSel = null;
+    commit(replaceTrack(trackId, (t) => ({
+      automation: {
+        ...t.automation,
+        [from]: [],
+        [to]: pointsOf(t, to).length ? pointsOf(t, to) : autoPair(),
+        lanes: lanes.map((k) => (k === from ? to : k)),
+      },
+    })), { clips: true });
+  },
+  /** 그래프에서 끌어 고른 구간. null이면 푼다. 고른 클립은 놓는다. */
+  setEnvSelection: (sel) => {
+    if (view.selection.length) setSelection([]);
+    view.envSel = sel;
+    arranger.render();
+    renderInspector();
+  },
+  copyEnvelope: () => copyEnvelope(),
+  /** 그래프 메뉴의 붙여넣기. ref 그래프의 at(그래프 시간) 자리에 붙여 넣는다. */
+  pasteEnvelope: (ref, at) => pasteEnvelope({ ref, at }),
+  deleteEnvSelection: () => deleteEnvSelection(),
+  /** 항목 하나의 오토메이션 읽기(레인의 R)를 켜고 끈다. 끄면 그래프는 남아 있지만 소리는 페이더 값 그대로다. */
+  toggleAutoRead: (trackId, key) => commit(
+    replaceTrack(trackId, (track) => {
+      const read = readMap(track);
+      return { automation: { ...track.automation, read: { ...read, [key]: !read[key] } } };
+    }),
+    { clips: true },
+  ),
+  /** 트랙 헤더의 R. 모든 항목의 읽기를 한 번에 바꾼다. 모두 켜져 있으면 모두 끄고, 하나라도 꺼져 있으면 모두 켠다. */
+  toggleAllAutoRead: (trackId) => commit(
+    replaceTrack(trackId, (track) => {
+      const on = readState(track) !== 'on';
+      return { automation: { ...track.automation, read: Object.fromEntries(AUTO_PARAMS.map(({ key }) => [key, on])) } };
+    }),
+    { clips: true },
+  ),
+  // 트랙 헤더의 미터 피크를 누르면 지운다. 값은 콘솔이 갖고 있어 콘솔 숫자도 함께 지워진다.
+  clearPeak: (trackId) => mixer.clearPeak(trackId),
+  /** 트랙 헤더의 클립 편집 대상. 'gain'이면 그 트랙 클립에 게인 그래프를 보이고 고칠 수 있다. 화면 상태다. */
+  setClipEdit: (trackId, target) => {
+    const others = view.gainEdit.filter((id) => id !== trackId);
+    view.gainEdit = target === 'gain' ? [...others, trackId] : others;
+    // 게인 그래프를 켤 때 그래프가 빈 클립에는 클립 양 끝에 0dB 점 한 쌍을 넣는다(Cakewalk의 클립 게인 엔벨로프).
+    const empty = target === 'gain' ? project.clips.filter((clip) => clip.trackId === trackId && !clip.gain?.length) : [];
+    if (empty.length) commit(replaceClips(empty.map((clip) => ({ ...clip, gain: gainPair(clip) }))), { clips: true });
+    else arranger.render();
+  },
   /** 클립을 time 위치에서 둘로 자른다. 고른 클립을 잘랐으면 뒤 조각을 고른 채로 둔다. */
   splitClip: (id, time) => {
     const clip = clipOf(project, id);
     const pieces = clip && splitClip(clip, time);
     if (!pieces) return;
-    if (view.selected === id) view.selected = pieces[1].id;
+    if (isSelected(id)) {
+      setSelection(view.selection.map((c) => (c === id ? pieces[1].id : c)), view.selected === id ? pieces[1].id : view.selected);
+    }
     commit({
       ...project,
       clips: project.clips.flatMap((c) => (c.id === id ? pieces : [c])),
     }, { clips: true });
   },
   addTrack: () => commit({ ...project, tracks: [...project.tracks, createTrack(project.tracks.length)] }),
+  /**
+   * 트랙을 to번째 자리(0부터)로 옮긴다(트랙 헤더 끌기, 트랙 메뉴의 위로/아래로 옮기기). 실행 취소할 수 있다.
+   * 트랙 번호는 자리 번호라 1, 2, 3 그대로이고, 트랙의 이름, 색, 클립, 오토메이션, 콘솔 칸이 함께 옮겨진다.
+   */
+  moveTrack: (id, to) => {
+    const from = project.tracks.findIndex((t) => t.id === id);
+    const target = clamp(to, 0, project.tracks.length - 1);
+    if (from < 0 || target === from) return;
+    const tracks = [...project.tracks];
+    const [track] = tracks.splice(from, 1);
+    tracks.splice(target, 0, track);
+    commit({ ...project, tracks }, { clips: true });
+  },
   removeTrack: (id) => {
     const track = project.tracks.find((t) => t.id === id);
     if (!track) return;
-    if (view.selected && clipOf(project, view.selected)?.trackId === id) view.selected = null;
+    setSelection(view.selection.filter((c) => clipOf(project, c)?.trackId !== id), view.selected);
     if (view.track === id) view.track = null;
     commit({
       ...project,
@@ -326,8 +551,32 @@ const actions = {
     }, { clips: true });
     toast(`'${track.name}' 트랙을 지웠습니다. Ctrl+Z로 되돌릴 수 있습니다.`);
   },
+  /** 트랙과 클립을 모두 지운다. 한꺼번에 많이 사라지므로 먼저 묻는다. 실행 취소로 되돌릴 수 있다. */
+  removeAllTracks: async () => {
+    const count = project.tracks.length;
+    if (!count) return;
+    const clips = project.clips.length;
+    const what = clips ? `트랙 ${count}개와 그 안의 클립 ${clips}개를` : `트랙 ${count}개를`;
+    if (!(await confirmAsk('모든 트랙 지우기', `${what} 모두 지울까요? Ctrl+Z로 되돌릴 수 있습니다.`, { ok: '모두 지우기', danger: true }))) return;
+    setSelection([]);
+    view.track = null;
+    commit({ ...project, tracks: [], clips: [] }, { clips: true });
+    toast('모든 트랙을 지웠습니다. Ctrl+Z로 되돌릴 수 있습니다.');
+  },
   toggleTrack: (id, key) => {
-    if (!TOGGLES.has(key) || id === 'master') return;
+    // 메트로놈 칸의 M은 메트로놈을 켜고 끈다(컨트롤 바의 메트로놈 단추와 같다).
+    if (id === 'metronome' && key === 'mute') {
+      commit({ ...project, metronome: !project.metronome });
+      return;
+    }
+    // 마스터 M·S와 메트로놈 S. 솔로하면 다른 버스가 꺼진다(project.js의 busAudible).
+    if (id === 'master' || id === 'metronome') {
+      if (key !== 'mute' && key !== 'solo') return;
+      const bus = id === 'master' ? 'master' : 'metronomeBus';
+      commit({ ...project, [bus]: { ...project[bus], [key]: !project[bus]?.[key] } });
+      return;
+    }
+    if (!TOGGLES.has(key)) return;
     commit(replaceTrack(id, (track) => ({ [key]: !track[key] })));
   },
   renameTrack: (id, name) => {
@@ -341,23 +590,68 @@ const actions = {
     if (view.pps !== old) arranger.zoomAround(old, clientX);
   },
   dropFiles: importFiles,
+  /** 샘플 브라우저의 '받은 샘플' 목록에서 끌어 온 샘플. 목록에 없으면(받은 기록이 없으면) 놓지 않는다. */
+  dropSample: async (id, trackId, time) => {
+    const file = await samples.fileOf(id).catch(() => null);
+    if (file) importFiles([file], trackId, time);
+    else warnNotDownloaded();
+  },
+  notDownloaded: () => warnNotDownloaded(),
+  /**
+   * 샘플 사이트 화면에서 바로 끌어 온 것. 끌어 온 글자(링크, 이름 등)에 받은 샘플의 파일 이름이 들어 있으면
+   * 그 샘플을 놓고, 없으면 아직 받지 않은 것으로 보고 경고한다.
+   */
+  dropFromSite: async (texts, trackId, time) => {
+    // 사이트마다 넘기는 형식이 달라서, 맞지 않을 때 무엇이 왔는지 개발자 도구에서 볼 수 있게 남긴다.
+    console.info('[샘플 브라우저] 사이트에서 끌어 온 자료', texts);
+    const id = samples.matchDropped(Object.values(texts));
+    const file = id ? await samples.fileOf(id).catch(() => null) : null;
+    if (file) importFiles([file], trackId, time);
+    else warnNotDownloaded();
+  },
   /** 콘솔의 페이더, 팬, EQ. 끄는 동안에는 소리만 바꾸고, 손을 떼면 실행 취소 기록에 남긴다. */
   mix: (id, key, value, final) => {
-    if (!mixBase) mixBase = project;
-    if (id === 'master') {
-      project = { ...project, master: { ...project.master, [key]: value } };
-    } else if (key.startsWith('eq.')) {
-      const band = key.slice(3);
-      project = replaceTrack(id, (track) => ({ eq: { ...track.eq, [band]: value } }));
-    } else {
-      project = replaceTrack(id, () => ({ [key]: value }));
+    if (id === 'master') turn({ ...project, master: { ...project.master, [key]: value } }, final);
+    else if (id === 'metronome') turn({ ...project, metronomeBus: { ...project.metronomeBus, [key]: value } }, final);
+    else if (key.startsWith('eq.')) turn(replaceTrack(id, (track) => ({ eq: { ...track.eq, [key.slice(3)]: value } })), final);
+    else turn(replaceTrack(id, () => ({ [key]: value })), final);
+  },
+
+  /* ----- 플러그인 (plugins.js, plugin-window.js) ----- */
+
+  /** 트랙의 플러그인 창을 연다. 아직 넣지 않은 플러그인이면 처음 값으로 넣고 연다. */
+  openPlugin: (id, type) => {
+    const track = trackOf(project, id);
+    if (!track) return;
+    if (!pluginOf(track, type)) commit(replaceTrack(id, () => ({ plugins: [...track.plugins, createPlugin(type)] })));
+    pluginWindow.open(id, type);
+  },
+  removePlugin: (id, type) => {
+    const track = trackOf(project, id);
+    commit(replaceTrack(id, () => ({ plugins: track.plugins.filter((plugin) => plugin.type !== type) })));
+    toast(`'${track.name}' 트랙에서 ${PLUGINS[type].label} 플러그인을 뺐습니다. Ctrl+Z로 되돌릴 수 있습니다.`);
+  },
+  togglePlugin: (id, type) => commit(replaceTrack(id, (track) => ({ plugins: changePlugin(track, type, ({ on }) => ({ on: !on })) }))),
+  /** 플러그인을 지나는 순서를 뒤집는다. */
+  flipPlugins: (id) => commit(replaceTrack(id, (track) => ({ plugins: [...track.plugins].reverse() }))),
+  /** 플러그인 창의 노브와 종류. 콘솔의 페이더처럼 끄는 동안에는 소리만 바꾼다. */
+  turnPlugin: (id, type, key, value, final) => turn(replaceTrack(id, (track) => ({
+    plugins: changePlugin(track, type, ({ params }) => ({ params: { ...params, [key]: value } })),
+  })), final),
+  /** 콘솔 플러그인 칸의 메뉴. 빈 칸(type이 null)이면 넣을 플러그인을 고르고, 넣은 칸이면 그 플러그인을 다룬다. */
+  pluginMenu: (id, type, x, y) => {
+    const track = trackOf(project, id);
+    const item = (act, text) => `<button type="button" role="menuitem" data-act="${act}"><span>${text}</span></button>`;
+    if (!type) {
+      const left = PLUGIN_TYPES.filter((key) => !pluginOf(track, key));
+      openCustomMenu(left.map((key) => item(key, PLUGINS[key].label)).join(''), x, y, '넣을 플러그인', (key) => actions.openPlugin(id, key));
+      return;
     }
-    markDirty();
-    engine.syncMix();
-    if (final) {
-      remember(mixBase);
-      mixBase = null;
-    }
+    const picks = { open: actions.openPlugin, power: actions.togglePlugin, remove: actions.removePlugin };
+    openCustomMenu(
+      `${item('open', '열기')}${item('power', pluginOf(track, type).on ? '끄기' : '켜기')}<hr role="separator">${item('remove', '빼기')}`,
+      x, y, PLUGINS[type].label, (act) => picks[act](id, type),
+    );
   },
 };
 
@@ -372,47 +666,296 @@ const arranger = createArranger({
 
 const mixer = createConsole({ root: byId('strips'), getProject, actions });
 
+const pluginWindow = createPluginWindow(byId('plugin'), { getProject, actions, slotOf: mixer.slotOf, menubar: byId('menubar') });
+
+/* ---------- DJ 타임라인과 DJ 모드 (dj.js) ---------- */
+
+/**
+ * DJ 타임라인의 녹화 한 번을 마친다. 녹화를 시작하기 전 상태(base)를 실행 취소 기록에 하나만 남겨 한 번에 되돌린다.
+ * 녹화 중에 놓은 효과음 클립은 기록 없이 이미 들어가 있고, 노브 움직임(next)은 여기서 넣는다.
+ * written은 그래프를 남긴 트랙마다 { trackId, keys(남긴 항목들) }다.
+ */
+const finishDjTake = (base, next, { written, clips }) => {
+  remember(base);
+  view.lanes = [...new Set([...view.lanes, ...written.map(({ trackId }) => trackId)])];   // 남긴 그래프가 보이게 레인을 편다
+  if (next !== project) commit(next, { clips: true, record: false });
+  else {
+    markDirty();
+    renderAll();
+  }
+  const parts = [];
+  if (written.length) {
+    const where = written.map(({ trackId, keys }) => (
+      `'${project.tracks.find((t) => t.id === trackId)?.name}' 트랙에 ${keys.map((key) => paramOf(key).name).join(', ')}`));
+    parts.push(`${where.join(', ')} 움직임을 그래프로 남겼습니다.`);
+  }
+  if (clips) parts.push(`효과음 클립 ${clips}개를 'DJ 효과음' 트랙에 놓았습니다.`);
+  toast(`${parts.join(' ')} Ctrl+Z로 한 번에 되돌릴 수 있습니다.`, 5000);
+};
+
+const dj = createDj({
+  getProject,
+  view,
+  engine,
+  library,
+  pickTrack: (id) => arranger.pickTrack(id),
+  scrub: seekInView,   // 정지 중에 DJ 타임라인의 레코드판을 돌리면 재생선이 따라온다
+  claimSound: () => solo.claim(),   // 덱을 재생하거나 레코드판을 잡을 때 다른 창의 소리를 멈추게 한다
+  toast,
+  confirmAsk: (...args) => confirmAsk(...args),
+  menu: (html, x, y, label, onPick) => openCustomMenu(html, x, y, label, onPick),
+  showShots: (shots) => arranger.setShots(shots),   // 나고 있는 효과음을 트랙 화면에 클립 모양으로 보인다
+  sampleFile: (id) => samples.fileOf(id),
+  // DJ 모드에서 녹음한 믹스를 새 트랙의 처음부터 놓는다.
+  placeFile: (file) => placeFiles([file], null, 0),
+  apply: (next) => commit(next, { record: false }),
+  finishTake: finishDjTake,
+});
+
 /* ---------- 고른 클립 ---------- */
 
-const selectedClip = () => (view.selected ? clipOf(project, view.selected) : null);
+/** 클립 하나만 골랐을 때 그 클립. 여러 개를 골랐거나 고르지 않았으면 null */
+const selectedClip = () => (view.selection.length === 1 ? clipOf(project, view.selected) : null);
+
+/** 고른 것이 바뀌었을 때 트랙 화면과 인스펙터를 다시 그린다. */
+const renderSelection = () => {
+  arranger.render();
+  renderInspector();
+};
+
+/** 모든 클립을 고른다(Ctrl+A). */
+const selectAll = () => {
+  setSelection(project.clips.map((clip) => clip.id), view.selected);
+  renderSelection();
+};
 
 const deleteSelected = () => {
-  const clip = selectedClip();
-  if (!clip) return;
-  view.selected = null;
-  commit({ ...project, clips: project.clips.filter((c) => c.id !== clip.id) }, { clips: true });
-};
-
-/** 고른 클립을 복사해 둔다. 붙여넣기 전에 원본 클립을 바꾸거나 지워도 복사한 내용은 그대로다. */
-const copySelected = () => {
-  const clip = selectedClip();
-  if (!clip) {
-    toast('복사할 클립을 더블클릭해 먼저 골라 주세요.');
+  if (view.envSel) {
+    deleteEnvSelection();
     return;
   }
-  view.clipboard = { ...clip };
-  toast(`'${clip.name}' 클립을 복사했습니다. 붙여넣을 트랙을 누르고 Ctrl+V를 누르세요.`);
+  const ids = new Set(selectedClips().map((clip) => clip.id));
+  if (!ids.size) return;
+  setSelection([]);
+  commit({ ...project, clips: project.clips.filter((c) => !ids.has(c.id)) }, { clips: true });
 };
 
-/** 복사한 클립을 고른 트랙의 재생선 위치에 놓는다. 고른 트랙이 없으면 원래 트랙에 놓는다. */
+/** 고른 클립들을 복사해 둔다. 붙여넣기 전에 원본 클립을 바꾸거나 지워도 복사한 내용은 그대로다. */
+const copySelected = () => {
+  if (view.envSel) {
+    copyEnvelope();
+    return;
+  }
+  const clips = selectedClips();
+  if (!clips.length) {
+    toast('복사할 클립을 클릭해 먼저 골라 주세요.');
+    return;
+  }
+  view.clipboard = clips.map((clip) => ({ ...clip }));
+  view.copied = 'clips';
+  const what = clips.length === 1 ? `'${clips[0].name}' 클립을` : `클립 ${clips.length}개를`;
+  toast(`${what} 복사했습니다. 붙여넣을 트랙을 누르고 Ctrl+V를 누르세요.`);
+};
+
+/**
+ * 복사한 클립들을 고른 트랙의 재생선 위치에 놓는다. 고른 트랙이 없으면 원래 트랙에 놓는다.
+ * 여러 개를 복사했으면 서로의 간격과 트랙 차이를 그대로 지킨다. 맨 앞 클립이 재생선에,
+ * 가장 위 트랙의 클립이 고른 트랙에 온다. 트랙이 모자라면 새로 만든다.
+ */
 const pasteClip = () => {
-  const copied = view.clipboard;
-  if (!copied || !library.get(copied.sourceId)) {
+  if (view.copied === 'env' && view.envClipboard) {
+    pasteEnvelope();
+    return;
+  }
+  const copied = (view.clipboard || []).filter((clip) => library.get(clip.sourceId));
+  if (!copied.length) {
     toast('붙여넣을 클립이 없습니다. 클립을 고르고 Ctrl+C로 먼저 복사해 주세요.');
     return;
   }
   let next = project;
-  let track = next.tracks.find((t) => t.id === view.track) || next.tracks.find((t) => t.id === copied.trackId);
-  if (!track) {
-    track = createTrack(next.tracks.length);
-    next = { ...next, tracks: [...next.tracks, track] };
-  }
-  const clip = { ...copied, id: newId('c'), trackId: track.id, start: view.playhead };
-  view.selected = clip.id;
+  // 복사한 트랙이 이 프로젝트에 없으면(다른 탭에서 복사) 모두 같은 트랙에 놓는다.
+  const indexOf = (trackId) => Math.max(0, next.tracks.findIndex((t) => t.id === trackId));
+  const top = Math.min(...copied.map((clip) => indexOf(clip.trackId)));
+  const target = next.tracks.findIndex((t) => t.id === view.track);
+  const base = target >= 0 ? target : top;
+  const first = Math.min(...copied.map((clip) => clip.start));
+  const trackAt = (index) => {
+    while (next.tracks.length <= index) next = { ...next, tracks: [...next.tracks, createTrack(next.tracks.length)] };
+    return next.tracks[index];
+  };
+  const clips = copied.map((clip) => ({
+    ...clip,
+    id: newId('c'),
+    trackId: trackAt(base + indexOf(clip.trackId) - top).id,
+    start: view.playhead + clip.start - first,
+  }));
+  const track = trackAt(base);
+  setSelection(clips.map((clip) => clip.id));
   view.track = track.id;
-  library.prepare(clip);
-  commit({ ...next, clips: [...next.clips, clip] }, { clips: true });
-  toast(`'${track.name}' 트랙 ${clock(clip.start)} 위치에 붙여넣었습니다.`);
+  clips.forEach((clip) => library.prepare(clip));
+  commit({ ...next, clips: [...next.clips, ...clips] }, { clips: true });
+  const what = clips.length === 1 ? '' : `클립 ${clips.length}개를 `;
+  toast(`'${track.name}' 트랙 ${clock(view.playhead)} 위치에 ${what}붙여넣었습니다.`);
+};
+
+/* ---------- 그래프 구간: 처음 점 한 쌍, 고르기, 복사, 붙여넣기 (Cakewalk 참고) ---------- */
+//
+// 오토메이션 레인의 빈 곳이나 게인 그래프를 켠 클립의 파형 칸을 끌면 시간 구간을 고른다(view.envSel).
+// Ctrl+C로 그 구간의 그래프를 복사하고, Ctrl+V로 다른 곳(같은 그래프, 다른 트랙, 다른 클립)에 붙여 넣는다.
+// 볼륨에서 복사한 것을 클립 게인에, 클립 게인에서 복사한 것을 볼륨에 붙여 넣을 수도 있다.
+// 팬 그래프는 값의 뜻이 달라 팬 그래프끼리만 붙여 넣는다.
+
+/** 트랙 오토메이션 그래프를 켤 때 넣는 점 한 쌍. 0초와 마지막 클립 끝(화면에 보이는 끝이 더 멀면 그곳) */
+const autoPair = () => defaultPair(0, Math.max(projectEnd(project), arranger.visibleEnd()));
+
+/** 클립 게인 그래프를 켤 때 넣는 점 한 쌍. 클립 처음과 끝(클립 게인 시간은 offset 기준) */
+const gainPair = (clip) => defaultPair(clip.offset, clip.offset + clip.length);
+
+/** { kind, id }가 가리키는 그래프. 점, 값 범위, 이름, 저장하기 */
+const graphOf = (ref) => {
+  if (ref?.kind === 'auto') {
+    const track = project.tracks.find((t) => t.id === ref.id);
+    const param = paramOf(ref.param || 'volume');
+    return track && {
+      points: pointsOf(track, param.key), scale: param.scale, name: `'${track.name}' 트랙 ${param.name}`,
+      toProject: (t) => t,
+      save: (points) => actions.setAutomation(track.id, points, param.key),
+    };
+  }
+  const clip = ref?.kind === 'gain' && clipOf(project, ref.id);
+  return clip && {
+    points: clip.gain || [], scale: CLIP_GAIN, name: `'${clip.name}' 클립 게인`,
+    toProject: (t) => t - clip.offset + clip.start,
+    save: (points) => actions.setClipGain(clip.id, points),
+  };
+};
+
+const copyEnvelope = () => {
+  const sel = view.envSel;
+  const graph = graphOf(sel);
+  if (!graph) return;
+  // 트랙 오토메이션은 어느 항목에서 복사했는지도 적어 두어, 같은 항목의 레인에 붙여 넣는다(DJ 효과).
+  view.envClipboard = { ...copyRange(graph.points, sel.from, sel.to, graph.scale), param: sel.kind === 'auto' ? sel.param || 'volume' : null };
+  view.copied = 'env';
+  toast(`${graph.name} 그래프 ${(sel.to - sel.from).toFixed(2)}초 구간을 복사했습니다. 붙여넣을 트랙이나 클립을 고르고 재생선을 옮긴 뒤 Ctrl+V를 누르세요.`, 4500);
+};
+
+const deleteEnvSelection = () => {
+  const sel = view.envSel;
+  const graph = graphOf(sel);
+  if (!graph) return;
+  graph.save(removeRange(graph.points, sel.from, sel.to));
+};
+
+/**
+ * Ctrl+V로 붙여 넣을 그래프와 자리(Cakewalk처럼 재생선 위치).
+ * 1. 게인 그래프를 켠 트랙의 클립 하나를 골랐으면 그 클립의 게인
+ * 2. 고른 트랙(트랙 헤더나 트랙 줄을 누른 트랙)이 게인 그래프를 켰고 재생선 아래에 클립이 있으면 그 클립의 게인,
+ *    재생선 아래에 클립이 없지만 그 트랙 클립의 게인 구간을 고르고 있으면 그 클립의 게인
+ * 3. 그 밖에는 고른 트랙의 오토메이션(팬 그래프를 복사했으면 Pan, 아니면 Volume)
+ * 클립 게인에 붙일 때 재생선이 클립 밖이면 클립 처음에 붙인다.
+ */
+const pasteTarget = () => {
+  const inClip = (clip) => view.playhead >= clip.start && view.playhead < clipEnd(clip);
+  const gainOf = (clip) => ({
+    ref: { kind: 'gain', id: clip.id },
+    at: inClip(clip) ? view.playhead - clip.start + clip.offset : clip.offset,
+  });
+  const one = selectedClip();
+  if (one && view.gainEdit.includes(one.trackId)) return gainOf(one);
+  const selClip = view.envSel?.kind === 'gain' ? clipOf(project, view.envSel.id) : null;
+  const trackId = view.track ?? (selClip ? selClip.trackId : view.envSel?.id);
+  if (!project.tracks.some((t) => t.id === trackId)) return null;
+  if (view.gainEdit.includes(trackId)) {
+    const under = project.clips.find((clip) => clip.trackId === trackId && inClip(clip));
+    if (under) return gainOf(under);
+    if (selClip?.trackId === trackId) return gainOf(selClip);
+  }
+  // 트랙 오토메이션은 복사한 그래프와 같은 종류의 항목에 붙인다(팬은 팬, 볼륨과 클립 게인은 볼륨, DJ 효과는 복사한 항목).
+  const copied = view.envClipboard;
+  const unit = copied?.unit || 'db';
+  const param = unit === 'db' ? 'volume' : copied.param || 'pan';
+  return { ref: { kind: 'auto', id: trackId, param }, at: view.playhead };
+};
+
+/** 복사한 그래프 구간을 붙여 넣는다. 붙여 넣은 구간을 고른 채로 두어 바로 지우거나 다시 복사할 수 있다. */
+const pasteEnvelope = (target = pasteTarget()) => {
+  const copied = view.envClipboard;
+  if (!copied) return;
+  const graph = target && graphOf(target.ref);
+  if (!graph) {
+    toast('붙여넣을 트랙을 먼저 눌러 고르세요. 클립 게인에 붙이려면 그 트랙의 클립 편집 대상을 Gain으로 고르세요.', 4500);
+    return;
+  }
+  // 값의 뜻이 다른 그래프(dB인 볼륨과 클립 게인, 팬, 필터, 효과 양인 에코와 리버브와 플랜저)끼리는 붙이지 않는다. 예전에 복사한 것은 dB다.
+  if ((copied.unit || 'db') !== graph.scale.unit) {
+    const kinds = { db: '볼륨이나 클립 게인', pan: '팬', filter: '필터', amount: '에코, 리버브, 플랜저' };
+    toast(`${kinds[copied.unit || 'db']} 그래프는 ${kinds[copied.unit || 'db']} 레인에만 붙여넣을 수 있습니다.`, 4000);
+    return;
+  }
+  const { ref, at } = target;
+  if (ref.kind === 'auto' && !view.lanes.includes(ref.id)) view.lanes = [...view.lanes, ref.id];   // 붙인 것이 보이게 레인을 편다
+  if (view.selection.length) setSelection([]);
+  view.envSel = { ...ref, from: at, to: at + copied.length };
+  graph.save(pasteRange(graph.points, copied, at, graph.scale));
+  toast(`${graph.name} 그래프의 ${clock(graph.toProject(at))} 위치에 붙여넣었습니다.`);
+};
+
+/* ---------- 클립 합치기 ---------- */
+
+const SAME = 1e-3;   // 이보다 작은 차이는 같은 위치로 본다(초).
+
+/**
+ * 고른 클립들을 하나로 합칠 수 있는지 보고, 합친 클립을 만든다.
+ * 한 클립을 잘라 만든 조각들이 원래 자리 관계를 지키고 있어야 합친다. 그대로 두었거나
+ * 함께 옮겼으면 된다. 원본 소리 안의 위치와 트랙 위 위치가 맞아야(start - offset이 같아야) 하고,
+ * 같은 트랙, 같은 늘이기 비율이어야 한다. 사이에 빈 곳이 있으면 원래 소리로 채워진다(gap).
+ * 합칠 수 없으면 { reason }을 돌려준다.
+ */
+const mergePlan = (clips) => {
+  if (clips.length < 2) return { reason: 'Ctrl이나 Shift를 누른 채 클립을 두 개 이상 골라 주세요.' };
+  const [first] = clips;
+  if (clips.some((clip) => clip.sourceId !== first.sourceId)) return { reason: '같은 소리에서 자른 클립만 합칠 수 있습니다.' };
+  if (clips.some((clip) => clip.trackId !== first.trackId)) return { reason: '같은 트랙에 있는 클립만 합칠 수 있습니다.' };
+  if (clips.some((clip) => Math.abs(clip.ratio - first.ratio) > 1e-6)) return { reason: '늘이기 비율이 같은 클립만 합칠 수 있습니다.' };
+  if (clips.some((clip) => pitchOf(clip) !== pitchOf(first))) return { reason: '피치가 같은 클립만 합칠 수 있습니다.' };
+  const anchor = first.start - first.offset;
+  if (clips.some((clip) => Math.abs(clip.start - clip.offset - anchor) > SAME)) {
+    return { reason: '자른 뒤 따로 옮긴 클립은 합칠 수 없습니다. 자른 그대로 있거나 함께 옮긴 클립만 합칠 수 있습니다.' };
+  }
+  // clips는 시간 순서다. 앞 클립들의 끝보다 다음 클립이 늦게 시작하면 사이가 빈다.
+  let end = clipEnd(first);
+  let gap = false;
+  clips.slice(1).forEach((clip) => {
+    if (clip.start > end + SAME) gap = true;
+    end = Math.max(end, clipEnd(clip));
+  });
+  // 클립 게인 그래프는 조각마다 가진 점을 모은다. 시간 기준이 같아서(자른 자리 관계를 지켰으므로) 그대로 합쳐진다.
+  const gain = mergePoints(clips.map((clip) => clip.gain || []));
+  return { merged: { ...first, length: end - first.start, gain }, gap };
+};
+
+/** 고른 클립들을 하나로 합친다(Ctrl+J). 맨 앞 클립의 이름과 id를 이어 쓴다. */
+const mergeSelected = async () => {
+  const clips = selectedClips();
+  const plan = mergePlan(clips);
+  if (plan.reason) {
+    toast(plan.reason, 4000);
+    return;
+  }
+  if (plan.gap && !(await confirmAsk('클립 합치기', '클립 사이의 빈 곳에는 잘라 내기 전의 소리가 다시 들어갑니다. 합칠까요?', { ok: '합치기' }))) return;
+  const ids = new Set(clips.map((clip) => clip.id));
+  const { merged } = plan;
+  setSelection([merged.id]);
+  library.prepare(merged);
+  commit({
+    ...project,
+    clips: project.clips.flatMap((c) => {
+      if (c.id === merged.id) return [merged];
+      return ids.has(c.id) ? [] : [c];
+    }),
+  }, { clips: true });
+  toast(`클립 ${clips.length}개를 하나로 합쳤습니다. Ctrl+Z로 되돌릴 수 있습니다.`);
 };
 
 const setRatio = (ratio) => {
@@ -421,24 +964,124 @@ const setRatio = (ratio) => {
   actions.updateClip(stretchClip(clip, ratio), true);
 };
 
+/** 고른 클립 하나의 피치를 semitones(반음)로 정한다(인스펙터의 피치 칸). */
+const setPitch = (semitones) => {
+  const clip = selectedClip();
+  if (!clip || pitchOf(clip) === semitones) return;
+  actions.updateClip(transposeClip(clip, semitones), true);
+};
+
+/** 클립의 원본 키와 피치를 조절한 뒤의 키(key.js). 모르면 null */
+const keyOfClip = (clip) => clipKey(project, clip, library.get(clip.sourceId), pitchOf(clip));
+
+/**
+ * 피치 조절 창을 열고(편집 메뉴, 오른쪽 클릭 메뉴, 여러 개를 골랐을 때 인스펙터 단추), 고른 클립마다 넣은 반음만큼 지금 피치에 더한다.
+ * Cakewalk의 Transpose와 같다. +3이면 +2였던 클립은 +5, 0이었던 클립은 +3이 되고, -12 ~ +12를 넘으면 끝 값에서 멈춘다.
+ * 창은 마지막에 고른 클립의 지금 값과 키로 열린다. 원본 키를 고쳤으면 그 클립 소리의 원본 키로 함께 남긴다.
+ * 피치와 원본 키가 한 번에 바뀌어서 실행 취소도 한 번에 된다.
+ */
+const transposeSelected = async () => {
+  const clips = selectedClips();
+  if (!clips.length) return;
+  const primary = clipOf(project, view.selected) || clips[0];
+  const known = keyOfClip(primary);
+  const result = await transposeDialog.open({
+    pitch: pitchOf(primary), pitches: clips.map(pitchOf), key: known?.source ?? null, keyFrom: known?.from ?? '',
+  });
+  if (!result) return;
+
+  // 원본 키를 고쳤으면 project.keys에 남긴다. '모름'을 고르면 직접 고른 값을 지우고 파일 이름이나 추정값으로 돌아간다.
+  const keys = { ...project.keys };
+  if (result.keyChanged) {
+    if (result.key) keys[primary.sourceId] = { ...result.key, from: 'user' };
+    else delete keys[primary.sourceId];
+  }
+  // 창이 열린 사이 프로젝트가 바뀌었을 수도 있으니 같은 클립을 다시 찾는다. 끝 값에 막혀 그대로인 클립은 뺀다.
+  const before = pitchOf(clipOf(project, primary.id) || primary);
+  const changed = clips.map((clip) => clipOf(project, clip.id))
+    .filter(Boolean)
+    .map((clip) => transposeClip(clip, pitchOf(clip) + result.amount))
+    .filter((clip) => pitchOf(clip) !== pitchOf(clipOf(project, clip.id)));
+  if (!changed.length && !result.keyChanged) {
+    if (result.amount) toast(`피치는 원본에서 ${MIN_PITCH}부터 +${MAX_PITCH}반음까지라 더 옮길 수 없습니다.`);
+    return;
+  }
+  changed.forEach((clip) => library.prepare(clip));
+  commit({ ...replaceClips(changed), keys }, { clips: true });
+
+  // 알림: 몇 반음 올렸는지(내렸는지)와 옮긴 뒤의 키. 클립 하나면 끝 값에 막혀 덜 옮겨졌어도 실제로 옮긴 만큼 적고,
+  // 원래 음에서 모두 얼마인지도 적는다.
+  const primaryAfter = clipOf(project, primary.id) || primary;
+  const after = keyOfClip(primaryAfter);
+  const total = pitchOf(primaryAfter);
+  const moved = clips.length > 1 ? result.amount : total - before;
+  const keyText = after ? `, ${camelotOf(after.key)} ${keyName(after.key)}` : '';
+  const totalText = clips.length === 1 && total !== moved ? `(원본에서 ${pitchText(total)}반음)` : '';
+  toast(changed.length
+    ? `${clips.length > 1 ? `클립 ${changed.length}개의 ` : ''}피치를 ${Math.abs(moved)}반음 ${moved > 0 ? '올렸습니다' : '내렸습니다'}${totalText}${keyText}. Ctrl+Z로 되돌릴 수 있습니다.`
+    : '원본 키를 바꿨습니다.');
+};
+
+/** 여러 클립을 골랐을 때 인스펙터: 개수, 처음부터 끝까지의 범위, 합치기 */
+const renderMultiInspector = (clips) => {
+  const start = clips[0].start;
+  const end = Math.max(...clips.map(clipEnd));
+  byId('ins-multi-name').textContent = `클립 ${clips.length}개`;
+  byId('ins-multi-start').textContent = `${barsBeats(project, start).split('.').join(' ')}\n${clock(start)}`;
+  byId('ins-multi-length').textContent = `${(end - start).toFixed(3)}초`;
+  const plan = mergePlan(clips);
+  byId('ins-merge').disabled = Boolean(plan.reason);
+  const note = byId('ins-multi-note');
+  note.textContent = plan.reason || (plan.gap ? '사이의 빈 곳은 잘라 내기 전의 소리로 채워집니다.' : '');
+  note.hidden = !note.textContent;
+  byId('ins-multi-delete-label').textContent = `클립 ${clips.length}개 지우기`;
+};
+
 const renderInspector = () => {
   const clip = selectedClip();
+  const many = view.selection.length > 1 ? selectedClips() : [];
   // 고르기 전과 후의 높이가 같아서, 고를 때 트랙 화면이 밀리지 않는다.
-  byId('ins-empty').hidden = Boolean(clip);
+  byId('ins-empty').hidden = Boolean(clip || many.length);
   byId('ins-body').hidden = !clip;
+  byId('ins-multi').hidden = !many.length;
+  if (many.length) renderMultiInspector(many);
   if (!clip) return;
   byId('ins-name').textContent = clip.name;
   byId('ins-start').textContent = `${barsBeats(project, clip.start).split('.').join(' ')}\n${clock(clip.start)}`;
   byId('ins-length').textContent = `${clip.length.toFixed(3)}초`;
+  // 게인: 몇 dB로 정했는지만 한 줄로 보인다. 아무것도 하지 않았거나 그래프 점이 모두 같은 값이면 그 값(0.0 dB),
+  // 점마다 값이 다르면 가장 작은 값과 가장 큰 값(-2.0 ~ +0.9 dB). 점 개수는 마우스를 올리면 보인다.
+  const gain = clip.gain || [];
+  const dbs = gain.length ? gain.map((p) => p.db) : [0];
+  const low = dbText(Math.min(...dbs));
+  const high = dbText(Math.max(...dbs));
+  const gainEl = byId('ins-gain');
+  gainEl.textContent = low === high ? low : `${low.replace(/ dB$/, '')} ~ ${high}`;
+  gainEl.title = `${gain.length > 1 ? `게인 그래프 점 ${gain.length}개. ` : ''}트랙 헤더의 클립 편집 대상을 'Gain'으로 고르면 클립 위 빨간 선으로 게인을 그립니다.`;
+  byId('ins-gain-reset').hidden = isDefault(gain);
   const input = byId('ins-ratio');
   if (document.activeElement !== input) input.value = (clip.ratio * 100).toFixed(2);
+  // 피치: 원래 음에서 모두 몇 반음 옮겼는지. 피치 조절 창에서 더한 만큼이 쌓여 보인다.
+  const pitch = pitchOf(clip);
+  const pitchInput = byId('ins-pitch');
+  if (document.activeElement !== pitchInput) pitchInput.value = String(pitch);
+  byId('ins-pitch-reset').hidden = !pitch;
+  // 키: 피치를 조절한 뒤의 키(카멜롯 이름과 키 이름). 피치를 조절했으면 원본 키도 함께 보인다.
+  const key = keyOfClip(clip);
+  const keyEl = byId('ins-key');
+  keyEl.textContent = key
+    ? `${camelotOf(key.key)} ${keyName(key.key)}${pitch ? `\n원본 ${camelotOf(key.source)} ${keyName(key.source)}` : ''}`
+    : '모름';
+  keyEl.title = key ? `원본 키: ${KEY_FROM[key.from]}. 피치 조절 창에서 고칠 수 있습니다.` : '피치 조절 창에서 원본 키를 고르면 보입니다.';
 
   // 템포: 원본 템포와 늘인 뒤의 템포, 프로젝트 템포와 같은지
   const tempo = clipTempo(project, clip, library.get(clip.sourceId));
   const bpmInput = byId('ins-bpm');
   if (document.activeElement !== bpmInput) bpmInput.value = tempo ? bpmText(tempo.source) : '';
-  bpmInput.title = tempo ? `${TEMPO_FROM[tempo.from]}. 값을 고치면 이 소리의 원본 템포로 씁니다.` : '원본 템포를 넣으면 늘인 뒤의 템포를 보여 줍니다.';
-  byId('ins-bpm-from').textContent = tempo ? TEMPO_FROM[tempo.from] : '모름';
+  // 원본 템포를 어디서 얻었는지(파일 이름, 자동 추정 등)는 칸 아래에 적지 않고 마우스를 올리면 보인다.
+  bpmInput.title = tempo
+    ? `어디서 얻었는지: ${TEMPO_FROM[tempo.from]}. 값을 고치면 이 소리의 원본 템포로 씁니다.`
+    : '원본 템포를 넣으면 늘인 뒤의 템포를 보여 줍니다.';
   const now = byId('ins-tempo');
   now.textContent = tempo ? `${bpmText(tempo.bpm)} BPM\n${tempo.match ? '프로젝트와 같음' : '프로젝트와 다름'}` : '-';
   now.classList.toggle('match', Boolean(tempo?.match));
@@ -448,11 +1091,6 @@ const renderInspector = () => {
   fit.hidden = !tempo || tempo.match || fitRatioValue < MIN_RATIO || fitRatioValue > MAX_RATIO;
   fit.textContent = `${bpmText(project.bpm)} BPM에 맞추기`;
   fit.title = tempo ? `프로젝트 템포에 맞춥니다. 원본 ${bpmText(tempo.source)} BPM을 ${percentText(fitRatioValue)}로 늘입니다.` : '';
-
-  const calc = byId('ins-calc');
-  calc.hidden = !(Number.isFinite(calcRatio) && Math.abs(calcRatio - 1) > 1e-6);
-  calc.textContent = `계산기 비율 ${percentText(calcRatio)}`;
-  calc.title = `계산기에 넣은 반주 ${calculator.bpm.bi} BPM, 아카펠라 ${calculator.bpm.bv} BPM으로 구한 길이 비율을 적용합니다.`;
 };
 
 /* ---------- 도구 모음 ---------- */
@@ -463,8 +1101,6 @@ const renderBar = () => {
   const bpm = byId('bpm');
   if (document.activeElement !== bpm) bpm.value = String(project.bpm);
   byId('meter').value = String(project.beatsPerBar);
-  const name = byId('pname');
-  if (document.activeElement !== name) name.value = project.name;
   setPressed('metro', project.metronome);
   setPressed('snap', project.snap);
   setPressed('loop', project.loop.on);
@@ -475,7 +1111,9 @@ const renderAll = () => {
   renderTitle();
   arranger.render();
   mixer.render();
+  pluginWindow.render();
   renderInspector();
+  dj.render();
 };
 
 let lastLcd = '';
@@ -490,22 +1128,9 @@ const renderLcd = (time) => {
 
 /** 맨 위의 가로 마스터 미터 */
 const drawMasterBar = () => {
-  const canvas = byId('master-meter');
-  const state = mixer.masterState();
-  const ctx = canvas.getContext('2d');
-  const { width, height } = canvas;
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.fillRect(0, 0, width, height);
+  const state = mixer.levelOf('master');
+  drawLevelBar(byId('master-meter'), state);
   if (!state) return;
-  const row = (height - 1) / 2;
-  state.shown.forEach((db, c) => {
-    const level = meterLevel(db);
-    ctx.fillStyle = db > 0 ? '#e0604f' : db > -6 ? '#e6c84f' : '#2fbf71';
-    ctx.fillRect(0, c * (row + 1), level * width, row);
-  });
-  ctx.fillStyle = state.peak > 0 ? '#ff5a4f' : '#f2f2f2';
-  if (state.peak > MIN_DB) ctx.fillRect(meterLevel(state.peak) * width - 1, 0, 2, height);
   const text = formatDb(state.peak);
   const out = byId('master-db');
   if (out.textContent !== text) out.textContent = text;
@@ -516,15 +1141,19 @@ const drawMasterBar = () => {
 
 /** 지금 프로젝트를 저장 목록의 제 칸에 저장한다. 처음 저장하면 새 칸을 만든다. */
 const save = async () => {
+  if (!tabs.length) return;   // 열린 탭이 없는 빈 화면에서는 저장할 것이 없다.
   try {
     const id = view.saveId || newId('p');
     const entry = await putSave(id, project, packProject(project, library.all()));
     view.saveId = id;
-    setCurrentSave(id);
     view.dirty = false;
     renderTitle();
-    toast(`'${entry.name}' 프로젝트를 저장했습니다. 파일 → 저장한 프로젝트에서 볼 수 있습니다.`);
+    persistTabs();
+    toast(cloudUser
+      ? `'${entry.name}' 프로젝트를 저장했습니다. 클라우드에도 올리는 중…`
+      : `'${entry.name}' 프로젝트를 저장했습니다. 파일 → 저장한 프로젝트에서 볼 수 있습니다.`);
     saves.refresh();
+    uploadSaved(id);
   } catch {
     toast('저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.', 4000);
   }
@@ -544,28 +1173,34 @@ const saveCopy = async () => {
   saves.rename(view.saveId);
 };
 
-/** 저장 목록의 한 칸을 연다. */
+/** 저장 목록의 한 칸을 연다. 이미 탭에 열려 있으면 그 탭으로 가고, 아니면 새 탭에 연다. */
 const openSaved = async (id) => {
-  if (id === view.saveId && !view.dirty) {
+  const opened = tabs.find((tab) => tabInfo(tab).saveId === id);
+  if (opened) {
     saves.close();
+    await selectTab(opened.id);
     return;
   }
-  if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 프로젝트를 열까요?')) return;
+  const reused = isPristine();
+  const tab = reused ? activeTab : await addTab();
+  if (!tab) return;
   try {
     const entry = await getSave(id);
     if (!entry) {
       toast('저장한 프로젝트를 찾지 못했습니다.');
+      if (!reused) await closeTab(tab.id, { force: true });
       saves.refresh();
       return;
     }
     await loadProject(entry.blob);
     project = { ...project, name: entry.name };
     view.saveId = id;
-    setCurrentSave(id);
     renderAll();
+    persistTabs();
     saves.close();
     toast(`'${entry.name}' 프로젝트를 열었습니다.`);
   } catch (error) {
+    if (!reused) await closeTab(tab.id, { force: true });
     toast(error?.message || '프로젝트를 열지 못했습니다.', 4000);
   }
 };
@@ -573,26 +1208,35 @@ const openSaved = async (id) => {
 const renameSaved = async (id, name) => {
   try {
     await renameSave(id, name);
+    uploadSaved(id, { quiet: true });   // 클라우드에 있는 것도 새 이름으로 바꾼다.
     if (id === view.saveId) {
       project = { ...project, name };
       renderBar();
-      renderTitle();
     }
+    tabs.forEach((tab) => {
+      if (tab !== activeTab && tab.state.saveId === id) tab.project = { ...tab.project, name };
+    });
+    renderTitle();
   } catch {
     toast('이름을 바꾸지 못했습니다.', 4000);
   }
 };
 
 const removeSaved = async (id, name) => {
-  if (!window.confirm(`'${name}' 프로젝트를 저장 목록에서 지울까요? 되돌릴 수 없습니다.`)) return;
+  const note = cloudUser ? ' 클라우드에 저장된 것은 남습니다.' : ' 되돌릴 수 없습니다.';
+  if (!(await confirmAsk('프로젝트 지우기', `'${name}' 프로젝트를 이 브라우저의 저장 목록에서 지울까요?${note}`, { ok: '지우기', danger: true }))) return;
   try {
     await deleteSave(id);
-    // 지금 열려 있는 프로젝트를 지웠으면 화면에는 남기고, 저장하지 않은 상태로 둔다.
+    // 탭에 열려 있는 프로젝트를 지웠으면 탭은 남기고, 저장하지 않은 상태로 둔다.
     if (id === view.saveId) {
       view.saveId = null;
-      setCurrentSave(null);
       markDirty();
     }
+    tabs.forEach((tab) => {
+      if (tab !== activeTab && tab.state.saveId === id) Object.assign(tab.state, { saveId: null, dirty: true });
+    });
+    renderTabs();
+    persistTabs();
     toast(`'${name}' 프로젝트를 지웠습니다.`);
   } catch {
     toast('지우지 못했습니다.', 4000);
@@ -605,20 +1249,508 @@ const downloadSaved = async (id) => {
   if (entry) download(entry.blob, `${safeName(entry.name)}${EXTENSION}`);
 };
 
+/* ---------- 클라우드 ---------- */
+//
+// 저장은 늘 이 브라우저에 먼저 하고, 로그인해 있으면 그 칸을 클라우드에도 올린다(자동 저장).
+// 로그인하기 전에 저장해 둔 칸은 말없이 올리지 않는다. 클라우드에서 일부러 지운 프로젝트가
+// 이 브라우저에 남아 있다고 다시 올라가면 안 되기 때문이다. 대신 직접 로그인할 때 올릴지 묻는다(offerSync).
+// 로그아웃할 때는 이 브라우저에 남은 프로젝트도 지울지 묻는다(공용 컴퓨터).
+
+let cloudUser = null;
+const uploads = new Map();        // 칸 id → 올리는 중인 작업
+const uploadAgain = new Set();    // 올리는 동안 다시 저장해서, 끝나면 최신 내용으로 한 번 더 올릴 칸
+const failedUploads = new Set();  // 올리지 못한 칸. 목록에 '다시 시도'를 보인다.
+
+/**
+ * 메뉴 줄 오른쪽 계정 메뉴. 지금 어디에 저장되는지는 툴팁과 펼친 메뉴에서 알린다.
+ * 로그인 전: '로그인'. 뒤: 클라우드 상태 아이콘(저장됨/올리는 중/실패), 사진(없으면 첫 글자), 이름.
+ */
+const renderAccount = () => {
+  const avatar = byId('mb-avatar');
+  const top = byId('mb-user');
+  const icon = byId('mb-cloud-icon');
+  let state = 'local';
+  if (cloudUser) state = uploads.size ? 'busy' : failedUploads.size ? 'fail' : 'ok';
+  top.dataset.state = state;
+  icon.querySelector('use').setAttribute('href', `img/icons.svg#${{ ok: 'cloud-check', busy: 'cloud-up', fail: 'alert' }[state] ?? 'cloud-up'}`);
+  icon.style.display = cloudUser ? '' : 'none';
+  byId('mb-user-name').textContent = cloudUser ? cloudUser.name : '로그인';
+  const status = {
+    ok: '저장하면 클라우드에도 자동으로 저장됩니다.',
+    busy: '클라우드에 올리는 중입니다…',
+    fail: '클라우드에 올리지 못한 프로젝트가 있습니다. 저장한 프로젝트 창에서 다시 저장하세요.',
+  }[state];
+  top.title = cloudUser
+    ? `${cloudUser.name} (${cloudUser.email})\n${status}`
+    : '지금은 이 브라우저에만 저장됩니다. Google 계정으로 로그인하면 클라우드에도 저장되어 다른 컴퓨터에서 받을 수 있습니다.';
+  avatar.replaceChildren();
+  if (cloudUser) {
+    const initial = document.createTextNode([...cloudUser.name.trim()][0]?.toUpperCase() ?? '?');
+    if (cloudUser.photo) {
+      // Google 사진 주소는 다른 사이트에서 부를 때 참조 주소를 보내면 막는 경우가 있다.
+      const img = Object.assign(document.createElement('img'), { src: cloudUser.photo, alt: '', referrerPolicy: 'no-referrer' });
+      img.addEventListener('error', () => avatar.replaceChildren(initial));
+      avatar.append(img);
+    } else {
+      avatar.append(initial);
+    }
+  }
+  byId('mb-user-email').textContent = cloudUser
+    ? `${cloudUser.email} · ${status}`
+    : '로그인하지 않으면 이 브라우저에만 저장됩니다.';
+  byId('mb-account').querySelectorAll('[data-signed-in]').forEach((el) => { el.hidden = !cloudUser; });
+  byId('mb-account').querySelector('[data-act="sign-in"]').hidden = Boolean(cloudUser);
+};
+
+/**
+ * 직접 로그인했을 때, 이 브라우저에만 있거나 클라우드보다 최근에 저장한 칸이 있으면 올릴지 묻는다.
+ * 새로고침으로 로그인 상태가 이어질 때는 묻지 않는다.
+ */
+const offerSync = async () => {
+  try {
+    const [local, remote] = await Promise.all([listSaves(), listCloud()]);
+    const remoteAt = new Map(remote.map((item) => [item.id, item.savedAt]));
+    const pending = local.filter((item) => !remoteAt.has(item.id) || item.savedAt > remoteAt.get(item.id));
+    if (!pending.length) return;
+    const upload = await confirmAsk(
+      '클라우드에 올리기',
+      `이 브라우저에만 있거나 클라우드보다 최근에 저장한 프로젝트가 ${pending.length}개 있습니다. 클라우드에 올릴까요?`,
+      { ok: '올리기', cancel: '나중에', items: pending.map((item) => item.name) },
+    );
+    if (!upload) return;
+    toast(`프로젝트 ${pending.length}개를 클라우드에 올리는 중…`, 60000);
+    let done = 0;
+    for (const item of pending) {
+      if (await uploadSaved(item.id, { quiet: true })) done += 1;
+    }
+    toast(done === pending.length
+      ? `프로젝트 ${done}개를 클라우드에 올렸습니다.`
+      : `${pending.length}개 중 ${done}개를 올렸습니다. 나머지는 저장한 프로젝트 창에서 다시 저장해 주세요.`, 4000);
+  } catch (error) {
+    toast(cloudMessage(error, '클라우드와 맞추지 못했습니다.'), 4000);
+  }
+};
+
+/** Google로 로그인하고, 이 브라우저에만 있는 프로젝트를 올릴지 묻는다. 실패는 알리고 다시 던진다(창 안 메시지용). */
+const signInAndSync = async () => {
+  await signIn();
+  // 로그인 상태가 바뀌었다는 알림(watchUser)이 이 뒤에 올 수 있어 잠깐 기다린다.
+  for (let i = 0; i < 20 && !cloudUser; i += 1) await new Promise((r) => { setTimeout(r, 50); });
+  if (cloudUser) await offerSync();
+};
+
+const signInFromMenu = async () => {
+  try {
+    await signInAndSync();
+  } catch (error) {
+    const message = cloudMessage(error, '로그인하지 못했습니다.');
+    if (message) toast(message, 4000);
+  }
+};
+
+let leaving = false;   // 지우고 새로고침할 때는 '저장하지 않은 내용' 경고를 띄우지 않는다.
+
+/**
+ * 로그아웃한다. 이 브라우저에 저장된 프로젝트가 있으면 함께 지울지 묻는다(공용 컴퓨터).
+ * 지우면 화면에 남은 작업도 보이지 않게 새로고침한다.
+ */
+const signOutAndAsk = async () => {
+  if (uploads.size) {
+    toast('클라우드에 올리는 중인 프로젝트가 끝나면 로그아웃합니다…', 60000);
+    await Promise.allSettled([...uploads.values()]);
+  }
+  const [local, remote] = await Promise.all([listSaves().catch(() => []), listCloud().catch(() => null)]);
+  // 이 브라우저에 프로젝트가 있으면 남길지 지울지 묻는다. 없으면 묻지 않고 로그아웃한다.
+  const choice = local.length ? await ask({
+    title: '로그아웃',
+    message: `이 브라우저에 저장된 프로젝트가 ${local.length}개 있습니다. 로그아웃하면서 함께 지울까요?\n\n`
+      + '내 컴퓨터라면 남겨 두고, 공용 컴퓨터라면 지우세요. 클라우드에 저장된 것은 어느 쪽이든 남습니다.',
+    buttons: [
+      { label: '취소', value: 'cancel' },
+      { label: '지우고 로그아웃', value: 'wipe', kind: 'danger' },
+      { label: '남겨 두고 로그아웃', value: 'keep', kind: 'default' },
+    ],
+    cancelValue: 'cancel',
+  }) : 'keep';
+  if (choice === 'cancel') return;
+  const wipe = choice === 'wipe';
+  if (wipe) {
+    // 클라우드 목록을 못 불러왔으면 모두 클라우드에 없는 것으로 보고 경고한다.
+    const remoteAt = new Map((remote ?? []).map((item) => [item.id, item.savedAt]));
+    const unsynced = local.filter((item) => !remoteAt.has(item.id) || item.savedAt > remoteAt.get(item.id));
+    // 되돌릴 수 없으니 한 번 더 묻는다. 그만두면 로그아웃도 하지 않는다(먼저 클라우드에 저장할 수 있게).
+    if (unsynced.length && !(await confirmAsk(
+      '되돌릴 수 없습니다',
+      `그중 ${unsynced.length}개는 클라우드에 없거나 클라우드보다 최근 내용입니다. 지우면 그 내용은 되돌릴 수 없습니다. 그래도 지울까요?`,
+      { ok: '모두 지우고 로그아웃', danger: true, items: unsynced.map((item) => item.name) },
+    ))) return;
+  }
+  try {
+    await signOut();
+  } catch (error) {
+    toast(cloudMessage(error, '로그아웃하지 못했습니다.'), 4000);
+    return;
+  }
+  if (!wipe) {
+    toast('로그아웃했습니다. 이제 저장하면 이 브라우저에만 저장됩니다.', 4000);
+    return;
+  }
+  await Promise.all(local.map((item) => deleteSave(item.id).catch(() => {})));
+  setCurrentSave(null);
+  try {
+    localStorage.removeItem('acapella-playground-tabs');   // 다음에 다시 열 탭 목록 (탭 기능)
+  } catch {
+    // 지우지 못해도 칸이 없으니 열 것이 없다.
+  }
+  leaving = true;
+  window.location.reload();
+};
+
+if (cloudEnabled) {
+  byId('mb-account').hidden = false;
+  renderAccount();
+  watchUser((user) => {
+    cloudUser = user;
+    if (!user) failedUploads.clear();
+    renderAccount();
+  }).catch(() => {});
+}
+
+/** id 칸을 클라우드에 올린다. 로그인하지 않았으면 아무것도 하지 않는다. quiet면 다 올렸다고 알리지 않는다. */
+const uploadSaved = (id, { quiet = false } = {}) => {
+  if (!cloudUser) return Promise.resolve(false);
+  if (uploads.has(id)) {
+    uploadAgain.add(id);
+    return uploads.get(id);
+  }
+  const job = (async () => {
+    failedUploads.delete(id);
+    try {
+      let entry;
+      do {
+        uploadAgain.delete(id);
+        entry = await getSave(id);
+        if (!entry) return false;   // 그사이 이 브라우저에서 지웠으면 올리지 않는다.
+        await uploadCloud(entry);
+      } while (uploadAgain.has(id));
+      if (!quiet) toast(`'${entry.name}' 프로젝트를 클라우드에도 저장했습니다.`);
+      return true;
+    } catch (error) {
+      failedUploads.add(id);
+      toast(cloudMessage(error, '클라우드에 올리지 못했습니다. 저장한 프로젝트 창에서 다시 시도할 수 있습니다.'), 5000);
+      return false;
+    } finally {
+      uploads.delete(id);
+      saves.refresh();
+      renderAccount();
+    }
+  })();
+  uploads.set(id, job);
+  saves.refresh();
+  renderAccount();
+  return job;
+};
+
+const receiveCloud = async (item) => {
+  // 다른 탭에 열려 있으면 그 탭으로 가서 받는다. 그 탭이 옛 내용으로 남아 있다가 저장하면 받은 것을 덮어쓰기 때문이다.
+  const opened = tabs.find((tab) => tab !== activeTab && tabInfo(tab).saveId === item.id);
+  if (opened) {
+    await selectTab(opened.id);
+    if (activeTab !== opened) return;
+  }
+  const local = await getSave(item.id).catch(() => null);
+  if (local && local.savedAt > item.savedAt && !(await confirmAsk(
+    '클라우드에서 받기',
+    `이 브라우저에 저장한 '${local.name}'이(가) 클라우드보다 최근입니다. 클라우드 것으로 덮어쓸까요?`,
+    { ok: '덮어쓰기', danger: true },
+  ))) return;
+  if (item.id === view.saveId && view.dirty && !(await confirmAsk(
+    '클라우드에서 받기',
+    '지금 연 프로젝트에 저장하지 않은 내용이 있습니다. 클라우드 것으로 바꿀까요?',
+    { ok: '바꾸기', danger: true },
+  ))) return;
+  try {
+    const blob = await downloadCloud(item.id);
+    const { project: loaded } = await unpackProject(blob);
+    await putSave(item.id, { ...loaded, name: item.name }, blob, item.savedAt);
+    // 지금 연 프로젝트를 받았으면 화면도 받은 것으로 바꾼다.
+    if (item.id === view.saveId) {
+      await loadProject(blob);
+      project = { ...project, name: item.name };
+      renderAll();
+    }
+    toast(`'${item.name}' 프로젝트를 이 브라우저 저장 목록으로 가져왔습니다.`);
+  } catch (error) {
+    toast(cloudMessage(error, '클라우드에서 받지 못했습니다.'), 4000);
+  }
+};
+
+const removeCloud = async (item) => {
+  if (!(await confirmAsk('클라우드에서 지우기', `'${item.name}' 프로젝트를 클라우드에서 지울까요? 이 브라우저의 저장 목록에 있는 것은 남습니다.`, { ok: '지우기', danger: true }))) return;
+  try {
+    await deleteCloud(item.id);
+    toast(`'${item.name}' 프로젝트를 클라우드에서 지웠습니다.`);
+  } catch (error) {
+    toast(cloudMessage(error, '클라우드에서 지우지 못했습니다.'), 4000);
+  }
+};
+
 const saves = createSaves(byId('saves'), {
   list: listSaves,
   currentId: () => view.saveId,
+  openIds: () => new Set(tabs.map((tab) => tabInfo(tab).saveId).filter(Boolean)),
   open: openSaved,
   save,
   rename: renameSaved,
   remove: removeSaved,
   download: downloadSaved,
+}, cloudEnabled ? {
+  watchUser,
+  signIn: signInAndSync,
+  signOut: signOutAndAsk,
+  list: listCloud,
+  upload: (id) => uploadSaved(id),
+  uploading: (id) => uploads.has(id),
+  failed: (id) => failedUploads.has(id),
+  receive: receiveCloud,
+  remove: removeCloud,
+  message: cloudMessage,
+} : null);
+
+/* ---------- 탭: 여러 프로젝트를 열어 두고 오간다 ---------- */
+//
+// 지금 탭의 상태는 늘 project, history, view에 있다. 다른 탭으로 바꿀 때 지금 상태를 탭에 넣어 두고(stash),
+// 고른 탭의 상태를 꺼낸다(restore). 소리(library)와 복사한 클립은 모든 탭이 함께 쓴다.
+// 그래서 한 탭에서 복사한 클립을 다른 탭에 붙여넣을 수 있다.
+
+const TABS_KEY = 'acapella-playground-tabs';   // 다음에 다시 열 탭들 (저장 목록 칸 id)
+const TAB_FIELDS = ['selection', 'selected', 'lanes', 'gainEdit', 'track', 'playhead', 'playFrom', 'dirty', 'saveId', 'pps', 'envSel'];
+
+const makeTab = (tabProject = createProject(calculator.bpm.bi)) => ({
+  id: newId('tab'),
+  project: tabProject,
+  history: { past: [], future: [] },
+  state: { selection: [], selected: null, lanes: [], gainEdit: [], track: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, pps: view.pps, envSel: null, scroll: [0, 0] },
 });
+
+// 처음에는 열린 탭이 없는 빈 화면으로 시작한다. 지난번에 열어 둔 탭이 있으면 아래 시작 부분에서 다시 연다.
+// activeTab은 탭 줄에 없는 빈 프로젝트다(adoptTab 참고).
+const tabs = [];
+let activeTab = makeTab(project);
+
+/** 탭의 이름과 상태. 지금 탭은 화면에 쓰는 값을, 다른 탭은 넣어 둔 값을 읽는다. */
+const tabInfo = (tab) => (tab === activeTab
+  ? { name: project.name, dirty: view.dirty, saveId: view.saveId, clips: project.clips.length }
+  : { name: tab.project.name, dirty: tab.state.dirty, saveId: tab.state.saveId, clips: tab.project.clips.length });
+
+/** 닫으면 잃는 내용이 있는지. 이름만 바꿔도 저장하지 않은 내용으로 본다. */
+const hasUnsaved = (tab) => tabInfo(tab).dirty;
+
+/** 탭 이름을 바꾼다. 지금 탭은 실행 취소할 수 있게 commit하고, 다른 탭은 넣어 둔 프로젝트를 바꾼다. */
+const renameTab = (id, name) => {
+  const tab = tabs.find((t) => t.id === id);
+  if (!tab) return;
+  if (tab === activeTab) {
+    commit({ ...project, name });
+    return;
+  }
+  tab.history.past.push(tab.project);
+  tab.history.future = [];
+  tab.project = { ...tab.project, name };
+  tab.state.dirty = true;
+  renderTabs();
+};
+
+const tabStrip = createTabs(byId('tabstrip'), {
+  select: (id) => selectTab(id),
+  close: (id) => closeTab(id),
+  // + 단추와 탭 줄 빈 곳 더블클릭도 메뉴의 '새 프로젝트'처럼 설정 창을 먼저 연다.
+  add: () => newProject(),
+  rename: renameTab,
+});
+
+const renderTabs = () => {
+  tabStrip.render(tabs.map((tab) => {
+    const info = tabInfo(tab);
+    return { id: tab.id, title: info.name, dirty: info.dirty, active: tab === activeTab };
+  }));
+  // 탭을 모두 닫으면 작업 화면 대신 빈 화면을 보인다.
+  const empty = !tabs.length;
+  byId('no-project').hidden = !empty;
+  document.body.classList.toggle('no-tabs', empty);
+  // DJ 모드와 DJ 타임라인도 닫아, 다음에 연 프로젝트가 느닷없이 그 화면으로 열리지 않게 한다.
+  if (empty) closeDj();
+};
+
+/**
+ * 탭을 모두 닫으면 activeTab은 탭 줄에 없는 빈 프로젝트가 된다(빈 화면).
+ * 그 상태에서 프로젝트를 열거나 무언가 바꾸면 이 함수로 그 프로젝트를 탭 줄에 올린다.
+ */
+const adoptTab = () => {
+  if (tabs.includes(activeTab)) return;
+  tabs.push(activeTab);
+  renderTitle();
+  persistTabs();
+};
+
+/**
+ * 저장해 둔 탭들을 기억한다. 다음에 열면 이 탭들을 다시 연다. 저장하지 않은 탭은 기억하지 않는다.
+ * title은 다시 열 지금 탭의 문서 제목이다. playground.html이 스크립트를 받기 전에 미리 넣어 둔다.
+ */
+const persistTabs = () => {
+  // 지난번 탭들을 다시 여는 동안에는 기억한 목록을 건드리지 않는다. 소리를 푸는 도중에는 탭이 덜 열렸거나
+  // 저장 칸 id가 아직 없어서, 이때 쓰면 목록이 비고 그 사이 새로고침하면 빈 화면으로 나가 버린다. 다 열고 나서 한 번 쓴다.
+  if (restoringTabs) return;
+  try {
+    const ids = tabs.map((tab) => tabInfo(tab).saveId).filter(Boolean);
+    const title = view.saveId && ids.includes(view.saveId) ? `${project.name} - 플레이그라운드` : null;
+    localStorage.setItem(TABS_KEY, JSON.stringify({ ids, active: view.saveId, title }));
+  } catch {
+    // 기억하지 못하면 다음에 빈 프로젝트로 시작할 뿐이다.
+  }
+};
+
+const stash = (tab) => {
+  tab.project = project;
+  tab.history = { past: history.past, future: history.future };
+  TAB_FIELDS.forEach((key) => { tab.state[key] = view[key]; });
+  const arrangerEl = byId('arranger');
+  tab.state.scroll = [arrangerEl.scrollLeft, arrangerEl.scrollTop];
+};
+
+const restore = (tab) => {
+  activeTab = tab;
+  project = tab.project;
+  history.past = tab.history.past;
+  history.future = tab.history.future;
+  TAB_FIELDS.forEach((key) => { view[key] = tab.state[key]; });
+  mixBase = null;
+  engine.syncMix();
+  engine.refresh();
+  renderAll();
+  const arrangerEl = byId('arranger');
+  [arrangerEl.scrollLeft, arrangerEl.scrollTop] = tab.state.scroll;
+  saves.refresh();
+  persistTabs();
+};
+
+/** 탭을 바꾸거나 닫기 전에 재생 중이면 멈추고, DJ 패드 소리도 멈춘다. */
+const leaveTab = async () => {
+  stopTransport();
+  dj.leave();
+  return true;
+};
+
+const selectTab = async (id) => {
+  const tab = tabs.find((t) => t.id === id);
+  if (!tab || tab === activeTab) return;
+  if (!(await leaveTab())) return;
+  stash(activeTab);
+  restore(tab);
+};
+
+/**
+ * 지금 탭 바로 오른쪽에 새 탭을 열고 그 탭으로 간다.
+ * 새 탭은 아직 저장 목록에 없으므로 저장하지 않은 상태(점 표시)로 연다. 파일이나 저장 목록에서 열면 loadProject가 지운다.
+ */
+const addTab = async (tabProject = createProject(calculator.bpm.bi)) => {
+  if (!(await leaveTab())) return null;
+  stash(activeTab);
+  const tab = makeTab(tabProject);
+  tab.state.dirty = true;
+  tabs.splice(tabs.indexOf(activeTab) + 1, 0, tab);
+  restore(tab);
+  return tab;
+};
+
+/** 모든 탭(실행 취소 기록 포함)과 복사한 클립이 쓰지 않는 소리를 지운다. */
+const pruneLibrary = () => {
+  const clips = [...(view.clipboard || [])];
+  tabs.forEach((tab) => {
+    const current = tab === activeTab;
+    const tabHistory = current ? history : tab.history;
+    [current ? project : tab.project, ...tabHistory.past, ...tabHistory.future].forEach((p) => clips.push(...p.clips));
+  });
+  library.prune(clips);
+};
+
+/**
+ * 저장하지 않은 탭을 닫기 전에 저장할지 묻는다. 닫아도 되면 true.
+ * 저장을 고르면 그 탭으로 가서 저장하고, 저장에 실패하면 닫지 않는다.
+ * 단추는 저장 안 함 / 저장 둘만 두고, 취소는 제목 줄의 X와 Esc가 맡는다.
+ * 제목을 '탭 닫기'로 하면 X를 '탭 닫기 실행'으로 읽을 수 있어서 상황을 제목으로 쓴다.
+ */
+const askSaveBeforeClose = async (tab) => {
+  const choice = await ask({
+    title: '저장하지 않은 변경 사항',
+    message: `'${tabInfo(tab).name}' 프로젝트를 저장할까요?\n\n저장하지 않으면 바뀐 내용이 사라집니다.`,
+    buttons: [
+      { label: '저장 안 함', value: 'discard', kind: 'danger' },
+      { label: '저장', value: 'save', kind: 'default' },
+    ],
+    cancelValue: 'cancel',
+  });
+  if (choice === 'cancel') return false;
+  if (choice === 'discard') return true;
+  if (tab !== activeTab) await selectTab(tab.id);
+  if (tab !== activeTab) return false;
+  await save();
+  return !view.dirty;
+};
+
+/**
+ * 플레이그라운드를 떠나기 전에(PC 앱의 창 닫기, 계산기로 가기) 저장하지 않은 프로젝트마다 저장할지 묻는다.
+ * 모두 답하면(저장 또는 저장 안 함) true, 하나라도 취소하면 false.
+ */
+const confirmLeave = async () => {
+  for (const tab of tabs.filter((t) => hasUnsaved(t))) {
+    // eslint-disable-next-line no-await-in-loop
+    if (!(await askSaveBeforeClose(tab))) return false;
+  }
+  if (!dj.play.hasUnsaved()) return true;
+  return confirmAsk('저장하지 않은 믹스', 'DJ 모드에서 녹음한 믹스를 파일로 저장하지 않았습니다. 그대로 나가면 사라집니다.', { ok: '나가기', danger: true });
+};
+
+/**
+ * 계산기로 간다. 모바일 앱의 화면은 브라우저의 '사이트에서 나가시겠습니까?' 경고를 띄우지 못할 수 있어서,
+ * 웹과 앱 모두 저장하지 않은 것이 있으면 먼저 직접 묻는다.
+ */
+const goCalculator = async () => {
+  if (!(await confirmLeave())) return;
+  leaving = true;
+  window.location.href = 'calculator.html';
+};
+
+/** 탭을 닫는다. 마지막 탭을 닫으면 열린 탭이 없는 빈 화면이 된다. */
+const closeTab = async (id, { force = false } = {}) => {
+  const tab = tabs.find((t) => t.id === id);
+  if (!tab) return;
+  if (!force && hasUnsaved(tab) && !(await askSaveBeforeClose(tab))) return;
+  if (tab === activeTab && !(await leaveTab())) return;
+  const index = tabs.indexOf(tab);
+  tabs.splice(index, 1);
+  if (tab === activeTab) {
+    // 마지막 탭이었으면 탭 줄에 없는 빈 프로젝트로 바꿔 두고 빈 화면을 보인다(renderTabs).
+    restore(tabs.length ? tabs[Math.min(index, tabs.length - 1)] : makeTab());
+  } else {
+    renderTabs();
+    persistTabs();
+  }
+  pruneLibrary();
+};
+
+/**
+ * 손대지 않은 빈 탭인지. 프로젝트를 열 때 이런 탭은 새 탭을 만들지 않고 그대로 쓴다.
+ * 새 탭은 처음부터 저장하지 않은 상태라 dirty 대신 실행 취소 기록으로 손댔는지 본다.
+ */
+const isPristine = () => !project.clips.length && !view.saveId && !history.past.length;
 
 const loadProject = async (blob) => {
   const { project: loaded, sources } = await unpackProject(blob);
-  if (engine.isPlaying()) await stopTransport();
-  library.clear();
+  adoptTab();   // 빈 화면에서 열었으면 이 프로젝트를 탭으로 올린다.
+  stopTransport();
+  dj.leave();
+  // 소리는 모든 탭이 함께 쓰므로 비우지 않는다. 안 쓰는 소리는 탭을 닫을 때 지운다.
   const context = engine.ensureContext();
   const failed = [];
   for (const source of sources) {
@@ -632,53 +1764,111 @@ const loadProject = async (blob) => {
   project = { ...loaded, clips: loaded.clips.filter((clip) => ids.has(clip.sourceId)) };
   history.past = [];
   history.future = [];
-  Object.assign(view, { selected: null, track: null, clipboard: null, playhead: 0, playFrom: 0, dirty: false });
-  view.takes = sources.filter((s) => s.name.startsWith('녹음 ')).length;
+  Object.assign(view, { selection: [], selected: null, track: null, playhead: 0, playFrom: 0, dirty: false, gainEdit: [], envSel: null });
+  // 오토메이션 그래프가 있는 트랙은 레인을 펼쳐서 연다. 그래프가 있는 것을 바로 알 수 있게
+  // 처음 한 쌍 그대로(0dB, 팬은 C)인 그래프는 그래프가 없는 것으로 본다.
+  view.lanes = project.tracks
+    .filter((track) => lanesOf(track).some((key) => !isDefault(pointsOf(track, key))))
+    .map((track) => track.id);
   project.clips.forEach((clip) => library.prepare(clip));
   engine.syncMix();
   renderAll();
   if (failed.length) toast(`열지 못한 소리가 있습니다: ${failed.join(', ')}`, 5000);
 };
 
+/** .abpm 파일을 새 탭에 연다. 지금 탭이 손대지 않은 빈 탭이면 그 탭에 연다. */
 const openProjectFile = async (file) => {
-  if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 프로젝트를 열까요?')) return;
+  const reused = isPristine();
+  const tab = reused ? activeTab : await addTab();
+  if (!tab) return;
   try {
     await loadProject(file);
     // 파일에서 연 프로젝트는 저장하면 목록에 새 칸으로 들어간다.
     view.saveId = null;
-    setCurrentSave(null);
+    renderTabs();
+    persistTabs();
     toast(`'${project.name}' 프로젝트를 열었습니다.`);
   } catch (error) {
+    if (!reused) await closeTab(tab.id, { force: true });
     toast(error?.message || '프로젝트를 열지 못했습니다.', 4000);
   }
 };
 
+/**
+ * 새 프로젝트 창에서 이름, 템포, 박자, 트랙 수를 정해 새 탭에 만든다. 열려 있던 프로젝트는 그대로 남는다.
+ * 메뉴, 빈 화면의 '프로젝트 만들기', 탭 줄의 + 단추가 모두 이 함수를 부른다.
+ */
 const newProject = async () => {
-  if (view.dirty && !window.confirm('저장하지 않은 내용이 사라집니다. 새 프로젝트를 만들까요?')) return;
-  if (engine.isPlaying()) await stopTransport();
-  library.clear();
-  project = createProject(calculator.bpm.bi);
-  history.past = [];
-  history.future = [];
-  Object.assign(view, { selected: null, track: null, clipboard: null, playhead: 0, playFrom: 0, dirty: false, takes: 0 });
-  view.saveId = null;
-  setCurrentSave(null);
-  engine.syncMix();
-  renderAll();
+  const options = await newProjectDialog.open({ bpm: calculator.bpm.bi });
+  if (!options) return;
+  const {
+    name, bpm, beatsPerBar, exportFormat, tracks,
+  } = options;
+  const base = createProject(bpm);
+  await addTab({
+    ...base,
+    name,
+    beatsPerBar,
+    exportFormat,
+    loop: { ...base.loop, end: (60 / bpm) * beatsPerBar * 4 },   // 처음 반복 구간은 4마디
+    tracks: Array.from({ length: tracks }, (_, i) => createTrack(i)),
+  });
 };
 
-const exportWav = async () => {
+/** 지금 프로젝트의 이름, 템포, 박자, 내보내기 형식을 새 프로젝트 창으로 고친다. 실행 취소할 수 있다. */
+const editProjectSettings = async () => {
+  const options = await newProjectDialog.open({
+    edit: true,
+    name: project.name,
+    bpm: project.bpm,
+    beatsPerBar: project.beatsPerBar,
+    exportFormat: project.exportFormat,
+  });
+  if (!options) return;
+  const {
+    name, bpm, beatsPerBar, exportFormat,
+  } = options;
+  const same = name === project.name && bpm === project.bpm && beatsPerBar === project.beatsPerBar
+    && exportFormat.sampleRate === project.exportFormat.sampleRate && exportFormat.bitDepth === project.exportFormat.bitDepth;
+  if (same) return;
+  commit({
+    ...project, name, bpm, beatsPerBar, exportFormat,
+  }, { clips: bpm !== project.bpm || beatsPerBar !== project.beatsPerBar });
+};
+
+/** 섞은 소리를 MP3로 바꾼다. 긴 곡은 몇 초 넘게 걸리므로 다 된 만큼을 10%마다 알린다. */
+const mixToMp3 = async (buffer) => {
+  let shown = 0;
+  const onProgress = (ratio) => {
+    const percent = Math.floor(ratio * 10) * 10;
+    if (percent <= shown) return;
+    shown = percent;
+    toast(`MP3 파일을 만드는 중… ${percent}%`, 60000);
+  };
+  try {
+    return await encodeMp3(encodeWav(buffer, 16), { sampleRate: buffer.sampleRate, onProgress }).done;
+  } catch {
+    throw new Error('MP3로 바꾸지 못했습니다. WAV로 내보내 주세요.');
+  }
+};
+
+/** 프로젝트 전체를 하나로 섞어 내려받는다. ext는 'wav'나 'mp3' */
+const exportMix = async (ext) => {
   if (!project.clips.length) {
     toast('내보낼 클립이 없습니다.');
     return;
   }
   if (view.exporting) return;
   view.exporting = true;
-  toast('WAV 파일을 만드는 중…', 60000);
+  const { name, exportFormat } = project;   // 만드는 동안 다른 탭으로 옮겨도 시작한 프로젝트의 것을 쓴다
+  const type = ext.toUpperCase();
+  const format = ext === 'mp3' ? `${MP3_KBPS}kbps` : formatText(exportFormat);
+  toast(`${type} 파일을 만드는 중… (${format})`, 60000);
   try {
     const buffer = await engine.renderMix();
-    download(encodeWav(buffer), `${safeName(project.name)}.wav`);
-    toast('WAV 파일로 내보냈습니다.');
+    const file = ext === 'mp3' ? await mixToMp3(buffer) : encodeWav(buffer, exportFormat.bitDepth);
+    download(file, `${safeName(name)}.${ext}`);
+    toast(`${type} 파일로 내보냈습니다. (${format})`);
   } catch (error) {
     toast(error?.message || '내보내지 못했습니다.', 4000);
   } finally {
@@ -689,7 +1879,7 @@ const exportWav = async () => {
 /**
  * 클립이 있는 트랙마다 WAV 하나(스템)를 만들어 ZIP 하나로 내려받는다. 브라우저는 파일 여러 개를 한 번에 받는 것을 막는다.
  * 모든 스템은 0초에서 시작하고 길이가 같아서, 어느 DAW에서든 0초에 놓으면 제자리에 맞는다.
- * 트랙의 볼륨, 팬, EQ, 위상과 마스터 볼륨이 들어가고, 뮤트와 솔로는 따지지 않는다.
+ * 트랙의 플러그인, 볼륨, 팬, EQ, 위상과 마스터 볼륨이 들어가고, 뮤트와 솔로는 따지지 않는다.
  */
 const exportStems = async () => {
   const tracks = project.tracks.filter((track) => project.clips.some((clip) => clip.trackId === track.id));
@@ -705,7 +1895,7 @@ const exportStems = async () => {
     for (const [i, track] of tracks.entries()) {
       toast(`트랙별 WAV를 만드는 중… (${i + 1}/${tracks.length}) ${track.name}`, 60000);
       // eslint-disable-next-line no-await-in-loop
-      const wav = encodeWav(await engine.renderMix(track.id));
+      const wav = encodeWav(await engine.renderMix(track.id), project.exportFormat.bitDepth);
       // eslint-disable-next-line no-await-in-loop
       const data = new Uint8Array(await wav.arrayBuffer());
       files.push({ name: `${String(i + 1).padStart(digits, '0')} ${safeName(track.name)}.wav`, data });
@@ -714,10 +1904,11 @@ const exportStems = async () => {
       `프로젝트: ${project.name}`,
       `템포: ${bpmText(project.bpm)} BPM`,
       `박자: ${project.beatsPerBar}/4`,
+      `형식: ${formatText(project.exportFormat)} WAV`,
       '',
       '트랙마다 WAV 파일이 하나씩 들어 있습니다. 모든 파일은 0초에서 시작하고 길이가 같습니다.',
       'DAW에서 프로젝트 템포를 위 값으로 맞추고, 파일을 모두 0초 위치에 놓으면 그대로 맞습니다.',
-      '볼륨, 팬, EQ, 마스터 볼륨이 적용된 소리이고, 뮤트나 솔로와 상관없이 모든 트랙을 담았습니다.',
+      '플러그인, 볼륨, 팬, EQ, 마스터 볼륨이 적용된 소리이고, 뮤트나 솔로와 상관없이 모든 트랙을 담았습니다.',
       '',
       ...files.map((file) => file.name),
     ].join('\r\n');
@@ -732,15 +1923,21 @@ const exportStems = async () => {
   }
 };
 
-const downloadProject = () => download(packProject(project, library.all()), `${safeName(project.name)}${EXTENSION}`);
+/** 지금 화면의 프로젝트(저장하지 않은 수정 포함)를 .abpm 파일로 내려받는다. 저장 목록과는 따로다. */
+const downloadProject = () => {
+  const filename = `${safeName(project.name)}${EXTENSION}`;
+  download(packProject(project, library.all()), filename);
+  toast(`'${filename}' 파일로 내보냈습니다. 다운로드 폴더를 확인하세요.`, 4000);
+};
 const openHelp = () => { if (!byId('help').open) byId('help').showModal(); };
 
 /* ---------- 입력 연결 ---------- */
 
 const bindBar = () => {
   on('play', 'click', togglePlay);
-  on('record', 'click', toggleRecord);
-  on('rewind', 'click', () => seek(0));
+  on('to-start', 'click', () => seek(0));
+  on('back', 'click', () => nudge(-1));
+  on('forward', 'click', () => nudge(1));
   on('loop', 'click', () => commit({ ...project, loop: { ...project.loop, on: !project.loop.on } }, { clips: true }));
   on('metro', 'click', () => commit({ ...project, metronome: !project.metronome }));
   on('snap', 'click', () => commit({ ...project, snap: !project.snap }));
@@ -754,16 +1951,13 @@ const bindBar = () => {
     }
   });
   on('meter', 'change', ({ target }) => commit({ ...project, beatsPerBar: Number(target.value) }, { clips: true }));
-  on('pname', 'change', ({ target }) => {
-    const name = target.value.trim();
-    if (name) commit({ ...project, name });
-    else target.value = project.name;
-  });
 
-  on('file-audio', 'change', ({ target }) => {
+  on('file-audio', 'change', async ({ target }) => {
     const files = [...target.files];
     target.value = '';
-    if (files.length) importFiles(files, null, view.playhead);
+    if (!files.length) return;
+    // 열린 프로젝트가 없으면 빈 프로젝트에 놓고 그 프로젝트를 탭으로 올린다(adoptTab).
+    importFiles(files, null, view.playhead);
   });
   on('file-project', 'change', ({ target }) => {
     const [file] = target.files;
@@ -775,83 +1969,208 @@ const bindBar = () => {
 
 };
 
-/** 콘솔을 보이고 숨긴다. 경계 손잡이도 함께 숨긴다. 메뉴(보기 > 콘솔)와 X 키로 쓴다. */
-const toggleConsole = () => {
-  const hidden = byId('console').toggleAttribute('hidden');
-  byId('split-console').hidden = hidden;
+/** 콘솔과 경계 손잡이를 함께 보이거나 숨긴다. */
+const showConsole = (open) => {
+  byId('console').hidden = !open;
+  byId('split-console').hidden = !open;
 };
 
+/** 콘솔을 보이고 숨긴다. 메뉴(보기 > 콘솔)와 X 키로 쓴다. DJ 모드에는 콘솔 자리가 없으므로 열려 있으면 닫고 콘솔을 보인다. */
+const toggleConsole = async () => {
+  const open = byId('console').hidden;
+  if (!(await showDj(false))) return;
+  showConsole(open);
+};
+
+/* ---------- 샘플 브라우저 ---------- */
+
+// 패널을 열고 닫을 때 폭과 경계 손잡이를 맞춘다. 실제 내용은 bindLayout에서 채운다.
+let layoutSamples = () => {};
+
+// 인스펙터를 열고 클립 내용을 보인다(클립 더블클릭). 실제 내용은 bindLayout에서 채운다.
+let showClipInspector = () => {};
+
+// DJ 모드를 열거나(true) 닫는다(false). 바꾸지 못했으면 false로 끝난다. 실제 내용은 bindLayout에서 채운다.
+let showDj = async () => true;
+
+// DJ 타임라인을 펴고 접는다(컨트롤 바의 단추, 보기 메뉴). 실제 내용은 bindLayout에서 채운다.
+let toggleTimeline = async () => {};
+
+// DJ 모드와 DJ 타임라인을 묻지 않고 모두 닫는다(탭을 모두 닫았을 때). 실제 내용은 bindLayout에서 채운다.
+let closeDj = async () => {};
+
+const samples = createSamples({
+  toast,
+  confirmAsk,
+  // 목록에서 Enter나 더블클릭: 고른 클립이 있으면 그 트랙에, 없으면 새 트랙에 재생 위치부터 놓는다.
+  place: (file) => importFiles([file], (view.selected && clipOf(project, view.selected)?.trackId) || null, view.playhead),
+  onToggle: (open) => layoutSamples(open),
+});
+
 /* ---------- 메뉴 줄 ---------- */
+
+// 오른쪽 클릭 메뉴를 연다(kind: 'edit' | 'track'). 실제 내용은 bindMenubar에서 채운다.
+let openContextMenu = () => {};
+let openCustomMenu = () => {};
 
 const bindMenubar = () => {
   const zoomBy = (factor) => actions.zoom(factor, null);
   const commands = {
     new: newProject,
+    'project-settings': editProjectSettings,
+    'close-tab': () => closeTab(activeTab.id),
     open: () => byId('file-project').click(),
     save,
     'save-copy': saveCopy,
     saves: saves.open,
+    'sign-in': signInFromMenu,
+    'sign-out': signOutAndAsk,
     'save-as': downloadProject,
     import: () => byId('file-audio').click(),
-    export: exportWav,
+    'export-wav': () => exportMix('wav'),
+    'export-mp3': () => exportMix('mp3'),
     'export-stems': exportStems,
-    home: () => { window.location.href = 'index.html'; },
+    home: goCalculator,
+    // 작업 중인 화면을 떠나지 않게 새 창으로 연다. 앱에는 이 페이지가 없어 웹사이트를 기본 브라우저로 연다.
+    privacy: () => window.open(isApp() ? `${SITE}privacy.html` : 'privacy.html', '_blank', 'noopener'),
     undo,
     redo,
     delete: deleteSelected,
     copy: copySelected,
     paste: pasteClip,
+    'select-all': selectAll,
+    merge: mergeSelected,
+    transpose: transposeSelected,
     deselect: () => actions.select(null),
     snap: () => byId('snap').click(),
     inspector: () => byId('show-inspector').click(),
     console: toggleConsole,
+    samples: samples.toggle,
+    'dj-timeline': () => toggleTimeline(),
+    'dj-play': () => showDj(dj.mode() !== 'play'),
+    'dj-kinds': dj.openKinds,
     'zoom-in': () => zoomBy(1.25),
     'zoom-out': () => zoomBy(0.8),
     'add-track': actions.addTrack,
+    'remove-track': () => actions.removeTrack(view.track),
+    'move-track-up': () => actions.moveTrack(view.track, trackIndex() - 1),
+    'move-track-down': () => actions.moveTrack(view.track, trackIndex() + 1),
+    'remove-all-tracks': actions.removeAllTracks,
+    ...Object.fromEntries(PLUGIN_TYPES.map((type) => [`plugin-${type}`, () => actions.openPlugin(view.track, type)])),
     play: togglePlay,
-    record: toggleRecord,
     rewind: () => seek(0),
+    back: () => nudge(-1),
+    forward: () => nudge(1),
     loop: () => byId('loop').click(),
     metronome: () => byId('metro').click(),
     help: openHelp,
   };
-  createMenubar(byId('menubar'), {
-    onAction: (act) => commands[act]?.(),
-    // 메뉴를 열 때마다 지금 할 수 없는 항목은 끄고, 켜져 있는 기능에는 체크 표시를 한다.
-    getState: () => ({
-      disabled: new Set([
-        !history.past.length && 'undo',
-        !history.future.length && 'redo',
-        !view.selected && 'delete',
-        !view.selected && 'copy',
-        !view.clipboard && 'paste',
-        !view.selected && 'deselect',
-        (!project.clips.length || view.exporting) && 'export',
-        (!project.clips.length || view.exporting) && 'export-stems',
-        view.pps >= MAX_PPS && 'zoom-in',
-        view.pps <= MIN_PPS && 'zoom-out',
-      ].filter(Boolean)),
-      checked: {
-        snap: project.snap,
-        inspector: !byId('inspector').hidden,
-        console: !byId('console').hidden,
-        loop: project.loop.on,
-        metronome: project.metronome,
-      },
-    }),
+  // 열린 탭이 없는 빈 화면에서도 쓸 수 있는 명령. 나머지는 보이는 프로젝트가 있어야 하므로 끈다.
+  const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'import', 'home', 'help', 'privacy']);
+  // DJ 모드에서는 트랙 화면과 프로젝트 재생이 보이지 않으므로, 보이지 않는 것을 바꾸는 명령은 끈다.
+  const notInPlay = ['undo', 'redo', 'copy', 'paste', 'delete', 'merge', 'transpose', 'select-all', 'deselect', 'snap', 'zoom-in', 'zoom-out',
+    'add-track', 'move-track-up', 'move-track-down', 'remove-track', 'remove-all-tracks', ...PLUGIN_TYPES.map((type) => `plugin-${type}`), 'play', 'rewind', 'back', 'forward', 'loop', 'metronome'];
+
+  // 로고도 계산기로 가기 전에 저장하지 않은 것을 묻는다. Ctrl, 가운데 단추로 새 탭에 여는 것은 막지 않는다.
+  byId('mb-app').addEventListener('click', (event) => {
+    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    goCalculator();
   });
+
+  // 빈 화면의 단추는 메뉴와 같은 명령을 부른다.
+  byId('no-project').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-act]');
+    if (button) commands[button.dataset.act]?.();
+  });
+
+  // 메뉴를 열 때마다 지금 할 수 없는 항목은 끄고, 켜져 있는 기능에는 체크 표시를 한다.
+  // 트랙 지우기는 고른 트랙(트랙 헤더나 트랙 줄을 누르거나 오른쪽 클릭한 트랙)을 지운다. 어느 트랙인지 이름을 보여 준다.
+  const pickedTrack = () => project.tracks.find((track) => track.id === view.track);
+  const trackIndex = () => project.tracks.findIndex((track) => track.id === view.track);
+  const pluginLabel = (type) => {
+    const track = pickedTrack();
+    if (!track) return '';
+    return `'${track.name}' 트랙${pluginOf(track, type) ? '의' : '에'} ${PLUGINS[type].label} ${pluginOf(track, type) ? '열기' : '넣기'}`;
+  };
+  const getState = () => ({
+    labels: {
+      ...Object.fromEntries(PLUGIN_TYPES.map((type) => [`plugin-${type}`, pluginLabel(type)])),
+      'remove-track': pickedTrack() ? `'${pickedTrack().name}' 트랙 지우기` : '',
+      'move-track-up': pickedTrack() ? `'${pickedTrack().name}' 트랙 위로 옮기기` : '',
+      'move-track-down': pickedTrack() ? `'${pickedTrack().name}' 트랙 아래로 옮기기` : '',
+      // 그래프 구간을 골랐거나 복사했으면 같은 명령이 그래프에 듣는다.
+      delete: view.envSel ? '고른 그래프 점 지우기' : '',
+      copy: view.envSel ? '그래프 구간 복사' : '',
+      paste: view.copied === 'env' && view.envClipboard ? '그래프 붙여넣기' : '',
+    },
+    disabled: new Set([
+      ...(tabs.length ? [] : Object.keys(commands).filter((act) => !withoutTabs.has(act))),
+      ...(dj.mode() === 'play' ? notInPlay : []),
+      !history.past.length && 'undo',
+      !history.future.length && 'redo',
+      !view.selection.length && !view.envSel && 'delete',
+      !view.selection.length && !view.envSel && 'copy',
+      !(view.copied === 'env' ? view.envClipboard : view.clipboard?.length) && 'paste',
+      !project.clips.length && 'select-all',
+      Boolean(mergePlan(selectedClips()).reason) && 'merge',
+      !view.selection.length && 'transpose',
+      !view.selection.length && !view.envSel && 'deselect',
+      ...(!project.clips.length || view.exporting ? ['export-wav', 'export-mp3', 'export-stems'] : []),
+      view.pps >= MAX_PPS && 'zoom-in',
+      view.pps <= MIN_PPS && 'zoom-out',
+      !pickedTrack() && 'remove-track',
+      ...(pickedTrack() ? [] : PLUGIN_TYPES.map((type) => `plugin-${type}`)),
+      trackIndex() <= 0 && 'move-track-up',
+      (trackIndex() < 0 || trackIndex() >= project.tracks.length - 1) && 'move-track-down',
+      !project.tracks.length && 'remove-all-tracks',
+    ].filter(Boolean)),
+    checked: {
+      snap: project.snap,
+      inspector: !byId('inspector').hidden,
+      console: !byId('console').hidden,
+      samples: samples.isOpen(),
+      'dj-timeline': dj.mode() === 'timeline',
+      'dj-play': dj.mode() === 'play',
+      loop: project.loop.on,
+      metronome: project.metronome,
+    },
+  });
+  const onAction = (act) => commands[act]?.();
+  createMenubar(byId('menubar'), { onAction, getState });
+
+  // 오른쪽 클릭 메뉴: 메뉴 줄의 편집, 트랙 메뉴를 그대로 띄운다(트랙 화면에서 부른다).
+  const contextMenu = createContextMenu(document.body, { onAction, getState });
+  const sources = { edit: byId('mb-edit'), track: byId('mb-track') };
+  openContextMenu = (kind, x, y) => {
+    const top = sources[kind];
+    if (top) contextMenu.open(top.nextElementSibling, x, y, `${top.textContent} 메뉴`);
+  };
+  openCustomMenu = (html, x, y, label, onPick) => contextMenu.open(html, x, y, label, onPick);
 };
 
 /* ---------- 패널 크기 ---------- */
 
 const LAYOUT_KEY = 'acapella-playground-layout';
-const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 350 };
-const BAR_HEIGHT = 52 + 28;   // 컨트롤 바와 메뉴 줄 높이를 더한 값
+// djDeck: DJ 타임라인의 터치 패드와 레코드판 높이(0이면 숨김). 노브와 패드 줄의 높이는 폭에 따라 달라지므로 늘고 주는 이것만 기억한다.
+// busShare: 콘솔에서 마스터 칸(마스터, 메트로놈)이 차지하는 폭의 비율. 창 크기가 달라도 같은 자리에 오도록 비율로 둔다.
+const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 497, busShare: 0.52, samples: 380, sampleList: 220, djDeck: 142 };
+const OLD_CONSOLE_FULL = [350, 450];   // 예전 콘솔의 가장 큰 높이들. 이 값으로 기억한 사람은 새 가장 큰 높이로 연다.
+const BAR_HEIGHT = 52 + 28 + 34;   // 컨트롤 바, 메뉴 줄, 탭 줄 높이를 더한 값
 const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
+const TIMELINE_ARRANGER = 260;   // DJ 타임라인을 펼 때 트랙 화면이 이보다 낮아지면 콘솔을 접는다.
 const CONSOLE_BAR = 28;     // 콘솔을 끝까지 줄였을 때 남는 바 높이. playground.css의 --console-bar와 같다.
+const CONSOLE_OPEN = 260;   // DJ 타임라인을 펴 둔 채 콘솔을 폈을 때 남기는 높이
 const CONSOLE_SNAP = 120;   // 이보다 낮게 줄이면 바만 남긴다.
 const INSPECTOR_MIN = 170;   // 인스펙터를 펼쳐 둘 때 가장 좁은 폭
 const INSPECTOR_SNAP = 120;  // 이보다 좁게 줄이고 손을 떼면 인스펙터를 닫는다.
+const INSPECTOR_PANE_KEY = 'acapella-playground-inspector-pane';   // 인스펙터에 마지막으로 보인 내용(clip, ext, tips)
+const BUS_MIN = 40;          // 마스터 칸을 가장 좁게 줄인 폭(px). 남은 부분은 가로로 스크롤해 본다.
+const STRIPS_MIN = 120;      // 마스터 칸을 넓혀도 트랙 스트립 칸은 이만큼 남긴다.
+const SAMPLES_MIN = 280;     // 샘플 브라우저의 가장 좁은 폭. 사이트 화면이 이보다 좁으면 쓰기 어렵다.
+const SAMPLES_MAX = 900;
+const ARRANGER_MIN = 320;    // 샘플 브라우저를 넓혀도 트랙 영역은 이만큼 남긴다.
+const SAMPLE_LIST_SNAP = 80; // 받은 샘플 목록을 이보다 낮게 줄이면 머리 줄만 남긴다. 0으로 기억한다.
 
 const loadLayout = () => {
   try {
@@ -864,10 +2183,15 @@ const loadLayout = () => {
 };
 
 const layout = loadLayout();
+if (OLD_CONSOLE_FULL.includes(layout.console)) layout.console = LAYOUT_DEFAULT.console;
+
+// DJ 타임라인을 펴느라 접어 둔 콘솔의 접기 전 높이. 접어 둔 것이 없으면 null.
+// 잠시 접은 것이라 접힌 높이 대신 이 높이를 기억한다. 그래서 새로고침하면 콘솔이 원래대로 열린다.
+let consoleWas = null;
 
 const saveLayout = () => {
   try {
-    localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify({ ...layout, console: consoleWas ?? layout.console }));
   } catch {
     // 저장하지 못하면 다음에 처음 크기로 열린다.
   }
@@ -889,8 +2213,31 @@ const bindLayout = () => {
   const fold = byId('console-fold');
   const splitInspector = byId('split-inspector');
   const inspectorButton = byId('show-inspector');
-  const inspectorRail = byId('open-inspector');
+  const inspectorTabs = [...document.querySelectorAll('#insp-bar [role="tab"]')];
   let inspectorOpen = Math.max(INSPECTOR_MIN, layout.inspector);   // 닫기 전 폭. 다시 열 때 쓴다.
+  // 인스펙터에 보이는 내용(clip, ext, tips). 세로 단추 줄에서 고르고, 다음에 열 때도 이어서 보인다.
+  // 같은 줄의 DJ 단추는 인스펙터가 아니라 트랙 화면 자리에 DJ 모드를 연다. 그래서 기억하지 않는다.
+  const panes = inspectorTabs.map((tab) => tab.dataset.insp).filter((key) => key !== 'dj');
+  let inspectorPane = panes.includes(localStorage.getItem(INSPECTOR_PANE_KEY)) ? localStorage.getItem(INSPECTOR_PANE_KEY) : 'clip';
+
+  const isDjMode = () => dj.mode() === 'play';
+
+  /** 세로 단추 줄의 표시를 지금 보이는 것에 맞춘다. DJ 모드를 열었으면 DJ 단추, 아니면 인스펙터가 열려 있을 때 그 내용의 단추다. */
+  const renderInspectorBar = () => {
+    const open = !inspector.hidden;
+    const shown = isDjMode() ? 'dj' : inspectorPane;
+    inspectorTabs.forEach((tab) => {
+      const { insp } = tab.dataset;
+      tab.setAttribute('aria-selected', String((open || isDjMode()) && insp === shown));
+      tab.tabIndex = insp === shown ? 0 : -1;
+      if (insp !== 'dj') byId(tab.getAttribute('aria-controls')).hidden = insp !== inspectorPane;
+    });
+    const label = open ? '인스펙터 닫기' : '인스펙터 열기';
+    inspectorButton.title = `${label} (I)`;
+    inspectorButton.setAttribute('aria-label', label);
+    inspectorButton.setAttribute('aria-expanded', String(open));
+    inspectorButton.querySelector('.icon').classList.toggle('flip', !open);   // 열림 ◀◀, 닫힘 ▶▶
+  };
 
   const setInspector = (width) => {
     layout.inspector = width;
@@ -901,19 +2248,129 @@ const bindLayout = () => {
 
   /** 인스펙터를 열고 닫는다. 닫아도 폭은 기억해 두었다가 다시 열 때 쓴다. */
   const showInspector = (open) => {
-    // 누른 버튼이 사라지면 키보드 초점이 길을 잃으니, 맞은편 버튼으로 옮겨 준다.
-    const hadFocus = [inspectorButton, inspectorRail].includes(document.activeElement);
     inspector.hidden = !open;
     splitInspector.hidden = !open;
-    inspectorRail.hidden = open;
     inspector.classList.remove('closing');
     layout.inspector = inspectorOpen;
     inspector.style.width = `${inspectorOpen}px`;
-    if (hadFocus) (open ? inspectorButton : inspectorRail).focus();
+    renderInspectorBar();
   };
-  // 인스펙터 왼쪽 위의 ◀◀ 버튼은 닫고, 닫힌 뒤 남는 ▶▶ 띠는 연다. 메뉴와 I 키는 ◀◀ 버튼을 눌러 번갈아 바꾼다.
-  inspectorButton.addEventListener('click', () => showInspector(inspector.hidden));
-  inspectorRail.addEventListener('click', () => showInspector(true));
+
+  /**
+   * 세로 단추 줄의 내용 단추. 닫혀 있으면 그 내용으로 열고, 이미 그 내용을 보고 있으면 닫고, 아니면 그 내용으로 바꾼다.
+   * 키보드로 옮길 때(toggle: false)는 닫지 않는다. DJ 단추는 DJ 모드를 열고, 열려 있으면 닫는다.
+   */
+  const pickInspectorPane = async (key, { toggle = true } = {}) => {
+    const wasDj = isDjMode();
+    if (key === 'dj') {
+      await showDj(!wasDj);
+      return;
+    }
+    if (!(await showDj(false))) return;   // DJ 모드를 닫고 그 내용을 보인다
+    const same = key === inspectorPane && !inspector.hidden && !wasDj;
+    inspectorPane = key;
+    try { localStorage.setItem(INSPECTOR_PANE_KEY, key); } catch { /* 기억하지 못해도 괜찮다 */ }
+    if (same && toggle) showInspector(false);
+    else if (inspector.hidden) showInspector(true);
+    else renderInspectorBar();
+  };
+
+  // 닫혀 있으면 열고, 다른 내용(확장, 사용법)을 보고 있으면 어레인지 모드로 바꾼다. 이미 어레인지 모드를 보고 있으면 그대로 둔다.
+  showClipInspector = () => pickInspectorPane('clip', { toggle: false });
+
+  // DJ 모드. 인스펙터와 콘솔을 잠시 접고 트랙 화면 자리에 편다. 접은 것은 닫을 때 그대로 되돌리므로, 잘못 눌렀어도 다시 누르면 된다.
+  // 새로고침한 뒤에는 이어서 열지 않는다. 화면이 크게 바뀌는 일은 늘 사용자가 눌렀을 때만 일어나게 한다.
+  let before = null;        // DJ 모드를 열기 전 배치 { inspector, console }
+  let timelineOn = false;   // DJ 타임라인을 켜 두었는지. DJ 모드에 다녀와도 켜 둔 대로 다시 보인다.
+
+  /** DJ 모드를 떠나면 두 덱이 멈춘다. 음악이 나가고 있으면 잘못 누른 것일 수 있으니 먼저 묻는다. */
+  const leavePlay = () => {
+    const taped = dj.play.taped() !== null;
+    if (!isDjMode() || !(dj.play.isPlaying() || taped)) return true;
+    return confirmAsk(
+      'DJ 모드 나가기',
+      `${dj.play.isPlaying() ? '두 덱의 재생을 멈추고' : '녹음을 끝내고'} 나갈까요?${taped ? ' 여기까지 녹음한 믹스는 지워지지 않고 DJ 모드에 남습니다.' : ''}`,
+      { ok: '나가기' },
+    );
+  };
+
+  // force면 묻지 않는다(탭을 모두 닫았을 때).
+  showDj = async (open, { force = false } = {}) => {
+    if (open === isDjMode()) return true;
+    if (!open && !force && !(await leavePlay())) return false;
+    if (open === isDjMode()) return true;   // 묻는 동안 다른 길로 이미 바뀌었다
+    if (open) {
+      stopTransport();   // 프로젝트 재생과 덱이 겹쳐 들리지 않게
+      pluginWindow.close();   // 트랙이 보이지 않는 동안 트랙의 플러그인 창만 남지 않게
+      before = { inspector: !inspector.hidden, console: !consolePanel.hidden };
+    }
+    const booth = byId('dj-booth');
+    const inside = booth.contains(document.activeElement);
+    if (!(await dj.setMode(open ? 'play' : timelineOn ? 'timeline' : null))) return false;
+    document.body.classList.toggle('dj-playing', open);
+    showConsole(!open && before.console);
+    showInspector(!open && before.inspector);
+    if (open) {
+      booth.scrollTop = 0;
+      booth.focus({ preventScroll: true });   // 키보드로도 바로 DJ 모드 안을 옮겨 다닐 수 있게
+    } else {
+      arranger.render();   // 가려져 있던 트랙 화면을 다시 그린다
+      if (inside) byId('insp-tab-dj').focus({ preventScroll: true });
+    }
+    return true;
+  };
+  on('dj-close', 'click', () => showDj(false));
+
+  // DJ 타임라인. 트랙 화면 위에 펴고 접는다. 프로젝트 재생, 인스펙터, 콘솔은 그대로 쓴다.
+  // 창이 낮아 트랙 화면이 너무 작아지면 콘솔을 바만 남기고 접어 두고, 닫을 때 그 높이로 되돌린다. 그사이 콘솔 높이를 직접 바꿨으면 건드리지 않는다.
+  const showTimeline = async (open) => {
+    timelineOn = open;
+    setPressed('djt-toggle', open);
+    if (isDjMode()) return;
+    await dj.setMode(open ? 'timeline' : null);
+    fitTimeline();
+    if (open && !consolePanel.hidden && !isFolded() && byId('arranger').clientHeight < TIMELINE_ARRANGER) {
+      consoleWas = layout.console;
+      splitters[2].apply(CONSOLE_BAR);
+    } else if (!open && consoleWas) {
+      splitters[2].apply(consoleWas);
+      consoleWas = null;
+    }
+  };
+  // DJ 모드에서 메뉴로 골랐으면 DJ 모드를 닫고 편다.
+  toggleTimeline = async () => {
+    const open = dj.mode() !== 'timeline';
+    if (await showDj(false)) await showTimeline(open);
+  };
+  on('djt-toggle', 'click', () => toggleTimeline());
+
+  closeDj = async () => {
+    await showDj(false, { force: true });
+    await showTimeline(false);
+  };
+
+  // 맨 위 ◀◀ / ▶▶ 단추는 인스펙터를 열고 닫는다. 메뉴와 I 키도 이 단추를 누른다.
+  // DJ 모드를 열어 두었으면 닫고 인스펙터를 연다.
+  inspectorButton.addEventListener('click', async () => {
+    const open = inspector.hidden;
+    if (await showDj(false)) showInspector(open);
+  });
+  inspectorTabs.forEach((tab) => tab.addEventListener('click', () => pickInspectorPane(tab.dataset.insp)));
+  // 내용 단추 사이는 위아래 화살표와 Home, End로 옮긴다. 옮기면 바로 그 내용을 보인다(닫혀 있으면 연다).
+  // DJ는 화면이 크게 바뀌므로 지나가다 열리지 않게 포커스만 옮기고, Enter를 눌러야 연다.
+  byId('insp-bar').querySelector('[role="tablist"]').addEventListener('keydown', (event) => {
+    const at = inspectorTabs.findIndex((tab) => tab === document.activeElement);
+    const to = {
+      ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, End: inspectorTabs.length - 1,
+    }[event.key];
+    if (at < 0 || to === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = inspectorTabs[(to + inspectorTabs.length) % inspectorTabs.length];
+    if (next.dataset.insp === 'dj') next.focus();
+    else pickInspectorPane(next.dataset.insp, { toggle: false }).then(() => next.focus());
+  });
+  renderInspectorBar();
 
   // 접기 전 높이. 다시 펼 때 쓴다. 접힌 채로 열었으면 처음 높이로 편다.
   let lastOpen = layout.console >= CONSOLE_SNAP ? layout.console : LAYOUT_DEFAULT.console;
@@ -930,6 +2387,50 @@ const bindLayout = () => {
     const label = folded ? '콘솔 펼치기' : '콘솔 접기';
     fold.title = label;
     fold.setAttribute('aria-label', label);
+  };
+
+  // DJ 타임라인과 트랙 화면 사이의 경계. 콘솔 경계처럼 위아래로 끌어 DJ 타임라인을 늘리고 줄인다.
+  // 끝까지 줄이면 터치 패드와 레코드판을 숨기고 노브와 효과음 패드만 남긴다.
+  const splitTimeline = byId('split-timeline');
+  const timelineSplitter = attachSplitter(splitTimeline, {
+    axis: 'y',
+    label: 'DJ 타임라인 높이',
+    initial: () => dj.timeline.heightFor(LAYOUT_DEFAULT.djDeck),
+    get: () => byId('dj-timeline').offsetHeight,
+    set: (height) => { layout.djDeck = dj.timeline.resize(height); },
+    min: () => dj.timeline.heightFor(0),
+    max: () => Math.max(dj.timeline.heightFor(0), splitTimeline.parentElement.clientHeight - splitTimeline.offsetHeight - MIN_ARRANGER),
+    onEnd: () => saveLayout(),
+  });
+  /** 펴 둔 DJ 타임라인이 경계까지 차지할 높이. 접혀 있으면 0 */
+  const timelineHeight = () => (dj.mode() === 'timeline' ? dj.timeline.heightFor(layout.djDeck) + splitTimeline.offsetHeight : 0);
+  /** 펴거나 창 크기가 바뀌었을 때 기억한 높이로 맞춘다. 창이 낮아 줄어든 것은 기억하지 않는다. */
+  const fitTimeline = () => {
+    const { djDeck } = layout;
+    if (dj.mode() === 'timeline') timelineSplitter.apply(dj.timeline.heightFor(djDeck));
+    layout.djDeck = dj.timeline.setDeck(djDeck);
+  };
+
+  const strips = byId('strips');
+  const showBus = () => {
+    const share = Math.min(0.95, Math.max(0, layout.busShare));
+    strips.style.setProperty('--bus', `${(share * 100).toFixed(3)}%`);
+  };
+  /** 끄는 동안 받은 폭(px)을 콘솔 폭에 대한 비율로 바꿔 둔다. 콘솔이 숨어 폭을 잴 수 없으면 그대로 둔다. */
+  const setBus = (width) => {
+    if (!strips.clientWidth) return;
+    layout.busShare = width / strips.clientWidth;
+    showBus();
+  };
+
+  /**
+   * 콘솔의 가장 큰 높이. 처음 높이보다 크게는 늘리지 않고, 트랙 영역과 펴 둔 DJ 타임라인을 남긴다.
+   * 창이 낮아 둘 다 남길 수 없으면 콘솔을 폈을 때 노브와 페이더가 보일 만큼(CONSOLE_OPEN)은 주고, DJ 타임라인이 줄어든다(모자라면 안에서 스크롤).
+   */
+  const consoleMax = () => {
+    const room = window.innerHeight - BAR_HEIGHT - MIN_ARRANGER;
+    const left = Math.max(room - timelineHeight(), Math.min(room, CONSOLE_OPEN));
+    return Math.max(CONSOLE_BAR, Math.min(LAYOUT_DEFAULT.console, left));
   };
 
   const splitters = [
@@ -970,18 +2471,104 @@ const bindLayout = () => {
       get: () => layout.console,
       set: setConsole,
       min: () => CONSOLE_BAR,
-      // 처음 높이보다 크게는 늘리지 않는다. 창이 낮으면 트랙 영역을 남길 만큼만 늘린다.
-      max: () => Math.max(CONSOLE_BAR, Math.min(LAYOUT_DEFAULT.console, window.innerHeight - BAR_HEIGHT - MIN_ARRANGER)),
+      max: consoleMax,
       // 끄는 도중의 높이가 아니라 다 끈 뒤의 높이를 기억한다.
       onEnd: () => {
+        consoleWas = null;
         if (!isFolded()) lastOpen = layout.console;
         saveLayout();
       },
     }),
+    // 실제 DAW 콘솔처럼 트랙 스트립과 마스터 칸 사이 경계를 좌우로 끈다. 왼쪽으로 끌면 마스터 칸이 넓어진다.
+    attachSplitter(byId('split-bus'), {
+      axis: 'x',
+      label: '마스터 칸 폭',
+      initial: () => LAYOUT_DEFAULT.busShare * strips.clientWidth,
+      invert: true,
+      get: () => layout.busShare * strips.clientWidth,
+      set: setBus,
+      min: () => BUS_MIN,
+      max: () => Math.max(BUS_MIN, strips.clientWidth - STRIPS_MIN),
+      onEnd: saveLayout,
+    }),
   ];
+
+  // 샘플 브라우저 폭. 인스펙터와 달리 끝까지 줄여도 닫히지 않고, 닫기는 패널의 X 단추로 한다.
+  const samplePanel = byId('sample-panel');
+  const splitSample = byId('split-sample');
+  const sampleSplitter = attachSplitter(splitSample, {
+    axis: 'x',
+    label: '샘플 브라우저 폭',
+    initial: LAYOUT_DEFAULT.samples,
+    get: () => layout.samples,
+    set: (width) => {
+      layout.samples = width;
+      samplePanel.style.width = `${width}px`;
+    },
+    min: () => SAMPLES_MIN,
+    max: () => {
+      const used = byId('insp-bar').offsetWidth + (inspector.hidden ? 0 : layout.inspector) + ARRANGER_MIN;
+      return Math.max(SAMPLES_MIN, Math.min(SAMPLES_MAX, window.innerWidth - used));
+    },
+    onEnd: saveLayout,
+  });
+  // 받은 샘플 목록 높이. 콘솔처럼 위 경계를 끌고, 끝까지 줄이면 머리 줄만 남는다(0으로 기억).
+  // 가장 높게는 패널 머리 아래 자리의 절반까지라, 사이트 화면이 목록보다 작아지지 않는다.
+  const shelf = byId('sb-shelf');
+  const listHead = byId('sb-list-head');
+  const isShelfFolded = () => shelf.classList.contains('folded');
+  let shelfOpen = layout.sampleList >= SAMPLE_LIST_SNAP ? layout.sampleList : LAYOUT_DEFAULT.sampleList;
+  let shelfHeight = layout.sampleList;   // 지금 보이는 높이. 창이 낮아 줄어든 것은 기억하지 않는다.
+  const shelfBar = () => listHead.offsetHeight;
+  const shelfMax = () => {
+    const body = samplePanel.clientHeight - samplePanel.querySelector('.sb-top').offsetHeight - samplePanel.querySelector('.sb-head').offsetHeight;
+    return Math.max(shelfBar(), Math.floor(body / 2));
+  };
+  const shelfSplitter = attachSplitter(byId('split-sample-list'), {
+    axis: 'y',
+    label: '받은 샘플 목록 높이',
+    initial: LAYOUT_DEFAULT.sampleList,
+    invert: true,   // 위로 끌면 목록이 커진다.
+    get: () => (isShelfFolded() ? shelfBar() : shelfHeight),
+    set: (height) => {
+      const folded = height < SAMPLE_LIST_SNAP;
+      shelfHeight = folded ? 0 : height;
+      shelf.classList.toggle('folded', folded);
+      shelf.style.height = folded ? '' : `${height}px`;
+    },
+    min: shelfBar,
+    max: shelfMax,
+    // 끄는 도중이 아니라 다 끈 뒤의 높이를 펼 때 쓸 높이로 기억한다.
+    onEnd: () => {
+      layout.sampleList = shelfHeight;
+      if (!isShelfFolded()) shelfOpen = shelfHeight;
+      saveLayout();
+    },
+  });
+  // 창 크기가 바뀌거나 패널을 열 때 기억한 높이로 맞춘다. 패널이 화면에 없으면(좁은 창) 잴 수 없으니 건너뛴다.
+  const fitShelf = () => {
+    // 웹은 높이 손잡이가 없고 목록이 패널을 다 쓴다.
+    if (samplePanel.offsetHeight && samplePanel.classList.contains('desktop')) shelfSplitter.apply(layout.sampleList);
+  };
+  // 콘솔 바처럼 머리 줄을 더블클릭하면 접고 편다.
+  listHead.addEventListener('dblclick', (event) => {
+    if (event.target.closest('button')) return;
+    shelfSplitter.apply(isShelfFolded() ? shelfOpen : 0);
+    layout.sampleList = shelfHeight;
+    saveLayout();
+  });
+
+  layoutSamples = (open) => {
+    splitSample.hidden = !open;
+    if (open) {
+      sampleSplitter.apply(layout.samples);
+      fitShelf();
+    }
+  };
 
   const toggleFold = () => {
     splitters[2].apply(isFolded() ? lastOpen : CONSOLE_BAR);
+    consoleWas = null;
     saveLayout();
   };
   fold.addEventListener('click', toggleFold);
@@ -990,9 +2577,16 @@ const bindLayout = () => {
   });
   const fit = () => {
     if (!inspector.hidden) splitters[0].apply(layout.inspector);
+    if (!samplePanel.hidden) {
+      sampleSplitter.apply(layout.samples);
+      fitShelf();
+    }
     splitters[1].apply(layout.head);
+    fitTimeline();
     splitters[2].apply(layout.console);
   };
+  // 마스터 칸 폭은 비율(%)이라 창 크기가 바뀌어도 CSS가 맞춘다.
+  showBus();
   fit();
   // 창이 작아지면 콘솔과 헤더가 화면을 넘지 않도록 다시 맞춘다.
   window.addEventListener('resize', fit);
@@ -1008,7 +2602,6 @@ const bindInspector = () => {
   on('ins-ratio', 'keydown', (event) => {
     if (event.key === 'Enter') event.target.blur();
   });
-  on('ins-calc', 'click', () => setRatio(calcRatio));
   on('ins-fit', 'click', () => {
     const clip = selectedClip();
     const tempo = clip && clipTempo(project, clip, library.get(clip.sourceId));
@@ -1032,12 +2625,57 @@ const bindInspector = () => {
   on('ins-bpm', 'keydown', (event) => {
     if (event.key === 'Enter') event.target.blur();
   });
+  // 피치(원래 음에서 몇 반음). 범위 밖이나 소수는 알리고 되돌린다.
+  on('ins-pitch', 'change', ({ target }) => {
+    const value = Number(target.value);
+    if (target.value.trim() !== '' && Number.isInteger(value) && value >= MIN_PITCH && value <= MAX_PITCH) setPitch(value);
+    else toast(`피치는 원본에서 ${MIN_PITCH}부터 +${MAX_PITCH}반음까지 정수로 넣을 수 있습니다.`);
+    renderInspector();
+  });
+  on('ins-pitch', 'keydown', (event) => {
+    if (event.key === 'Enter') event.target.blur();
+  });
+  on('ins-pitch-reset', 'click', () => setPitch(0));
+  on('ins-multi-transpose', 'click', transposeSelected);
   on('ins-reset', 'click', () => setRatio(1));
+  on('ins-gain-reset', 'click', () => {
+    const clip = selectedClip();
+    if (clip) actions.setClipGain(clip.id, gainPair(clip));
+  });
   on('ins-delete', 'click', deleteSelected);
+  on('ins-merge', 'click', mergeSelected);
+  on('ins-multi-delete', 'click', deleteSelected);
 };
 
 const isTyping = (target) =>
   target.matches?.('input:not([type=range]):not([type=checkbox]), select, textarea');
+
+/** 방향키를 포커스가 있는 페이더, 노브, 탭이 썼거나 쓸 것인지. 그러면 단축키로 쓰지 않는다. */
+const arrowTaken = (event) => event.defaultPrevented || Boolean(event.target.closest?.('input, [role="slider"], [role="tab"]'));
+
+/** DJ 모드의 단축키. 보이지 않는 트랙 화면을 바꾸는 편집 단축키는 듣지 않는다. */
+const playKeys = (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const handlers = {
+    Space: dj.play.toggle,   // 마지막에 만진 덱
+    KeyI: () => byId('show-inspector').click(),
+    KeyX: toggleConsole,
+    KeyB: samples.toggle,
+    Escape: () => showDj(false),
+  };
+  // 효과음 패드: 덱 A는 숫자 키 1~0, 덱 B는 A S D F G H J K L ;
+  const pad = playPadOf(event.code);
+  // 효과와 EQ 노브(덱 A는 Q W E R T, Z C V, 덱 B는 Y U O P [, N M ,), 크로스페이더(← →). Shift와 함께 누르면 반대쪽으로 돌린다.
+  // 노브는 톡 누르면 한 단계, 꾹 누르면 1%씩이다. 누르고 있는 동안 ← →는 크로스페이더가 아니라 그 노브를 돌린다(dj-knob-keys.js).
+  const control = pad ? null : playControlOf(event.code);
+  if (control?.cross && arrowTaken(event)) return;
+  let handle = handlers[event.code];
+  if (pad) handle = () => dj.trigger(pad.i, pad.side);
+  else if (control) handle = () => dj.play.press(event.code, control, event.shiftKey ? -1 : 1);
+  if (!handle) return;
+  event.preventDefault();
+  if (!event.repeat) handle();
+};
 
 const bindKeys = () => {
   window.addEventListener('keydown', (event) => {
@@ -1045,6 +2683,7 @@ const bindKeys = () => {
     const key = event.key.toLowerCase();
     if (mod && key === 's') {
       event.preventDefault();
+      if (!tabs.length) return;   // 빈 화면에서는 저장할 프로젝트가 보이지 않는다.
       if (event.shiftKey) downloadProject();
       else save();
       return;
@@ -1059,12 +2698,24 @@ const bindKeys = () => {
       openHelp();
       return;
     }
-    if (isTyping(event.target) || byId('help').open || saves.isOpen()) return;
+    if (isTyping(event.target) || byId('help').open || saves.isOpen() || asker.isOpen() || newProjectDialog.isOpen()
+      || transposeDialog.isOpen() || dj.isPicking()) return;
+    if (!tabs.length) return;   // 빈 화면에서는 재생, 편집 단축키를 받지 않는다.
+    if (dj.mode() === 'play') {
+      playKeys(event);
+      return;
+    }
 
     if (mod && !event.shiftKey && (key === 'c' || key === 'v')) {
       event.preventDefault();
       if (key === 'c') copySelected();
       else pasteClip();
+      return;
+    }
+    if (mod && !event.shiftKey && (key === 'a' || key === 'j')) {
+      event.preventDefault();
+      if (key === 'a') selectAll();
+      else mergeSelected();
       return;
     }
     if (mod && (key === 'z' || key === 'y')) {
@@ -1081,13 +2732,39 @@ const bindKeys = () => {
     }
     if (mod || event.altKey) return;
 
+    // DJ 타임라인을 펴 두었으면 숫자 키 1~0이 효과음 패드다(DJ 모드의 덱 A와 같은 키). 누르고 있어 되풀이되는 입력은 받지 않는다.
+    const timeline = dj.mode() === 'timeline';
+    const padKey = timeline ? playPadOf(event.code) : null;
+    if (padKey?.side === 'a') {
+      event.preventDefault();
+      if (!event.repeat) dj.trigger(padKey.i);
+      return;
+    }
+
+    // DJ 타임라인의 효과 노브는 DJ 모드의 덱 A처럼 Q W E R T로 돌린다. 톡 누르면 한 단계, 꾹 누르면 1%씩이고, 누른 채 ← →로 줄이고 키운다(dj-knob-keys.js).
+    // 멈춰 있을 때는 세팅값을 맞춘다. Shift와 함께 누르면 반대쪽으로 돌린다. EQ는 콘솔에 있어 단축키가 없다.
+    const knob = timeline ? knobKeyOf(event.code) : null;
+    if (knob?.side === 'a' && knob.fx) {
+      event.preventDefault();
+      if (!event.repeat) dj.timeline.press(event.code, knob.fx, event.shiftKey ? -1 : 1);
+      return;
+    }
+
+    // DJ 타임라인을 펴 두었으면 ↑ ↓로 효과를 걸 트랙을 바꾼다. 한 손은 효과, 한 손은 트랙을 맡는다. 누르고 있으면 이어서 옮긴다.
+    const trackDir = timeline ? { ArrowUp: -1, ArrowDown: 1 }[event.code] : null;
+    if (trackDir && !arrowTaken(event)) {
+      event.preventDefault();
+      dj.timeline.moveTrack(trackDir);
+      return;
+    }
+
     const handlers = {
       Space: togglePlay,
-      KeyR: toggleRecord,
       KeyL: () => byId('loop').click(),
       KeyM: () => byId('metro').click(),
       KeyI: () => byId('show-inspector').click(),
       KeyX: toggleConsole,
+      KeyB: samples.toggle,
       Home: () => seek(0),
       Delete: deleteSelected,
       Backspace: deleteSelected,
@@ -1100,7 +2777,23 @@ const bindKeys = () => {
   });
 
   window.addEventListener('beforeunload', (event) => {
-    if (view.dirty && project.clips.length) event.preventDefault();
+    if (leaving) return;   // 로그아웃하며 이 브라우저의 프로젝트를 지우고 새로고침할 때
+    if (tabs.some((tab) => hasUnsaved(tab)) || dj.play.hasUnsaved()) event.preventDefault();
+  });
+
+  // PC 앱: 저장하지 않은 프로젝트 때문에 창 닫기가 막히면, 탭을 닫을 때와 같은 창으로 프로젝트마다 저장할지 묻는다.
+  // 모두 답하면(저장 또는 저장 안 함) 창을 닫고, 하나라도 취소하면 그대로 둔다.
+  let askingClose = false;
+  window.pgApp?.onCloseRequest(async () => {
+    if (askingClose) return;   // 묻는 동안 닫기 단추를 또 누른 때
+    askingClose = true;
+    try {
+      if (!(await confirmLeave())) return;
+      leaving = true;
+      window.pgApp.close();
+    } finally {
+      askingClose = false;
+    }
   });
 };
 
@@ -1113,23 +2806,26 @@ const frame = () => {
     view.playhead = position;
     arranger.movePlayhead(position);
     arranger.follow(position);
-    if (view.recordTracks) {
-      arranger.extend(position);
-      arranger.showTakes(view.recordTracks, view.playFrom, position);
-    }
   }
   renderLcd(view.playhead);
   mixer.drawMeters(engine.levels());
+  mixer.drawBeat(position);
   drawMasterBar();
+  arranger.drawMeters(mixer.levelOf);
+  arranger.drawLaneValues(view.playhead);   // 레인 값 상자: 재생선 자리의 실제 값(재생하면 그래프를 따라간다)
+  dj.frame();   // DJ 타임라인과 DJ 모드: 레코드판, 녹화 기록, 효과 노브 표시
+  arranger.fillShots();   // 나고 있는 효과음이 얼마나 났는지
   requestAnimationFrame(frame);
 };
 
 /* ---------- 시작 ---------- */
 
 // 늘이기 계산이 시작되거나 끝나면 클립 표시를 바꾸고, 재생 중이면 늘인 소리로 바꿔 들려준다.
+// 키 감지가 끝났을 때도 불리므로, 속성 칸의 키도 다시 그린다.
 library.subscribe(() => {
   arranger.render();
   engine.refresh();
+  renderInspector();
 });
 
 new ResizeObserver(() => arranger.render()).observe(byId('arranger'));
@@ -1140,30 +2836,86 @@ bindLayout();
 bindKeys();
 renderAll();
 byId('boot').remove();
-document.documentElement.classList.remove('loading');
 requestAnimationFrame(frame);
 
-// 마지막으로 열거나 저장한 프로젝트를 이어서 연다. 예전 방식으로 하나만 저장해 둔 것이 있으면 먼저 목록으로 옮긴다.
+// 지난번에 열어 둔 탭들을 다시 연다(저장해 둔 프로젝트만). 예전 방식으로 하나만 저장해 둔 것이 있으면 먼저 목록으로 옮긴다.
+// 다 열 때까지 화면은 숨겨 둔다(html.loading). 먼저 보이면 빈 화면이나 빈 새 프로젝트가 잠깐 나왔다가 바뀐다.
 (async () => {
-  let id = getCurrentSave();
-  const migrated = await migrateLegacy(newId('p')).catch(() => null);
-  if (migrated) {
-    id = migrated;
-    setCurrentSave(id);
-  }
-  if (!id) return;
-  const entry = await getSave(id).catch(() => null);
-  if (!entry) {
-    setCurrentSave(null);
-    return;
-  }
+  let restored = false;
   try {
-    await loadProject(entry.blob);
-    project = { ...project, name: entry.name };
-    view.saveId = id;
-    renderAll();
-    if (project.clips.length) toast(`저장해 둔 '${project.name}' 프로젝트를 이어서 엽니다.`);
-  } catch {
-    // 저장된 내용이 망가졌으면 새 프로젝트로 시작한다.
+    await restoreTabs();
+    restored = true;
+  } finally {
+    restoringTabs = false;
+    // 끝까지 열었을 때만 지금 탭들을 기억한다. 도중에 실패하면 지난번 목록을 그대로 두어 다음에 다시 열 수 있게 한다.
+    if (restored) {
+      persistTabs();
+      setCurrentSave(null);   // 탭 목록으로 옮겼으니 예전 '마지막 프로젝트' 기억은 지운다.
+    }
+    await startFromCalculator();
+    renderTitle();
+    document.documentElement.classList.remove('loading');
   }
 })();
+
+/**
+ * 계산기의 '이 BPM으로 DAW 시작하기'로 왔으면(주소가 ?daw=new) 계산기에 넣은 반주 BPM으로 새 프로젝트 탭을 만들어 보인다.
+ * 박자는 계산기 값이 DAW에도 있는 3/4, 4/4일 때만 따르고, 나머지는 4/4로 한다.
+ * 새로고침할 때 또 만들지 않게 주소는 ?daw로 바꿔 둔다.
+ */
+async function startFromCalculator() {
+  if (new URLSearchParams(window.location.search).get('daw') !== 'new') return;
+  window.history.replaceState(null, '', '?daw');
+  const bpm = calculator.bpm.bi;
+  const beatsPerBar = [3, 4].includes(calculator.beatsPerBar) ? calculator.beatsPerBar : 4;
+  const base = createProject(bpm);
+  await addTab({ ...base, beatsPerBar, loop: { ...base.loop, end: (60 / bpm) * beatsPerBar * 4 } });
+}
+
+async function restoreTabs() {
+  let stored = null;
+  try {
+    stored = JSON.parse(localStorage.getItem(TABS_KEY));
+  } catch {
+    stored = null;
+  }
+  let ids = Array.isArray(stored?.ids) ? stored.ids : [];
+  let active = stored?.active ?? null;
+  // 탭이 생기기 전에는 마지막 프로젝트 하나만 기억했다.
+  const previous = getCurrentSave();
+  if (!ids.length && previous) {
+    ids = [previous];
+    active = previous;
+  }
+  const migrated = await migrateLegacy(newId('p')).catch(() => null);
+  if (migrated && !ids.length) {
+    ids = [migrated];
+    active = migrated;
+    setCurrentSave(migrated);   // 다 열기 전에 새로고침해도 옮긴 칸을 다시 열 수 있게
+  }
+
+  let opened = 0;
+  for (const id of ids) {
+    // eslint-disable-next-line no-await-in-loop
+    const entry = await getSave(id).catch(() => null);
+    if (!entry) continue;
+    // eslint-disable-next-line no-await-in-loop
+    if (opened > 0 && !(await addTab())) break;
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      await loadProject(entry.blob);
+      project = { ...project, name: entry.name };
+      view.saveId = id;
+      renderAll();
+      opened += 1;
+    } catch {
+      // 망가진 저장은 건너뛴다.
+      // eslint-disable-next-line no-await-in-loop
+      if (opened > 0) await closeTab(activeTab.id, { force: true });
+    }
+  }
+  const target = tabs.find((tab) => tabInfo(tab).saveId === active);
+  if (target) await selectTab(target.id);
+  if (opened > 1) toast(`지난번에 열어 둔 프로젝트 ${opened}개를 탭으로 다시 엽니다.`);
+  else if (opened === 1 && project.clips.length) toast(`저장해 둔 '${project.name}' 프로젝트를 이어서 엽니다.`);
+}
