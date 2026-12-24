@@ -84,6 +84,15 @@ export const createKnobKeys = () => {
   /** 누르고 있던 것을 모두 그만둔다. 톡 누른 것으로 치지 않는다. */
   const cancel = () => held.clear();
 
+  /** 누르고 있던 것을 지금 뗀 것으로 친다. 톡 누른 것이면 여기서 한 단계 옮긴다. */
+  const finish = () => [...held.keys()].forEach(release);
+
+  /** 노브들이 다른 것(다른 트랙)을 맡게 됐다. 누르고 있던 것도, 되돌아오던 것도 잊는다. */
+  const reset = () => {
+    held.clear();
+    back.clear();
+  };
+
   // 키를 누른 뒤 다른 곳에 포커스가 가도 떼는 것은 늘 받는다. 창을 벗어나면 떼는 것을 알 수 없으므로 그만둔다.
   window.addEventListener('keyup', (event) => release(event.code));
   window.addEventListener('blur', cancel);
@@ -95,6 +104,8 @@ export const createKnobKeys = () => {
     },
     frame,
     cancel,
+    finish,
+    reset,
   };
 };
 

@@ -2595,6 +2595,9 @@ const bindInspector = () => {
 const isTyping = (target) =>
   target.matches?.('input:not([type=range]):not([type=checkbox]), select, textarea');
 
+/** 방향키를 포커스가 있는 페이더, 노브, 탭이 썼거나 쓸 것인지. 그러면 단축키로 쓰지 않는다. */
+const arrowTaken = (event) => event.defaultPrevented || Boolean(event.target.closest?.('input, [role="slider"], [role="tab"]'));
+
 /** DJ 모드의 단축키. 보이지 않는 트랙 화면을 바꾸는 편집 단축키는 듣지 않는다. */
 const playKeys = (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -2610,8 +2613,7 @@ const playKeys = (event) => {
   // 효과와 EQ 노브(덱 A는 Q W E R T, Z C V, 덱 B는 Y U O P [, N M ,), 크로스페이더(← →). Shift와 함께 누르면 반대쪽으로 돌린다.
   // 노브는 톡 누르면 한 단계, 꾹 누르면 1%씩이다(dj-knob-keys.js).
   const control = pad ? null : playControlOf(event.code);
-  // 방향키는 포커스가 있는 슬라이더, 노브, 탭이 먼저 쓴다.
-  if (control?.cross && (event.defaultPrevented || event.target.closest?.('input, [role="slider"], [role="tab"]'))) return;
+  if (control?.cross && arrowTaken(event)) return;
   let handle = handlers[event.code];
   if (pad) handle = () => dj.trigger(pad.i, pad.side);
   else if (control) handle = () => dj.play.press(event.code, control, event.shiftKey ? -1 : 1);
@@ -2690,6 +2692,14 @@ const bindKeys = () => {
     if (knob?.side === 'a' && knob.fx) {
       event.preventDefault();
       if (!event.repeat) dj.timeline.press(event.code, knob.fx, event.shiftKey ? -1 : 1);
+      return;
+    }
+
+    // DJ 타임라인을 펴 두었으면 ↑ ↓로 효과를 걸 트랙을 바꾼다. 한 손은 효과, 한 손은 트랙을 맡는다. 누르고 있으면 이어서 옮긴다.
+    const trackDir = timeline ? { ArrowUp: -1, ArrowDown: 1 }[event.code] : null;
+    if (trackDir && !arrowTaken(event)) {
+      event.preventDefault();
+      dj.timeline.moveTrack(trackDir);
       return;
     }
 

@@ -1244,6 +1244,11 @@ select.lcd-input option { color: #000; }
 
 .djt-target i { flex: none; width: 8px; height: 22px; background: var(--c); border-radius: 2px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3); }
 
+/* 고르기 오른쪽의 단축키(↑ ↓). 두 글자를 한 묶음으로 붙인다. */
+.djt-target .dj-key { flex: none; margin: 0; }
+
+.djt-target .dj-key + .dj-key { margin-left: -4px; }
+
 .djt-target .dj-track:disabled { color: var(--tx-3); cursor: default; }
 
 .djt-side .dj-rec { justify-content: center; height: 28px; font-size: 12px; }
