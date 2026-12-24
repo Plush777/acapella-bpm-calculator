@@ -127,7 +127,8 @@ const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/icon
 
 export const percentText = (ratio) => `${(ratio * 100).toFixed(2)}%`;
 
-export const createArranger = ({ root, sheet, getProject, view, library, actions }) => {
+/** levelOf(트랙 id): 콘솔이 모은 그 트랙의 지금 소리 크기와 미터 피크. 아직 잰 것이 없으면 undefined */
+export const createArranger = ({ root, sheet, getProject, view, library, levelOf, actions }) => {
   const px = (time) => time * view.pps;
   const HEAD_DEFAULT = 232;
   // 트랙 헤더 폭. 경계를 끌어 바꿀 수 있고, CSS의 --head로도 쓴다.
@@ -453,6 +454,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     showRemove();
     drawShots();
     movePlayhead(view.playhead);
+    // 새로 만든 헤더의 미터는 비어 있다. 다음 화면까지 두면 콘솔 높이를 끄는 동안 미터 피크가 -∞로 깜빡이므로 바로 채운다.
+    drawMeters();
   };
 
   const drawClip = (el, draft) => {
@@ -1734,8 +1737,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     root.scrollLeft = Math.max(0, time * view.pps - offset);
   };
 
-  /** 트랙 헤더의 가로 미터와 미터 피크. 값은 콘솔이 모은 것(levelOf)을 그대로 쓴다. 매 화면마다 부른다. */
-  const drawMeters = (levelOf) => {
+  /** 트랙 헤더의 가로 미터와 미터 피크. 값은 콘솔이 모은 것(levelOf)을 그대로 쓴다. 매 화면마다, 그리고 다시 그린 뒤 바로 부른다. */
+  const drawMeters = () => {
     sheet.querySelectorAll('.thead[data-track]').forEach((row) => {
       const state = levelOf(row.dataset.track);
       drawLevelBar(row.querySelector('.tmeter canvas'), state);
