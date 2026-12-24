@@ -5,7 +5,7 @@
 // - 효과 노브와 터치 패드는 트랙 화면에서 고른 트랙에 건다. 재생하는 동안 움직이고 정지할 때까지 붙잡는다. 녹화하면 그래프로 남는다(dj.js).
 //   효과 노브 다섯은 맨 위에 가로 한 줄로 놓고, 값 양옆의 화살표(< 0% >)나 단축키(Q W E R T, dj-knob-keys.js)로 돌린다.
 // - 왼쪽 칸(.djt-side)은 아래 트랙 헤더와 폭을 맞춘다. 트랙 고르기, 터치 패드 효과 고르기, REC, 효과음 패드의 두 단추, 녹화 상태를 모아 둔다.
-//   트랙 고르기는 트랙 화면에서 고른 트랙과 늘 같다. 어느 쪽에서 골라도 함께 바뀐다.
+//   트랙 고르기는 트랙 화면에서 고른 트랙과 늘 같다. 어느 쪽에서 골라도 함께 바뀐다. ↑ ↓ 키로도 위아래 트랙으로 옮긴다(moveTrack).
 // - 레코드판은 재생선을 따라 돈다. 잡으면 음악이 멈추고, 돌리면 그 빠르기대로 곡 소리가 앞뒤로 난다. 떼면 그 자리에서 이어 재생한다.
 //   소리는 engine.js와 turntable.js가 낸다.
 // - 아래 경계를 끌면 높이가 바뀐다(main.js의 split-timeline). 늘고 주는 것은 터치 패드와 레코드판이고, 끝까지 줄이면 둘을 숨기고 노브와 패드만 남긴다.
@@ -58,8 +58,18 @@ export const createTimeline = ({ host, root, fx }) => {
       ?? null;
   };
 
+  /**
+   * 효과를 걸 트랙을 바꾼다. 두 손으로 치면 효과 키를 떼기 전에 트랙을 바꾸기도 한다.
+   * 톡 누르기는 뗄 때 옮기므로, 그대로 두면 앞 트랙에 걸려던 효과가 새 트랙에 걸린다. 그래서 바꾸기 전에 앞 트랙에서 마친다.
+   */
+  const pick = (id) => {
+    keys.finish();
+    host.pickTrack(id);
+    renderTarget();
+  };
+
   freeSelect(picker);
-  picker.addEventListener('change', () => host.pickTrack(picker.value));
+  picker.addEventListener('change', () => pick(picker.value));
 
   // 노브 줄 오른쪽 끝의 단축키 설명 ⓘ
   fxRow.append(document.getElementById('djt-keys-btn').content.cloneNode(true));
@@ -112,6 +122,7 @@ export const createTimeline = ({ host, root, fx }) => {
   /* ---------- 그리기 ---------- */
 
   let shown;       // 지난 화면에 보인 트랙. 트랙 화면에서 고르는 것은 다시 그리지 않고 표시만 바꾸므로 매 화면마다 견준다.
+  let aimed = null;  // 지금 효과를 걸 트랙의 id. 트랙 이름이나 색만 바뀐 것과 다른 트랙으로 바뀐 것을 가린다.
   let listed = '';   // 고르기에 담은 트랙 목록. 그대로면 다시 만들지 않는다(펼쳐 둔 목록이 닫히지 않게).
 
   /** 트랙 고르기의 목록을 프로젝트의 트랙에 맞춘다. */
@@ -125,19 +136,27 @@ export const createTimeline = ({ host, root, fx }) => {
     picker.disabled = !tracks.length;
   };
 
-  const renderTarget = () => {
+  function renderTarget() {
     const now = track();
     if (now === shown) return;
     shown = now;
+    if (aimed !== (now?.id ?? null)) keys.reset();   // 트랙 화면에서 바로 고른 때에도 앞 트랙에서 누르던 키가 새 트랙을 움직이지 않게
+    aimed = now?.id ?? null;
     root.style.setProperty('--c', now?.color ?? '#77777d');   // 왼쪽 칸의 색 조각과 레코드판 가운데
     deck.classList.toggle('empty', !now);
     picker.value = now?.id ?? '';
-  };
+  }
 
   return {
     track,
     /** 단축키 code로 효과 노브 key를 누르기 시작했다. dir은 1이나 -1(Shift). 톡, 꾹 누르기는 dj-knob-keys.js가 가린다. */
     press: (code, key, dir) => keys.press(code, knobs.byKey[key], dir),
+    /** 효과를 걸 트랙을 위(-1)나 아래(1) 트랙으로 옮긴다(↑ ↓ 키). 맨 위나 맨 아래면 그대로 둔다. */
+    moveTrack: (dir) => {
+      const { tracks } = host.getProject();
+      const to = tracks[tracks.indexOf(track()) + dir];
+      if (to) pick(to.id);
+    },
     /** 판을 접는다. 누르고 있던 단축키를 그만두고 설명을 닫는다. */
     cancelKeys: () => {
       keys.cancel();
