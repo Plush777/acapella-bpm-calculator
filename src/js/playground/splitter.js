@@ -11,7 +11,7 @@ const BIG_STEP = 40;    // Shift + 방향키
  * @param {(size: number) => void} options.set
  * @param {() => number} options.min
  * @param {() => number} options.max
- * @param {number} options.initial   더블클릭했을 때 돌아갈 크기
+ * @param {number | (() => number)} options.initial   더블클릭했을 때 돌아갈 크기 (창 크기에 따라 바뀌면 함수로 준다)
  * @param {boolean} [options.invert] 끄는 방향과 크기가 반대로 바뀔 때 (아래 패널의 위쪽 경계)
  * @param {() => void} [options.onEnd] 다 바꾼 뒤 (저장할 때 쓴다)
  */
@@ -59,7 +59,7 @@ export const attachSplitter = (handle, { axis, get, set, min, max, initial, inve
   });
 
   handle.addEventListener('dblclick', () => {
-    apply(initial);
+    apply(typeof initial === 'function' ? initial() : initial);
     onEnd();
   });
 

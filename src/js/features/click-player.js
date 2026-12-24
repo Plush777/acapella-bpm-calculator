@@ -87,5 +87,5 @@ export const createClickPlayer = ({ onStart, onStop, onProgress, onUnsupported }
 
   const toggle = (song) => (context ? stop() : start(song));
 
-  return { toggle, stop };
+  return { toggle, stop, isPlaying: () => Boolean(context) };
 };
