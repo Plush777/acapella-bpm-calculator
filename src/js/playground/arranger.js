@@ -851,6 +851,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     let tag = null;
     let to = from;
     headEl.setPointerCapture(event.pointerId);
+    // 누른 때부터 다시 그리기를 미룬다. 트랙 이름을 고치다가 바로 끌면 이름이 바뀌며 다시 그리는데, 그때 잡은 헤더가 사라지면 안 된다.
+    dragging = true;
 
     /** 끄는 트랙을 at번째에 놓았을 때의 모습으로 모든 트랙을 옮겨 보인다. 처음 자리(from)를 주면 원래대로다. */
     const preview = (at) => {
@@ -866,7 +868,6 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     };
 
     const start = () => {
-      dragging = true;
       blocks = trackBlocks();
       const others = blocks.filter((block, i) => i !== from);
       slots = blocks.map((block, at) => others.slice(0, at).reduce((sum, { height }) => sum + height, 0));
@@ -912,8 +913,11 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       headEl.removeEventListener('pointerup', onEnd);
       headEl.removeEventListener('pointercancel', onEnd);
       root.removeEventListener('scroll', onScroll);
-      if (!tag) return;
       dragging = false;
+      if (!tag) {
+        if (deferred) render();
+        return;
+      }
       tag.remove();
       sheet.classList.remove('track-moving');
       blocks[from].els.forEach((el) => el.classList.remove('track-dragging', 'track-end'));
@@ -1456,7 +1460,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     const trackHead = event.target.closest('.thead[data-track]');
     if (trackHead) {
       deselect();
-      dragTrack(event, trackHead);
+      // 고른 클립을 놓으면 화면을 다시 그려 누른 헤더가 새것으로 바뀐다. 사라진 헤더로는 끌 수 없으므로 지금 있는 헤더를 넘긴다.
+      dragTrack(event, sheet.querySelector(`.thead[data-track="${trackHead.dataset.track}"]`));
       return;
     }
     const autoLane = event.target.closest('.auto-lane');
