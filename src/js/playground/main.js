@@ -66,6 +66,7 @@ const view = {
   selection: [],        // 고른 클립들의 id. Ctrl이나 Shift를 누른 채 누르면 여러 개를 고른다.
   selected: null,       // 그중 마지막에 고른 클립. 하나만 골랐을 때 인스펙터에 보인다.
   track: null,          // 고른 트랙. 붙여넣기는 이 트랙에 한다.
+  djTrack: null,        // DJ 타임라인이 효과를 걸 트랙. 위의 고른 트랙과 따로다(dj-timeline.js의 track).
   lanes: [],            // 오토메이션 레인을 펼친 트랙 id들(트랙 헤더의 오토메이션 단추)
   gainEdit: [],         // 클립 편집 대상을 '게인'으로 고른 트랙 id들. 이 트랙의 클립에만 게인 그래프가 보인다.
   clipboard: null,      // 복사한 클립들(배열)
@@ -1644,13 +1645,13 @@ const saves = createSaves(byId('saves'), {
 // 그래서 한 탭에서 복사한 클립을 다른 탭에 붙여넣을 수 있다.
 
 const TABS_KEY = 'acapella-playground-tabs';   // 다음에 다시 열 탭들 (저장 목록 칸 id)
-const TAB_FIELDS = ['selection', 'selected', 'lanes', 'gainEdit', 'track', 'playhead', 'playFrom', 'dirty', 'saveId', 'pps', 'envSel'];
+const TAB_FIELDS = ['selection', 'selected', 'lanes', 'gainEdit', 'track', 'djTrack', 'playhead', 'playFrom', 'dirty', 'saveId', 'pps', 'envSel'];
 
 const makeTab = (tabProject = createProject(calculator.bpm.bi)) => ({
   id: newId('tab'),
   project: tabProject,
   history: { past: [], future: [] },
-  state: { selection: [], selected: null, lanes: [], gainEdit: [], track: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, pps: view.pps, envSel: null, scroll: [0, 0] },
+  state: { selection: [], selected: null, lanes: [], gainEdit: [], track: null, djTrack: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, pps: view.pps, envSel: null, scroll: [0, 0] },
 });
 
 // 처음에는 열린 탭이 없는 빈 화면으로 시작한다. 지난번에 열어 둔 탭이 있으면 아래 시작 부분에서 다시 연다.
@@ -1923,7 +1924,7 @@ const loadProject = async (blob, tab, { name, saveId = null, before = projectOf(
   target.project = opened;
   target.history = { past: [], future: [] };
   Object.assign(target.state, {
-    selection: [], selected: null, track: null, playhead: 0, playFrom: 0, dirty: false, saveId, gainEdit: [], envSel: null,
+    selection: [], selected: null, track: null, djTrack: null, playhead: 0, playFrom: 0, dirty: false, saveId, gainEdit: [], envSel: null,
     // 오토메이션 그래프가 있는 트랙은 레인을 펼쳐서 연다. 그래프가 있는 것을 바로 알 수 있게
     // 처음 한 쌍 그대로(0dB, 팬은 C)인 그래프는 그래프가 없는 것으로 본다.
     lanes: opened.tracks
@@ -2868,7 +2869,7 @@ const playKeys = (event) => {
 };
 
 // 트랙 화면 밖에서 아무것도 하지 않는 빈 바탕. 단추, 입력칸, 노브처럼 쓰는 것과 고른 클립을 다루는 인스펙터,
-// 고른 트랙에 효과를 거는 DJ 타임라인은 넣지 않는다. 그것을 쓰려고 누를 때 고른 것이 풀리면 안 된다.
+// 치느라 자꾸 누르는 DJ 타임라인은 넣지 않는다. 그것을 쓰려고 누를 때 고른 것이 풀리면 안 된다.
 const BLANKS = '.menubar, .tabstrip, .bar, .bar-side, .bar-center, .insp-bar, .console-bar, .console-title, .strip-list, .bus-pane';
 
 /** 빈 바탕을 누르면 트랙 화면의 빈 곳을 누른 것처럼 고른 트랙과 클립을 푼다. */
