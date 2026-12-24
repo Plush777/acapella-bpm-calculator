@@ -684,7 +684,7 @@ export const createEngine = ({ getProject, library }) => {
     return from;
   };
 
-  /** 정지. 붙잡아 둔 효과도 풀어 다음 재생은 그래프대로 낸다. */
+  /** 정지. 붙잡아 둔 효과도 푼다. 노브에 남은 값은 다음 재생에서 DJ 타임라인이 다시 붙잡게 한다(dj-settings.js). */
   const stop = () => {
     channels.forEach((channel) => channel.latched.clear());
     stopSources();
