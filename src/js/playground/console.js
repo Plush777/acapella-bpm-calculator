@@ -1,7 +1,8 @@
-// 맨 아래 콘솔. 트랙마다 EQ 노브 3개, 팬 노브, 볼륨 페이더와 dB 눈금, 레벨 미터, M/S/R/Ø 버튼,
+// 맨 아래 콘솔. 트랙마다 플러그인 칸 2개, EQ 노브 3개, 팬 노브, 볼륨 페이더와 dB 눈금, 레벨 미터, M/S/R/Ø 버튼,
 // 맨 아래 이름표를 두고 오른쪽 마스터 칸에 마스터와 메트로놈을 둔다. 두 칸 사이 경계(main.js)를 끌어 마스터 칸 폭을 바꾼다.
 
 import { beatLampsHtml, drawBeatLamps } from './beat-lamp.js';
+import { PLUGIN_TYPES, PLUGINS, plugText } from './plugins.js';
 import { beatAt, busAudible, formatDb, formatPan, gainToDb, MAX_DB, MIN_DB } from './project.js';
 import { createVu, vuHtml } from './vu.js';
 
@@ -70,7 +71,7 @@ const toUi = (key, value) => (key === 'pan' ? Math.round(value * 100) : value);
 const display = (key, value) => {
   if (key === 'volume') return formatDb(value);
   if (key === 'pan') return formatPan(value / 100);
-  return formatEq(value);
+  return plugText(key, value) ?? formatEq(value);
 };
 
 const polar = (r, deg) => {
@@ -118,11 +119,11 @@ export const knobSvg = (value, min, max, mark = null) => {
   </svg>`;
 };
 
-/** 값을 바꾸는 노브. DJ 모드의 EQ 노브(dj-deck.js)도 함께 쓴다. */
-export const knobHtml = ({ key, min, max, step, value, label, size }) =>
+/** 값을 바꾸는 노브. DJ 모드의 EQ 노브(dj-deck.js)와 플러그인 창(plugin-window.js)도 함께 쓴다. reset은 더블클릭하면 돌아갈 값이다. */
+export const knobHtml = ({ key, min, max, step, value, label, size, reset = 0 }) =>
   `<div class="knob ${size}" role="slider" tabindex="0" aria-label="${label}"
     aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${value}" aria-valuetext="${display(key, value)}"
-    data-k="${key}" data-min="${min}" data-max="${max}" data-step="${step}" data-value="${value}">${knobSvg(value, min, max)}</div>`;
+    data-k="${key}" data-min="${min}" data-max="${max}" data-step="${step}" data-value="${value}" data-default="${reset}">${knobSvg(value, min, max)}</div>`;
 
 export const setKnob = (knob, value) => {
   const { min, max } = knob.dataset;
@@ -228,6 +229,25 @@ const panHtml = (name, pan = 0) => `
 const button = (act, text, on, title) =>
   `<button type="button" class="msr ${act}" data-act="${act}" aria-pressed="${on}" title="${title}">${text}</button>`;
 
+/**
+ * 플러그인 칸. 플러그인 종류만큼 칸이 있고, 넣은 것부터 소리가 지나는 순서대로 채운다. 넣은 칸은 전원 불과 이름(누르면 창이 뜬다)이고,
+ * 빈 칸 가운데 첫 칸은 넣을 플러그인을 고르는 단추다.
+ */
+const plugSlotsHtml = (name, plugins) => {
+  const rows = plugins.map(({ type, on }) => {
+    const { label } = PLUGINS[type];
+    return `<div class="plug-slot" data-plug="${type}">
+      <button type="button" class="plug-lamp" data-plug-act="power" aria-pressed="${on}" title="${label} ${on ? '끄기' : '켜기'}" aria-label="${name} ${label} 켜기"></button>
+      <button type="button" class="plug-open" data-plug-act="open" title="${label} 창 열기" aria-label="${name} ${label} 창 열기">${label}</button>
+    </div>`;
+  });
+  if (rows.length < PLUGIN_TYPES.length) {
+    rows.push(`<button type="button" class="plug-slot plug-add" data-plug-act="menu" title="이 트랙에 플러그인 넣기" aria-label="${name}에 플러그인 넣기" aria-haspopup="menu">+ 플러그인</button>`);
+  }
+  while (rows.length < PLUGIN_TYPES.length) rows.push('<span class="plug-slot" aria-hidden="true"></span>');
+  return `<div class="plug-slots">${rows.join('')}</div>`;
+};
+
 /** EQ 노브 셋(LO, MID, HI) 한 줄 */
 const eqRowHtml = (name, eq) => `<div class="slot-label">EQ</div>
     <div class="eq" title="3밴드 EQ (±12dB)">${BANDS.map(([band, label]) => `<div class="knob-cell">
@@ -247,6 +267,7 @@ const stripHtml = (track, i) => {
   const name = escape(track.name);
 
   return `<div class="strip" data-id="${track.id}" style="--c:${track.color}">
+    ${plugSlotsHtml(name, track.plugins)}
     ${eqRowHtml(name, track.eq)}
     ${panHtml(name, track.pan)}
     ${faderHtml(name, track.volume)}
@@ -259,11 +280,13 @@ const stripHtml = (track, i) => {
 };
 
 /*
- * 마스터, 메트로놈 칸에는 EQ가 없다. 팬은 맨 위에 두고, 팬과 페이더 사이에 EQ만큼 자리를 두어
- * 페이더 길이와 높이를 트랙 칸과 같게 한다. 마스터는 그 자리에 VU 미터를, 메트로놈은 박자 램프를 놓는다.
+ * 마스터, 메트로놈 칸에는 플러그인과 EQ가 없다. 맨 위에 플러그인 칸만큼 빈자리(NO_PLUGS)를 두고, 팬과 페이더 사이에 EQ만큼 자리를 두어
+ * 페이더 길이와 높이를 트랙 칸과 같게 한다. 마스터는 팬 아래에 VU 미터를, 메트로놈은 박자 램프를 놓는다.
  */
+const NO_PLUGS = '<div class="plug-slots" aria-hidden="true"></div>';
 
 const masterHtml = (master) => `<div class="strip master" data-id="master">
+    ${NO_PLUGS}
     ${panHtml('마스터', master.pan)}
     ${vuHtml()}
     ${faderHtml('마스터', master.volume)}
@@ -275,6 +298,7 @@ const masterHtml = (master) => `<div class="strip master" data-id="master">
 
 /** 메트로놈 칸. M은 메트로놈 끄기(컨트롤 바의 메트로놈 단추와 같은 값), S는 마스터를 끄고 메트로놈만 듣기다. */
 const metronomeHtml = (bus, on, beatsPerBar) => `<div class="strip master strip-metro" data-id="metronome">
+    ${NO_PLUGS}
     ${panHtml('메트로놈', bus.pan)}
     ${beatLampsHtml(beatsPerBar)}
     ${faderHtml('메트로놈', bus.volume)}
@@ -350,13 +374,14 @@ export const bindMixControls = (root, change) => {
     change(knob, value, true);
   });
 
-  // 더블클릭하면 처음 값(0)으로
+  // 더블클릭하면 처음 값으로. 콘솔은 모두 0이고, 플러그인 노브는 저마다 다르다.
   root.addEventListener('dblclick', (event) => {
     const el = event.target.closest('.knob, .fader');
     if (!el) return;
-    if (el.classList.contains('knob')) setKnob(el, 0);
-    else el.value = faderValue(0);
-    change(el, 0, true);
+    const value = Number(el.dataset.default);
+    if (el.classList.contains('knob')) setKnob(el, value);
+    else el.value = faderValue(value);
+    change(el, value, true);
   });
 
   root.addEventListener('pointerdown', (event) => {
@@ -429,6 +454,30 @@ export const createConsole = ({ root, getProject, actions }) => {
     if (btn) actions.toggleTrack(stripOf(btn).dataset.id, btn.dataset.act);
   });
 
+  /* ----- 플러그인 칸 ----- */
+
+  root.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-plug-act]');
+    if (!btn) return;
+    const { id } = stripOf(btn).dataset;
+    const type = btn.parentElement.dataset.plug;
+    if (btn.dataset.plugAct === 'power') actions.togglePlugin(id, type);
+    else if (btn.dataset.plugAct === 'open') actions.openPlugin(id, type);
+    else {
+      const { left, bottom } = btn.getBoundingClientRect();
+      actions.pluginMenu(id, null, left, bottom + 2);
+    }
+  });
+
+  // 넣은 플러그인을 오른쪽 클릭하면 열기, 끄기, 빼기 메뉴가 뜬다.
+  root.addEventListener('contextmenu', (event) => {
+    const slot = event.target.closest('[data-plug]');
+    if (slot) actions.pluginMenu(stripOf(slot).dataset.id, slot.dataset.plug, event.clientX, event.clientY);
+  });
+
+  /** 플러그인 창을 여는 단추. 없으면 null */
+  const slotOf = (id, type) => root.querySelector(`.strip[data-id="${id}"] [data-plug="${type}"] .plug-open`);
+
   /* ---------- 레벨 미터 ---------- */
 
   /** 미터 피크(지금까지 가장 컸던 값)와 넘침 표시를 지운다. 콘솔과 트랙 헤더의 숫자가 함께 지워진다. */
@@ -460,5 +509,5 @@ export const createConsole = ({ root, getProject, actions }) => {
     drawBeatLamps(root.querySelector('.beat-panel'), on ? beatAt(project, position) : null);
   };
 
-  return { render, drawMeters, drawBeat, levelOf, clearPeak };
+  return { render, drawMeters, drawBeat, levelOf, clearPeak, slotOf };
 };
