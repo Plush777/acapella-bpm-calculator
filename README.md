@@ -171,7 +171,20 @@ npm run android          # Android Studio로 열기
 | `src/js/features` | 메트로놈, 설정 창, 복사, 저장 |
 | `src/js/views` | 화면 그리기 |
 | `public/img/icons.svg` | 아이콘 (빌드할 때 그대로 복사) |
+| `LICENSE`, `public/licenses.txt`, `scripts/licenses.mjs`, `scripts/licenses` | 라이선스 원문, 외부 라이브러리와 글꼴의 저작권 고지, 고지를 만드는 스크립트 (`npm run licenses`)와 표준 라이선스 원문 |
 
 ## 라이선스
 
-[MIT License](LICENSE)
+Copyright (C) 2026 Plush777
+
+코드와 문서는 [GNU Affero General Public License 3.0](LICENSE)(`AGPL-3.0-only`)으로 공개합니다. 누구나 쓰고, 고치고, 나눠 줄 수 있으며 상업적으로 써도 됩니다. 대신 프로그램을 나눠 주거나 고친 것을 웹 서비스로 운영하면, 받는 사람과 쓰는 사람에게 그 소스를 같은 라이선스로 공개해야 합니다.
+MIT License로 공개했던 예전 버전은 그때의 조건 그대로 쓸 수 있습니다.
+
+다음은 AGPL-3.0에 들어가지 않습니다.
+
+| 대상 | 위치 | 조건 |
+|---|---|---|
+| 서비스 이름, 로고, 앱 아이콘, 시작 화면, 스토어 그림 | `assets`, `store`, `electron/build`, `android`와 `ios`의 아이콘과 시작 화면 | Plush777이 모든 권리를 갖습니다. 고친 버전을 배포할 때는 다른 이름과 로고로 바꿔 주세요 |
+| 외부 라이브러리와 글꼴 | [`public/licenses.txt`](public/licenses.txt) | 각자의 라이선스를 따릅니다 |
+
+`public/licenses.txt`는 웹과 앱에 함께 나가는 저작권 고지입니다. 앱에 담는 라이브러리나 글꼴을 더하거나 판을 올렸으면 `npm run licenses`로 다시 만듭니다.
