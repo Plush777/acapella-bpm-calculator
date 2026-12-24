@@ -5,7 +5,10 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { app, BrowserWindow, session } = require('electron');
-const { ENTRY, registerScheme, handleScheme } = require('./serve.cjs');
+const { SCHEME, registerScheme, handleScheme } = require('./serve.cjs');
+
+// 계산기 화면을 찍는다. 앱용 빌드에는 계산기가 없으므로 웹 빌드(vite build)에서 찍는다.
+const PAGE = `${SCHEME}://local/calculator.html`;
 
 const DEVICE = { width: 360, height: 640, deviceScaleFactor: 3, mobile: true };
 const OUT_DIR = path.join(__dirname, '..', 'store', 'screenshots');
@@ -39,7 +42,7 @@ app.whenReady().then(async () => {
   });
 
   // 개발자 도구 명령은 페이지가 하나 열린 뒤에 보내야 응답이 온다.
-  await win.loadURL(ENTRY);
+  await win.loadURL(PAGE);
   const cdp = win.webContents.debugger;
   cdp.attach('1.3');
   await cdp.sendCommand('Emulation.setDeviceMetricsOverride', DEVICE);
