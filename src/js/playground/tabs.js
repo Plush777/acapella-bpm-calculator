@@ -1,4 +1,4 @@
-// 프로젝트 탭 줄. 브라우저 탭처럼 여러 프로젝트를 열어 두고 오간다.
+// 탭 줄. 브라우저 탭처럼 여러 프로젝트를 열어 두고 오간다. DJ 모드도 열면 제 탭이 하나 생긴다(이름은 고칠 수 없다).
 // 그리기와 마우스 입력만 맡고, 실제로 탭을 바꾸고 닫고 이름을 바꾸는 일은 main.js가 넘겨준 actions가 한다.
 //
 //   누르기              그 탭으로 바꾸기
@@ -21,7 +21,7 @@ const TIP_DELAY_MS = 450;      // 마우스를 올리고 툴팁이 뜨기까지
  */
 export const createTabs = (root, actions) => {
   root.setAttribute('role', 'tablist');
-  root.setAttribute('aria-label', '열린 프로젝트');
+  root.setAttribute('aria-label', '열린 탭');
 
   let last = [];          // 마지막으로 그린 탭들
   let editing = null;     // 이름을 고치는 중인 탭 id. 그동안은 다시 그리지 않는다.
@@ -61,7 +61,7 @@ export const createTabs = (root, actions) => {
     });
   };
 
-  /** @param {{ id, title, dirty, active }[]} tabs */
+  /** @param {{ id, title, dirty, active, icon, fixed }[]} tabs icon은 이름 앞 그림(없으면 파형), fixed는 이름을 고칠 수 없는 탭 */
   const render = (tabs) => {
     last = tabs;
     if (editing) return;
@@ -69,7 +69,7 @@ export const createTabs = (root, actions) => {
     root.innerHTML = `${tabs.map((tab) => `
       <div class="ptab${tab.active ? ' active' : ''}${tab.dirty ? ' dirty' : ''}" data-id="${escape(tab.id)}">
         <button type="button" class="ptab-main" role="tab" aria-selected="${tab.active}" tabindex="${tab.active ? 0 : -1}">
-          ${icon('wave')}<span class="ptab-title">${escape(tab.title)}</span>
+          ${icon(tab.icon ?? 'wave')}<span class="ptab-title">${escape(tab.title)}</span>
         </button>
         <button type="button" class="ptab-close" data-act="close" title="탭 닫기" aria-label="${escape(tab.title)} 탭 닫기">
           <span class="ptab-dot" aria-hidden="true"></span>${icon('close')}
@@ -87,7 +87,7 @@ export const createTabs = (root, actions) => {
     const tabEl = root.querySelector(`.ptab[data-id="${CSS.escape(id)}"]`);
     const info = last.find((tab) => tab.id === id);
     const title = tabEl?.querySelector('.ptab-title');
-    if (!title || !info || editing) return;
+    if (!title || !info || info.fixed || editing) return;
     hideTip();
     editing = id;
     const input = document.createElement('input');
