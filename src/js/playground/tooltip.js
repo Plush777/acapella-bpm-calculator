@@ -36,6 +36,7 @@ export const createTooltip = () => {
   let text = '';          // 비워 두기 전의 title
   let quiet = false;      // 이 요소에서는 벗어날 때까지 띄우지 않는다.
   let pressed = null;     // 마지막에 누른 요소의 자리
+  let released = null;    // 마우스 단추를 뗀 자리. 마우스가 움직이면 null
   let timer = 0;
   let point = { x: 0, y: 0 };
   let movedAt = 0;
@@ -120,7 +121,9 @@ export const createTooltip = () => {
   const enter = (el, event) => {
     target = el;
     // 누르면 다시 그려지는 단추(M, S 등)는 같은 자리에 새 요소가 생긴다. 방금 누른 단추로 보고 툴팁을 다시 띄우지 않는다.
-    quiet = event.buttons !== 0 || Boolean(pressed && sameBox(pressed, el.getBoundingClientRect()));
+    // 끌어다 놓은 것(클립의 템포, 키 표시)은 자리가 바뀐다. 놓은 뒤 마우스가 그대로면 역시 띄우지 않는다.
+    const dropped = released && released.x === point.x && released.y === point.y;   // pointermove보다 먼저 오므로 여기서도 견준다.
+    quiet = event.buttons !== 0 || Boolean(dropped || (pressed && sameBox(pressed, el.getBoundingClientRect())));
     const warm = performance.now() - hiddenAt < WARM_MS;
     watcher.observe(el, { attributes: true, attributeFilter: ['title'] });
     take();
@@ -142,6 +145,7 @@ export const createTooltip = () => {
   });
 
   listen('pointermove', (event) => {
+    if (released && (event.clientX !== released.x || event.clientY !== released.y)) released = null;
     if (!target) return;
     point = { x: event.clientX, y: event.clientY };
     movedAt = performance.now();
@@ -158,6 +162,9 @@ export const createTooltip = () => {
   listen('pointerdown', () => {
     pressed = target?.getBoundingClientRect() ?? null;
     hush();
+  });
+  listen('pointerup', (event) => {
+    released = { x: event.clientX, y: event.clientY };
   });
   ['keydown', 'wheel', 'dragstart'].forEach((type) => listen(type, hush));
 
