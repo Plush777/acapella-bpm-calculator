@@ -1,0 +1,17 @@
+/* 소개 페이지 글꼴 Geist를 프로젝트 안에 포함한다. Vercel 디자인 시스템의 글꼴이다.
+   라틴, 키릴 문자만 담겨 있어서 한글은 Pretendard(fonts.css)로, 일본어와 중국어는 운영체제 고딕으로 나온다. */
+@import '@fontsource-variable/geist';
+
+/* 이 두 페이지에 쓰인 글자만 담은 작은 글꼴(scripts/landing-fonts.mjs, npm run landing:fonts).
+   글꼴을 따로 받으면 글을 먼저 그린 다음에 도착해서, 열거나 새로고침할 때마다 글자 모양과 줄 수가 바뀌며 깜빡인다.
+   ?inline으로 CSS 안에 넣으면 CSS와 함께 와서 처음부터 제 글꼴로 그린다. 여기에 없는 글자만 위의 Geist와 Pretendard(fonts.css)에서 받는다. */
+@font-face {
+  font-family: 'Landing Latin';
+  font-weight: 400 600;
+  src: url('../fonts/landing-latin.woff2?inline') format('woff2');
+}
+@font-face {
+  font-family: 'Landing Korean';
+  font-weight: 400 600;
+  src: url('../fonts/landing-korean.woff2?inline') format('woff2');
+}
