@@ -1,4 +1,5 @@
-/* 초기화와 기본 글자 */
+/* 초기화와 기본 글자. 계산기, 플레이그라운드, 개인정보처리방침이 함께 쓴다.
+   계산기와 플레이그라운드의 글자와 색은 studio.css가 다시 정한다. */
 *, *::before, *::after { box-sizing: border-box; }
 
 [hidden] { display: none !important; }
@@ -37,12 +38,7 @@ kbd {
 
 .note { color: var(--mute); font-size: var(--size-small); }
 
-.verdict { font-size: var(--size-h3); font-weight: 700; }
-
-.err { color: var(--error); font-size: var(--size-small); }
-
-.loading .wrap { visibility: hidden; animation: reveal 1ms 2s forwards; }
-
+/* 준비가 늦어져도 2초 뒤에는 보이게 할 때 쓴다(계산기, 플레이그라운드) */
 @keyframes reveal { to { visibility: visible; } }
 
 :focus-visible { outline: 3px solid var(--primary-50); outline-offset: 2px; }
