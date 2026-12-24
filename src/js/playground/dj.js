@@ -102,6 +102,7 @@ const simplify = (points, scale, eps = SIMPLIFY) => {
 /**
  * @param {object} host main.js가 넘기는 것들
  *   getProject(), view, engine, library, scrub(time): 정지 중에 레코드판으로 재생선 옮기기,
+ *   pickTrack(id): 트랙 화면에서 그 트랙을 고르고 보이게 하기,
  *   claimSound(): 소리를 내기 시작했다고 다른 브라우저 창에 알려 그쪽 소리를 멈추게 하기,
  *   toast(text, ms), confirmAsk(title, message, options), menu(html, x, y, label, onPick), placeFile(file): 새 트랙에 놓기,
  *   sampleFile(id): 받은 샘플을 File로, apply(next): 실행 취소 기록 없이 바꾸기,
@@ -109,14 +110,14 @@ const simplify = (points, scale, eps = SIMPLIFY) => {
  */
 export const createDj = (host) => {
   const { engine, library } = host;
-  // 화면마다 바깥 상자. 패드 줄(.booth-pads)과 그 옆의 두 단추는 두 화면에 따로 있다.
+  // 화면마다 바깥 상자. 패드 줄(.booth-pads)과 두 단추(DJ FX 종류 설정, 소리 멈춤)는 두 화면에 따로 있다.
   const screens = { timeline: document.getElementById('dj-timeline'), play: document.getElementById('dj-booth') };
   const padRows = Object.values(screens).map((el) => el.querySelector('.booth-pads'));
   const padsEl = document.getElementById('dj-pads');   // DJ 타임라인의 패드 한 줄
   // DJ 모드의 덱 A, B 패드 묶음
   const deckPads = Object.fromEntries([...screens.play.querySelectorAll('.booth-pad-deck')].map((el) => [el.dataset.side, el]));
   Object.entries(deckPads).forEach(([side, el]) => el.style.setProperty('--c', DECK_COLORS[side]));
-  const hushButtons = padRows.map((row) => row.querySelector('[data-act="hush"]'));
+  const hushButtons = Object.values(screens).map((el) => el.querySelector('.dj-pad-tools [data-act="hush"]'));
   const fileInput = document.getElementById('dj-pad-file');
 
   let armed = false;      // 녹화 단추를 켰는지. 켠 채로 재생하는 동안 기록한다.
@@ -606,7 +607,7 @@ export const createDj = (host) => {
     // 프로젝트의 마스터로 낸다. DJ 모드에서 믹스를 녹음하고 있어도 들어 보는 소리는 담기지 않는다.
     play: async (i, id, onEnd) => engine.playOneShot(await prepare(pads[i], id), null, onEnd),
   });
-  padRows.forEach((row) => row.querySelector('[data-act="kinds"]').addEventListener('click', () => kinds.open()));
+  Object.values(screens).forEach((el) => el.querySelector('.dj-pad-tools [data-act="kinds"]').addEventListener('click', () => kinds.open()));
 
   /* ---------- 그리기 ---------- */
 
@@ -616,7 +617,7 @@ export const createDj = (host) => {
       if (play.taped() !== null) return '녹음 중: 들리는 믹스를 그대로 담고 있습니다. REC를 다시 누르면 WAV나 MP3로 저장할 수 있습니다.';
       return play.isArmed() ? '녹음 대기: 재생하면 그때부터 믹스를 담습니다.' : '';
     }
-    if (take) return '녹화 중: 정지하면 노브 움직임은 그래프로, 패드는 클립으로 남습니다.';
+    if (take) return '녹화 중: 정지하면 그래프와 클립으로 남습니다.';   // 왼쪽 칸에 두 줄로 들어가는 길이
     return armed ? '녹화 대기: 재생하면 기록을 시작합니다.' : '';
   };
 
@@ -686,6 +687,7 @@ export const createDj = (host) => {
     }
     const was = mode;
     if (was === 'timeline') {
+      timeline.cancelKeys();
       finishTake();
       armed = false;
       engine.unlatch();
