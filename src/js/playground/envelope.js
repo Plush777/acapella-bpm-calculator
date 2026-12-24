@@ -271,7 +271,7 @@ export const removeRange = (points, from, to) => (points || []).filter((p) => p.
 const shapeOf = (points, t) => points?.[segmentAt(points, t)]?.shape;
 
 /** t 자리의 점. 그 자리에 점이 있으면 그 점을, 없으면 선 위의 값으로 새 점을 만든다(구간 모양은 이어받는다). */
-const pointAt = (points, t, scale) => {
+export const pointAt = (points, t, scale) => {
   const near = points.find((p) => Math.abs(p.t - t) < SAME_TIME);
   if (near) return { ...near, t };
   const shape = shapeOf(points, t);
