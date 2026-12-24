@@ -714,6 +714,7 @@ const arranger = createArranger({
   getProject,
   view,
   library,
+  levelOf: (id) => mixer.levelOf(id),   // 콘솔(mixer)은 바로 아래에서 만든다
   actions,
 });
 
@@ -3023,7 +3024,7 @@ const frame = () => {
   mixer.drawMeters(engine.levels());
   mixer.drawBeat(position);
   drawMasterBar();
-  arranger.drawMeters(mixer.levelOf);
+  arranger.drawMeters();
   arranger.drawLaneValues(view.playhead);   // 레인 값 상자: 재생선 자리의 실제 값(재생하면 그래프를 따라간다)
   dj.frame();   // DJ 타임라인과 DJ 모드: 레코드판, 녹화 기록, 효과 노브 표시
   arranger.fillShots();   // 나고 있는 효과음이 얼마나 났는지
