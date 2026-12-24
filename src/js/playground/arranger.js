@@ -1360,8 +1360,11 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   /** 트랙을 고른다. 누른 곳이 트랙이 아니면(id 없음) 그대로 둔다. */
   const selectTrack = (id) => { if (id) setTrack(id); };
 
-  /** 트랙 화면 밖(DJ 타임라인의 트랙 고르기)에서 트랙을 고른다. 스크롤에 가려져 있으면 보이는 데까지만 위아래로 옮긴다. */
-  const pickTrack = (id) => {
+  /**
+   * 트랙 화면 밖(DJ 타임라인의 트랙 고르기)에서 트랙을 고른다. 스크롤에 가려져 있으면 보이는 데까지만 위아래로 옮긴다.
+   * floor는 트랙 화면 위에 겹쳐 뜬 콘솔의 윗변이다(화면 위에서부터 px). 그 아래는 가려진 것으로 본다.
+   */
+  const pickTrack = (id, floor = Infinity) => {
     selectTrack(id);
     const head = sheet.querySelector(`.thead[data-track="${id}"]`);
     if (!head) return;
@@ -1369,7 +1372,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     const top = root.getBoundingClientRect().top + root.clientTop;
     const ruler = sheet.querySelector('.ruler').offsetHeight;   // 눈금자는 위에 붙어 있어 그 아래부터 보인다
     const above = row.top - top - ruler;
-    const below = row.bottom - top - root.clientHeight;
+    const below = row.bottom - Math.min(top + root.clientHeight, floor);
     if (above < 0) root.scrollTop += above;
     else if (below > 0) root.scrollTop += Math.min(below, above);
   };
