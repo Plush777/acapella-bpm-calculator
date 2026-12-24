@@ -124,13 +124,13 @@ export const fxRowHtml = (side, name, letter = '') => `<div class="booth-fx-deck
   letter ? `<span class="deck-letter" aria-hidden="true" title="${name}의 효과 노브">${letter}</span>` : ''}<div class="dj-knobs deck-knobs"></div></div>`;
 
 /** 터치 패드로 걸 효과 고르기와 ON/OFF 단추. name은 '덱 A'처럼 읽어 줄 이름이다. */
-export const fxPickHtml = (name) => {
+export const fxPickHtml = (name, tip = `켜면 고른 효과를 터치 패드 한가운데 값(${MIDDLE}%)으로 걸어 둡니다. 다시 누르면 끕니다.`) => {
   const fx = DJ_PARAMS.filter(({ key }) => key !== 'filter');
   return `<div class="deck-fx">
         <label><span>FX</span><select class="dj-track" aria-label="${name} 터치 패드 효과">${
   fx.map(({ key, label }) => `<option value="${key}">${label}</option>`).join('')}</select></label>
         <button type="button" class="cbtn deck-fx-on" aria-pressed="false" aria-label="${name} 고른 효과 켜기"
-          title="켜면 고른 효과를 터치 패드 한가운데 값(${MIDDLE}%)으로 걸어 둡니다. 다시 누르면 끕니다.">OFF</button>
+          title="${tip}">OFF</button>
       </div>`;
 };
 
@@ -279,20 +279,20 @@ const KNOB_TIPS = {
 
 /** 노브 설명에 덧붙일 단축키 설명. 필터는 가운데가 끔이라 키 하나로 HP 쪽, Shift로 LP 쪽에 놓는다. 전체 설명은 화면의 ⓘ에 있다. */
 const keyTip = (key, letter) => (key === 'filter'
-  ? `${letter} 키를 톡 누르면 HP 쪽으로 한 단계, 꾹 누르면 1씩 돌립니다. HP 100에서 다시 누르면 끔까지 되돌아옵니다. Shift+${letter}는 LP 쪽입니다.`
-  : `${letter} 키를 톡 누르면 한 단계(${MIDDLE}, 75, 100%), 꾹 누르면 1%씩 올립니다. 100%에서 다시 누르면 내려갑니다. Shift+${letter}는 내립니다.`);
+  ? `${letter} 키를 톡 누르면 HP 쪽으로 한 단계, 꾹 누르면 1씩 돌립니다. 누른 채 ← →로 줄이고 키웁니다. HP 100에서 다시 누르면 끔까지 되돌아옵니다. Shift+${letter}는 LP 쪽입니다.`
+  : `${letter} 키를 톡 누르면 한 단계(${MIDDLE}, 75, 100%), 꾹 누르면 1%씩 올립니다. 누른 채 ← →로 줄이고 키웁니다. 100%에서 다시 누르면 내려갑니다. Shift+${letter}는 내립니다.`);
 
 /** 효과 노브의 화살표 단추를 읽어 줄 글 [왼쪽, 오른쪽] */
 const fxTips = ({ label, scale }) => (scale.min < 0
   ? [`${label} LP 쪽으로 한 단계`, `${label} HP 쪽으로 한 단계`]
   : [`${label} 한 단계(25%) 내리기`, `${label} 한 단계(25%) 올리기`]);
 
-const fxKnobHtml = (param, how, keys) => {
+const fxKnobHtml = (param, note, keys) => {
   const { key, label, scale } = param;
   return `<div class="dj-knob-cell">
     <span class="knob-lab">${label}${keyHtml(keys[key])}</span>
     <div class="knob md dj-knob" role="slider" tabindex="0" aria-label="${label}"
-      title="${KNOB_TIPS[key]} ${how} 위아래로 끌어 돌리고(Shift는 세밀하게), 더블클릭하면 끕니다. 값 양옆의 화살표를 누르면 한 단계(25%)씩 옮깁니다.${keys[key] ? ` ${keyTip(key, keys[key])}` : ''}"
+      title="${KNOB_TIPS[key]} 위아래로 끌어 돌리고(Shift는 세밀하게), 더블클릭하면 끕니다. 값 양옆의 화살표를 누르면 한 단계(25%)씩 옮깁니다.${keys[key] ? ` ${keyTip(key, keys[key])}` : ''}${note && ` ${note}`}"
       aria-valuemin="${scale.min}" aria-valuemax="${scale.max}" aria-valuenow="0" aria-valuetext="${scale.text(0)}"
       ${keys[key] ? `aria-keyshortcuts="${keys[key]} Shift+${keys[key]}" ` : ''}data-k="${key}" data-value="0">${knobSvg(0, scale.min, scale.max)}</div>
     ${arrowsHtml(`<output class="dj-knob-out" data-k="${key}">${scale.text(0)}</output>`, fxTips(param), scale.toLevel(0))}
@@ -301,44 +301,55 @@ const fxKnobHtml = (param, how, keys) => {
 
 /**
  * 효과 노브 다섯 개를 el 안에 만든다.
- * @param {object} deck read(key): { value, latched(재생 중에 붙잡은 값인지) }, write(key, value): 움직였으면 true,
- *   live(): 지금 효과를 걸 수 있는지, how: 설명에서 '위아래로 끌어' 앞에 붙일 말, keys: 노브마다 적을 단축키 글자 { filter: 'Q', … }
+ * @param {object} deck read(key): { value, latched(붙잡아 건 값인지), waiting(맞춰 두었지만 아직 걸지 않았는지), ready(누르면 걸릴 세팅값, 없으면 0) }.
+ *   waiting과 ready는 DJ 타임라인에만 있다(dj-settings.js). write(key, value): 움직였으면 true,
+ *   live(): 지금 노브를 움직일 수 있는지, note: 설명 끝에 붙일 말, keys: 노브마다 적을 단축키 글자 { filter: 'Q', … }
  * @returns {{ draw: () => void, byKey: object }} draw는 노브를 지금 값에 맞춘다.
  *   byKey는 단축키로 돌릴 노브 묶음(dj-knob-keys.js)을 효과 이름마다 { filter: { min, max, value, … }, … }로 담는다.
  */
-export const createKnobs = (el, { read, write, live, how = '', keys = {} }) => {
-  el.innerHTML = DJ_PARAMS.map((param) => fxKnobHtml(param, how, keys)).join('');
+export const createKnobs = (el, { read, write, live, note = '', keys = {} }) => {
+  el.innerHTML = DJ_PARAMS.map((param) => fxKnobHtml(param, note, keys)).join('');
 
-  /** 노브 하나의 모양을 값에 맞춘다. latched면 재생 중에 붙잡은 값이라 표시를 바꾼다. */
-  const show = (key, value, latched) => {
+  /**
+   * 노브 하나의 모양을 값에 맞춘다. 걸려 있으면(latched) 둘레가 노랗고, 세팅값이 기다리는 중이면(waiting) 점선이다.
+   * 노브가 세팅값과 다른 자리에 있으면(0으로 껐거나 그래프를 따라 도는 중) 세팅값 자리에 눈금을 긋는다.
+   */
+  const show = (key, { value, latched, waiting = false, ready = 0 }) => {
     const knob = el.querySelector(`.dj-knob[data-k="${key}"]`);
     const { scale } = paramOf(key);
     const rounded = scale.fit(value);
+    const mark = ready && ready !== rounded ? ready : null;
+    const text = `${scale.text(rounded)}${waiting ? ', 대기' : ''}`;
     knob.classList.toggle('latched', latched);
-    if (knob.dataset.value === String(rounded)) return;
+    knob.classList.toggle('waiting', waiting);
+    if (knob.getAttribute('aria-valuetext') !== text) knob.setAttribute('aria-valuetext', text);
+    const drawn = `${rounded} ${mark ?? ''}`;
+    if (knob.dataset.drawn === drawn) return;
+    knob.dataset.drawn = drawn;
     knob.dataset.value = String(rounded);
-    knob.innerHTML = knobSvg(rounded, scale.min, scale.max);
+    knob.innerHTML = knobSvg(rounded, scale.min, scale.max, mark);
     knob.setAttribute('aria-valuenow', String(rounded));
-    knob.setAttribute('aria-valuetext', scale.text(rounded));
     el.querySelector(`.dj-knob-out[data-k="${key}"]`).textContent = scale.text(rounded);
     showArrows(knob.parentElement, scale.toLevel(rounded));
   };
 
-  const draw = () => DJ_PARAMS.forEach(({ key }) => {
-    const { value, latched } = read(key);
-    show(key, value, latched);
-  });
+  const draw = () => DJ_PARAMS.forEach(({ key }) => show(key, read(key)));
 
   const move = (key, value) => {
     if (!write(key, value)) return false;
-    show(key, value, read(key).latched);
+    show(key, read(key));
     return true;
   };
 
-  /** 한 단계 돌린다. 꺼져 있는 효과(필터 말고)를 올리면 25%가 아니라 FX ON과 같은 50%로 켠다. */
+  /**
+   * 한 단계 돌린다. 꺼져 있는 효과(필터 말고)를 올리면 25%가 아니라 FX ON과 같은 50%로 켠다.
+   * 세팅값이 기다리고 있으면 단계로 옮기지 않고 그 값으로 건다. Shift(dir -1)는 세팅값이 그쪽(LP)일 때만이고, 아니면 꺼진 자리에서 돌린다.
+   */
   const step = (key, dir) => {
     const { scale } = paramOf(key);
-    const at = scale.toLevel(read(key).value);
+    const { value, waiting, ready = 0 } = read(key);
+    if (ready && (dir > 0 || Math.sign(ready) === dir)) return move(key, ready);
+    const at = scale.toLevel(ready && waiting ? 0 : value);
     const to = dir > 0 && scale.min === 0 && at === 0 ? MIDDLE / 100 : stepFrom(at, dir);
     return to !== null && move(key, scale.toValue(to));
   };
@@ -361,16 +372,22 @@ export const createKnobs = (el, { read, write, live, how = '', keys = {} }) => {
     const { scale } = paramOf(knob.dataset.k);
     const startY = event.clientY;
     const start = Number(knob.dataset.value);
+    let turned = false;
     const onMove = (ev) => {
       const travel = ev.shiftKey ? KNOB_TRAVEL * 4 : KNOB_TRAVEL;
       const value = scale.fit(start + ((startY - ev.clientY) * (scale.max - scale.min)) / travel);
-      if (value !== Number(knob.dataset.value)) move(knob.dataset.k, value);
+      if (value === Number(knob.dataset.value)) return;
+      turned = true;
+      move(knob.dataset.k, value);
     };
     const onUp = () => {
       knob.removeEventListener('pointermove', onMove);
       knob.removeEventListener('pointerup', onUp);
       knob.removeEventListener('pointercancel', onUp);
       knob.classList.remove('turning');
+      // 돌리지 않고 누르기만 했으면 단축키처럼 기다리던 세팅값을 건다.
+      const { ready } = read(knob.dataset.k);
+      if (!turned && ready) move(knob.dataset.k, ready);
     };
     knob.addEventListener('pointermove', onMove);
     knob.addEventListener('pointerup', onUp);
@@ -401,6 +418,7 @@ export const createKnobs = (el, { read, write, live, how = '', keys = {} }) => {
     min: scale.min,
     max: scale.max,
     value: () => scale.fit(read(key).value),
+    ready: () => Boolean(read(key).ready),
     live,
     step: (dir) => step(key, dir),
     move: (value) => move(key, value),
@@ -416,16 +434,21 @@ export const createKnobs = (el, { read, write, live, how = '', keys = {} }) => {
  * 옆의 ON/OFF 단추는 고른 효과를 패드 한가운데 값(MIDDLE)으로 켜 두거나 끈다(0). 처음에는 꺼져 있다.
  * 단추는 따로 상태를 두지 않고 고른 효과가 지금 걸려 있는지(0보다 큰지)를 보인다. 노브나 그래프로 건 것도 켜짐으로 보인다.
  * @param {Element} el 덱. DJ 타임라인은 효과 고르기가 왼쪽 칸에 따로 있어 판 전체를 준다
- * @param {object} deck createKnobs와 같은 read, write와 live(): 지금 효과를 걸 수 있는지
+ * @param {object} deck createKnobs와 같은 read, write. DJ 타임라인은 세팅값과 섞이지 않게 아래를 따로 준다(dj-settings.js).
+ *   heard(key): 지금 들리는 값, flip(key, on, middle): 켜고 끄기,
+ *   touch(key, value): 누르는 동안 움직이기(걸 수 없으면 false), untouch([[key, 누르기 전 값], …]): 떼기
  * @returns {{ draw: () => void }} draw는 ON/OFF 단추를 지금 값에 맞춘다. 노브와 함께 매 화면마다 부른다.
  */
-export const bindTouch = (el, { read, write, live }) => {
+export const bindTouch = (el, {
+  read, write, heard = (key) => read(key).value, flip = (key, on, middle) => write(key, on ? middle : 0),
+  touch = write, untouch = (values) => values.forEach(([key, value]) => write(key, value)),
+}) => {
   const pad = el.querySelector('.deck-pad');
   const fx = el.querySelector('.deck-fx select');
   const onButton = el.querySelector('.deck-fx-on');
   const dot = pad.querySelector('.deck-dot');
   const showFx = () => { pad.querySelector('.deck-pad-fx').textContent = paramOf(fx.value).label; };
-  const isOn = (key = fx.value) => read(key).value > 0;
+  const isOn = (key = fx.value) => heard(key) > 0;
 
   /**
    * ON/OFF 단추와 패드의 켜짐 표시를 지금 값에 맞춘다.
@@ -439,21 +462,21 @@ export const bindTouch = (el, { read, write, live }) => {
       pad.classList.toggle('on', on);
     }
     if (!on || pad.classList.contains('held')) return;   // 누르는 동안은 손끝이 점을 옮긴다
-    const left = `${(read('filter').value + 100) / 2}%`;
-    const top = `${100 - read(fx.value).value}%`;
+    const left = `${(heard('filter') + 100) / 2}%`;
+    const top = `${100 - heard(fx.value)}%`;
     if (dot.style.left !== left) dot.style.left = left;
     if (dot.style.top !== top) dot.style.top = top;
   };
 
   onButton.addEventListener('click', () => {
-    write(fx.value, isOn() ? 0 : MIDDLE);
+    flip(fx.value, !isOn(), MIDDLE);
     draw();
   });
 
   // 켜 둔 채로 효과를 바꾸면 앞의 효과는 끄고 새로 고른 효과를 켠다. 꺼져 있으면 이름만 바뀐다.
   let picked = fx.value;
   fx.addEventListener('change', () => {
-    if (isOn(picked) && write(picked, 0)) write(fx.value, MIDDLE);
+    if (isOn(picked) && flip(picked, false, MIDDLE)) flip(fx.value, true, MIDDLE);
     picked = fx.value;
     showFx();
     draw();
@@ -465,7 +488,7 @@ export const bindTouch = (el, { read, write, live }) => {
     if (event.button !== 0) return;
     event.preventDefault();
     const key = fx.value;
-    const before = ['filter', key].map((param) => [param, read(param).value]);
+    const before = ['filter', key].map((param) => [param, heard(param)]);
     const move = (ev) => {
       const { left, top, width, height } = pad.getBoundingClientRect();
       const x = clamp((ev.clientX - left) / width, 0, 1);
@@ -473,7 +496,7 @@ export const bindTouch = (el, { read, write, live }) => {
       const filter = x * 200 - 100;
       dot.style.left = `${x * 100}%`;
       dot.style.top = `${y * 100}%`;
-      return write('filter', Math.abs(filter) < CENTER ? 0 : filter) && write(key, (1 - y) * 100);
+      return touch('filter', Math.abs(filter) < CENTER ? 0 : filter) && touch(key, (1 - y) * 100);
     };
     if (!move(event)) return;   // 지금은 효과를 걸 수 없다
     pad.setPointerCapture(event.pointerId);
@@ -483,7 +506,7 @@ export const bindTouch = (el, { read, write, live }) => {
       pad.removeEventListener('pointerup', end);
       pad.removeEventListener('pointercancel', end);
       pad.classList.remove('held');
-      if (live()) before.forEach(([param, value]) => write(param, value));
+      untouch(before);
     };
     pad.addEventListener('pointermove', move);
     pad.addEventListener('pointerup', end);
