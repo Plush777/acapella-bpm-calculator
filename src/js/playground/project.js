@@ -7,6 +7,8 @@ export const MAX_DB = 6;
 export const MIN_RATIO = 0.25;      // 클립을 1/4까지 줄이거나
 export const MAX_RATIO = 4;         // 4배까지 늘릴 수 있다.
 export const MIN_CLIP = 0.05;
+export const MIN_PITCH = -12;       // 피치는 원래 음에서 반음으로 위아래 한 옥타브까지 옮긴다.
+export const MAX_PITCH = 12;        // 더 옮기면 보컬이 너무 부자연스러워진다.
 
 let counter = 0;
 export const newId = (prefix) => `${prefix}${Date.now().toString(36)}${(counter += 1).toString(36)}`;
@@ -25,6 +27,26 @@ export const formatPan = (pan) => {
   return value < 0 ? `L${-value}` : `R${value}`;
 };
 
+/*
+ * 내보내기 형식. 브라우저는 소리를 늘 32비트 float로 계산하고 재생은 장치의 샘플레이트로 하므로,
+ * 이 값은 WAV·스템으로 내보낼 때만 쓴다.
+ */
+export const SAMPLE_RATES = [44100, 48000, 88200, 96000];
+export const BIT_DEPTHS = [16, 24, 32];   // 32는 float
+export const DEFAULT_FORMAT = { sampleRate: 44100, bitDepth: 16 };
+
+/** 44.1kHz · 24비트 같은 글 */
+export const formatText = ({ sampleRate, bitDepth }) => {
+  const khz = sampleRate % 1000 ? (sampleRate / 1000).toFixed(1) : String(sampleRate / 1000);
+  return `${khz}kHz · ${bitDepth === 32 ? '32비트 float' : `${bitDepth}비트`}`;
+};
+
+/** 지원하지 않는 값이면 기본값으로 바꾼다(예전 파일이나 망가진 값). */
+export const normalizeFormat = (format = {}) => ({
+  sampleRate: SAMPLE_RATES.includes(format.sampleRate) ? format.sampleRate : DEFAULT_FORMAT.sampleRate,
+  bitDepth: BIT_DEPTHS.includes(format.bitDepth) ? format.bitDepth : DEFAULT_FORMAT.bitDepth,
+});
+
 export const createTrack = (index, name) => ({
   id: newId('t'),
   name: name || `트랙 ${index + 1}`,
@@ -33,9 +55,13 @@ export const createTrack = (index, name) => ({
   pan: 0,
   mute: false,
   solo: false,
-  arm: false,
   phase: false,                     // 위상 반전
   eq: { low: 0, mid: 0, high: 0 },  // 각 대역 ±12dB
+  // 오토메이션 그래프. volume: [{ t: 프로젝트 시간(초), db }]. 페이더 뒤에서 한 번 더 곱해진다(envelope.js).
+  // pan: 같은 모양이고 db 칸에 -100(L)~100(R)을 담는다. 팬 노브 값에 더해진다.
+  // lanes: 레인으로 둔 항목(위에서부터). 레인이 있는 항목의 그래프만 소리에 쓴다. 없던 예전 파일은 볼륨 하나다.
+  // read: 항목별 오토메이션 읽기(끄면 그 그래프를 소리에 쓰지 않는다). 예전 파일은 true/false 하나다(envelope.js의 isReading).
+  automation: { volume: [], pan: [], lanes: ['volume'], read: { volume: true, pan: true } },
 });
 
 export const createProject = (bpm = 120) => ({
@@ -45,8 +71,11 @@ export const createProject = (bpm = 120) => ({
   metronome: true,
   snap: true,
   loop: { on: false, start: 0, end: (60 / bpm) * 4 * 4 },
-  master: { volume: 0 },
+  master: { volume: 0, pan: 0, mute: false, solo: false },
+  metronomeBus: { volume: 0, pan: 0, solo: false },   // 콘솔의 메트로놈 칸. 켜고 끄기(M)는 metronome이 맡는다.
   tempos: {},   // 원본 소리마다 사용자가 정한 템포 { [원본 id]: { bpm, from } }
+  keys: {},     // 원본 소리마다 사용자가 고른 음악 키 { [원본 id]: { tonic: 0(C)~11, mode: 'major' | 'minor', from } }
+  exportFormat: { ...DEFAULT_FORMAT },   // WAV·스템 내보내기의 샘플레이트와 비트 깊이
   tracks: [createTrack(0)],
   clips: [],
 });
@@ -64,15 +93,21 @@ export const snapTime = (project, time, force = false) => {
   return Math.round(time / beat) * beat;
 };
 
+/** 그 시간의 마디와 박. bar와 inBar(마디 안의 몇 번째 박)는 0부터 세고, phase는 그 박이 지나간 만큼(0~1)이다. */
+export const beatAt = (project, time) => {
+  const beats = Math.max(0, time) / beatSeconds(project);
+  const whole = Math.floor(beats + 1e-9);
+  return {
+    bar: Math.floor(whole / project.beatsPerBar),
+    inBar: whole % project.beatsPerBar,
+    phase: Math.max(0, beats - whole),
+  };
+};
+
 /** 1.1.000 형식의 마디.박.틱 */
 export const barsBeats = (project, time) => {
-  const beat = beatSeconds(project);
-  const beats = Math.max(0, time) / beat;
-  const whole = Math.floor(beats + 1e-9);
-  const bar = Math.floor(whole / project.beatsPerBar) + 1;
-  const inBar = (whole % project.beatsPerBar) + 1;
-  const ticks = Math.floor((beats - whole) * 960);
-  return `${bar}.${inBar}.${String(Math.max(0, ticks)).padStart(3, '0')}`;
+  const { bar, inBar, phase } = beatAt(project, time);
+  return `${bar + 1}.${inBar + 1}.${String(Math.floor(phase * 960)).padStart(3, '0')}`;
 };
 
 export const clock = (time) => {
@@ -90,6 +125,19 @@ export const anySolo = (project) => project.tracks.some((track) => track.solo);
 
 /** 뮤트와 솔로를 따져 실제로 소리가 나는지 */
 export const isAudible = (project, track) => !track.mute && (!anySolo(project) || track.solo);
+
+/**
+ * 마스터와 메트로놈 칸(버스)의 소리를 낼지. 한쪽을 솔로하면 다른 쪽이 꺼진다.
+ * 마스터 M은 마스터를 끄고, 메트로놈 M은 메트로놈 끄기(project.metronome)다.
+ * 재생할 때만 쓰고 내보내기에는 쓰지 않는다(마스터를 꺼 둔 채 내보내면 빈 파일이 되므로).
+ */
+export const busAudible = (project, id) => {
+  const master = project.master ?? {};
+  const metro = project.metronomeBus ?? {};
+  const solo = master.solo || metro.solo;
+  if (id === 'master') return !master.mute && (!solo || master.solo);
+  return project.metronome && (!solo || metro.solo);
+};
 
 /* ---------- 클립 ---------- */
 
@@ -109,14 +157,28 @@ export const createClip = ({ trackId, sourceId, name, start, duration }) => ({
   offset: 0,            // 늘인 소리에서 클립이 시작하는 위치
   length: duration,     // 클립 길이 (늘인 뒤 기준)
   ratio: 1,             // 늘인 비율. 1.1이면 원본보다 10% 길다.
+  pitch: 0,             // 피치(반음). 길이는 그대로 두고 음높이만 바꾼다. 이 값이 없는 예전 파일은 0이다.
+  gain: [],             // 클립 게인 그래프 [{ t: 늘인 소리 안의 시간(offset과 같은 기준), db }]. 비면 0dB
 });
 
-/** 클립을 늘이거나 줄인다. 잘라 낸 위치와 길이도 같은 비율로 바뀐다. */
+/** 클립을 늘이거나 줄인다. 잘라 낸 위치와 길이, 클립 게인 그래프의 점도 같은 비율로 바뀐다. */
 export const stretchClip = (clip, ratio) => {
   const next = clamp(ratio, MIN_RATIO, MAX_RATIO);
   const scale = next / clip.ratio;
-  return { ...clip, ratio: next, offset: clip.offset * scale, length: clip.length * scale };
+  const gain = clip.gain?.map((p) => ({ ...p, t: p.t * scale }));
+  return { ...clip, ratio: next, offset: clip.offset * scale, length: clip.length * scale, ...(gain && { gain }) };
 };
+
+/** 클립의 피치(반음). 예전 파일처럼 값이 없으면 0이고, 범위 밖 값은 끝 값으로 맞춘다. */
+export const pitchOf = (clip) => clamp(Math.round(clip.pitch) || 0, MIN_PITCH, MAX_PITCH);
+
+/** 피치를 semitones(반음)로 정한다. 정수로 맞추고, 범위 밖이면 끝 값으로 맞춘다. */
+export const transposeClip = (clip, semitones) => ({
+  ...clip, pitch: clamp(Math.round(semitones) || 0, MIN_PITCH, MAX_PITCH),
+});
+
+/** +3, -2, 0 같은 반음 글 */
+export const pitchText = (semitones) => `${semitones > 0 ? '+' : ''}${semitones}`;
 
 /** 오른쪽 끝을 끌어 길이를 바꾼다. 소리가 있는 곳까지만 늘어난다. */
 export const trimEnd = (clip, length, duration) => {
@@ -134,6 +196,7 @@ export const trimStart = (clip, start) => {
 
 /**
  * time 위치에서 클립을 둘로 나눈다. 앞 조각은 원래 id를 그대로 쓰고, 뒤 조각은 새 id를 받는다.
+ * 클립 게인 그래프는 두 조각이 같은 것을 나눠 가진다(점의 시간이 소리 기준이라 자른 자리에서 이어진다).
  * 어느 한쪽이 너무 짧아지면 나누지 않고 null을 돌려준다.
  */
 export const splitClip = (clip, time) => {
