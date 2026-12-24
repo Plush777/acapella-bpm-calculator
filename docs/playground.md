@@ -814,7 +814,7 @@ DJ 타임라인의 REC다. DJ 모드의 REC는 위 '믹스 녹음'에 있다.
 | 9 Backspin `backspin` | Turntable `turntable` | Jersey 1 `jersey` | Jersey 2 `jersey-2` | Vinyl `record` | |
 | 10 Vox `vox` | Hey DJ `hey-dj` | Yo DJ `yo-dj` | Go `go` | Let Me Show You `show-you` | Mixtape Tag `mixtape` |
 
-소리 파일은 `src/audio/dj/<패드>/<소리>.mp3`에 있다. 원본 WAV(모두 40MB)는 저장소에 두지 않고, `npm run dj:sounds -- <WAV 폴더>`가 MP3(모두 5.1MB)로 바꿔 넣는다.
+소리 파일은 `src/audio/dj/<패드>/<소리>.mp3`에 있다. 받은 샘플이라 저장소에는 올리지 않는다(`.gitignore`). 새로 받은 저장소에는 없으므로 다른 작업 폴더에서 복사한다(README의 'DJ 효과음 파일'). 원본 WAV(모두 40MB)도 저장소에 두지 않고, `npm run dj:sounds -- <WAV 폴더>`가 MP3(모두 5.1MB)로 바꿔 넣는다.
 폴더 뒤에 패드를 적으면(`npm run dj:sounds -- <WAV 폴더> vox`) 그 패드의 소리만 새로 만들고 나머지 MP3는 그대로 둔다. 원본 WAV를 다 갖고 있지 않아도 패드 하나를 더하거나 바꿀 수 있다.
 어느 WAV가 어느 소리인지는 `scripts/dj-sounds.mjs`의 `SOUNDS`에 적혀 있다. 이 스크립트는 들리지 않는 끝을 자르고, 크기를 맞추고, MP3 앞뒤에 붙는 빈 소리의 길이를 파일에 적어 패드를 눌렀을 때 늦지 않게 한다.
 화면에 보이는 이름과 길이, 순서는 `dj-sounds.js`의 `PAD_SOUNDS`에 있다. 고르는 창의 파형은 `npm run dj:peaks`(`scripts/dj-peaks.mjs`)가 MP3를 화면 없는 Chrome으로 풀어 `dj-peaks.js`에 소리마다 64글자로 적는다. 소리를 바꿨으면 함께 돌린다. 원본은 Sample Focus와 Native Instruments에서 받은 샘플이라 이 저장소의 MIT 라이선스에 들어가지 않는다.
