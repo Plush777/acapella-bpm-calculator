@@ -118,7 +118,7 @@ export const createDj = (host) => {
   // 화면마다 바깥 상자. 패드 줄(.booth-pads)과 두 단추(DJ FX 종류 설정, 소리 멈춤)는 두 화면에 따로 있다.
   const screens = { timeline: document.getElementById('dj-timeline'), play: document.getElementById('dj-booth') };
   const padRows = Object.values(screens).map((el) => el.querySelector('.booth-pads'));
-  const padsEl = document.getElementById('dj-pads');   // DJ 타임라인의 패드 한 줄
+  const padsEl = document.getElementById('dj-pads');   // DJ 타임라인의 패드 한 벌
   // DJ 모드의 덱 A, B 패드 묶음
   const deckPads = Object.fromEntries([...screens.play.querySelectorAll('.booth-pad-deck')].map((el) => [el.dataset.side, el]));
   Object.entries(deckPads).forEach(([side, el]) => el.style.setProperty('--c', DECK_COLORS[side]));
@@ -281,7 +281,7 @@ export const createDj = (host) => {
 
   /** 패드가 놓인 덱('a', 'b'). DJ 타임라인의 패드면 null */
   const sideOf = (el) => el.closest('.booth-pad-deck')?.dataset.side ?? null;
-  /** 패드 판: DJ 타임라인은 한 줄, DJ 모드는 덱마다 */
+  /** 패드 판: DJ 타임라인은 한 벌, DJ 모드는 덱마다 */
   const boardOf = (side) => (side ? deckPads[side].querySelector('.dj-pads') : padsEl);
 
   /** 패드 열 개. keys는 패드마다 적을 단축키 글자 */
@@ -646,13 +646,19 @@ export const createDj = (host) => {
 
   /* ---------- 그리기 ---------- */
 
+  // DJ 타임라인의 REC 단추 안에 보일 짧은 글
+  const recState = () => {
+    if (take) return '녹화 중';
+    return armed ? '대기: 재생하면 시작' : '';
+  };
+
   // 녹화하지 않을 때는 상태 글을 비운다. 쓰는 법은 단추 툴팁에 있다.
   const statusText = () => {
     if (mode === 'play') {
       if (play.taped() !== null) return '녹음 중: 들리는 믹스를 그대로 담고 있습니다. REC를 다시 누르면 WAV나 MP3로 저장할 수 있습니다.';
       return play.isArmed() ? '녹음 대기: 재생하면 그때부터 믹스를 담습니다.' : '';
     }
-    if (take) return '녹화 중: 정지하면 그래프와 클립으로 남습니다.';   // 왼쪽 칸에 두 줄로 들어가는 길이
+    if (take) return '녹화 중: 정지하면 그래프와 클립으로 남습니다.';   // 휴대폰 폭에서 REC 옆에 두 줄로 들어가는 길이
     return armed ? '녹화 대기: 재생하면 기록을 시작합니다.' : '';
   };
 
@@ -682,6 +688,7 @@ export const createDj = (host) => {
     button.disabled = off;
     button.title = off ? `${REC_TIPS[mode]} ${REC_OFF[mode]}` : REC_TIPS[mode];
     if (mode === 'play' && !live) recTime.textContent = '';
+    if (mode === 'timeline') setText(button.querySelector('.djt-rec-state'), recState());
     setText(status, statusText());
   };
 

@@ -843,7 +843,7 @@ const djVideo = async () => {
     const [x, y] = await knob(index);
     await sweep([[x, y], [x, y - rise]], ms);
   };
-  // 처음 모습: 필터는 LP 쪽, 에코와 리버브는 조금 건다. 에코가 걸려 있어 터치 패드 옆 단추가 ON이 된다.
+  // 처음 모습: 필터는 LP 쪽, 에코와 리버브는 조금 건다. 에코가 걸려 있어 터치 패드 위의 단추가 ON이 된다.
   await turn(0, -26);
   await turn(1, 46);
   await turn(2, 30);
