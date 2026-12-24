@@ -600,7 +600,28 @@ select.lcd-input option { color: #000; }
 
 .insp-toggle { flex: none; width: 100%; height: 26px; border-bottom: 1px solid var(--line); }
 
-.insp-tabs { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px; }
+.insp-tabs { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px; }
+
+/* 내용 단추는 위아래로 끌어 순서를 바꾼다. 손가락으로 끌 때 화면이 대신 움직이지 않게 한다. */
+.insp-tabs .insp-bar-btn { touch-action: none; }
+
+.insp-moving, .insp-moving * { cursor: grabbing !important; }
+
+/* 끌고 있는 단추는 흐리게 */
+.insp-bar-btn.insp-dragging { opacity: 0.55; }
+
+/* 놓일 자리: 단추 사이의 2px 파란 선. 트랙 순서를 바꿀 때(.track-drop)와 같은 모양 */
+.insp-drop {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--blue);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+
+.insp-drop[hidden] { display: none; }
 
 .insp-bar-btn {
   position: relative;

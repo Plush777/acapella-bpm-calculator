@@ -246,7 +246,8 @@
 
     <div class="workspace">
       <!-- 인스펙터 세로 단추 줄: 늘 왼쪽 끝에 있다. 맨 위는 인스펙터 열고 닫기(◀◀ / ▶▶), 그 아래 단추마다 인스펙터에 한 내용만 보인다.
-           DJ 단추만은 인스펙터 대신 트랙 화면 자리에 DJ 모드(dj-booth)를 연다. -->
+           DJ 단추만은 인스펙터 대신 트랙 화면 자리에 DJ 모드(dj-booth)를 연다.
+           여기 적힌 차례가 처음 순서다. 맨 위 단추를 뺀 나머지는 끌어서 순서를 바꾼다(insp-order.js). -->
       <nav class="insp-bar" id="insp-bar" aria-label="인스펙터">
         <button type="button" class="insp-bar-btn insp-toggle" id="show-inspector" title="인스펙터 닫기 (I)" aria-label="인스펙터 닫기" aria-expanded="true" aria-controls="inspector">
           <svg class="icon" aria-hidden="true"><use href="img/icons.svg#collapse"/></svg>
@@ -255,13 +256,13 @@
           <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-clip" data-insp="clip" aria-controls="insp-clip" aria-selected="true" title="어레인지 모드" aria-label="어레인지 모드">
             <svg class="icon" aria-hidden="true"><use href="img/icons.svg#wave"/></svg>
           </button>
+          <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-dj" data-insp="dj" aria-controls="dj-booth" aria-selected="false" tabindex="-1" title="DJ 모드: 덱 두 개로 두 곡을 이어 섞습니다." aria-label="DJ 모드">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#dj"/></svg>
+          </button>
           <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-ext" data-insp="ext" aria-controls="insp-ext" aria-selected="false" tabindex="-1" title="확장" aria-label="확장">
             <svg class="icon" aria-hidden="true"><use href="img/icons.svg#extension"/></svg>
           </button>
-          <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-dj" data-insp="dj" aria-controls="dj-booth" aria-selected="false" tabindex="-1" title="DJ 모드: 덱 두 개로 두 곡을 이어 섞습니다. 다시 누르거나 Esc를 누르면 닫힙니다." aria-label="DJ 모드">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#dj"/></svg>
-          </button>
-          <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-tips" data-insp="tips" aria-controls="insp-tips" aria-selected="false" tabindex="-1" title="사용법" aria-label="사용법">
+          <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-tips" data-insp="tips" aria-controls="insp-tips" aria-selected="false" tabindex="-1" title="도움말" aria-label="도움말">
             <svg class="icon" aria-hidden="true"><use href="img/icons.svg#info"/></svg>
           </button>
         </div>
@@ -333,7 +334,7 @@
         </section>
 
         <section class="insp-pane" id="insp-tips" role="tabpanel" aria-labelledby="insp-tab-tips" hidden>
-        <h2 class="insp-head">사용법</h2>
+        <h2 class="insp-head">도움말</h2>
         <ul class="insp-tips">
           <li><b>파일</b>을 트랙으로 끌어 놓기</li>
           <li><b>클릭</b>으로 클립 고르기</li>
@@ -353,6 +354,7 @@
           <li>스냅 옆 턴테이블 그림 <b>DJ 타임라인</b>: 트랙을 고르고 재생하며 필터, 에코 노브 돌리기, 패드(<kbd>1</kbd>~<kbd>0</kbd>) 누르기. <b>REC</b>를 켜면 그래프와 클립으로 남기</li>
           <li><b>DJ FX 종류 설정</b>: 패드마다 네다섯 가지 소리를 들어 보고 하나 고르기</li>
           <li>왼쪽 <b>DJ</b> 단추: 덱 두 개로 두 곡을 이어 섞는 <b>DJ 모드</b>. <b>REC</b>를 켜면 믹스를 WAV나 MP3로 남기기. 다시 누르거나 <kbd>Esc</kbd>로 닫기</li>
+          <li>왼쪽 세로 단추 위아래로 끌기: <b>단추 순서 바꾸기</b></li>
         </ul>
         </section>
       </aside>
@@ -876,6 +878,7 @@
       <div><dt><kbd>L</kbd></dt><dd>반복 구간 켜기 / 끄기. 눈금자를 끌어 구간을 정합니다.</dd></div>
       <div><dt><kbd>M</kbd></dt><dd>메트로놈 켜기 / 끄기</dd></div>
       <div><dt><kbd>I</kbd> / <kbd>X</kbd></dt><dd>인스펙터 / 콘솔 보이기</dd></div>
+      <div><dt>왼쪽 세로 단추 끌기</dt><dd>단추 순서 바꾸기. 맨 위의 인스펙터 열고 닫기 단추는 늘 제자리입니다. 키보드로는 단추에서 <kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>↓</kbd>로 옮깁니다. 바꾼 순서는 이 브라우저에 기억합니다.</dd></div>
       <div><dt><kbd>Home</kbd></dt><dd>처음으로</dd></div>
       <div><dt>◀◀ / ▶▶ 단추</dt><dd>재생선을 1초 이전 / 1초 다음으로 옮깁니다. 맨 왼쪽의 따로 떨어진 단추는 처음으로 갑니다.</dd></div>
       <div><dt>더블클릭</dt><dd>클립을 고르고 인스펙터를 열어 클립 내용(위치, 길이, 늘이기)을 보입니다.</dd></div>

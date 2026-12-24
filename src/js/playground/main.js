@@ -35,6 +35,7 @@ import {
 } from './cloud.js';
 import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
+import { createInspectorOrder } from './insp-order.js';
 import { encodeMp3, MP3_KBPS } from './mp3.js';
 import { encodeWav } from './wav.js';
 import { createSamples } from './samples.js';
@@ -2278,7 +2279,9 @@ const bindLayout = () => {
   const fold = byId('console-fold');
   const splitInspector = byId('split-inspector');
   const inspectorButton = byId('show-inspector');
-  const inspectorTabs = [...document.querySelectorAll('#insp-bar [role="tab"]')];
+  const inspectorTablist = byId('insp-bar').querySelector('[role="tablist"]');
+  const inspectorOrder = createInspectorOrder(inspectorTablist);   // 단추를 끌어 바꾸는 순서
+  const inspectorTabs = inspectorOrder.tabs();
   let inspectorOpen = Math.max(INSPECTOR_MIN, layout.inspector);   // 닫기 전 폭. 다시 열 때 쓴다.
   // 인스펙터에 보이는 내용(clip, ext, tips). 세로 단추 줄에서 고르고, 다음에 열 때도 이어서 보인다.
   // 같은 줄의 DJ 단추는 인스펙터가 아니라 트랙 화면 자리에 DJ 모드를 연다. 그래서 기억하지 않는다.
@@ -2340,7 +2343,7 @@ const bindLayout = () => {
     else renderInspectorBar();
   };
 
-  // 닫혀 있으면 열고, 다른 내용(확장, 사용법)을 보고 있으면 어레인지 모드로 바꾼다. 이미 어레인지 모드를 보고 있으면 그대로 둔다.
+  // 닫혀 있으면 열고, 다른 내용(확장, 도움말)을 보고 있으면 어레인지 모드로 바꾼다. 이미 어레인지 모드를 보고 있으면 그대로 둔다.
   showClipInspector = () => pickInspectorPane('clip', { toggle: false });
 
   // DJ 모드. 인스펙터와 콘솔을 잠시 접고 트랙 화면 자리에 편다. 접은 것은 닫을 때 그대로 되돌리므로, 잘못 눌렀어도 다시 누르면 된다.
@@ -2423,15 +2426,18 @@ const bindLayout = () => {
   inspectorTabs.forEach((tab) => tab.addEventListener('click', () => pickInspectorPane(tab.dataset.insp)));
   // 내용 단추 사이는 위아래 화살표와 Home, End로 옮긴다. 옮기면 바로 그 내용을 보인다(닫혀 있으면 연다).
   // DJ는 화면이 크게 바뀌므로 지나가다 열리지 않게 포커스만 옮기고, Enter를 눌러야 연다.
-  byId('insp-bar').querySelector('[role="tablist"]').addEventListener('keydown', (event) => {
-    const at = inspectorTabs.findIndex((tab) => tab === document.activeElement);
+  // Alt와 함께 누른 것은 단추의 순서를 바꾸는 키다(insp-order.js).
+  inspectorTablist.addEventListener('keydown', (event) => {
+    if (event.altKey) return;
+    const shown = inspectorOrder.tabs();
+    const at = shown.indexOf(document.activeElement);
     const to = {
-      ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, End: inspectorTabs.length - 1,
+      ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, End: shown.length - 1,
     }[event.key];
     if (at < 0 || to === undefined) return;
     event.preventDefault();
     event.stopPropagation();
-    const next = inspectorTabs[(to + inspectorTabs.length) % inspectorTabs.length];
+    const next = shown[(to + shown.length) % shown.length];
     if (next.dataset.insp === 'dj') next.focus();
     else pickInspectorPane(next.dataset.insp, { toggle: false }).then(() => next.focus());
   });
