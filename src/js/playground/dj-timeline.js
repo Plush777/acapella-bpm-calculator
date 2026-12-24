@@ -2,7 +2,8 @@
 // 두 곡을 섞는 것은 DJ 모드(dj-play.js)가 맡는다.
 //
 // - 재생, 자리, 반복, EQ, 볼륨은 여기에 두지 않는다. 컨트롤 바와 콘솔의 것을 그대로 쓴다. 그래서 들리는 것도 M, S를 따르는 프로젝트 전체다.
-// - 효과 노브와 터치 패드는 트랙 화면에서 고른 트랙에 건다. 재생하는 동안 움직이고 정지할 때까지 붙잡는다. 녹화하면 그래프로 남는다(dj.js).
+// - 효과 노브와 터치 패드는 트랙 화면에서 고른 트랙에 건다. 녹화하면 그래프로 남는다(dj.js).
+//   노브는 멈춰 있을 때 미리 맞춰 두었다가 재생하면서 단축키로 걸 수 있고, 정지해도 맞춘 값이 남는다(dj-settings.js).
 //   효과 노브 다섯은 맨 위에 가로 한 줄로 놓고, 값 양옆의 화살표(< 0% >)나 단축키(Q W E R T, dj-knob-keys.js)로 돌린다.
 // - 왼쪽 칸(.djt-side)은 아래 트랙 헤더와 폭을 맞춘다. 트랙 고르기, 터치 패드 효과 고르기, REC, 효과음 패드의 두 단추, 녹화 상태를 모아 둔다.
 //   트랙 고르기는 트랙 화면에서 고른 트랙과 늘 같다. 어느 쪽에서 골라도 함께 바뀐다. ↑ ↓ 키로도 위아래 트랙으로 옮긴다(moveTrack).
@@ -28,20 +29,27 @@ const rigHtml = () => `<div class="booth-fx">${fxRowHtml('a', '고른 트랙')}<
   </section>`;
 
 /**
- * @param {object} deps host: createDj가 받은 것 그대로다. root: 판(#djt-panel), fx: 효과 노브와 터치 패드가 쓸 { read, write, live, how }
+ * @param {object} deps host: createDj가 받은 것 그대로다. root: 판(#djt-panel), fx: 효과 노브와 터치 패드가 쓸 것(dj-settings.js의 fx)
  */
 export const createTimeline = ({ host, root, fx }) => {
   const { engine, view } = host;
   const side = root.querySelector('.djt-side');
   const main = root.querySelector('.djt-main');
-  root.querySelector('.djt-fx').innerHTML = fxPickHtml('고른 트랙');
+  root.querySelector('.djt-fx').innerHTML = fxPickHtml(
+    '고른 트랙',
+    '켜면 고른 효과를 노브에 맞춰 둔 값으로 걸어 둡니다. 맞춘 값이 없으면 터치 패드 한가운데 값(50%)입니다. 다시 누르면 끕니다.',
+  );
   main.insertAdjacentHTML('afterbegin', rigHtml());
 
   const deck = main.querySelector('.djt-deck');
   const pads = main.querySelector('.booth-pads');
   const picker = side.querySelector('.djt-target select');
   const fxRow = main.querySelector('.booth-fx-deck');
-  const knobs = createKnobs(fxRow.querySelector('.deck-knobs'), { ...fx, keys: fxKeysOf('a') });
+  const knobs = createKnobs(fxRow.querySelector('.deck-knobs'), {
+    ...fx,
+    keys: fxKeysOf('a'),
+    note: '멈춰 있을 때 맞춰 두면 둘레가 점선이 되고, 재생하면서 이 키나 노브를 누르면 그 값으로 걸립니다. 정지해도 값은 그대로 남습니다.',
+  });
   const keys = createKnobKeys();
   const touch = bindTouch(root, fx);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');

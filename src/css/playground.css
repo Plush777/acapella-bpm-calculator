@@ -823,9 +823,17 @@ select.lcd-input option { color: #000; }
    그러면 폭만 바꾼 노브(좁은 화면의 34px 등)가 찌그러지므로, 높이는 늘 폭을 따르게 한다. */
 .knob.md.dj-knob { height: auto; }
 
-.pg .dj:not(.playing, .free) .dj-knob { opacity: 0.6; cursor: default; }
-
+/* 소리에 걸린 노브는 둘레가 노랗다. 세팅값을 맞춰 두었지만 아직 걸지 않았으면(대기) 같은 색 점선이고 값 호는 흐리다. */
 .dj-knob.latched .k-cap { stroke: var(--env); stroke-width: 1.5; }
+
+.dj-knob.waiting .k-cap { stroke: var(--env); stroke-width: 1.5; stroke-dasharray: 2.6 3.16; }
+
+.dj-knob.waiting :is(.k-value, .k-glow) { stroke: var(--env); opacity: 0.45; }
+
+.dj-knob.waiting .k-glow { opacity: 0.12; }
+
+/* 노브가 다른 자리에 있을 때 세팅값의 자리를 알리는 눈금. 단축키나 노브를 누르면 여기로 간다. */
+.k-mark { stroke: var(--env); stroke-width: 2.2; stroke-linecap: round; }
 
 .dj-knob:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
@@ -844,7 +852,7 @@ select.lcd-input option { color: #000; }
 
 /* 값 양옆의 화살표 단추(< 0% >). 한 번 누르면 한 단계(25%) 옮긴다. DJ 타임라인과 DJ 모드의 효과 노브, DJ 모드의 EQ 노브가 쓴다.
    값 칸(--out)과 단추(--arrow)의 폭을 정해 두어, 이어서 누르는 동안 숫자가 길어져도 단추가 움직이지 않는다.
-   DJ 타임라인의 효과 노브는 재생하는 동안에만 움직이므로, 정지 중이면 노브처럼 흐리다. 더 갈 단계가 없는 쪽도 흐리다. */
+   더 갈 단계가 없는 쪽은 흐리다. */
 .dj-arrows { display: grid; grid-template-columns: var(--arrow, 28px) var(--out, 44px) var(--arrow, 28px); align-items: center; }
 
 .dj-arrows .dj-knob-out { text-align: center; }
@@ -864,13 +872,9 @@ select.lcd-input option { color: #000; }
 
 .dj-arrow[data-dir="-1"] .icon { transform: rotate(90deg); }
 
-.pg .dj:not(.playing, .free) .dj-arrow { opacity: 0.6; }
+.pg .dj .dj-arrow[aria-disabled="true"] { opacity: 0.35; cursor: default; }
 
-.pg .dj .dj-arrow[aria-disabled="true"] { opacity: 0.35; }
-
-.pg .dj:not(.playing, .free) .dj-arrow, .dj-arrow[aria-disabled="true"] { cursor: default; }
-
-.pg .dj:not(.playing, .free) .dj-arrow:is(:hover, :active), .dj-arrow[aria-disabled="true"]:is(:hover, :active) {
+.dj-arrow[aria-disabled="true"]:is(:hover, :active) {
   background: linear-gradient(#68686d, #525256 45%, #434347);
   box-shadow: var(--key-up);
 }
@@ -1452,6 +1456,7 @@ select.lcd-input option { color: #000; }
 
 .deck-pad.held { border-color: #2766c4; box-shadow: inset 0 0 22px rgb(63 140 240 / 0.35), 0 0 8px rgb(63 140 240 / 0.35); }
 
+/* 터치 패드는 누르는 동안 들리는 소리를 바꾸는 것이라 DJ 타임라인이 정지 중이면 쓸 수 없다. 노브와 FX ON/OFF는 미리 맞춰 둘 수 있어 흐리지 않다. */
 .booth:not(.playing, .free) .deck-pad { cursor: default; opacity: 0.7; }
 
 .deck-dot {
@@ -1475,9 +1480,6 @@ select.lcd-input option { color: #000; }
 .deck-fx-on { flex: none; width: 38px; height: 22px; font: 700 10px/1 var(--pg-font); }
 
 .deck-fx-on[aria-pressed="true"] { color: #fff; background: radial-gradient(ellipse at 50% 45%, #9ccbff, #4b95f5 50%, #2766c4); box-shadow: var(--lamp-on); }
-
-/* DJ 타임라인에서 정지 중이면 노브, 터치 패드처럼 흐리게 둔다(눌러도 걸리지 않는다) */
-.booth:not(.playing, .free) .deck-fx-on { cursor: default; opacity: 0.7; }
 
 /*
  * 레코드판: 도는 판(.deck-disc) 위에 돌지 않는 빛(.deck-shine)과 톤암을 얹는다. 빛은 늘 같은 쪽에서 비친다.
