@@ -2,7 +2,7 @@
 //
 // 파일 모양: 'ABPMPRJ1' (8바이트) + 설명 길이 (4바이트) + 설명(JSON) + 소리 파일들을 이어 붙인 것
 
-import { createProject, createTrack } from './project.js';
+import { createProject, createTrack, normalizeFormat } from './project.js';
 
 const MAGIC = 'ABPMPRJ1';
 const DB_NAME = 'acapella-playground';
@@ -31,9 +31,19 @@ const normalize = (project) => ({
   ...createProject(project.bpm),
   ...project,
   loop: { on: false, start: 0, end: 8, ...project.loop },
-  master: { volume: 0, ...project.master },
+  // pan, mute, solo가 없는 예전 파일은 가운데, 켜짐, 솔로 아님
+  master: { volume: 0, pan: 0, mute: false, solo: false, ...project.master },
+  metronomeBus: { volume: 0, pan: 0, solo: false, ...project.metronomeBus },
   tempos: { ...project.tempos },
-  tracks: project.tracks.map((track, i) => ({ ...createTrack(i), ...track, eq: { low: 0, mid: 0, high: 0, ...track.eq } })),
+  keys: { ...project.keys },   // 원본 키를 고르는 기능 전에 만든 파일에는 없다.
+  exportFormat: normalizeFormat(project.exportFormat),   // 이 값이 없는 예전 파일은 44.1kHz · 16비트
+  tracks: project.tracks.map((track, i) => ({
+    ...createTrack(i),
+    ...track,
+    eq: { low: 0, mid: 0, high: 0, ...track.eq },
+    // 오토메이션이 없던 예전 파일, 팬 그래프와 레인 목록이 없던 예전 파일
+    automation: { volume: [], pan: [], lanes: ['volume'], read: { volume: true }, ...track.automation },
+  })),
 });
 
 /** @returns {Promise<{ project, sources: { id, name, type, bytes }[] }>} */
@@ -109,12 +119,12 @@ export const listSaves = async () => {
 
 export const getSave = (id) => transact(SAVES, 'readonly', (store) => store.get(id));
 
-/** 프로젝트를 칸에 넣는다. 같은 id가 있으면 덮어쓴다. */
-export const putSave = async (id, project, blob) => {
+/** 프로젝트를 칸에 넣는다. 같은 id가 있으면 덮어쓴다. savedAt은 클라우드에서 받을 때 올린 시각을 그대로 쓰려고 넘긴다. */
+export const putSave = async (id, project, blob, savedAt = Date.now()) => {
   const entry = {
     id,
     name: project.name,
-    savedAt: Date.now(),
+    savedAt,
     clips: project.clips.length,
     tracks: project.tracks.length,
     size: blob.size,
