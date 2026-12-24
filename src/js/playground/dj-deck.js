@@ -63,8 +63,8 @@ export const knobValueAt = (knob, at) => Number(knob.dataset.min) + at * (Number
 // 효과 노브와 EQ 노브의 단축키. Q 줄은 효과, Z 줄은 EQ이고, 키보드 왼쪽이 덱 A, 오른쪽이 덱 B다(패드는 숫자 줄이 A, 가운데 줄이 B).
 // DJ 타임라인의 효과 노브는 덱 A의 키를 쓴다. 패드도 덱 A와 같은 숫자 줄이다. EQ는 콘솔에 있어 키가 없다.
 // 이미 쓰는 I(인스펙터), X(콘솔), B(샘플 브라우저)는 건너뛴다. 글자는 노브 이름 옆에 적는다.
-// 누르면 한 단계(25%) 오른쪽으로, Shift와 함께 누르면 왼쪽으로 돌린다. 꺼진 효과는 처음 누르면 50%로 켠다.
-// DJ 타임라인에서는 꾹 누르기(1%씩)와 끝에서 되돌아오기도 된다(dj-knob-keys.js).
+// 톡 누르면 한 단계(25%) 오른쪽으로, Shift와 함께 누르면 왼쪽으로 돌린다. 꺼진 효과는 처음 누르면 50%로 켠다.
+// 꾹 누르면 1%씩 돌고, 끝에서 다시 누르면 되돌아온다(dj-knob-keys.js).
 const FX_KEYS = { a: 'QWERT', b: 'YUOP[' };   // Filter, Echo, Reverb, Flanger, Phaser 순서(DJ_PARAMS)
 const EQ_KEYS = { a: 'ZCV', b: 'NM,' };       // HI, MID, LO 순서
 const BANDS = EQ.map(([band]) => band);
@@ -277,22 +277,22 @@ const KNOB_TIPS = {
   phaser: 'Phaser: 골 셋이 물결치듯 오르내리며 소리가 출렁입니다. 8박에 한 번 오르내리고, 50%가 기본 소리이며 그 위로 올릴수록 세집니다.',
 };
 
-/** 단축키 설명. 필터는 가운데가 끔이라 키 하나로 HP 쪽, Shift로 LP 쪽에 놓고, 나머지는 처음 누르면 50%로 켠다. */
-const keyTip = (key, shortcut) => (key === 'filter'
-  ? `${shortcut} 키는 HP 쪽으로, Shift+${shortcut}는 LP 쪽으로 한 단계(25%)씩 돌립니다.`
-  : `${shortcut} 키를 누르면 ${MIDDLE}%로 켜고, 다시 누를 때마다 25%씩 올립니다. Shift+${shortcut}는 25%씩 내려 0%(끔)까지 갑니다.`);
+/** 노브 설명에 덧붙일 단축키 설명. 필터는 가운데가 끔이라 키 하나로 HP 쪽, Shift로 LP 쪽에 놓는다. 전체 설명은 화면의 ⓘ에 있다. */
+const keyTip = (key, letter) => (key === 'filter'
+  ? `${letter} 키를 톡 누르면 HP 쪽으로 한 단계, 꾹 누르면 1씩 돌립니다. HP 100에서 다시 누르면 끔까지 되돌아옵니다. Shift+${letter}는 LP 쪽입니다.`
+  : `${letter} 키를 톡 누르면 한 단계(${MIDDLE}, 75, 100%), 꾹 누르면 1%씩 올립니다. 100%에서 다시 누르면 내려갑니다. Shift+${letter}는 내립니다.`);
 
 /** 효과 노브의 화살표 단추를 읽어 줄 글 [왼쪽, 오른쪽] */
 const fxTips = ({ label, scale }) => (scale.min < 0
   ? [`${label} LP 쪽으로 한 단계`, `${label} HP 쪽으로 한 단계`]
   : [`${label} 한 단계(25%) 내리기`, `${label} 한 단계(25%) 올리기`]);
 
-const fxKnobHtml = (param, how, keys, tipOf) => {
+const fxKnobHtml = (param, how, keys) => {
   const { key, label, scale } = param;
   return `<div class="dj-knob-cell">
     <span class="knob-lab">${label}${keyHtml(keys[key])}</span>
     <div class="knob md dj-knob" role="slider" tabindex="0" aria-label="${label}"
-      title="${KNOB_TIPS[key]} ${how} 위아래로 끌어 돌리고(Shift는 세밀하게), 더블클릭하면 끕니다. 값 양옆의 화살표를 누르면 한 단계(25%)씩 옮깁니다.${keys[key] ? ` ${tipOf(key, keys[key])}` : ''}"
+      title="${KNOB_TIPS[key]} ${how} 위아래로 끌어 돌리고(Shift는 세밀하게), 더블클릭하면 끕니다. 값 양옆의 화살표를 누르면 한 단계(25%)씩 옮깁니다.${keys[key] ? ` ${keyTip(key, keys[key])}` : ''}"
       aria-valuemin="${scale.min}" aria-valuemax="${scale.max}" aria-valuenow="0" aria-valuetext="${scale.text(0)}"
       ${keys[key] ? `aria-keyshortcuts="${keys[key]} Shift+${keys[key]}" ` : ''}data-k="${key}" data-value="0">${knobSvg(0, scale.min, scale.max)}</div>
     ${arrowsHtml(`<output class="dj-knob-out" data-k="${key}">${scale.text(0)}</output>`, fxTips(param), scale.toLevel(0))}
@@ -302,13 +302,12 @@ const fxKnobHtml = (param, how, keys, tipOf) => {
 /**
  * 효과 노브 다섯 개를 el 안에 만든다.
  * @param {object} deck read(key): { value, latched(재생 중에 붙잡은 값인지) }, write(key, value): 움직였으면 true,
- *   how: 설명에서 '위아래로 끌어' 앞에 붙일 말,
- *   keys: 노브마다 적을 단축키 글자 { filter: 'Q', … }, tipOf(key, 글자): 노브 설명에 덧붙일 단축키 설명
- * @returns {{ draw: () => void, step: (key, dir) => boolean, move: (key, value) => boolean }} draw는 노브를 지금 값에 맞춘다.
- *   step은 노브 key를 dir쪽(1, -1)으로 한 단계 돌리고, move는 value에 놓는다(단축키). 움직였으면 true
+ *   live(): 지금 효과를 걸 수 있는지, how: 설명에서 '위아래로 끌어' 앞에 붙일 말, keys: 노브마다 적을 단축키 글자 { filter: 'Q', … }
+ * @returns {{ draw: () => void, byKey: object }} draw는 노브를 지금 값에 맞춘다.
+ *   byKey는 단축키로 돌릴 노브 묶음(dj-knob-keys.js)을 효과 이름마다 { filter: { min, max, value, … }, … }로 담는다.
  */
-export const createKnobs = (el, { read, write, how = '', keys = {}, tipOf = keyTip }) => {
-  el.innerHTML = DJ_PARAMS.map((param) => fxKnobHtml(param, how, keys, tipOf)).join('');
+export const createKnobs = (el, { read, write, live, how = '', keys = {} }) => {
+  el.innerHTML = DJ_PARAMS.map((param) => fxKnobHtml(param, how, keys)).join('');
 
   /** 노브 하나의 모양을 값에 맞춘다. latched면 재생 중에 붙잡은 값이라 표시를 바꾼다. */
   const show = (key, value, latched) => {
@@ -398,7 +397,16 @@ export const createKnobs = (el, { read, write, how = '', keys = {}, tipOf = keyT
     move(knob.dataset.k, dir ? Number(knob.dataset.value) + dir * (event.shiftKey ? 10 : 2) : 0);
   });
 
-  return { draw, step, move };
+  const byKey = Object.fromEntries(DJ_PARAMS.map(({ key, scale }) => [key, {
+    min: scale.min,
+    max: scale.max,
+    value: () => scale.fit(read(key).value),
+    live,
+    step: (dir) => step(key, dir),
+    move: (value) => move(key, value),
+  }]));
+
+  return { draw, byKey };
 };
 
 /* ---------- 터치 패드와 레코드판 ---------- */

@@ -2608,12 +2608,13 @@ const playKeys = (event) => {
   // 효과음 패드: 덱 A는 숫자 키 1~0, 덱 B는 A S D F G H J K L ;
   const pad = playPadOf(event.code);
   // 효과와 EQ 노브(덱 A는 Q W E R T, Z C V, 덱 B는 Y U O P [, N M ,), 크로스페이더(← →). Shift와 함께 누르면 반대쪽으로 돌린다.
+  // 노브는 톡 누르면 한 단계, 꾹 누르면 1%씩이다(dj-knob-keys.js).
   const control = pad ? null : playControlOf(event.code);
   // 방향키는 포커스가 있는 슬라이더, 노브, 탭이 먼저 쓴다.
   if (control?.cross && (event.defaultPrevented || event.target.closest?.('input, [role="slider"], [role="tab"]'))) return;
   let handle = handlers[event.code];
   if (pad) handle = () => dj.trigger(pad.i, pad.side);
-  else if (control) handle = () => dj.play.nudge(control, event.shiftKey ? -1 : 1);
+  else if (control) handle = () => dj.play.press(event.code, control, event.shiftKey ? -1 : 1);
   if (!handle) return;
   event.preventDefault();
   if (!event.repeat) handle();
