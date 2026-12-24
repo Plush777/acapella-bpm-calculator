@@ -2139,19 +2139,10 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   position: sticky;
   top: 0;
   z-index: 5;
-  background:
-    repeating-linear-gradient(to right, rgb(0 0 0 / 0.55) 0 1px, transparent 1px var(--bar)) 0 100% / auto 55% no-repeat,
-    repeating-linear-gradient(to right, rgb(0 0 0 / 0.3) 0 1px, transparent 1px var(--beat)) 0 100% / auto 22% no-repeat,
-    linear-gradient(#4f4f53, #424245);
+  background: var(--grid-ruler), linear-gradient(#4f4f53, #424245);   /* 마디 선과 박 선은 arranger.js의 drawGrid가 구간마다 그린다. */
   border-bottom: 1px solid var(--line);
   box-shadow: inset 0 1px 0 var(--edge-hi);
   cursor: text;
-}
-
-.dense .ruler {
-  background:
-    repeating-linear-gradient(to right, rgb(0 0 0 / 0.55) 0 1px, transparent 1px var(--bar)) 0 100% / auto 55% no-repeat,
-    linear-gradient(#4f4f53, #424245);
 }
 
 .bar-no {
@@ -2177,6 +2168,36 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 }
 
 .loop-range.on { display: block; }
+
+/* 템포 표시: 템포를 중간에 바꾼 프로젝트에서 구간이 시작하는 자리의 눈금자 위쪽에 붙는다. 누르면 고친다. */
+.tempo-mark {
+  position: absolute;
+  top: 0;
+  height: 13px;   /* 바로 밑의 마디 번호를 가리지 않는 높이 */
+  padding: 0 5px;
+  overflow: hidden;
+  font: 600 10px/11px var(--num);
+  font-variant-numeric: tabular-nums;
+  color: var(--lcd);
+  white-space: nowrap;
+  background: linear-gradient(#26282c, #1a1c1f);
+  border: 1px solid #111;
+  border-left: 2px solid var(--blue);
+  border-radius: 0 3px 3px 0;
+  cursor: pointer;
+}
+
+.tempo-mark:hover { color: #fff; background: linear-gradient(#34373d, #26282c); }
+
+/* 템포가 바뀌는 자리의 세로선 */
+.tempo-line {
+  position: absolute;
+  top: var(--ruler);
+  bottom: 0;
+  z-index: 1;
+  border-left: 1px solid color-mix(in srgb, var(--blue), transparent 35%);
+  pointer-events: none;
+}
 
 .loop-shade {
   position: absolute;
@@ -2516,9 +2537,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .auto-lane {
   position: relative;
-  background:
-    repeating-linear-gradient(to right, rgb(0 0 0 / 0.25) 0 1px, transparent 1px var(--bar)),
-    #2f2f32;
+  background: var(--grid-auto), #2f2f32;
   border-bottom: 1px solid rgb(0 0 0 / 0.35);
   cursor: crosshair;
   touch-action: none;
@@ -2632,10 +2651,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 /* 클립 자리 */
 .lane {
   position: relative;
-  background:
-    repeating-linear-gradient(to right, rgb(0 0 0 / 0.28) 0 1px, transparent 1px var(--bar)),
-    repeating-linear-gradient(to right, rgb(0 0 0 / 0.1) 0 1px, transparent 1px var(--beat)),
-    var(--bg-3);
+  background: var(--grid-lane), var(--bg-3);
   border-bottom: 1px solid rgb(0 0 0 / 0.35);
 }
 
@@ -2644,7 +2660,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .thead.tsel .tname { color: #fff; }
 
-.lane.tsel, .dense .lane.tsel { background-color: #46464b; }
+.lane.tsel { background-color: #46464b; }
 
 /* 뮤트·솔로 상태: 버튼을 안 봐도 트랙 모양으로 알 수 있게 한다.
    솔로 트랙은 헤더 오른쪽에 초록 띠, 뮤트 트랙은 파란 띠.
@@ -2658,8 +2674,6 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 .lane.silent .clip { opacity: 0.35; filter: saturate(0.2); }
 
 .lane.soloed { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--solo), transparent 55%); }
-
-.dense .lane { background: repeating-linear-gradient(to right, rgb(0 0 0 / 0.28) 0 1px, transparent 1px var(--bar)), var(--bg-3); }
 
 .lane.drop-target { background-color: #3d4a5e; box-shadow: inset 0 0 0 2px var(--blue); }
 
@@ -3934,6 +3948,13 @@ select.np-input { width: 132px; }
    막대는 가운데(0)에서 손잡이까지 보라로 채운다. */
 
 .win-dialog.tp { width: min(480px, calc(100vw - 24px)); }
+
+/* 템포 바꾸기 창 (tempo-change.js). 칸은 새 프로젝트 창(.np-*)과 같다. */
+.win-dialog.tm { width: min(400px, calc(100vw - 24px)); }
+
+.tm-note { margin: 0; font-size: 11px; line-height: 1.5; color: var(--tx-3); word-break: keep-all; }
+
+.tm-remove { margin-right: auto; }
 
 .tp-form { padding: 16px 18px 0; }
 

@@ -2,17 +2,17 @@
 // 같은 창을 '프로젝트 설정'으로도 쓴다. 이때는 트랙 구성이 숨고 지금 프로젝트의 값으로 채운다.
 //
 //   const options = await dialog.open({ name, bpm })                         새 프로젝트
-//   const options = await dialog.open({ edit: true, name, bpm, beatsPerBar, exportFormat })   프로젝트 설정
+//   const options = await dialog.open({ edit: true, name, bpm, beatsPerBar, exportFormat, tempoNote })   프로젝트 설정
+//   tempoNote: 템포 칸 아래에 덧붙일 설명(중간에 템포를 바꾼 프로젝트)
 //   options: { name, bpm, beatsPerBar, exportFormat, tracks } 또는 취소하면 null
 //
 // 새 프로젝트에서 고른 박자, 내보내기 형식, 트랙 구성은 기억해 두고 다음에 창을 열 때 다시 고른다.
 // 템포는 늘 계산기 BPM에서 시작한다.
 
 import { DEFAULT_FORMAT, normalizeFormat } from './project.js';
+import { MAX_BPM, MIN_BPM } from './tempo-map.js';
 
 const MEMORY_KEY = 'acapella-playground-new-project';
-const MIN_BPM = 20;
-const MAX_BPM = 400;
 
 const remembered = () => {
   try {
@@ -37,6 +37,7 @@ export const createNewProject = (dialog) => {
   const okEl = dialog.querySelector('#np-ok');
   const nameEl = dialog.querySelector('#np-name');
   const bpmEl = dialog.querySelector('#np-bpm');
+  const bpmNoteEl = dialog.querySelector('#np-bpm-note');
   const meterEl = dialog.querySelector('#np-meter');
   const rateEl = dialog.querySelector('#np-rate');
   const depthEl = dialog.querySelector('#np-depth');
@@ -96,7 +97,7 @@ export const createNewProject = (dialog) => {
 
   /** 창을 열고 고른 값을 돌려준다. 취소하면 null. */
   const open = ({
-    edit = false, name = '새 프로젝트', bpm = 120, beatsPerBar, exportFormat,
+    edit = false, name = '새 프로젝트', bpm = 120, beatsPerBar, exportFormat, tempoNote = '',
   } = {}) => new Promise((resolve) => {
     settle = resolve;
     editing = edit;
@@ -108,6 +109,8 @@ export const createNewProject = (dialog) => {
     nameEl.value = edit ? name : '';
     nameEl.placeholder = name;
     bpmEl.value = String(Math.round(bpm * 100) / 100);
+    bpmNoteEl.textContent = tempoNote;
+    bpmNoteEl.hidden = !tempoNote;
     meterEl.value = String(beatsPerBar || memory.beatsPerBar || 4);
     if (!meterEl.value) meterEl.value = '4';
     rateEl.value = String(format.sampleRate);

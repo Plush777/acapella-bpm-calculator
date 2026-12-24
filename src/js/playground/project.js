@@ -1,5 +1,7 @@
 // 프로젝트의 모양과 계산. 시간 단위는 초, 볼륨은 dB, 팬은 -1(왼쪽)부터 1(오른쪽)까지다.
 
+import { nearestBeatTime, sectionAt } from './tempo-map.js';
+
 export const TRACK_COLORS = ['#4a90e2', '#e2574c', '#57b65f', '#e8a93b', '#9c6ade', '#3fb5c2', '#e5743c', '#8f9ba8'];
 
 export const MIN_DB = -60;          // 이보다 작으면 소리를 끈다.
@@ -67,7 +69,8 @@ export const createTrack = (index, name) => ({
 
 export const createProject = (bpm = 120) => ({
   name: '새 프로젝트',
-  bpm,
+  bpm,                // 처음(1마디)부터의 템포
+  tempoChanges: [],   // 그 뒤에 템포가 바뀌는 마디 [{ bar: 마디(0부터), bpm }] (tempo-map.js)
   beatsPerBar: 4,
   metronome: true,
   snap: true,
@@ -83,23 +86,16 @@ export const createProject = (bpm = 120) => ({
 
 /* ---------- 박자 ---------- */
 
-export const beatSeconds = ({ bpm }) => 60 / bpm;
-
-export const barSeconds = (project) => beatSeconds(project) * project.beatsPerBar;
-
-/** 가장 가까운 박에 붙인다. */
-export const snapTime = (project, time, force = false) => {
-  if (!project.snap && !force) return time;
-  const beat = beatSeconds(project);
-  return Math.round(time / beat) * beat;
-};
+/** 가장 가까운 박에 붙인다. 템포가 구간마다 다르면 그 자리의 박이다. */
+export const snapTime = (project, time, force = false) => (project.snap || force ? nearestBeatTime(project, time) : time);
 
 /** 그 시간의 마디와 박. bar와 inBar(마디 안의 몇 번째 박)는 0부터 세고, phase는 그 박이 지나간 만큼(0~1)이다. */
 export const beatAt = (project, time) => {
-  const beats = Math.max(0, time) / beatSeconds(project);
+  const section = sectionAt(project, time);
+  const beats = Math.max(0, time - section.start) / section.beat;
   const whole = Math.floor(beats + 1e-9);
   return {
-    bar: Math.floor(whole / project.beatsPerBar),
+    bar: section.bar + Math.floor(whole / project.beatsPerBar),
     inBar: whole % project.beatsPerBar,
     phase: Math.max(0, beats - whole),
   };

@@ -4,6 +4,7 @@
 
 import { normalizePlugins } from './plugins.js';
 import { createProject, createTrack, normalizeFormat } from './project.js';
+import { normalizeTempoChanges } from './tempo-map.js';
 
 const MAGIC = 'ABPMPRJ1';
 const DB_NAME = 'acapella-playground';
@@ -31,6 +32,7 @@ const normalize = (project) => ({
   // 스냅, 메트로놈, 박자 같은 값이 없는 예전 파일은 새 프로젝트의 기본값을 쓴다.
   ...createProject(project.bpm),
   ...project,
+  tempoChanges: normalizeTempoChanges(project.tempoChanges),   // 중간에 템포를 바꾸는 기능 전에 만든 파일에는 없다.
   loop: { on: false, start: 0, end: 8, ...project.loop },
   // pan, mute, solo가 없는 예전 파일은 가운데, 켜짐, 솔로 아님
   master: { volume: 0, pan: 0, mute: false, solo: false, ...project.master },
