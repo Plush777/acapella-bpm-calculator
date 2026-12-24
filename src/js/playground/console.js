@@ -2,7 +2,7 @@
 // 맨 아래 이름표를 두고 오른쪽 마스터 칸에 마스터와 메트로놈을 둔다. 두 칸 사이 경계(main.js)를 끌어 마스터 칸 폭을 바꾼다.
 
 import { beatLampsHtml, drawBeatLamps } from './beat-lamp.js';
-import { beatAt, formatDb, formatPan, gainToDb, MAX_DB, MIN_DB } from './project.js';
+import { beatAt, busAudible, formatDb, formatPan, gainToDb, MAX_DB, MIN_DB } from './project.js';
 import { createVu, vuHtml } from './vu.js';
 
 const BANDS = [['low', 'LO'], ['mid', 'MID'], ['high', 'HI']];
@@ -449,9 +449,14 @@ export const createConsole = ({ root, getProject, actions }) => {
     });
   };
 
-  /** 메트로놈 칸의 박자 램프. position은 재생 위치(초)이고, 멈춰 있으면 null이다. */
+  /**
+   * 메트로놈 칸의 박자 램프. position은 재생 위치(초)이고, 멈춰 있으면 null이다.
+   * 소리 엔진과 같은 기준(busAudible)으로 메트로놈이 꺼져 있으면(M, 마스터 솔로) 램프도 끈다.
+   */
   const drawBeat = (position) => {
-    drawBeatLamps(root.querySelector('.beat-panel'), position === null ? null : beatAt(getProject(), position));
+    const project = getProject();
+    const on = position !== null && busAudible(project, 'metronome');
+    drawBeatLamps(root.querySelector('.beat-panel'), on ? beatAt(project, position) : null);
   };
 
   return { render, drawMeters, drawBeat, levelOf, clearPeak };
