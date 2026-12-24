@@ -13,7 +13,8 @@
 //   그래프는 볼륨, 팬 그래프처럼 점을 옮기고 지우며 고친다. 녹화한 구간에 있던 점은 새 움직임으로 바뀐다.
 // - 패드를 누르면 효과음이 바로 나고, 녹화 중이면 'DJ 효과음' 트랙의 그 자리에 클립으로 놓인다.
 //   녹화하지 않을 때는 소리가 나는 동안만 그 자리에 클립 모양으로 보인다(arranger.js의 setShots). 재생 중이든 멈춰 있든 같다.
-// - 효과음이 나는 동안에는 그 패드를 다시 누를 수 없다. 끝나거나 '소리 멈춤'을 누르면 풀린다. DJ 모드의 패드는 겹쳐 누를 수 있다.
+// - 효과음이 나는 동안에는 그 패드를 다시 누를 수 없다. 끝나거나 '소리 멈춤'을 누르면 풀린다.
+//   재생을 시작하거나 정지해도 나던 효과음이 끝난다. DJ 모드의 패드는 겹쳐 누를 수 있다.
 // - 녹화 한 번(재생부터 정지까지)은 실행 취소 한 번으로 되돌린다.
 // - 패드마다 소리가 네 가지(Vox는 다섯 가지) 있다(dj-sounds.js). 'DJ FX 종류 설정' 창(dj-kinds.js)에서 하나를 고르고, 오디오 파일을 끌어 놓으면 그 소리로 바꾼다.
 //   고른 것과 파일은 이 브라우저에 기억한다.
@@ -363,7 +364,7 @@ export const createDj = (host) => {
   // { id, pad(누른 패드 번호), side(DJ 모드에서 누른 덱, DJ 타임라인은 null), sound(내고 있는 소리), name(누를 때의 패드 이름), at(누른 자리, 프로젝트 시간),
   //   stop, since(시작한 시각), heard(멈출 때까지 난 시간, 멈추지 않았으면 null), clipId(녹화하며 놓은 클립) }
   const shots = new Set();
-  const waiting = new Map();   // DJ 타임라인에서 누른 패드 번호 → 그때 기다린 소리(pad.job)
+  const waiting = new Map();   // DJ 타임라인에서 누른 패드 번호 → 그때 기다린 소리 { job: pad.job }. 누를 때마다 새로 만든다.
 
   /** 멈추지 않은 소리. '소리 멈춤'을 누르면 뚝 끊기지 않게 잠깐 줄어들지만, 그동안은 이미 끝난 것으로 본다. */
   const sounding = () => [...shots].filter((shot) => shot.heard === null);
@@ -374,7 +375,7 @@ export const createDj = (host) => {
    */
   const isBusy = (i) => {
     const { job, sound } = pads[i];
-    return (job !== null && waiting.get(i) === job) || sounding().some((shot) => shot.side === null && shot.pad === i && shot.sound === sound);
+    return (job !== null && waiting.get(i)?.job === job) || sounding().some((shot) => shot.side === null && shot.pad === i && shot.sound === sound);
   };
 
   /**
@@ -422,8 +423,9 @@ export const createDj = (host) => {
     return shot;
   };
 
-  /** 나고 있는 패드 소리를 모두 멈춘다. 녹화 중이면 놓은 클립도 들은 데까지로 줄인다. */
+  /** 나고 있는 패드 소리를 모두 멈춘다. 눌렀지만 아직 받는 중인 소리도 내지 않는다. 녹화 중이면 놓은 클립도 들은 데까지로 줄인다. */
   const hush = () => {
+    waiting.clear();
     if (!shots.size) return;
     const now = engine.ensureContext().currentTime;
     const heard = new Map();
@@ -456,16 +458,17 @@ export const createDj = (host) => {
     flash(i, deck);
     const recording = Boolean(take) && engine.isPlaying();
     const at = recording ? engine.position() : null;
-    const job = soundOf(pad);
-    if (deck === null) waiting.set(i, job);
+    const mine = { job: soundOf(pad) };
+    if (deck === null) waiting.set(i, mine);
     let sound;
     try {
-      sound = await job;
+      sound = await mine.job;
     } catch {
       host.toast(isOwn(pad) ? `'${padName(pad)}' 소리를 열 수 없습니다. 다른 오디오 파일로 바꿔 주세요.`
         : `'${padName(pad)}' 소리를 받지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.`, 4000);
       return;
     }
+    if (deck === null && waiting.get(i) !== mine) return;   // 받는 동안 재생, 정지, 소리 멈춤을 눌렀거나, 바꾼 소리로 다시 눌렀다
     const here = at ?? engine.position() ?? host.view.playhead;
     if (mode === 'play') {
       const to = deck ?? 'a';   // 소리를 받는 동안 DJ 타임라인에서 DJ 모드로 바뀌었으면 덱 A
@@ -750,8 +753,12 @@ export const createDj = (host) => {
         if (taped !== null) setText(recTime, clockText(taped));
       } else if (mode) timeline.frame();
     },
-    /** 프로젝트 재생을 시작했다. 정지하기 전에 걸려 있던 노브를 다시 걸고, REC를 켜 두었으면 여기서부터 기록한다. */
+    /**
+     * 프로젝트 재생을 시작했다. 멈춘 채 눌러 둔 효과음은 정지할 때처럼 끝낸다.
+     * 정지하기 전에 걸려 있던 노브를 다시 걸고, REC를 켜 두었으면 여기서부터 기록한다.
+     */
     onPlay: () => {
+      if (mode !== 'play') hush();
       settings.keep();
       if (armed) startTake();
       render();
