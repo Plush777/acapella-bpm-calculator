@@ -829,10 +829,13 @@ select.lcd-input option { color: #000; }
 
 .dj-knob:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
+/* 높이를 정해 둔다. '끔'과 'LP 35'는 글꼴이 달라 높이가 1px 다른데, 칸이 좁아 값이 한 줄을 따로 쓰면 그 차이로 DJ 타임라인의 높이가 흔들리고
+   그때마다 트랙 화면을 모두 다시 그려 노브를 돌리는 동안 화면이 멈칫한다. */
 .dj-knob-out {
   max-width: 100%;
+  height: 13px;
   overflow: hidden;
-  font: 500 10px var(--num);
+  font: 500 10px/13px var(--num);
   font-variant-numeric: tabular-nums;
   color: var(--tx-2);
   text-overflow: ellipsis;
@@ -1005,7 +1008,7 @@ select.lcd-input option { color: #000; }
   -webkit-line-clamp: 2;
 }
 
-/* 패드 줄의 오른쪽 끝에 종류 설정과 소리 멈춤 단추를 위아래로 둔다. */
+/* 효과음 패드 줄. 종류 설정과 소리 멈춤 단추는 DJ 타임라인에서는 왼쪽 칸(.djt-side), DJ 모드에서는 두 덱의 패드 사이에 있다. */
 .booth-pads { display: flex; gap: 8px; padding: 8px; }
 
 /*
@@ -1080,7 +1083,7 @@ select.lcd-input option { color: #000; }
 .stage { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; }
 
 /*
- * 두 화면의 바탕(.booth). DJ 타임라인은 효과 노브 줄, 터치 패드, REC, 레코드판, 효과음 패드이고,
+ * 두 화면의 바탕(.booth). DJ 타임라인은 왼쪽 칸과 효과 노브 줄, 터치 패드, 레코드판, 효과음 패드이고,
  * DJ 모드는 머리 줄, 덱 둘과 믹서, 효과음 패드다. 장비처럼 어두운 판 위에 부품을 얹는다.
  * 높이는 내용만큼이고, 창이 낮으면 트랙 화면을 남기느라 줄어들어 안에서 스크롤한다.
  */
@@ -1204,32 +1207,109 @@ select.lcd-input option { color: #000; }
 .booth-lanes-state[data-state="off"] { color: #e8c547; }
 
 /*
- * DJ 타임라인: 맨 위에 효과 노브 줄, 그 아래 판 하나에 터치 패드, REC(위에 효과를 걸 트랙, 아래에 녹화 상태), 레코드판을 놓는다.
- * 재생, 반복, EQ, 볼륨은 컨트롤 바와 콘솔에 있어 두지 않는다. 트랙 화면을 많이 남기려고 터치 패드와 레코드판은 DJ 모드보다 낮게 둔다.
+ * DJ 타임라인: 왼쪽 칸(.djt-side)에 트랙과 효과 고르기, REC, 패드의 두 단추, 녹화 상태를 모으고,
+ * 오른쪽(.djt-main)에 위에서부터 효과 노브 줄, 터치 패드와 레코드판을 놓은 판, 효과음 패드를 쌓는다.
+ * 왼쪽 칸은 아래 트랙 헤더와 폭이 같아 두 화면의 세로 경계가 이어진다. 창이 좁은데 헤더를 넓혀 두었으면 절반을 넘지 않는다.
+ * 재생, 반복, EQ, 볼륨은 컨트롤 바와 콘솔에 있어 두지 않는다.
+ * 높이는 아래 경계(#split-timeline)를 끌어 바꾼다. 늘고 주는 것은 터치 패드와 레코드판(--djt-deck)이다. 창이 낮으면 그만큼 저절로 줄어든다.
  */
-.djt-panel { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 0; }
+#dj-timeline:not([hidden]) { display: flex; flex-direction: column; border-bottom: 0; }
 
-.djt-deck .deck-body { justify-content: space-evenly; }
+.djt-panel { display: flex; flex: 1 1 auto; min-height: 0; }
 
-.djt-deck .deck-touch { max-width: 600px; }
+.djt-side {
+  display: grid;
+  flex: 0 0 min(var(--head), 50%);
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  background: linear-gradient(#3a3a3d, #2c2c2f);
+  border-right: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 var(--edge-hi);
+}
 
-.djt-deck .deck-pad { height: 124px; }
+.djt-main { display: flex; flex: 1 1 0; flex-direction: column; gap: 8px; min-width: 0; padding-top: 8px; container: booth / inline-size; }
 
-.djt-deck .deck-platter { flex-basis: 160px; }
+.djt-main > * { flex: none; }
 
-.djt-rec { display: flex; flex: 0 0 170px; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.djt-main :is(.booth-fx, .djt-deck) { margin: 0 8px; }
 
-/* 효과를 걸 트랙: 트랙의 색 조각과 번호, 이름 */
-.djt-target { display: flex; align-items: center; gap: 6px; max-width: 100%; margin: 0; font-size: 11px; font-weight: 600; color: var(--tx-2); }
+.djt-main .booth-pads { padding: 0 8px 8px; }
 
-.djt-target i { flex: none; width: 8px; height: 8px; background: var(--c); border-radius: 2px; }
+/* 왼쪽 칸의 고르기 두 줄: 이름(트랙, FX)의 폭을 맞춰 고르기의 왼쪽 끝을 나란히 둔다. 트랙 줄에는 그 트랙의 색 조각을 둔다. */
+.djt-target { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 10px; font-weight: 700; color: var(--tx-3); }
 
-.djt-target span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.djt-target span, .djt-fx .deck-fx label span { flex: none; width: 20px; }
 
-.djt-rec .dj-rec { height: 28px; padding: 0 14px 0 11px; font-size: 12px; }
+.djt-target i { flex: none; width: 8px; height: 22px; background: var(--c); border-radius: 2px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3); }
 
-/* 상태 글이 생기고 사라져도 REC 단추가 움직이지 않게 세 줄 자리를 늘 비워 둔다. */
-.djt-rec .dj-status { min-height: 48px; text-align: center; }
+.djt-target .dj-track:disabled { color: var(--tx-3); cursor: default; }
+
+.djt-side .dj-rec { justify-content: center; height: 28px; font-size: 12px; }
+
+.djt-side .dj-pad-tools { flex-flow: row wrap; justify-content: stretch; gap: 6px; }
+
+.djt-side .dj-pad-tools .ibtn { flex: 1 1 auto; height: 24px; padding: 0 6px; }
+
+/* 상태 글이 생기고 사라져도 판의 높이가 바뀌지 않게 두 줄 자리를 늘 비워 둔다. */
+.djt-side .dj-status { min-height: 32px; }
+
+/* 노브 줄 오른쪽 끝의 단축키 설명 단추. 노브 홈(.dj-knobs의 모양)을 줄 전체로 넓혀 그 안에 둔다. 설명 상자는 페이지 끝에 있어 판에 잘리지 않는다. */
+.djt-main .booth-fx-deck { gap: 0; background: #1e1e20; border: 1px solid #141415; border-radius: 5px; box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4); }
+
+.djt-main .deck-knobs { background: none; border: 0; box-shadow: none; }
+
+.djt-keys-btn { flex: none; align-self: start; margin: 3px 3px 0 0; }
+
+.djt-keys-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 0; }
+
+.win-tip-box.djt-keys-tip { position: fixed; top: 0; right: auto; bottom: auto; left: 0; z-index: 40; width: min(340px, calc(100vw - 16px)); }
+
+.win-tip-box.djt-keys-tip.show { opacity: 1; visibility: visible; transition-delay: 0.15s; }
+
+.djt-keys-tip kbd { padding: 0 3px; font: 600 10px/14px var(--num); color: var(--tx-1); background: rgb(0 0 0 / 0.25); border: 1px solid #55555b; border-radius: 3px; }
+
+.djt-keys-tip .win-tip-list + .win-tip-p { margin-top: 8px; color: var(--tx-2); }
+
+/* 터치 패드와 레코드판: 판의 높이를 채운다. 터치 패드가 남는 폭을 모두 쓰고, 레코드판은 높이만큼의 정사각형이다. */
+.djt-main .djt-deck { flex: 1 1 var(--djt-deck, 142px); min-height: 96px; }
+
+.djt-deck[hidden] { display: none; }
+
+.djt-deck .deck-body { flex: 1; gap: 16px; min-height: 0; }
+
+.djt-deck .deck-touch { max-width: none; height: 100%; }
+
+.djt-deck .deck-pad { height: auto; }
+
+.djt-deck .deck-platter { flex: none; height: 100%; min-width: 0; max-height: 40cqi; }
+
+/* DJ 타임라인과 트랙 화면 사이의 경계. 콘솔에는 이름 바가 있어 경계가 보이지만 여기에는 없으므로, 가운데에 손잡이 자국이 있는 띠로 보인다. */
+#split-timeline {
+  height: 9px;
+  margin: 0;
+  background: linear-gradient(#434347, #333336);
+  border-block: 1px solid #0d0d0e;
+  box-shadow: inset 0 1px 0 var(--edge-hi);
+}
+
+#split-timeline::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  width: 36px;
+  height: 3px;
+  margin-left: -18px;
+  background: #85858b;
+  border-radius: 2px;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
+}
+
+#split-timeline:is(:hover, .active, :focus-visible)::before { background: #fff; }
+
+#dj-timeline[hidden] ~ #split-timeline { display: none; }
 
 /* 덱. 덱의 색(--c: DJ 타임라인은 효과를 걸 트랙의 색, DJ 모드는 A와 B의 색)을 글자 칸, 파형, 레코드판 가운데에 쓴다. */
 .deck, .booth-mixer {
@@ -1732,14 +1812,17 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
   .deck-body { flex-wrap: wrap; justify-content: center; }
 
-  /* DJ 타임라인은 아래에 트랙 화면이 있으므로 줄을 바꾸지 않고 셋을 좁혀 한 줄에 둔다. */
+  /* DJ 타임라인은 아래에 트랙 화면이 있으므로 줄을 바꾸지 않고 터치 패드와 레코드판을 한 줄에 둔다. */
   .djt-deck .deck-body { flex-wrap: nowrap; gap: 8px; }
 
-  .djt-deck .deck-platter { flex: 0 1 140px; min-width: 104px; }
+  /* 왼쪽 칸을 위로 올려 두 칸으로 눕힌다: 트랙과 FX, REC와 녹화 상태, 그 아래에 패드의 두 단추. */
+  .djt-panel { flex-direction: column; }
 
-  .djt-rec { flex: 0 1 92px; }
+  .djt-side { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); border-right: 0; border-bottom: 1px solid var(--line); }
 
-  .djt-rec .dj-status { min-height: 80px; font-size: 10.5px; }
+  .djt-side .dj-status { align-self: center; }
+
+  .djt-side .dj-pad-tools { grid-column: 1 / -1; order: 1; }
 
   .booth-pads { flex-direction: column; }
 
@@ -1756,6 +1839,11 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   .dj-pad-tools .ibtn { flex: 1; height: 26px; }
 
   .booth-head .dj-status { visibility: hidden; }   /* 글은 감추고 자리만 남겨 REC와 닫기를 오른쪽에 붙여 둔다 */
+}
+
+/* DJ 타임라인의 패드는 옆에 단추가 없어 760px까지 열 개를 한 줄에 둔다(이름이 쪼개지지 않는 가장 좁은 폭). */
+@container booth (min-width: 760px) {
+  .djt-main .dj-pads { grid-template-columns: repeat(10, minmax(0, 1fr)); }
 }
 
 /* 작은 휴대폰(360px쯤): 패드가 다섯 개씩이라 좁아 가장 긴 이름(Backspin)이 쪼개지므로 패드 사이 틈과 안쪽 여백을 줄인다. */

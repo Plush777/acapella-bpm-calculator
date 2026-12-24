@@ -654,6 +654,7 @@ const dj = createDj({
   view,
   engine,
   library,
+  pickTrack: (id) => arranger.pickTrack(id),
   scrub: seekInView,   // 정지 중에 DJ 타임라인의 레코드판을 돌리면 재생선이 따라온다
   claimSound: () => solo.claim(),   // 덱을 재생하거나 레코드판을 잡을 때 다른 창의 소리를 멈추게 한다
   toast,
@@ -2097,8 +2098,9 @@ const bindMenubar = () => {
 /* ---------- 패널 크기 ---------- */
 
 const LAYOUT_KEY = 'acapella-playground-layout';
+// djDeck: DJ 타임라인의 터치 패드와 레코드판 높이(0이면 숨김). 노브와 패드 줄의 높이는 폭에 따라 달라지므로 늘고 주는 이것만 기억한다.
 // busShare: 콘솔에서 마스터 칸(마스터, 메트로놈)이 차지하는 폭의 비율. 창 크기가 달라도 같은 자리에 오도록 비율로 둔다.
-const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 450, busShare: 0.52, samples: 380, sampleList: 220 };
+const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 450, busShare: 0.52, samples: 380, sampleList: 220, djDeck: 142 };
 const OLD_CONSOLE_FULL = 350;   // 예전 콘솔의 가장 큰 높이. 이 값으로 기억한 사람은 새 가장 큰 높이로 연다.
 const BAR_HEIGHT = 52 + 28 + 34;   // 컨트롤 바, 메뉴 줄, 탭 줄 높이를 더한 값
 const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
@@ -2271,6 +2273,7 @@ const bindLayout = () => {
     setPressed('djt-toggle', open);
     if (isDjMode()) return;
     await dj.setMode(open ? 'timeline' : null);
+    fitTimeline();
     if (open && !consolePanel.hidden && !isFolded() && byId('arranger').clientHeight < TIMELINE_ARRANGER) {
       consoleWas = layout.console;
       splitters[2].apply(CONSOLE_BAR);
@@ -2331,6 +2334,28 @@ const bindLayout = () => {
     fold.setAttribute('aria-label', label);
   };
 
+  // DJ 타임라인과 트랙 화면 사이의 경계. 콘솔 경계처럼 위아래로 끌어 DJ 타임라인을 늘리고 줄인다.
+  // 끝까지 줄이면 터치 패드와 레코드판을 숨기고 노브와 효과음 패드만 남긴다.
+  const splitTimeline = byId('split-timeline');
+  const timelineSplitter = attachSplitter(splitTimeline, {
+    axis: 'y',
+    label: 'DJ 타임라인 높이',
+    initial: () => dj.timeline.heightFor(LAYOUT_DEFAULT.djDeck),
+    get: () => byId('dj-timeline').offsetHeight,
+    set: (height) => { layout.djDeck = dj.timeline.resize(height); },
+    min: () => dj.timeline.heightFor(0),
+    max: () => Math.max(dj.timeline.heightFor(0), splitTimeline.parentElement.clientHeight - splitTimeline.offsetHeight - MIN_ARRANGER),
+    onEnd: () => saveLayout(),
+  });
+  /** 펴 둔 DJ 타임라인이 경계까지 차지할 높이. 접혀 있으면 0 */
+  const timelineHeight = () => (dj.mode() === 'timeline' ? dj.timeline.heightFor(layout.djDeck) + splitTimeline.offsetHeight : 0);
+  /** 펴거나 창 크기가 바뀌었을 때 기억한 높이로 맞춘다. 창이 낮아 줄어든 것은 기억하지 않는다. */
+  const fitTimeline = () => {
+    const { djDeck } = layout;
+    if (dj.mode() === 'timeline') timelineSplitter.apply(dj.timeline.heightFor(djDeck));
+    layout.djDeck = dj.timeline.setDeck(djDeck);
+  };
+
   const strips = byId('strips');
   const showBus = () => {
     const share = Math.min(0.95, Math.max(0, layout.busShare));
@@ -2345,11 +2370,11 @@ const bindLayout = () => {
 
   /**
    * 콘솔의 가장 큰 높이. 처음 높이보다 크게는 늘리지 않고, 트랙 영역과 펴 둔 DJ 타임라인을 남긴다.
-   * 창이 낮아 둘 다 남길 수 없으면 콘솔을 폈을 때 노브와 페이더가 보일 만큼(CONSOLE_OPEN)은 주고, DJ 타임라인이 줄어 안에서 스크롤한다.
+   * 창이 낮아 둘 다 남길 수 없으면 콘솔을 폈을 때 노브와 페이더가 보일 만큼(CONSOLE_OPEN)은 주고, DJ 타임라인이 줄어든다(모자라면 안에서 스크롤).
    */
   const consoleMax = () => {
     const room = window.innerHeight - BAR_HEIGHT - MIN_ARRANGER;
-    const left = Math.max(room - byId('dj-timeline').scrollHeight, Math.min(room, CONSOLE_OPEN));   // 접혀 있으면 scrollHeight는 0
+    const left = Math.max(room - timelineHeight(), Math.min(room, CONSOLE_OPEN));
     return Math.max(CONSOLE_BAR, Math.min(LAYOUT_DEFAULT.console, left));
   };
 
@@ -2502,6 +2527,7 @@ const bindLayout = () => {
       fitShelf();
     }
     splitters[1].apply(layout.head);
+    fitTimeline();
     splitters[2].apply(layout.console);
   };
   // 마스터 칸 폭은 비율(%)이라 창 크기가 바뀌어도 CSS가 맞춘다.
@@ -2657,11 +2683,12 @@ const bindKeys = () => {
       return;
     }
 
-    // DJ 타임라인의 효과 노브는 DJ 모드의 덱 A처럼 Q W E R T로 한 단계씩 돌린다. Shift와 함께 누르면 반대쪽으로 돌린다. EQ는 콘솔에 있어 단축키가 없다.
+    // DJ 타임라인의 효과 노브는 DJ 모드의 덱 A처럼 Q W E R T로 돌린다. 톡 누르면 한 단계, 꾹 누르면 1%씩이다(dj-knob-keys.js).
+    // Shift와 함께 누르면 반대쪽으로 돌린다. EQ는 콘솔에 있어 단축키가 없다.
     const knob = timeline ? knobKeyOf(event.code) : null;
     if (knob?.side === 'a' && knob.fx) {
       event.preventDefault();
-      if (!event.repeat) dj.timeline.step(knob.fx, event.shiftKey ? -1 : 1);
+      if (!event.repeat) dj.timeline.press(event.code, knob.fx, event.shiftKey ? -1 : 1);
       return;
     }
 
