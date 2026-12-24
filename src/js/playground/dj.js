@@ -334,7 +334,7 @@ export const createDj = (host) => {
     const name = own ? pad.custom.name : `${pad.name} ${kindOf(pad).name}.mp3`;
     const type = `${own ? pad.custom.type || 'audio/wav' : 'audio/mpeg'}; ${PAD_TYPE}`;
     const bytes = await bytesOf(pad);
-    const source = await library.add(engine.ensureContext(), { name, bytes, type });
+    const source = library.keep(await library.decode(engine.ensureContext(), { name, bytes, type }));
     pad.sourceId = source.id;
     return source;
   };

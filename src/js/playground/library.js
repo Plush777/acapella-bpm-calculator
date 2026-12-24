@@ -97,17 +97,17 @@ export const createLibrary = () => {
   };
 
   /**
-   * 파일 내용을 풀어 소리로 보관한다.
+   * 파일 내용을 풀어 소리로 만든다. 보관은 따로 한다(keep). 풀리는 대로 보관하면, 나머지를 푸는 동안 다른 탭을 닫을 때
+   * 아직 어느 클립도 쓰지 않는 소리로 보여 지워진다(prune).
    * @param {ArrayBuffer} bytes 원본 파일 그대로. 프로젝트를 저장할 때 다시 쓴다.
    */
-  const add = async (context, { name, bytes, type = '', id = newId('s') }) => {
+  const decode = async (context, { name, bytes, type = '', id = newId('s') }) => {
     const buffer = await context.decodeAudioData(bytes.slice(0));
     const source = { id, name, type, bytes, buffer, duration: buffer.duration, ...computePeaks(buffer), stretched: new Map() };
     // DJ 패드 효과음(type에 dj-pad가 붙은 것)은 박자도 음높이도 없는 짧은 소리라 템포와 키를 찾지 않는다.
     // 찾으면 클립에 엉뚱한 BPM과 키가 붙고, 키 감지가 끝날 때 재생을 다시 예약하느라 녹화 중 소리가 끊긴다.
     if (/dj-pad/.test(type)) {
       Object.assign(source, { bpm: null, bpmFrom: 'detect', key: null, keyFrom: 'detect' });
-      sources.set(id, source);
       return source;
     }
     // 원본 템포: 파일 이름에 있으면 그 값을, 없으면 소리를 분석해 어림한다.
@@ -120,13 +120,18 @@ export const createLibrary = () => {
     const namedKey = taggedKey ? null : keyFromName(name);
     source.key = taggedKey ?? namedKey;
     source.keyFrom = (taggedKey && 'tag') || (namedKey && 'name') || 'detect';
-    sources.set(id, source);
     if (!source.key) {
       runDetectKey(buffer).then((key) => {
         source.key = key;
         notify();
       });
     }
+    return source;
+  };
+
+  /** 푼 소리를 보관한다. 이때부터 클립에서 쓸 수 있다. */
+  const keep = (source) => {
+    sources.set(source.id, source);
     return source;
   };
 
@@ -199,5 +204,5 @@ export const createLibrary = () => {
     return () => listeners.delete(listener);
   };
 
-  return { add, get, all, bufferFor, prepare, isPending, prune, clear, subscribe };
+  return { decode, keep, get, all, bufferFor, prepare, isPending, prune, clear, subscribe };
 };
