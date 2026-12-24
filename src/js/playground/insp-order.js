@@ -38,46 +38,61 @@ export const createInspectorOrder = (list) => {
 
   let dragged = false;   // 방금 끌었는지. 손을 뗄 때 따라오는 click으로 내용이 열리지 않게 한다.
 
-  /** 끄는 동안 놓일 자리에 파란 선을 보이고, 손을 떼면 옮긴다. 트랙 순서 바꾸기(arranger.js)와 같은 방식이다. */
+  /**
+   * 끄는 동안 단추들을 놓았을 때의 순서로 미리 보인다. 끄는 단추는 놓일 칸에 파란 점선으로 들어가 있고, 지나친 단추는 한 칸씩 비켜선다.
+   * 손을 따라오는 것은 줄 바깥의 이름표(아이콘과 이름)다. 손 아래에 두면 정작 놓일 칸을 가린다.
+   * 자리는 끄는 동안 바뀌지 않는 offsetTop으로 셈한다(transform은 여기에 들지 않는다).
+   */
   list.addEventListener('pointerdown', (event) => {
     dragged = false;
     const tab = event.target.closest('[role="tab"]');
     if (!tab || event.button !== 0 || !event.isPrimary) return;
+    const all = tabs();
+    const tops = all.map((el) => el.offsetTop);
+    const from = all.indexOf(tab);
     const startY = event.clientY;
-    const from = tabs().indexOf(tab);
-    let marker = null;
+    let tag = null;   // 손을 따라오는 이름표
     let to = from;
     tab.setPointerCapture(event.pointerId);
 
+    const start = () => {
+      dragged = true;
+      tag = document.createElement('div');
+      tag.className = 'insp-drag-tag';
+      tag.setAttribute('aria-hidden', 'true');
+      tag.append(tab.querySelector('.icon').cloneNode(true), tab.getAttribute('aria-label'));
+      list.append(tag);
+      tab.classList.add('insp-dragging');
+      list.classList.add('insp-moving');
+    };
+
     const onMove = (ev) => {
-      if (!marker && Math.abs(ev.clientY - startY) < DRAG_START) return;
-      if (!marker) {
-        dragged = true;
-        marker = document.createElement('div');
-        marker.className = 'insp-drop';
-        list.append(marker);
-        tab.classList.add('insp-dragging');
-        list.classList.add('insp-moving');
-      }
-      const rects = tabs().map((el) => el.getBoundingClientRect());
-      // 놓을 틈: 마우스보다 가운데가 위에 있는 단추 수(0이면 맨 위, rects.length면 맨 아래)
-      const gap = rects.filter((r) => (r.top + r.bottom) / 2 < ev.clientY).length;
-      to = gap > from ? gap - 1 : gap;
-      // 선은 단추 사이 4px 틈의 한가운데에 둔다.
-      const y = gap < rects.length ? rects[gap].top - 3 : rects[rects.length - 1].bottom + 1;
-      marker.style.top = `${y - list.getBoundingClientRect().top}px`;
-      marker.hidden = to === from;
+      if (!tag && Math.abs(ev.clientY - startY) < DRAG_START) return;
+      if (!tag) start();
+      // 이름표는 단추 묶음의 위아래 끝을 넘지 않는다.
+      const at = Math.min(tops[tops.length - 1], Math.max(tops[0], tops[from] + ev.clientY - startY));
+      tag.style.top = `${at}px`;
+      const far = tops.map((top) => Math.abs(top - at));
+      to = far.indexOf(Math.min(...far));   // 이름표와 가장 가까운 칸
+      all.forEach((el, i) => {
+        let next = i;
+        if (el === tab) next = to;
+        else if (i > from && i <= to) next = i - 1;
+        else if (i < from && i >= to) next = i + 1;
+        el.style.transform = next === i ? '' : `translateY(${tops[next] - tops[i]}px)`;
+      });
     };
 
     const onEnd = (ev) => {
       tab.removeEventListener('pointermove', onMove);
       tab.removeEventListener('pointerup', onEnd);
       tab.removeEventListener('pointercancel', onEnd);
-      if (!marker) return;
-      marker.remove();
+      if (!tag) return;
+      tag.remove();
       tab.classList.remove('insp-dragging');
       list.classList.remove('insp-moving');
-      if (ev.type === 'pointerup') move(tab, to);
+      all.forEach((el) => { el.style.transform = ''; });
+      if (ev.type === 'pointerup') move(tab, to);   // 끊겼으면(pointercancel) 제자리에 둔다
     };
 
     tab.addEventListener('pointermove', onMove);
