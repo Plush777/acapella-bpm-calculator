@@ -295,13 +295,26 @@ npm run android          # Android Studio로 열기
 | `src/audio/dj`(저장소에 없음), `scripts/dj-sounds.mjs` | 플레이그라운드 DJ 패드의 효과음과 만드는 스크립트 (`npm run dj:sounds -- <WAV 폴더>`) |
 | `scripts/dj-fetch.mjs` | 빌드하기 전에 없는 효과음을 비공개 저장소에서 받는 스크립트 (`npm run dj:fetch`) |
 | `scripts/dj-peaks.mjs` | DJ FX 종류 설정 창에 그리는 효과음 파형(`src/js/playground/dj-peaks.js`)을 만드는 스크립트 (`npm run dj:peaks`) |
+| `LICENSE`, `public/licenses.txt`, `scripts/licenses.mjs`, `scripts/licenses` | 라이선스 원문, 외부 라이브러리와 글꼴의 저작권 고지, 고지를 만드는 스크립트 (`npm run licenses`)와 표준 라이선스 원문 |
 | `AGENTS.md`, `CLAUDE.md`, `.claude/skills` | 에이전트 작업 규칙과 스킬(화면 바꾸기, 클라우드 바꾸기, prod 시험 브랜치, 브랜드) |
 | `docs` | 문서: [플레이그라운드 기능](docs/playground.md), [로그인과 클라우드 저장](docs/cloud-login.md), [프로젝트 파일(.abpm)과 다른 DAW로 옮기기](docs/project-file.md), [디자인 시스템](docs/design-system.md) |
 
 ## 라이선스
 
-[MIT License](LICENSE)
+Copyright (C) 2026 Plush777
 
-`src/audio/dj`의 효과음은 Sample Focus와 Native Instruments에서 받은 샘플이라 저장소에 올리지 않습니다. MIT에 들어가지 않고, 각 출처의 사용 조건을 따릅니다.
+코드와 문서는 [GNU Affero General Public License 3.0](LICENSE)(`AGPL-3.0-only`)으로 공개합니다. 누구나 쓰고, 고치고, 나눠 줄 수 있으며 상업적으로 써도 됩니다. 대신 프로그램을 나눠 주거나 고친 것을 웹 서비스로 운영하면, 받는 사람과 쓰는 사람에게 그 소스를 같은 라이선스로 공개해야 합니다.
+MIT License로 공개했던 예전 버전은 그때의 조건 그대로 쓸 수 있습니다.
+
+다음은 AGPL-3.0에 들어가지 않습니다.
+
+| 대상 | 위치 | 조건 |
+|---|---|---|
+| .wavmix 이름과 로고, 앱 아이콘, 시작 화면, 브랜드 그림, 스토어 그림 | `assets`, `store`, `public`의 아이콘과 `og-image.png`, `public/img/logo.png`, `public/img/brand`, `src/img/landing`의 `logo.webp`와 `hero-wave.*`, `electron/build`, `android`와 `ios`의 아이콘과 시작 화면 | Plush777이 모든 권리를 갖습니다. 고친 버전을 배포할 때는 다른 이름과 로고로 바꿔 주세요 |
+| Splice, Sample Focus 로고 | `src/img/landing/splice.svg`, `samplefocus.webp` | 각 회사의 상표입니다 |
+| DJ 효과음 | `src/audio/dj`(저장소에 없음) | Sample Focus와 Native Instruments에서 받은 샘플이라 저장소에 올리지 않습니다. 각 출처의 사용 조건을 따르며, 이 프로젝트가 다시 쓰도록 허락하지 않습니다 |
+| 외부 라이브러리와 글꼴 | [`public/licenses.txt`](public/licenses.txt), `src/fonts`(Geist와 Pretendard를 줄인 것, OFL-1.1) | 각자의 라이선스를 따릅니다 |
+
+`public/licenses.txt`는 웹과 앱에 함께 나가는 저작권 고지입니다. 앱에 담는 라이브러리나 글꼴을 더하거나 판을 올렸으면 `npm run licenses`로 다시 만듭니다.
 
 MP3 변환에는 [LAME](https://lame.sourceforge.io)(LGPL)을 웹용으로 옮긴 [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders)(MIT)를 씁니다.

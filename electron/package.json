@@ -5,7 +5,7 @@
   "private": true,
   "description": "아카펠라 박자 계산기 PC 앱",
   "author": "Plush777",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
