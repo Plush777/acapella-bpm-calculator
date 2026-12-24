@@ -576,9 +576,13 @@ const actions = {
     tracks.splice(target, 0, track);
     commit({ ...project, tracks }, { clips: true });
   },
-  removeTrack: (id) => {
-    const track = project.tracks.find((t) => t.id === id);
+  /** 트랙 하나를 클립과 함께 지운다(트랙 화면 왼쪽 위의 휴지통 단추, Delete, 트랙 메뉴). 먼저 묻는다. 실행 취소로 되돌릴 수 있다. */
+  removeTrack: async (id) => {
+    const track = trackOf(project, id);
     if (!track) return;
+    const clips = project.clips.filter((clip) => clip.trackId === id).length;
+    const what = clips ? `'${track.name}' 트랙과 그 안의 클립 ${clips}개를` : `'${track.name}' 트랙을`;
+    if (!(await confirmAsk('트랙 지우기', `${what} 지울까요? Ctrl+Z로 되돌릴 수 있습니다.`, { ok: '지우기', danger: true }))) return;
     setSelection(view.selection.filter((c) => clipOf(project, c)?.trackId !== id), view.selected);
     if (view.track === id) view.track = null;
     commit({
@@ -786,6 +790,13 @@ const deleteSelected = () => {
   if (!ids.size) return;
   setSelection([]);
   commit({ ...project, clips: project.clips.filter((c) => !ids.has(c.id)) }, { clips: true });
+};
+
+/** Delete 키. 고른 클립이나 그래프 구간이 있으면 그것을 지우고, 없으면 고른 트랙을 지울지 묻는다. */
+const deleteByKey = (event) => {
+  if (view.envSel || view.selection.length) deleteSelected();
+  // 클립을 지우고도 키를 누르고 있었다고 트랙까지 묻지 않게, 되풀이되는 입력은 받지 않는다.
+  else if (!event.repeat) actions.removeTrack(view.track);
 };
 
 /** 고른 클립들을 복사해 둔다. 붙여넣기 전에 원본 클립을 바꾸거나 지워도 복사한 내용은 그대로다. */
@@ -2267,7 +2278,7 @@ const bindMenubar = () => {
     labels: {
       tempo: tempoText(nearestBar(project, view.playhead)),   // 재생선에서 가장 가까운 마디
       ...Object.fromEntries(PLUGIN_TYPES.map((type) => [`plugin-${type}`, pluginLabel(type)])),
-      'remove-track': pickedTrack() ? `'${pickedTrack().name}' 트랙 지우기` : '',
+      'remove-track': pickedTrack() ? `'${pickedTrack().name}' 트랙 지우기…` : '',
       'move-track-up': pickedTrack() ? `'${pickedTrack().name}' 트랙 위로 옮기기` : '',
       'move-track-down': pickedTrack() ? `'${pickedTrack().name}' 트랙 아래로 옮기기` : '',
       // 그래프 구간을 골랐거나 복사했으면 같은 명령이 그래프에 듣는다.
@@ -2942,8 +2953,8 @@ const bindKeys = () => {
       KeyX: toggleConsole,
       KeyB: samples.toggle,
       Home: () => seek(0),
-      Delete: deleteSelected,
-      Backspace: deleteSelected,
+      Delete: () => deleteByKey(event),
+      Backspace: () => deleteByKey(event),
       Escape: () => actions.select(null),
     };
     const handle = handlers[event.code];

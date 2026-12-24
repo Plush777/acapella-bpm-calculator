@@ -277,7 +277,6 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     <span class="tnum">${i + 1}</span>
     <span class="ticon">${icon('wave')}</span>
     <input class="tname" type="text" value="${escape(track.name)}" data-act="rename" aria-label="트랙 ${i + 1} 이름" spellcheck="false">
-    <button type="button" class="tdel" data-act="remove" title="트랙 지우기" aria-label="트랙 ${i + 1} 지우기">${icon('trash')}</button>
     <div class="msr-row">
       <button type="button" class="msr m" data-act="mute" ${pressed(track.mute)} title="뮤트">M</button>
       <button type="button" class="msr s" data-act="solo" ${pressed(track.solo)} title="솔로">S</button>
@@ -369,6 +368,14 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     return lanes.map((key) => laneHtml(track, key, lanes)).join('');
   };
 
+  /** 왼쪽 위 칸의 트랙 지우기 단추. 고른 트랙을 지우므로 어느 트랙인지 툴팁에 보이고, 고른 트랙이 없으면 끈다. */
+  const showRemove = () => {
+    const button = sheet.querySelector('.corner [data-act="remove"]');
+    const track = getProject().tracks.find(({ id }) => id === view.track);
+    button.disabled = !track;
+    button.title = track ? `'${track.name}' 트랙 지우기 (Delete)` : '트랙 지우기\n지울 트랙을 먼저 고르세요.';
+  };
+
   let naming = null;   // 이름을 고치는 중이라 다시 그리지 않고 남겨 둔 트랙 헤더
 
   /**
@@ -420,6 +427,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       <div class="corner">
         <span class="corner-title">트랙 ${project.tracks.length}</span>
         <button type="button" class="cbtn small" data-act="add" title="트랙 추가" aria-label="트랙 추가">${icon('plus')}</button>
+        <button type="button" class="cbtn small" data-act="remove" aria-label="고른 트랙 지우기">${icon('trash')}</button>
       </div>
       ${rulerHtml(project, width)}
       ${rows}
@@ -435,6 +443,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       drawClip(el);
     });
     sheet.querySelectorAll('.auto-lane').forEach((lane) => drawAuto(lane));
+    showRemove();
     drawShots();
     movePlayhead(view.playhead);
   };
@@ -1331,6 +1340,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     sheet.querySelectorAll('.thead[data-track], .lane[data-track]').forEach((el) => {
       el.classList.toggle('tsel', el.dataset.track === id);
     });
+    showRemove();
   };
 
   /** 트랙 화면 밖(DJ 타임라인의 트랙 고르기)에서 트랙을 고른다. 스크롤에 가려져 있으면 보이는 데까지만 위아래로 옮긴다. */
@@ -1564,7 +1574,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     const act = button.dataset.act;
     if (act === 'add') actions.addTrack();
     else if (act === 'tempo') actions.editTempo(Number(button.dataset.bar));
-    else if (act === 'remove') actions.removeTrack(trackId);
+    else if (act === 'remove') actions.removeTrack(view.track);
     else if (act === 'lanes') actions.toggleLanes(trackId);
     else if (act === 'auto-clear') actions.resetAutomation(trackId, button.dataset.param);
     else if (act === 'auto-add') actions.addLane(trackId, button.dataset.param);

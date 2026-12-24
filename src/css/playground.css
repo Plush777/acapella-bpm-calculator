@@ -2188,6 +2188,11 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .corner-title { flex: 1; font-size: 11px; font-weight: 600; color: var(--tx-2); }
 
+/* 고른 트랙이 없어 꺼진 트랙 지우기 단추. 기다리라는 커서(.cbtn:disabled) 대신 기본 커서를 쓰고, 올려도 밝아지지 않는다. */
+.corner .cbtn:disabled { cursor: default; }
+
+.corner .cbtn:disabled:is(:hover, :active) { background: linear-gradient(#68686d, #525256 45%, #434347); box-shadow: var(--key-up); }
+
 .ruler {
   position: sticky;
   top: 0;
@@ -2268,7 +2273,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   left: 0;
   z-index: 6;   /* 재생선(5)보다 위: 가로로 스크롤하면 재생선이 헤더 뒤로 숨는다. */
   display: grid;
-  grid-template-columns: 18px 28px minmax(0, 1fr) auto;
+  grid-template-columns: 18px 28px minmax(0, 1fr);
   grid-template-rows: auto auto auto;
   align-content: center;
   column-gap: 6px;
@@ -2353,27 +2358,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .tname:hover, .tname:focus { background: rgb(0 0 0 / 0.3); border-color: #1d1d1f; }
 
-.tdel {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  color: var(--tx-3);
-  background: none;
-  border: 0;
-  border-radius: 3px;
-  cursor: pointer;
-  opacity: 0;
-}
-
-.thead:hover .tdel, .tdel:focus-visible { opacity: 1; }
-
-.tdel:hover { color: #fff; background: var(--rec); }
-
-.tdel .icon { width: 13px; height: 13px; }
-
-.msr-row { grid-column: 3 / 5; display: flex; align-items: center; gap: 3px; padding-left: 4px; }
+.msr-row { grid-column: 3; display: flex; align-items: center; gap: 3px; padding-left: 4px; }
 
 /* 트랙 헤더의 가로 미터와 미터 피크. M S R 오른쪽 남는 자리를 쓴다. */
 .tmeter-wrap { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; margin-left: 4px; }
@@ -2450,7 +2435,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 .msr.auto-read, .tauto { --lamp: #e3b53a; --lamp-hi: #ffeaa6; --lamp-ink: #2a2005; }
 
 /* 트랙 헤더 셋째 줄: 오토메이션 단추(트랙 아이콘 아래)와 클립 편집 대상 */
-.tauto-row { grid-column: 2 / 5; display: flex; align-items: center; gap: 6px; }
+.tauto-row { grid-column: 2 / 4; display: flex; align-items: center; gap: 6px; }
 
 /* 오토메이션 단추. 레인을 펼치면 노랗고, 접혀 있어도 그래프가 있으면 그림이 노랗다. */
 .tauto {
