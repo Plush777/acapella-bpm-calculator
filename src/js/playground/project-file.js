@@ -2,7 +2,9 @@
 //
 // 파일 모양: 'ABPMPRJ1' (8바이트) + 설명 길이 (4바이트) + 설명(JSON) + 소리 파일들을 이어 붙인 것
 
-import { createProject, createTrack } from './project.js';
+import { normalizePlugins } from './plugins.js';
+import { createProject, createTrack, normalizeFormat } from './project.js';
+import { normalizeTempoChanges } from './tempo-map.js';
 
 const MAGIC = 'ABPMPRJ1';
 const DB_NAME = 'acapella-playground';
@@ -30,10 +32,22 @@ const normalize = (project) => ({
   // 스냅, 메트로놈, 박자 같은 값이 없는 예전 파일은 새 프로젝트의 기본값을 쓴다.
   ...createProject(project.bpm),
   ...project,
+  tempoChanges: normalizeTempoChanges(project.tempoChanges),   // 중간에 템포를 바꾸는 기능 전에 만든 파일에는 없다.
   loop: { on: false, start: 0, end: 8, ...project.loop },
-  master: { volume: 0, ...project.master },
+  // pan, mute, solo가 없는 예전 파일은 가운데, 켜짐, 솔로 아님
+  master: { volume: 0, pan: 0, mute: false, solo: false, ...project.master },
+  metronomeBus: { volume: 0, pan: 0, solo: false, ...project.metronomeBus },
   tempos: { ...project.tempos },
-  tracks: project.tracks.map((track, i) => ({ ...createTrack(i), ...track, eq: { low: 0, mid: 0, high: 0, ...track.eq } })),
+  keys: { ...project.keys },   // 원본 키를 고르는 기능 전에 만든 파일에는 없다.
+  exportFormat: normalizeFormat(project.exportFormat),   // 이 값이 없는 예전 파일은 44.1kHz · 16비트
+  tracks: project.tracks.map((track, i) => ({
+    ...createTrack(i),
+    ...track,
+    eq: { low: 0, mid: 0, high: 0, ...track.eq },
+    plugins: normalizePlugins(track.plugins),   // 플러그인이 없던 예전 파일은 빈 목록
+    // 오토메이션이 없던 예전 파일, 팬 그래프와 레인 목록이 없던 예전 파일
+    automation: { volume: [], pan: [], lanes: ['volume'], read: { volume: true }, ...track.automation },
+  })),
 });
 
 /** @returns {Promise<{ project, sources: { id, name, type, bytes }[] }>} */
@@ -72,12 +86,14 @@ const openDb = () => new Promise((resolve, reject) => {
   request.onerror = () => reject(request.error);
 });
 
+/** 요청이 받아들여졌을 때가 아니라 다 쓴 다음(oncomplete)에 끝난다. 저장 공간이 모자라면 요청이 성공한 뒤에도 취소된다(onabort). */
 const transact = async (name, mode, run) => {
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const request = run(db.transaction(name, mode).objectStore(name));
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    const tx = db.transaction(name, mode);
+    const request = run(tx.objectStore(name));
+    tx.oncomplete = () => resolve(request.result);
+    tx.onabort = () => reject(tx.error);   // 요청이 실패했을 때도 여기로 온다
   }).finally(() => db.close());
 };
 
@@ -109,12 +125,12 @@ export const listSaves = async () => {
 
 export const getSave = (id) => transact(SAVES, 'readonly', (store) => store.get(id));
 
-/** 프로젝트를 칸에 넣는다. 같은 id가 있으면 덮어쓴다. */
-export const putSave = async (id, project, blob) => {
+/** 프로젝트를 칸에 넣는다. 같은 id가 있으면 덮어쓴다. savedAt은 클라우드에서 받을 때 올린 시각을 그대로 쓰려고 넘긴다. */
+export const putSave = async (id, project, blob, savedAt = Date.now()) => {
   const entry = {
     id,
     name: project.name,
-    savedAt: Date.now(),
+    savedAt,
     clips: project.clips.length,
     tracks: project.tracks.length,
     size: blob.size,
@@ -134,19 +150,17 @@ export const renameSave = async (id, name) => {
   await transact(SAVES, 'readwrite', (store) => store.put({ ...entry, name, blob }));
 };
 
-/** 예전 방식으로 하나만 저장해 둔 프로젝트가 있으면 목록으로 옮기고 그 칸의 id를 돌려준다. */
+/**
+ * 예전 방식으로 하나만 저장해 둔 프로젝트가 있으면 목록으로 옮기고 그 칸의 id를 돌려준다. 망가진 저장이면 옮기지 않고 지운다.
+ * 저장 공간이 모자라 옮기지 못하면 오류를 내고, 예전 것은 다음에 옮길 수 있게 남겨 둔다.
+ */
 export const migrateLegacy = async (id) => {
   const blob = await transact(STORE, 'readonly', (store) => store.get(LAST)).catch(() => null);
   if (!blob) return null;
-  try {
-    const { project } = (await readHeader(blob)).header;
-    await putSave(id, normalize(project), blob);
-  } catch {
-    // 망가진 저장이면 옮기지 않고 지운다.
-    id = null;
-  }
+  const project = await readHeader(blob).then(({ header }) => normalize(header.project)).catch(() => null);
+  if (project) await putSave(id, project, blob);
   await transact(STORE, 'readwrite', (store) => store.delete(LAST));
-  return id;
+  return project ? id : null;
 };
 
 export const getCurrentSave = () => {
