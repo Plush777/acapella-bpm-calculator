@@ -1,9 +1,11 @@
-// 저장한 프로젝트 창. 목록을 그리고 열기, 이름 바꾸기, 파일로 받기, 지우기를 연결한다.
+// 저장한 프로젝트 창. Windows 대화상자처럼 목록(표)에서 칸을 고르고 오른쪽 단추로 열기, 이름변경, 지우기 등을 한다.
+// 더블클릭이나 Enter는 열기, F2는 이름변경, Delete는 지우기, 위아래 화살표는 고르기다.
+// 창 전체에서 고른 칸은 하나다. 한쪽 목록에서 고르면 다른 쪽 목록의 선택이 풀리고, 그쪽 단추가 꺼진다.
+// (클라우드 칸을 골라 놓고 '이름변경'을 눌렀는데 이 브라우저 칸 이름이 바뀌는 일이 없게)
 // 실제 저장과 열기는 main.js가 넘겨준 actions가 한다.
+// cloud를 넘기면 아래에 클라우드 구역(로그인, 클라우드 목록)을 보인다.
 
 const escape = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-
-const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/icons.svg#${name}"/></svg>`;
 
 const sizeText = (bytes) => {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))}KB`;
@@ -11,51 +13,252 @@ const sizeText = (bytes) => {
 };
 
 const timeText = (ms) => new Date(ms).toLocaleString('ko-KR', {
-  year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
 });
 
 /**
  * @param {HTMLDialogElement} dialog
- * @param {{ list, currentId, open, save, rename, remove, download }} actions
+ * @param {{ list, currentId, openIds?, open, rename, remove, download }} actions
+ * @param {{ watchUser, signIn, signOut, list, upload, uploading, failed, receive, remove, message } | null} cloud
  */
-export const createSaves = (dialog, actions) => {
-  const listEl = dialog.querySelector('#save-list');
-  const countEl = dialog.querySelector('#saves-count');
-  dialog.querySelector('#saves-origin').textContent = window.location.host || '이 앱';
-  let items = [];
+export const createSaves = (dialog, actions, cloud = null) => {
+  const $ = (selector) => dialog.querySelector(selector);
+  const localTable = $('#save-list');
+  const localWrap = $('#save-list-wrap');
+  const localSide = $('#save-side');
+  const countEl = $('#saves-count');
+  $('#saves-origin').textContent = window.location.host || '이 앱';
 
-  const rowHtml = (item) => {
-    const current = item.id === actions.currentId();
-    return `<li class="save-row${current ? ' current' : ''}" data-id="${escape(item.id)}">
-      <button type="button" class="save-main" data-act="open" title="열기">
-        <span class="save-name">${escape(item.name)}</span>
-        <span class="save-meta">${timeText(item.savedAt)} · 트랙 ${item.tracks} · 클립 ${item.clips} · ${sizeText(item.size)}</span>
-      </button>
-      ${current ? '<span class="save-badge">지금 연 프로젝트</span>' : ''}
-      <span class="save-actions">
-        <button type="button" class="ibtn" data-act="rename">이름 바꾸기</button>
-        <button type="button" class="ibtn" data-act="download" title="${escape(item.name)}.abpm 파일로 내려받기">${icon('export')}파일로 받기</button>
-        <button type="button" class="ibtn danger" data-act="remove" title="지우기" aria-label="${escape(item.name)} 지우기">${icon('trash')}</button>
-      </span>
-    </li>`;
+  const cloudEl = $('#cloud');
+  const loginEl = $('#cloud-login');
+  const accountEl = $('#cloud-account');
+  const cloudPane = $('#cloud-pane');
+  const cloudTable = $('#cloud-list');
+  const cloudWrap = $('#cloud-list-wrap');
+  const cloudSide = $('#cloud-side');
+  const cloudCountEl = $('#cloud-count');
+  const cloudMsgEl = $('#cloud-msg');
+
+  let items = [];
+  let cloudItems = [];
+  let cloudError = '';
+  let user = null;
+  let active = 'local';       // 지금 고르고 있는 목록: 'local' | 'cloud'. 다른 쪽은 고른 칸이 없다.
+  let selectedLocal = null;   // 고른 이 브라우저 칸 id
+  let selectedCloud = null;   // 고른 클라우드 칸 id
+
+  /** side 목록의 id 칸을 고르고, 다른 목록의 선택은 푼다. */
+  const select = (side, id) => {
+    active = side;
+    selectedLocal = side === 'local' ? id : null;
+    selectedCloud = side === 'cloud' ? id : null;
+  };
+  let renaming = false;
+  const busy = new Set();     // 받거나 지우는 중인 클라우드 칸 id
+
+  const signedIn = () => Boolean(cloud && user && !cloudError);
+
+  /** 이 브라우저 칸이 클라우드와 어떤 관계인지: 'none' 올린 적 없음, 'same' 같음, 'newer' 이 브라우저가 더 최근 */
+  const cloudState = (item) => {
+    const remote = cloudItems.find((entry) => entry.id === item.id);
+    if (!remote) return 'none';
+    return item.savedAt > remote.savedAt ? 'newer' : 'same';
+  };
+
+  /** 목록의 '클라우드' 칸에 쓸 글자와 색 */
+  const cloudCell = (item) => {
+    if (cloud.uploading(item.id)) return { text: '저장 중…', kind: 'busy' };
+    const state = cloudState(item);
+    if (state === 'same') return { text: '저장됨', kind: 'ok' };
+    if (cloud.failed(item.id)) return { text: '저장 실패', kind: 'fail' };
+    // 'newer': 클라우드에 있는 것은 이 브라우저보다 이전에 저장한 버전이다.
+    return state === 'newer' ? { text: '이전 버전', kind: 'muted' } : { text: '없음', kind: 'muted' };
+  };
+
+  const rowOf = (table, id) => [...table.querySelectorAll('tr[data-id]')].find((row) => row.dataset.id === id);
+
+  /* ---------- 그리기 ---------- */
+
+  /** 열 이름 옆 ⓘ 단추. 설명 상자(id)는 창에 있고 bindTips가 띄운다. */
+  const tipButton = (id, label) => `<button type="button" class="win-tip-btn in-head" data-tip="${id}" aria-label="${label}" aria-describedby="${id}">`
+    + '<svg class="icon" aria-hidden="true"><use href="img/icons.svg#info"/></svg></button>';
+
+  const emptyRow = (cols, text) => `<tr class="empty"><td colspan="${cols}">${text}</td></tr>`;
+
+  const paintLocal = () => {
+    const withCloud = signedIn();
+    const openIds = actions.openIds?.() ?? new Set();
+    countEl.textContent = items.length ? `(${items.length})` : '';
+    const rows = items.map((item) => {
+      const current = item.id === actions.currentId();
+      const note = current ? '열려 있음' : openIds.has(item.id) ? '다른 탭' : '';
+      const cell = withCloud ? cloudCell(item) : null;
+      const selected = item.id === selectedLocal;
+      return `<tr data-id="${escape(item.id)}" class="${selected ? 'selected' : ''}${current ? ' current' : ''}" aria-selected="${selected}">
+        <td class="c-name"><span class="name">${escape(item.name)}</span>${note ? `<span class="row-note">(${note})</span>` : ''}</td>
+        <td class="c-time">${timeText(item.savedAt)}</td>
+        <td class="c-num">${item.tracks}</td>
+        <td class="c-num">${item.clips}</td>
+        <td class="c-num c-size">${sizeText(item.size)}</td>
+        ${cell ? `<td class="c-state ${cell.kind}">${cell.text}</td>` : ''}
+      </tr>`;
+    }).join('');
+    localTable.innerHTML = `<thead><tr>
+        <th class="c-name">이름</th><th class="c-time">저장한 시각</th><th class="c-num">트랙</th><th class="c-num">클립</th><th class="c-num c-size">크기</th>
+        ${withCloud ? `<th class="c-state">클라우드${tipButton('tip-state-local', '클라우드 열 설명')}</th>` : ''}
+      </tr></thead>
+      <tbody>${rows || emptyRow(withCloud ? 6 : 5, '아직 저장한 프로젝트가 없습니다. Ctrl+S를 누르면 지금 프로젝트가 여기에 저장됩니다.')}</tbody>`;
+  };
+
+  const paintCloud = () => {
+    if (!cloud) return;
+    loginEl.hidden = Boolean(user);
+    accountEl.hidden = !user;
+    cloudPane.hidden = !user;
+    if (!user) {
+      cloudCountEl.textContent = '';
+      return;
+    }
+    $('#cloud-email').textContent = user.email;
+    cloudCountEl.textContent = cloudItems.length ? `(${cloudItems.length})` : '';
+    const rows = cloudItems.map((item) => {
+      const local = items.find((entry) => entry.id === item.id);
+      let state = { text: '', kind: 'muted' };
+      if (busy.has(item.id)) state = { text: '처리 중…', kind: 'busy' };
+      // 이 브라우저에 더 최근에 저장한 버전이 있으면 '최신 버전'
+      else if (local) state = local.savedAt > item.savedAt ? { text: '최신 버전', kind: 'muted' } : { text: '있음', kind: 'ok' };
+      const selected = item.id === selectedCloud;
+      return `<tr data-id="${escape(item.id)}" class="${selected ? 'selected' : ''}" aria-selected="${selected}">
+        <td class="c-name"><span class="name">${escape(item.name)}</span></td>
+        <td class="c-time">${timeText(item.savedAt)}</td>
+        <td class="c-num">${item.tracks}</td>
+        <td class="c-num">${item.clips}</td>
+        <td class="c-num c-size">${sizeText(item.size)}</td>
+        <td class="c-state ${state.kind}">${state.text}</td>
+      </tr>`;
+    }).join('');
+    let body = rows;
+    if (cloudError) body = emptyRow(6, escape(cloudError));
+    else if (!rows) body = emptyRow(6, '아직 클라우드에 저장한 프로젝트가 없습니다. 프로젝트를 저장하면 여기에도 자동으로 저장됩니다.');
+    cloudTable.innerHTML = `<thead><tr>
+        <th class="c-name">이름</th><th class="c-time">저장한 시각</th><th class="c-num">트랙</th><th class="c-num">클립</th><th class="c-num c-size">크기</th><th class="c-state">이 브라우저${tipButton('tip-state-cloud', '이 브라우저 열 설명')}</th>
+      </tr></thead>
+      <tbody>${body}</tbody>`;
+  };
+
+  /** 고른 칸에 따라 오른쪽 단추를 켜고 끈다. */
+  const paintButtons = () => {
+    const item = items.find((entry) => entry.id === selectedLocal);
+    const button = (side, act) => side.querySelector(`[data-act="${act}"]`);
+    ['open', 'rename', 'download', 'remove'].forEach((act) => { button(localSide, act).disabled = !item || renaming; });
+    const upload = button(localSide, 'upload');
+    upload.hidden = !signedIn();
+    upload.disabled = !item || renaming || !signedIn() || cloud.uploading(item.id) || cloudState(item) === 'same';
+    if (!cloud) return;
+    const remote = cloudItems.find((entry) => entry.id === selectedCloud);
+    ['receive', 'cloud-remove'].forEach((act) => { button(cloudSide, act).disabled = !remote || busy.has(remote.id); });
+  };
+
+  /** side 목록에서 처음 고를 칸: 이 브라우저 목록은 지금 연 프로젝트, 아니면 맨 위 칸 */
+  const firstOf = (side) => (side === 'local'
+    ? (items.find((item) => item.id === actions.currentId()) ?? items[0])?.id
+    : cloudItems[0]?.id) ?? null;
+
+  /** 고르고 있는 목록에서 고른 칸이 사라졌으면(지웠거나 처음 열 때) 다른 칸을 고른다. 다른 목록은 고르지 않는다. */
+  const keepSelection = () => {
+    if (active === 'local' && !items.some((item) => item.id === selectedLocal)) select('local', firstOf('local'));
+    if (active === 'cloud' && !cloudItems.some((item) => item.id === selectedCloud)) select('cloud', firstOf('cloud'));
+  };
+
+  const paint = () => {
+    if (renaming) return;   // 이름을 고치는 동안에는 입력 칸이 지워지지 않게 다시 그리지 않는다.
+    keepSelection();
+    paintLocal();
+    paintCloud();
+    paintButtons();
+  };
+
+  const loadCloud = async () => {
+    cloudError = '';
+    cloudItems = [];
+    if (!cloud || !user) return;
+    try {
+      cloudItems = await cloud.list();
+    } catch (error) {
+      cloudError = cloud.message(error, '클라우드 목록을 불러오지 못했습니다.');
+    }
   };
 
   const render = async () => {
-    items = await actions.list();
-    countEl.textContent = items.length ? `${items.length}개` : '';
-    listEl.innerHTML = items.length
-      ? items.map(rowHtml).join('')
-      : '<li class="save-empty">아직 저장한 프로젝트가 없습니다. <kbd>Ctrl</kbd><kbd>S</kbd>를 누르면 지금 프로젝트가 여기에 저장됩니다.</li>';
+    [items] = await Promise.all([actions.list(), loadCloud()]);
+    paint();
   };
 
-  /** 이름 칸을 입력 칸으로 바꾼다. Enter나 포커스를 옮기면 바꾸고, Esc를 누르면 그만둔다. */
-  const startRename = (row, item) => {
-    const main = row.querySelector('.save-main');
+  /* ---------- 고르기와 키보드 ---------- */
+
+  const scrollToSelected = (wrap) => wrap.querySelector('tr.selected')?.scrollIntoView({ block: 'nearest' });
+
+  /** 표 하나(이 브라우저 또는 클라우드)에 클릭, 더블클릭, 키보드를 붙인다. */
+  const bindList = (wrap, { side, list, get, set, activate, keys }) => {
+    // Tab으로 들어오거나 빈 곳을 눌러 이 목록으로 옮겨 오면 이 목록의 칸을 고른다(다른 목록의 선택은 풀린다).
+    wrap.addEventListener('focus', () => {
+      if (active === side || renaming) return;
+      select(side, firstOf(side));
+      paint();
+    });
+    wrap.addEventListener('mousedown', (event) => {
+      const row = event.target.closest('tr[data-id]');
+      if (!row || renaming) return;
+      set(row.dataset.id);
+      paint();
+    });
+    wrap.addEventListener('dblclick', (event) => {
+      const row = event.target.closest('tr[data-id]');
+      if (row && !renaming) activate(row.dataset.id);
+    });
+    wrap.addEventListener('keydown', (event) => {
+      if (event.target !== wrap || renaming) return;
+      const all = list();
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (step !== undefined || event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        if (!all.length) return;
+        let next = all.findIndex((item) => item.id === get()) + (step ?? 0);
+        if (event.key === 'Home') next = 0;
+        if (event.key === 'End') next = all.length - 1;
+        set(all[Math.max(0, Math.min(all.length - 1, next))].id);
+        paint();
+        scrollToSelected(wrap);
+        return;
+      }
+      const run = keys[event.key];
+      if (run && get()) {
+        event.preventDefault();
+        run(get());
+      }
+    });
+  };
+
+  const removeLocal = (id) => {
+    const item = items.find((entry) => entry.id === id);
+    if (item) actions.remove(item.id, item.name);
+  };
+
+  /** 고른 칸의 이름을 표 안에서 바로 고친다. Enter나 포커스를 옮기면 바꾸고, Esc를 누르면 그만둔다. */
+  const startRename = (id) => {
+    const item = items.find((entry) => entry.id === id);
+    if (!item || renaming) return;
+    select('local', id);
+    paint();
+    const cell = rowOf(localTable, id)?.querySelector('.c-name');
+    if (!cell) return;
+    renaming = true;
+    paintButtons();
     const input = Object.assign(document.createElement('input'), {
-      type: 'text', className: 'save-input', value: item.name, spellcheck: false,
+      type: 'text', className: 'win-input', value: item.name, spellcheck: false,
     });
     input.setAttribute('aria-label', '새 프로젝트 이름');
-    main.replaceWith(input);
+    cell.replaceChildren(input);
     input.focus();
     input.select();
     let done = false;
@@ -64,7 +267,9 @@ export const createSaves = (dialog, actions) => {
       done = true;
       const name = input.value.trim();
       if (apply && name && name !== item.name) await actions.rename(item.id, name);
-      render();
+      renaming = false;
+      await render();
+      if (dialog.open) localWrap.focus();
     };
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') finish(true);
@@ -78,24 +283,134 @@ export const createSaves = (dialog, actions) => {
     input.addEventListener('blur', () => finish(true));
   };
 
-  listEl.addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-act]');
-    const row = event.target.closest('.save-row');
-    if (!button || !row) return;
-    const item = items.find((entry) => entry.id === row.dataset.id);
-    if (!item) return;
-    const act = button.dataset.act;
-    if (act === 'open') actions.open(item.id);
-    else if (act === 'rename') startRename(row, item);
-    else if (act === 'download') actions.download(item.id);
-    else if (act === 'remove') actions.remove(item.id, item.name);
+  bindList(localWrap, {
+    side: 'local',
+    list: () => items,
+    get: () => selectedLocal,
+    set: (id) => select('local', id),
+    activate: (id) => actions.open(id),
+    keys: { Enter: (id) => actions.open(id), F2: startRename, Delete: removeLocal },
   });
 
-  dialog.querySelector('[data-act="save-now"]').addEventListener('click', () => actions.save());
+  localSide.addEventListener('click', (event) => {
+    const act = event.target.closest('button[data-act]')?.dataset.act;
+    const item = items.find((entry) => entry.id === selectedLocal);
+    if (!act || !item) return;
+    if (act === 'open') actions.open(item.id);
+    else if (act === 'rename') startRename(item.id);
+    else if (act === 'download') actions.download(item.id);
+    else if (act === 'upload') cloud.upload(item.id);
+    else if (act === 'remove') removeLocal(item.id);
+  });
+
+  $('[data-act="close"]').addEventListener('click', () => dialog.close());
+
+  /* ---------- 열 이름 옆 ⓘ 설명 ---------- */
+  // 표는 다시 그릴 때마다 바뀌므로 창에서 한꺼번에 받는다. 마우스를 올리거나 눌러 포커스하면 ⓘ 아래 왼쪽에 띄운다.
+  let tipTimer = 0;
+  const hideTips = () => {
+    clearTimeout(tipTimer);
+    dialog.querySelectorAll('.win-tip-box.floating.show').forEach((box) => box.classList.remove('show'));
+  };
+  const showTip = (button, delay) => {
+    const box = dialog.querySelector(`#${button.dataset.tip}`);
+    if (!box) return;
+    hideTips();
+    tipTimer = setTimeout(() => {
+      const area = dialog.getBoundingClientRect();
+      const at = button.getBoundingClientRect();
+      const left = Math.max(8, Math.min(at.right - area.left - box.offsetWidth + 6, area.width - box.offsetWidth - 8));
+      let top = at.bottom - area.top + 6;
+      if (top + box.offsetHeight > area.height - 8) top = at.top - area.top - box.offsetHeight - 6;   // 아래에 자리가 없으면 위로
+      Object.assign(box.style, { left: `${left}px`, top: `${Math.max(8, top)}px` });
+      box.classList.add('show');
+    }, delay);
+  };
+  const tipOf = (event) => event.target.closest?.('.win-tip-btn[data-tip]');
+  dialog.addEventListener('mouseover', (event) => { const b = tipOf(event); if (b) showTip(b, 150); });
+  dialog.addEventListener('mouseout', (event) => { if (tipOf(event) && !tipOf(event).contains(event.relatedTarget)) hideTips(); });
+  dialog.addEventListener('focusin', (event) => { const b = tipOf(event); if (b) showTip(b, 0); });
+  dialog.addEventListener('focusout', (event) => { if (tipOf(event)) hideTips(); });
+  // ⓘ를 눌러도 표의 칸 고르기나 열 정렬로 넘어가지 않게 한다.
+  dialog.addEventListener('mousedown', (event) => { if (tipOf(event)) event.stopPropagation(); }, true);
+  dialog.addEventListener('scroll', hideTips, true);
+  dialog.addEventListener('close', hideTips);
+
+  /* ---------- 클라우드 ---------- */
+
+  /** 클라우드 칸 하나를 받거나 지우는 동안 단추를 끄고 '처리 중…'으로 보인다. */
+  const runBusy = async (id, work) => {
+    if (busy.has(id)) return;
+    busy.add(id);
+    paint();
+    try {
+      await work();
+    } finally {
+      busy.delete(id);
+      await render();
+    }
+  };
+
+  if (cloud) {
+    cloudEl.hidden = false;
+    const receive = (id) => {
+      const item = cloudItems.find((entry) => entry.id === id);
+      if (item) runBusy(item.id, () => cloud.receive(item));
+    };
+    const removeRemote = (id) => {
+      const item = cloudItems.find((entry) => entry.id === id);
+      if (item) runBusy(item.id, () => cloud.remove(item));
+    };
+
+    bindList(cloudWrap, {
+      side: 'cloud',
+      list: () => cloudItems,
+      get: () => selectedCloud,
+      set: (id) => select('cloud', id),
+      activate: receive,
+      keys: { Enter: receive, Delete: removeRemote },
+    });
+
+    cloudSide.addEventListener('click', (event) => {
+      const act = event.target.closest('button[data-act]')?.dataset.act;
+      if (!act || !selectedCloud) return;
+      if (act === 'receive') receive(selectedCloud);
+      else if (act === 'cloud-remove') removeRemote(selectedCloud);
+    });
+
+    const say = (text) => { cloudMsgEl.textContent = text; };
+
+    // Google 로그인 창이 열려 있는 동안에는 단추를 다시 누르지 못하게 한다.
+    const signInButton = loginEl.querySelector('[data-act="sign-in"]');
+    signInButton.addEventListener('click', async () => {
+      signInButton.disabled = true;
+      say('');
+      try {
+        await cloud.signIn();
+      } catch (error) {
+        say(cloud.message(error));
+      } finally {
+        signInButton.disabled = false;
+      }
+    });
+    accountEl.querySelector('[data-act="sign-out"]').addEventListener('click', () => cloud.signOut());
+
+    cloud.watchUser((next) => {
+      user = next;
+      if (user) say('');
+      if (dialog.open) render();
+    }).catch(() => say('클라우드에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'));
+  }
 
   const open = async () => {
+    // 창을 새로 열 때는 이 브라우저 목록에서 지금 연 프로젝트를 고른 채 시작한다.
+    if (!dialog.open) select('local', null);
     await render();
-    if (!dialog.open) dialog.showModal();
+    if (dialog.open) return;
+    dialog.showModal();
+    // 열자마자 닫기(X) 단추에 포커스 테두리가 생기지 않게 이 브라우저 목록에 포커스를 둔다. 바로 화살표로 고를 수 있다.
+    localWrap.focus();
+    scrollToSelected(localWrap);
   };
 
   const close = () => dialog.close();
@@ -103,12 +418,8 @@ export const createSaves = (dialog, actions) => {
   /** 창이 열려 있을 때만 목록을 다시 그린다. */
   const refresh = () => (dialog.open ? render() : Promise.resolve());
 
-  /** id 칸의 이름을 바로 고칠 수 있게 입력 칸을 연다. */
-  const rename = (id) => {
-    const row = [...listEl.querySelectorAll('.save-row')].find((el) => el.dataset.id === id);
-    const item = items.find((entry) => entry.id === id);
-    if (row && item) startRename(row, item);
-  };
+  /** id 칸의 이름을 바로 고칠 수 있게 입력 칸을 연다. 새 이름으로 저장한 뒤에 쓴다. */
+  const rename = (id) => startRename(id);
 
   return { open, close, refresh, rename, isOpen: () => dialog.open };
 };

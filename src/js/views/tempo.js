@@ -9,6 +9,9 @@ import { byId, setHidden, setPressed, setText, setValue } from './dom.js';
 
 const BPM_NAMES = [['bi', '반주'], ['bv', '아카펠라']];
 
+/** 비율, 계산식, 정확한 값을 합쳐 이보다 길면 결과 칸의 글자를 줄인다(calculator.css의 .long). */
+const LONG_RESULT = 30;
+
 const ratioCounter = createCounter(byId('ratio'), (value) => value.toFixed(2));
 
 const bpmError = (fields) => {
@@ -54,26 +57,32 @@ export const renderTempo = ({ fields, beatsPerBar, vocalBase, vocalScale }) => {
   });
 };
 
+/**
+ * 입력한 BPM이 절반이나 2배로 잡힌 것 같을 때 알릴 말. 괜찮으면 빈 글이다.
+ * 직접 넣은 BPM을 기준으로 절반, 그대로, 2배 가운데 가장 알맞은 것을 고르고, 지금 고른 것과 다를 때만 알린다.
+ */
+export const halfOrDoubleHint = ({ bpm, vocalBase, vocalScale }) => {
+  const closest = closestReading(bpm.bi, vocalBase);
+  if (closest.factor === vocalScale || !isValidBpm(closest.bpm)) return '';
+  const choice = { 0.5: '절반', 1: '그대로', 2: '2배' }[closest.factor];
+  return `아카펠라 BPM이 실제로는 ${trimNumber(closest.bpm)}일 수 있습니다. 맞다면 설정의 아카펠라 BPM에서 '${choice}'를 골라 주세요.`;
+};
+
 export const renderRatio = (state) => {
   const { bpm, fields } = state;
   const ratio = fitRatio(state);
-  // 직접 넣은 BPM을 기준으로 절반, 그대로, 2배 가운데 가장 알맞은 것을 고르고, 지금 고른 것과 다를 때만 알린다
-  const closest = closestReading(bpm.bi, state.vocalBase);
-  const isFine = closest.factor === state.vocalScale || !isValidBpm(closest.bpm);
-  const choice = { 0.5: '절반', 1: '그대로', 2: '2배' }[closest.factor];
 
   ratioCounter.countTo(ratio * 100);
   setText('ratio-sr', `${percent2(ratio)}%`);
   const [verdict, reason] = ratioSentences(bpm, ratio);
   setText('say', verdict);
   setText('say2', reason);
-  setText('fx', `${trimNumber(bpm.bv)} ÷ ${trimNumber(bpm.bi)} × 100`);
-  setText('exact', `${(ratio * 100).toFixed(4)}%`);
+  const formula = `${trimNumber(bpm.bv)} ÷ ${trimNumber(bpm.bi)} × 100`;
+  const exact = `${(ratio * 100).toFixed(4)}%`;
+  setText('fx', formula);
+  setText('exact', exact);
+  byId('result').classList.toggle('long', percent2(ratio).length + formula.length + exact.length > LONG_RESULT);
   setText('speed', `${(1 / ratio).toFixed(4)}배`);
   setValue('olen', fields.olen);
   setText('nlen', newLength(fields.olen, ratio));
-  setHidden('half', isFine);
-  setText('half', isFine
-    ? ''
-    : `아카펠라 BPM이 실제로는 ${trimNumber(closest.bpm)}일 수 있습니다. 맞다면 설정의 아카펠라 BPM에서 '${choice}'를 골라 주세요.`);
 };
