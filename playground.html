@@ -90,6 +90,7 @@
           <button type="button" role="menuitem" data-act="select-all"><span>모든 클립 고르기</span><kbd>Ctrl+A</kbd></button>
           <button type="button" role="menuitem" data-act="deselect"><span>선택 해제</span><kbd>Esc</kbd></button>
           <hr role="separator">
+          <button type="button" role="menuitem" data-act="tempo"><span>템포 바꾸기…</span></button>
           <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="snap"><span>박에 붙이기(스냅)</span></button>
         </div>
       </div>
@@ -345,6 +346,7 @@
           <li><kbd>Ctrl</kbd><kbd>C</kbd> 복사, 트랙을 누르고 <kbd>Ctrl</kbd><kbd>V</kbd> 붙여넣기</li>
           <li><kbd>Alt</kbd> + 클립 누르기: <b>클립 자르기</b></li>
           <li>눈금자 끌기: 반복 구간</li>
+          <li>눈금자 오른쪽 클릭: 그 마디부터 <b>템포 바꾸기</b>(BPM이 다른 두 곡 이어 붙이기)</li>
           <li>콘솔 트랙 칸 맨 위의 <b>+ 플러그인</b>: 트랙에 <b>Bass 부스터</b>나 <b>디스토션</b> 넣기</li>
           <li>트랙의 오토메이션 단추: 볼륨 레인과 페이더</li>
           <li>트랙의 'Clip' 칸에서 <b>Gain</b>: 클립 게인 그래프(빨강)</li>
@@ -631,6 +633,7 @@
           <input class="np-input" id="np-bpm" type="number" inputmode="decimal" min="20" max="400" step="any" aria-describedby="np-msg">
           <span>BPM</span>
         </span>
+        <p class="np-note" id="np-bpm-note" hidden></p>
 
         <label class="np-label" for="np-meter">박자</label>
         <select class="np-input" id="np-meter">
@@ -700,6 +703,38 @@
   </dialog>
 
   <!-- 피치 조절 창 (transpose.js). 넣은 숫자(반음)만큼 고른 클립의 지금 피치에 더한다. 길이는 그대로다 -->
+  <dialog class="win-dialog tm" id="tempo-change" aria-labelledby="tm-title">
+    <div class="win-titlebar">
+      <h2 id="tm-title">템포 바꾸기</h2>
+      <button type="button" class="win-close" data-act="close" title="취소 (Esc)" aria-label="취소">
+        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+      </button>
+    </div>
+    <form class="np-form" id="tm-form" novalidate>
+      <div class="np-fields">
+        <label class="np-label" for="tm-bar">시작 마디</label>
+        <span class="np-unit">
+          <input class="np-input" id="tm-bar" type="number" inputmode="numeric" min="1" max="9999" step="1" aria-describedby="tm-msg">
+          <span>마디부터</span>
+        </span>
+
+        <label class="np-label" for="tm-bpm">템포</label>
+        <span class="np-unit">
+          <input class="np-input" id="tm-bpm" type="number" inputmode="decimal" min="20" max="400" step="any" aria-describedby="tm-before tm-msg">
+          <span>BPM</span>
+        </span>
+        <p class="np-note" id="tm-before"></p>
+      </div>
+      <p class="np-msg" id="tm-msg" role="alert"></p>
+      <p class="tm-note">다음에 템포를 바꾼 마디까지 마디 눈금, 스냅, 메트로놈, 에코 간격이 이 템포를 따릅니다. 클립 소리의 빠르기는 그대로이니, 클립을 고르고 인스펙터의 'BPM에 맞추기'로 맞추세요.</p>
+    </form>
+    <div class="ask-buttons">
+      <button type="button" class="win-btn tm-remove" id="tm-remove">지우기</button>
+      <button type="button" class="win-btn" data-act="close">취소</button>
+      <button type="submit" class="win-btn default" form="tm-form">확인</button>
+    </div>
+  </dialog>
+
   <dialog class="win-dialog tp" id="transpose" aria-labelledby="tp-title">
     <div class="win-titlebar">
       <h2 id="tp-title">피치 조절</h2>
@@ -874,6 +909,7 @@
     <dl>
       <div><dt><kbd>Space</kbd></dt><dd>재생 / 정지</dd></div>
       <div><dt><kbd>L</kbd></dt><dd>반복 구간 켜기 / 끄기. 눈금자를 끌어 구간을 정합니다.</dd></div>
+      <div><dt>눈금자 오른쪽 클릭</dt><dd>그 마디부터 템포를 바꿉니다. BPM이 다른 두 곡을 한 프로젝트에서 이어 붙일 때 씁니다. 마디 눈금, 스냅, 메트로놈, 에코 간격이 그 템포를 따르고, 클립 소리의 빠르기는 그대로입니다. 바꾼 자리에는 눈금자에 템포 표시가 붙고, 누르면 고칩니다. 편집 메뉴에서는 재생선에서 가장 가까운 마디의 템포를 바꿉니다.</dd></div>
       <div><dt><kbd>M</kbd></dt><dd>메트로놈 켜기 / 끄기</dd></div>
       <div><dt><kbd>I</kbd> / <kbd>X</kbd></dt><dd>인스펙터 / 콘솔 보이기</dd></div>
       <div><dt><kbd>Home</kbd></dt><dd>처음으로</dd></div>

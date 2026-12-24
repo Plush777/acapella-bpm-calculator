@@ -30,13 +30,18 @@
 //   그래프 위에 마우스           그 자리의 값(dB, 팬은 L/C/R)을 작은 표로 보인다.
 //   그래프 오른쪽 클릭           점 더하기, 값 입력, 점 초기화, 점 지우기, 구간 모양, 모든 점 지우기 메뉴
 //
+// 템포 (tempo-map.js)
+//   눈금자 오른쪽 클릭            그 마디부터 템포를 바꾸거나, 바꾼 것을 고치고 지우는 메뉴
+//   눈금자의 템포 표시 누르기      그 구간의 템포 고치기. 표시는 템포를 한 번이라도 바꾼 프로젝트에만 보인다.
+//
 // DJ 타임라인에서 누른 효과음은 소리가 나는 동안 'DJ 효과음' 트랙 자리에 클립 모양으로 보인다(아래 '나고 있는 효과음').
 
 import {
-  barSeconds, beatSeconds, clamp, clipEnd, clipOf, formatDb, formatPan, isAudible, MIN_CLIP, MIN_DB, PAD_TRACK_NAME, pitchOf, pitchText, projectEnd,
+  clamp, clipEnd, clipOf, formatDb, formatPan, isAudible, MIN_CLIP, MIN_DB, PAD_TRACK_NAME, pitchOf, pitchText, projectEnd,
   snapTime, stretchClip, TRACK_COLORS, trimEnd, trimStart,
 } from './project.js';
 import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
+import { nearestBar, tempoSections } from './tempo-map.js';
 import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
 import { drawWaveform } from './waveform.js';
 import { drawLevelBar, PEAK_TITLE } from './console.js';
@@ -49,6 +54,8 @@ import {
 const WAVE_COLOR = 'rgba(12, 14, 18, 0.62)';
 const DRAG_START = 3;      // 이만큼 움직여야 끌기로 본다.
 const TAIL = 60;           // 마지막 클립 뒤로 더 보여 줄 시간(초)
+const BEAT_MIN = 8;        // 한 박이 이보다 좁으면(px) 박 선은 빼고 마디 선만 그린다.
+const BAR_NO_GAP = 44;     // 마디 번호 사이의 가장 좁은 거리(px)
 const AUTO_PAD = 6;        // 오토메이션 레인 그래프의 위아래 여백(px)
 const GAIN_PAD = 3;        // 클립 게인 그래프의 위아래 여백(px)
 const NODE_HIT = 7;        // 그래프 점을 누른 것으로 보는 거리(px)
@@ -143,15 +150,63 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     return Math.max(root.clientWidth - head(), content * view.pps);
   };
 
+  /**
+   * 마디 선(beats: 한 마디의 박 수)이나 박 선(beats: 1)을 그리는 배경들. 템포가 다르면 선 간격도 다르므로 구간마다 하나씩 그 자리에 놓는다.
+   * ink는 선의 진하기(0~1), height는 아래에서부터의 선 높이(%)다. min보다 간격이 좁은 구간은 그리지 않는다.
+   */
+  const gridLines = (project, width, { beats, ink, height = 100, min = 0 }) => tempoSections(project).flatMap(({ start, end, beat }) => {
+    const x = px(start);
+    const step = px(beat) * beats;
+    if (x >= width || step < min) return [];
+    return `repeating-linear-gradient(to right, rgb(0 0 0 / ${ink}) 0 1px, transparent 1px ${step}px) ${x}px 100% / ${Math.min(px(end), width) - x}px ${height}% no-repeat`;
+  });
+
+  /** 눈금자, 트랙 줄, 오토메이션 레인의 마디 선과 박 선. CSS가 이 배경을 그대로 쓴다. */
+  const drawGrid = (project, width) => {
+    const bar = { beats: project.beatsPerBar };
+    const beat = { beats: 1, min: BEAT_MIN };
+    const grids = {
+      '--grid-ruler': [{ ...bar, ink: 0.55, height: 55 }, { ...beat, ink: 0.3, height: 22 }],
+      '--grid-lane': [{ ...bar, ink: 0.28 }, { ...beat, ink: 0.1 }],
+      '--grid-auto': [{ ...bar, ink: 0.25 }],
+    };
+    Object.entries(grids).forEach(([name, lines]) => {
+      sheet.style.setProperty(name, lines.flatMap((line) => gridLines(project, width, line)).join(', '));
+    });
+  };
+
+  /** 마디 번호. 구간의 첫 마디는 늘 적고, 나머지는 좁으면 2, 4, 8마디마다 적는다. 다음 구간의 첫 번호와 겹치는 것은 뺀다. */
+  const barNumbersHtml = (project, width) => tempoSections(project).map(({ bar, start, end, beat }) => {
+    const step = px(beat) * project.beatsPerBar;
+    const every = [1, 2, 4, 8, 16, 32, 64, 128].find((n) => n * step >= BAR_NO_GAP) || 128;
+    const from = px(start);
+    const to = Math.min(px(end), width);
+    const label = (i, x) => `<span class="bar-no" style="left:${x}px">${i + 1}</span>`;
+    const labels = from < width ? [label(bar, from)] : [];
+    for (let i = (Math.floor(bar / every) + 1) * every; from + (i - bar) * step < to; i += every) {
+      const x = from + (i - bar) * step;
+      if ((bar === 0 || x - from >= BAR_NO_GAP / 2) && (to === width || to - x >= BAR_NO_GAP / 2)) labels.push(label(i, x));
+    }
+    return labels.join('');
+  }).join('');
+
+  /** 눈금자 위쪽의 템포 표시. 구간마다 하나씩이고, 구간이 하나뿐이면(LCD의 템포로 충분하다) 보이지 않는다. */
+  const tempoMarksHtml = (project) => {
+    const sections = tempoSections(project);
+    if (sections.length < 2) return '';
+    return sections.map(({ bar, bpm, start, end }) => {
+      const text = `${bar + 1}마디부터 ${bpmText(bpm)} BPM`;
+      return `<button type="button" class="tempo-mark" data-act="tempo" data-bar="${bar}" style="left:${px(start)}px${Number.isFinite(end) ? `;max-width:${px(end - start)}px` : ''}"
+        aria-label="${text}. 템포 고치기" title="${text}. 누르면 고치고, 오른쪽 클릭하면 지울 수 있습니다.">${bpmText(bpm)} BPM</button>`;
+    }).join('');
+  };
+
   const rulerHtml = (project, width) => {
-    const bar = px(barSeconds(project));
-    const every = [1, 2, 4, 8, 16, 32, 64, 128].find((n) => n * bar >= 44) || 128;
-    const labels = [];
-    for (let i = 0; i * bar < width; i += every) labels.push(`<span class="bar-no" style="left:${i * bar}px">${i + 1}</span>`);
     const { loop } = project;
-    return `<div class="ruler" title="클릭하면 이 위치로 이동하고, 끌면 반복 구간을 정합니다.">
+    return `<div class="ruler" title="클릭하면 이 위치로 이동하고, 끌면 반복 구간을 정합니다. 오른쪽 클릭하면 그 마디부터 템포를 바꿀 수 있습니다.">
       <div class="loop-range${loop.on ? ' on' : ''}" style="left:${px(loop.start)}px;width:${px(loop.end - loop.start)}px"></div>
-      ${labels.join('')}
+      ${barNumbersHtml(project, width)}
+      ${tempoMarksHtml(project)}
     </div>`;
   };
 
@@ -171,7 +226,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       : `${from}. 오른쪽 클릭, 피치 조절…에서 키를 옮기거나 원본 키를 고칠 수 있습니다.`;
   };
 
-  /** 늘인 비율, 지금 템포, 지금 키 표시. 템포가 프로젝트 템포와 같으면 초록, 다르면 주황. 피치를 조절한 키는 보라 */
+  /** 늘인 비율, 지금 템포, 지금 키 표시. 템포가 클립이 놓인 자리의 프로젝트 템포와 같으면 초록, 다르면 주황. 피치를 조절한 키는 보라 */
   const fillTags = (tags, clip) => {
     const project = getProject();
     const ratio = tags.querySelector('.clip-ratio');
@@ -187,7 +242,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     bpm.title = [
       `원본 ${bpmText(tempo.source)} BPM(${TEMPO_FROM[tempo.from]})`,
       ratio.hidden ? '' : `을 ${percentText(clip.ratio)}로 늘여 ${bpmText(tempo.bpm)} BPM`,
-      tempo.match ? `. 프로젝트 템포 ${bpmText(project.bpm)} BPM과 같습니다.` : `. 프로젝트 템포 ${bpmText(project.bpm)} BPM과 다릅니다.`,
+      `. ${tempoSections(project).length > 1 ? '이 구간의' : '프로젝트'} 템포 ${bpmText(tempo.target)} BPM과 ${tempo.match ? '같습니다' : '다릅니다'}.`,
     ].join('');
   };
 
@@ -324,11 +379,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     ghosts.forEach(({ done }, id) => { if (done) ghosts.delete(id); });
     const project = getProject();
     const width = laneWidth(project);
-    const beat = px(beatSeconds(project));
     sheet.style.setProperty('--lane', `${width}px`);
-    sheet.style.setProperty('--beat', `${beat}px`);
-    sheet.style.setProperty('--bar', `${px(barSeconds(project))}px`);
-    sheet.classList.toggle('dense', beat < 8);
+    drawGrid(project, width);
 
     const rows = project.tracks.map((track, i) => {
       const clips = project.clips.filter((clip) => clip.trackId === track.id).map(clipHtml).join('');
@@ -351,6 +403,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       <div class="thead add-row"><button type="button" class="add-track" data-act="add">${icon('plus')}<span>트랙 추가</span></button></div>
       <div class="lane drop-lane"></div>
       ${loop.on ? `<div class="loop-shade" style="left:${head() + px(loop.start)}px;width:${px(loop.end - loop.start)}px"></div>` : ''}
+      ${tempoSections(project).slice(1).map(({ start }) => `<div class="tempo-line" style="left:${head() + px(start)}px"></div>`).join('')}
       <div class="playhead" id="playhead"></div>
     `;
 
@@ -1394,8 +1447,14 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       x = rect.left;
       y = rect.bottom;
     }
+    // 눈금자: 가장 가까운 마디(템포 표시 위면 그 마디)의 템포 메뉴
+    if (target.closest('.ruler')) {
+      const mark = target.closest('.tempo-mark');
+      actions.tempoMenu(mark ? Number(mark.dataset.bar) : nearestBar(getProject(), timeAt(x)), x, y);
+      return;
+    }
     const trackSide = target.closest('.thead, .corner, .auto-head')
-      || (!target.closest('.lane, .ruler, .auto-lane') && timeAt(x) < 0);
+      || (!target.closest('.lane, .auto-lane') && timeAt(x) < 0);
     selectTrack(target.closest('[data-track]')?.dataset.track);
     // 그래프(오토메이션 레인, 클립 게인 선과 점) 위면 그래프 메뉴를 띄운다.
     const env = !trackSide && envTarget(target, x, y, { body: true });
@@ -1429,6 +1488,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     const trackId = button.closest('[data-track]')?.dataset.track;
     const act = button.dataset.act;
     if (act === 'add') actions.addTrack();
+    else if (act === 'tempo') actions.editTempo(Number(button.dataset.bar));
     else if (act === 'remove') actions.removeTrack(trackId);
     else if (act === 'lanes') actions.toggleLanes(trackId);
     else if (act === 'auto-clear') actions.resetAutomation(trackId, button.dataset.param);
