@@ -4,34 +4,88 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="아카펠라 박자 계산기의 개인정보처리방침입니다.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
   <title>개인정보처리방침 | 아카펠라 박자 계산기</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <!-- 링크 미리보기(메신저, SNS). 이미지는 전체 주소로 적어야 읽는다. -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="개인정보처리방침 | 아카펠라 박자 계산기">
+  <meta property="og:description" content="아카펠라 박자 계산기의 개인정보처리방침입니다.">
+  <meta property="og:image" content="https://acapella-bpm-calculator.onrender.com/og-image.png">
+  <meta property="og:image:width" content="1344">
+  <meta property="og:image:height" content="756">
+  <meta name="twitter:card" content="summary_large_image">
 
+  <!-- 모양은 소개, 다운로드 페이지와 같은 landing.css(.ld)를 쓴다. 계산기와 플레이그라운드(studio.css 등)의 CSS는 쓰지 않는다.
+       이 페이지는 한국어로만 있어 언어 바꾸기가 없고, 번역(lang.js)도 불러오지 않는다. 그래서 첫 화면을 막지 않는다(blocking="render" 없음). -->
+  <link rel="stylesheet" href="/src/css/geist.css">
   <link rel="stylesheet" href="/src/css/fonts.css">
-  <link rel="stylesheet" href="/src/css/tokens.css">
-  <link rel="stylesheet" href="/src/css/base.css">
-  <link rel="stylesheet" href="/src/css/layout.css">
-  <link rel="stylesheet" href="/src/css/document.css">
+  <link rel="stylesheet" href="/src/css/landing.css">
+  <script type="module" src="/src/js/landing/menu.js"></script>
 </head>
-<body>
-  <main class="wrap doc">
+<!-- 개인정보처리방침. 웹에만 있고, 앱은 이 웹 주소를 연다. 머리글과 바닥글은 소개, 다운로드 페이지와 같다(언어 단추만 없다).
+     머리글이나 바닥글을 고치면 index.html, download.html과 함께 고친다. 머리글과 바닥글의 data-i18n은 두 페이지와 맞춰 두려고 그대로 둔 것이고, 이 페이지에서는 쓰지 않는다.
+     본문의 글자는 대부분 소개 페이지용 작은 글꼴에 없어서 Pretendard(fonts.css)에서 받아 온다. -->
+<body class="ld">
+  <script>
+    // 글꼴은 CSS 안에 함께 오지만 글을 처음 놓아 볼 때에야 풀기 시작하므로, 소개 페이지처럼 여기서 미리 풀게 한다.
+    document.fonts?.load('16px "Landing Latin"');
+    document.fonts?.load('16px "Landing Korean"', '가');
+  </script>
+  <a class="ld-skip" href="#main">본문으로 바로 가기</a>
 
-    <p><a class="back" href="./">아카펠라 박자 계산기로 돌아가기</a></p>
+  <!-- 공통 헤더 -->
+  <header class="ld-header">
+    <div class="ld-wrap ld-header-in">
+      <a class="ld-logo" href="./" data-i18n-attr="aria-label:logo" aria-label=".wavmix 소개 처음으로">
+        <img src="/src/img/landing/logo.webp" alt="" width="400" height="117">
+      </a>
+      <button type="button" class="ld-menu-btn" id="menu-btn" aria-expanded="false" aria-controls="nav" data-i18n-attr="aria-label:menu" aria-label="메뉴">
+        <svg class="ld-icon ld-menu-open" aria-hidden="true"><use href="img/icons.svg#menu"/></svg>
+        <svg class="ld-icon ld-menu-close" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+      </button>
+      <nav class="ld-nav" id="nav" data-i18n-attr="aria-label:menu" aria-label="메뉴">
+        <a href="./" data-i18n="nav.about">소개</a>
+        <!-- 가이드 페이지를 만들면 링크로 바꾼다. -->
+        <span class="ld-nav-soon"><span data-i18n="nav.guide">가이드</span> <small data-i18n="nav.soon">준비 중</small></span>
+        <a href="download.html" data-i18n="nav.download">다운로드</a>
+        <a href="playground.html" target="_blank" rel="noopener"><span data-i18n="nav.playground">플레이그라운드</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+      </nav>
+    </div>
+  </header>
 
-    <header>
+  <main id="main" class="ld-wrap ld-doc">
+    <header class="ld-doc-head">
       <h1>개인정보처리방침</h1>
-      <p class="note">시행일 2026년 11월 29일</p>
+      <p class="ld-doc-date">시행일 2026년 12월 9일</p>
     </header>
 
-    <p class="summary">아카펠라 박자 계산기(웹사이트, Windows 앱, Android 앱, iOS 앱)는 <strong>개인정보를 수집하지 않습니다.</strong></p>
+    <p class="ld-doc-summary">아카펠라 박자 계산기(웹사이트, Windows 앱, Android 앱, iOS 앱)는 <strong>개인정보를 수집하지 않습니다.</strong> 다만 웹사이트의 플레이그라운드에서 <strong>클라우드 저장을 쓰려고 직접 가입한 경우</strong>에만 아래 2-1에 적은 정보를 저장합니다.</p>
 
     <section>
       <h2>1. 수집하는 개인정보</h2>
-      <p>회원가입이나 로그인이 없고, 이름, 연락처, 위치 같은 개인정보를 수집하거나 서버로 보내지 않습니다. 모든 계산은 사용 중인 기기 안에서만 이루어집니다.</p>
+      <p>계산기와 앱에는 회원가입이나 로그인이 없고, 이름, 연락처, 위치 같은 개인정보를 수집하거나 서버로 보내지 않습니다. 모든 계산은 사용 중인 기기 안에서만 이루어집니다. 가입은 웹사이트 플레이그라운드의 클라우드 저장을 쓸 때만 필요하며, 쓰지 않아도 모든 기능을 쓸 수 있습니다.</p>
+    </section>
+
+    <section>
+      <h2>2-1. 클라우드 저장 (웹사이트 플레이그라운드, 가입한 경우만)</h2>
+      <p>가입하면 다음 정보를 <a href="https://firebase.google.com" target="_blank" rel="noopener">Google Firebase</a>에 저장합니다.</p>
+      <ul>
+        <li><strong>계정 정보</strong>: Google 계정으로 로그인할 때 Google이 알려 주는 이메일 주소, 이름, 프로필 사진 주소, 계정 식별값과 가입 시각, 마지막 로그인 시각. 비밀번호는 받지 않습니다.</li>
+        <li><strong>직접 올린 프로젝트</strong>: <b>올리기</b>를 누른 프로젝트 파일(녹음하거나 가져온 소리 포함)과 이름, 저장 시각, 트랙과 클립 수, 파일 크기</li>
+      </ul>
+      <p>또 로그인한 뒤 클라우드 목록을 보거나 프로젝트를 올리고 받을 때, 이 웹사이트에서 보낸 요청인지 확인하려고 <a href="https://cloud.google.com/security/products/recaptcha" target="_blank" rel="noopener">Google reCAPTCHA</a>가 브라우저와 기기에 관한 정보(예: 브라우저 종류, 화면과 입력 동작)를 Google로 보냅니다. 이 정보는 저장소를 자동 요청으로부터 지키는 데만 쓰며 따로 저장하지 않고, <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google 개인정보처리방침</a>과 <a href="https://policies.google.com/terms" target="_blank" rel="noopener">서비스 약관</a>을 따릅니다. 로그인하지 않은 방문자에게는 쓰지 않습니다.</p>
+      <p>이 정보는 로그인과, 올린 프로젝트를 다른 기기에서 받게 하는 데만 쓰며, 본인만 읽을 수 있습니다. 프로젝트는 클라우드 목록에서 언제든 지울 수 있고, 계정과 모든 데이터를 지우려면 아래 문의처로 로그인한 Google 계정의 이메일과 함께 요청해 주세요. 요청을 받으면 지체 없이 지웁니다. 데이터는 Google의 서버(국외일 수 있음)에 보관되며 <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener">Firebase의 개인정보 보호 안내</a>를 따릅니다.</p>
     </section>
 
     <section>
       <h2>2. 기기에 저장하는 정보</h2>
-      <p>다음에 열었을 때 그대로 보여 주기 위해, 입력한 BPM, 박자, 원본 길이, 고른 구간 같은 설정값을 사용 중인 기기의 저장소(브라우저 저장소)에만 저장합니다. 이 정보는 기기 밖으로 보내지 않으며, 앱을 지우거나 브라우저의 사이트 데이터를 지우면 함께 지워집니다.</p>
+      <p>다음에 열었을 때 그대로 보여 주기 위해, 입력한 BPM, 박자, 원본 길이, 고른 구간 같은 설정값과 플레이그라운드에 저장한 프로젝트를 사용 중인 기기의 저장소(브라우저 저장소)에 저장합니다. 이 정보는 2-1의 클라우드 올리기를 직접 누르지 않는 한 기기 밖으로 보내지 않으며, 앱을 지우거나 브라우저의 사이트 데이터를 지우면 함께 지워집니다.</p>
     </section>
 
     <section>
@@ -41,12 +95,18 @@
 
     <section>
       <h2>4. 제3자 제공, 광고, 분석 도구</h2>
-      <p>정보를 다른 곳에 제공하지 않으며, 광고나 사용 기록 분석 도구를 쓰지 않습니다.</p>
+      <p>정보를 다른 곳에 제공하지 않으며, 광고나 사용 기록 분석 도구를 쓰지 않습니다. 2-1의 클라우드 저장은 보관을 Google Firebase에, 자동 요청 확인을 Google reCAPTCHA에 맡깁니다.</p>
+    </section>
+
+    <section>
+      <h2>4-1. 샘플 브라우저 (플레이그라운드의 Splice, SampleFocus)</h2>
+      <p>플레이그라운드의 샘플 브라우저를 열면 <a href="https://splice.com" target="_blank" rel="noopener">Splice</a>나 <a href="https://samplefocus.com" target="_blank" rel="noopener">SampleFocus</a> 사이트를 Windows 앱 화면 안이나 브라우저의 옆 창에 띄웁니다. Windows 앱에서 SampleFocus는 컴퓨터에 설치된 Chrome이나 Edge를 앱 화면 안에 끼워 엽니다. 이때 사이트에 직접 접속하고 로그인하는 것이므로, 입력한 계정 정보와 그 사이트 이용 기록은 각 사이트의 개인정보처리방침을 따릅니다. 이 서비스는 그 계정 정보나 로그인 상태를 받거나 보관하지 않습니다.</p>
+      <p>받은 샘플은 기기 안에만 둡니다. Windows 앱은 사이트에서 받은 오디오 파일을 앱 데이터 폴더에 모으고, Chrome이나 Edge 창으로 연 동안에는 그 브라우저가 파일을 받는 폴더를 지켜보다가 새로 받은 오디오 파일만 앱 데이터 폴더로 복사하며(다른 파일은 열지 않습니다), 웹에서는 사용자가 연결한 폴더의 파일 목록을 기기 안에서만 읽으며 연결한 폴더는 브라우저 저장소에 기억합니다. 어느 쪽도 기기 밖으로 보내지 않습니다.</p>
     </section>
 
     <section>
       <h2>5. 웹사이트 접속 기록</h2>
-      <p>웹사이트는 <a href="https://render.com" target="_blank" rel="noopener">Render</a>에서 운영됩니다. Render는 서비스 운영과 보안을 위해 접속 기록(IP 주소, 접속 시각 등)을 남길 수 있으며, 이 기록은 <a href="https://render.com/privacy" target="_blank" rel="noopener">Render의 개인정보처리방침</a>을 따릅니다. 앱은 화면 파일을 앱 안에 담고 있어 사용할 때 웹사이트에 접속하지 않습니다.</p>
+      <p>웹사이트는 <a href="https://render.com" target="_blank" rel="noopener">Render</a>에서 운영됩니다. Render는 서비스 운영과 보안을 위해 접속 기록(IP 주소, 접속 시각 등)을 남길 수 있으며, 이 기록은 <a href="https://render.com/privacy" target="_blank" rel="noopener">Render의 개인정보처리방침</a>을 따릅니다. 앱은 화면 파일을 앱 안에 담고 있어 사용할 때 웹사이트에 접속하지 않습니다(4-1의 샘플 사이트를 열 때는 그 사이트에 접속합니다).</p>
     </section>
 
     <section>
@@ -58,7 +118,29 @@
       <h2>7. 변경</h2>
       <p>이 방침이 바뀌면 이 페이지에 바뀐 내용과 시행일을 알립니다.</p>
     </section>
-
   </main>
+
+  <!-- 공통 푸터 -->
+  <footer class="ld-footer">
+    <div class="ld-wrap ld-footer-in">
+      <a class="ld-logo" href="./" data-i18n-attr="aria-label:logo" aria-label=".wavmix 소개 처음으로">
+        <img src="/src/img/landing/logo.webp" alt="" width="400" height="117" loading="lazy">
+      </a>
+      <nav class="ld-footer-nav" data-i18n-attr="aria-label:footerMenu" aria-label="아래 메뉴">
+        <a href="./" data-i18n="nav.about">소개</a>
+        <span class="ld-nav-soon"><span data-i18n="nav.guide">가이드</span> <small data-i18n="nav.soon">준비 중</small></span>
+        <a href="download.html" data-i18n="nav.download">다운로드</a>
+        <a href="playground.html" target="_blank" rel="noopener"><span data-i18n="nav.playground">플레이그라운드</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+      </nav>
+      <p class="ld-footer-apps">
+        <a class="ld-btn ld-btn-small" href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest" target="_blank" rel="noopener"><span data-i18n="cta.windows">Windows 앱 받기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+        <a class="ld-btn ld-btn-small" href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest" target="_blank" rel="noopener"><span data-i18n="cta.android">Android 앱 받기</span><svg class="ld-icon" aria-hidden="true"><use href="img/icons.svg#arrow-out"/></svg><span class="ld-sr" data-i18n="newWindow">(새 창)</span></a>
+      </p>
+      <div class="ld-footer-end">
+        <p>&copy; 2026 .wavmix</p>
+        <a href="privacy.html" aria-current="page" data-i18n="privacy">개인정보처리방침</a>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>

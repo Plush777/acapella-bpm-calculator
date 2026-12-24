@@ -3,8 +3,10 @@
 //   원본 템포는 1) 사용자가 인스펙터에 넣은 값 2) 파일 이름의 "73bpm" 3) 소리를 분석한 추정값 순으로 쓴다.
 //   늘인 클립의 템포 = 원본 템포 / 늘인 비율   (108.96%로 늘인 73 BPM 클립은 67 BPM)
 
-export const MIN_BPM = 20;
-export const MAX_BPM = 400;
+import { bpmAt, MAX_BPM, MIN_BPM } from './tempo-map.js';
+
+export { MAX_BPM, MIN_BPM };
+
 const MATCH_TOLERANCE = 0.05;   // 이만큼 차이 안이면 프로젝트 템포와 같다고 본다.
 
 /** 파일 이름에서 템포를 읽는다. "vocal-73bpm", "Beat 92 BPM", "bpm_120" 같은 꼴 */
@@ -70,18 +72,23 @@ export const estimateBpm = (peaks, perPeak) => {
 export const sourceTempo = (project, source) => {
   if (!source) return null;
   // project.tempos[원본 id] = { bpm, from }. 직접 넣은 값과 녹음 템포는 프로젝트 파일에 남는다.
+  // 녹음 기능은 지금 빠져 있지만, 녹음해 둔 예전 프로젝트의 from: 'record'는 그대로 읽는다.
   const set = project.tempos?.[source.id];
   if (set?.bpm) return { bpm: set.bpm, from: set.from || 'user' };
   if (source.bpm) return { bpm: source.bpm, from: source.bpmFrom };
   return null;
 };
 
-/** 늘인 비율까지 따진 클립의 지금 템포. 모르면 null */
+/**
+ * 늘인 비율까지 따진 클립의 지금 템포. 모르면 null.
+ * target은 클립이 시작하는 자리의 프로젝트 템포다. 한 프로젝트 안에서도 구간마다 템포가 다를 수 있다(tempo-map.js).
+ */
 export const clipTempo = (project, clip, source) => {
   const tempo = sourceTempo(project, source);
   if (!tempo) return null;
   const bpm = tempo.bpm / clip.ratio;
-  return { ...tempo, source: tempo.bpm, bpm, match: Math.abs(bpm - project.bpm) < MATCH_TOLERANCE };
+  const target = bpmAt(project, clip.start);
+  return { ...tempo, source: tempo.bpm, bpm, target, match: Math.abs(bpm - target) < MATCH_TOLERANCE };
 };
 
 /** 67, 66.5, 67.04 처럼 필요한 만큼만 소수점을 붙인다. */
