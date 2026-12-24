@@ -2908,7 +2908,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 /* ---------- 콘솔 ---------- */
 
 .console {
-  --console-full: 450px;   /* 처음 높이이자 가장 큰 높이. main.js의 LAYOUT_DEFAULT.console과 같다. */
+  --console-full: 497px;   /* 처음 높이이자 가장 큰 높이. main.js의 LAYOUT_DEFAULT.console과 같다. */
   --console-bar: 28px;     /* 끝까지 줄였을 때 남는 바. main.js의 CONSOLE_BAR와 같다. */
   display: flex;
   flex-direction: column;
@@ -3005,6 +3005,79 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   border: 1px solid #141415;
   border-radius: 3px;
 }
+
+/*
+ * 플러그인 칸 둘. 넣은 플러그인은 튀어나온 단추이고 왼쪽 불이 전원이다. 빈 칸은 패널을 파낸 홈으로 보인다.
+ * 마스터, 메트로놈 칸에는 같은 높이의 빈자리만 둔다. 높이를 바꾸면 콘솔 높이(--console-full)도 그만큼 바꿔야 페이더 길이가 그대로다.
+ */
+.plug-slots { display: grid; flex: none; grid-template-rows: 20px 20px; gap: 2px; width: 100%; }
+
+.plug-slot {
+  display: flex;
+  min-width: 0;
+  padding: 0;
+  background: #1e1e20;
+  border: 1px solid #141415;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.45);
+}
+
+.plug-slot[data-plug] { background: var(--key); box-shadow: var(--key-up); }
+
+.plug-slot[data-plug]:hover { background: var(--key-hover); }
+
+.plug-add {
+  align-items: center;
+  justify-content: center;
+  font: 600 10px/1 var(--pg-font);
+  color: var(--tx-3);
+  cursor: pointer;
+}
+
+.plug-add:hover { color: var(--tx-1); background: #29292c; }
+
+.plug-lamp {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 15px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-right: 1px solid rgb(0 0 0 / 0.4);
+  cursor: pointer;
+}
+
+.plug-lamp::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: #1b1b1d;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55), 0 1px 0 1px rgb(255 255 255 / 0.12);
+}
+
+.plug-lamp[aria-pressed="true"]::before {
+  background: radial-gradient(circle at 50% 35%, #eaf4ff, #7fb6ff 70%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55), 0 0 5px #7fb6ff;
+}
+
+.plug-open {
+  flex: 1;
+  min-width: 0;
+  padding: 0 1px;
+  overflow: hidden;
+  font: 600 10px/1.4 var(--pg-font);
+  letter-spacing: -0.02em;   /* 'Bass 부스터'가 다 들어가게 */
+  color: #dcdce0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.plug-lamp[aria-pressed="false"] + .plug-open { color: #96969c; }
 
 .eq { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
 
@@ -3995,6 +4068,104 @@ select.np-input { width: 132px; }
 
   .tp-key-code { font-size: 20px; }
 }
+
+/* ---------- 대화상자: 플러그인 창 ---------- */
+/* 뒤쪽을 막지 않고 화면에 떠 있는 창(plugin-window.js가 자리를 정한다). 위에서부터 그림, 노브 넷, 종류, 순서와 빼기를 둔다.
+   그림의 선과 노브의 불빛은 트랙 색(--c)이다. */
+
+.win-dialog.plug {
+  position: fixed;
+  inset: auto;
+  z-index: 30;   /* 작업 화면보다 위, 메뉴(40)와 알림(50)보다 아래 */
+  width: min(340px, calc(100vw - 16px));
+  margin: 0;
+}
+
+.plug-bar { cursor: move; touch-action: none; }
+
+.plug-bar h2 { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: calc(100% - 84px); white-space: nowrap; }
+
+.plug-name { color: var(--tx-1); }
+
+.plug-track { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; }
+
+.plug-track::before { content: ""; flex: none; width: 7px; height: 7px; background: var(--c); border-radius: 2px; }
+
+.plug-power {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  color: #96969c;
+  background: var(--key);
+  border: 1px solid #141415;
+  border-radius: 4px;
+  box-shadow: var(--key-up);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.plug-power:hover { background: var(--key-hover); }
+
+.plug-power:active { box-shadow: var(--key-down); }
+
+.plug-power[aria-pressed="true"] { color: #7fb6ff; filter: drop-shadow(0 0 3px rgb(127 182 255 / 0.45)); }
+
+.plug-power .icon { width: 12px; height: 12px; }
+
+.plug-body { display: grid; gap: 12px; padding: 12px 12px 14px; }
+
+/* 꺼 두면 흐리게. 노브는 그대로 돌릴 수 있다. */
+.plug.off .plug-body { opacity: 0.45; }
+
+.plug-graph {
+  display: block;
+  width: 100%;
+  background: linear-gradient(#101012, #17171a);
+  border: 1px solid #0a0a0b;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 4px rgb(0 0 0 / 0.7), 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+.plug-graph path { fill: none; vector-effect: non-scaling-stroke; }
+
+.plug-graph .plug-grid { stroke: rgb(255 255 255 / 0.09); }
+
+.plug-graph .plug-dry { stroke: #6d6d73; stroke-width: 1.2; stroke-dasharray: 3 3; }
+
+.plug-graph .plug-line { stroke: var(--c); stroke-width: 2; stroke-linejoin: round; }
+
+.plug-graph .plug-fill { fill: var(--c); opacity: 0.2; }
+
+.plug-graph .plug-harmonic { stroke: var(--c); stroke-width: 3; opacity: 0.6; }
+
+.plug-mark { font: 500 8px var(--num); fill: var(--tx-3); }
+
+.plug-knobs { display: grid; grid-template-columns: repeat(4, 1fr); }
+
+.plug-cell { display: grid; justify-items: center; gap: 4px; min-width: 0; }
+
+.plug-cell .knob { width: 46px; height: 46px; }
+
+.plug-label { font-size: 11px; font-weight: 600; color: var(--tx-2); white-space: nowrap; }
+
+.plug-value { font: 500 11px/1.2 var(--num); color: var(--tx-1); white-space: nowrap; }
+
+.plug-modes[hidden] { display: none; }
+
+.plug-modes .cbtn { flex: 1 1 0; width: auto; height: 24px; font: 500 11px/1 var(--pg-font); }
+
+.plug-modes .cbtn[aria-pressed="true"] { font-weight: 600; color: #fff; background: var(--pick); box-shadow: var(--key-down); }
+
+.plug-foot { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; }
+
+.plug-order { flex: 1; min-width: 0; font-size: 10.5px; color: var(--tx-3); }
+
+.plug-foot .win-btn { min-width: 60px; }
 
 /* ---------- 좁은 화면 ---------- */
 
