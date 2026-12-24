@@ -5,6 +5,7 @@
 // 노브 값(0~1)은 amount(AudioParam)로 받는다. 오토메이션 그래프와 덱의 노브가 이 값을 예약하거나 바꾼다.
 
 import workletUrl from './dj-worklet.js?url';
+import { createWorkletLoader } from './worklet-loader.js';
 
 /** 귀로 맞추는 값. 처리기에 processorOptions로 넘긴다. */
 export const FX = {
@@ -82,25 +83,13 @@ export const reverbTail = () => FX.reverb.preDelay + (1.1 * TANK_SECONDS * 60) /
 // 처리기 응답을 재서 얻었다(지금 FX.reverb 값, 44.1kHz와 48kHz의 가운데). 대신 쓰는 리버브의 크기를 맞출 때 쓴다.
 const REVERB_ENERGY = 3.5;
 
-const loading = new WeakMap();   // 오디오 장치마다 처리기를 불러오는 약속(Promise<boolean>)
-const loaded = new WeakMap();    // 다 불러온 결과. 바로 알아야 할 때(내보내기) 쓴다.
+const loader = createWorkletLoader(workletUrl);
 
 /** 이 오디오 장치에 효과 처리기를 불러온다. 쓸 수 있으면 true. 여러 번 불러도 한 번만 불러온다. */
-export const loadDjFx = (context) => {
-  if (!loading.has(context)) {
-    const promise = context.audioWorklet
-      ? context.audioWorklet.addModule(workletUrl).then(() => true, () => false)
-      : Promise.resolve(false);
-    loading.set(context, promise.then((ok) => {
-      loaded.set(context, ok);
-      return ok;
-    }));
-  }
-  return loading.get(context);
-};
+export const loadDjFx = loader.load;
 
 /** 처리기를 이미 다 불러와 바로 쓸 수 있는지(레코드판은 기다렸다가 낼 수 없다) */
-export const djFxReady = (context) => loaded.get(context) === true;
+export const djFxReady = loader.ready;
 
 /* ---------- 처리기를 쓸 수 없을 때 대신 쓰는 효과(Web Audio 기본 노드) ---------- */
 
@@ -332,8 +321,7 @@ const createSlot = (context, { name, insert, values, options, fallback }) => {
       alt = fallback(context, input, output, amount, values);
     }
   };
-  if (loaded.has(context)) attach(loaded.get(context));
-  else loadDjFx(context).then(attach);
+  loader.whenLoaded(context, attach);
 
   return {
     input,
@@ -426,8 +414,7 @@ export const createLimiter = (context) => {
     }
     input.connect(node).connect(output);
   };
-  if (loaded.has(context)) attach(loaded.get(context));
-  else loadDjFx(context).then(attach);
+  loader.whenLoaded(context, attach);
 
   return {
     input,

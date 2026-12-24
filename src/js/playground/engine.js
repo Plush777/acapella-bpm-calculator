@@ -1,4 +1,4 @@
-// 소리 엔진. 트랙마다 EQ, 팬, 볼륨을 거쳐 마스터로 모으고, 재생, 반복 구간, 메트로놈, 내보내기를 맡는다.
+// 소리 엔진. 트랙마다 플러그인, EQ, 팬, 볼륨을 거쳐 마스터로 모으고, 재생, 반복 구간, 메트로놈, 내보내기를 맡는다.
 // 볼륨 오토메이션은 페이더 뒤의 게인에, 팬 오토메이션은 팬 노브에 더하는 값에, 클립 게인은 클립마다 붙인 게인에 그래프대로 예약한다(envelope.js).
 // 메트로놈은 마스터를 거치지 않고 자기 채널(콘솔의 메트로놈 칸)로 바로 나간다. 그래서 내보내기에는 들어가지 않는다.
 // 디제잉 효과: 필터, 플랜저, 페이저는 트랙마다 볼륨 오토메이션 뒤에 끼우고, 에코와 리버브는 트랙마다 보내는 양만 정해
@@ -9,12 +9,15 @@
 // DJ 모드의 두 덱은 여기 재생과 따로 돈다(play-engine.js). 트랙과 같은 소리가 나도록 채널(createChannel)만 함께 쓴다.
 // 마스터 끝에는 리미터를 끼워 소리가 0dBFS를 넘으려는 순간에만 줄인다(재생과 내보내기 모두). 리미터는 소리를 약 6ms 늦추므로
 // 메트로놈은 그만큼 늦게 치고, 내보낼 때는 그만큼 앞을 잘라 낸다.
+// 플러그인 가운데 디스토션도 소리를 조금(0.8ms) 늦춘다(plugin-fx.js). 쓴 트랙이 하나라도 있으면 나머지 트랙도 그만큼 늦춰 트랙끼리 맞추고,
+// 메트로놈과 내보내기에서도 리미터와 함께 셈한다.
 
 import { beatSeconds, dbToGain, busAudible, isAudible, projectEnd } from './project.js';
 import { CLIP_GAIN, dbAt, DJ_PARAMS, isFlat, levelAt, PAN, paramOf, readPoints, scheduleEnvelope, shiftPoints, VOLUME } from './envelope.js';
 import {
   createEcho, createFlanger, createLimiter, createPhaser, createReverb, djFxReady, echoTail, limiterLatency, loadDjFx, reverbTail,
 } from './dj-fx.js';
+import { createRack, latencyOf, loadPlugins, longestLatency } from './plugin-fx.js';
 import { startShot } from './one-shot.js';
 import { createRecord, RECORD } from './turntable.js';
 
@@ -159,19 +162,12 @@ export const effectOf = (key, value) => {
 };
 
 /**
- * 트랙 하나의 경로: 위상 → EQ 3대역 → 팬(노브 + 팬 오토메이션) → 볼륨(페이더) → 볼륨 오토메이션 → (디제잉 효과)
+ * 트랙 하나의 경로: 위상 → (플러그인) → EQ 3대역 → 팬(노브 + 팬 오토메이션) → 볼륨(페이더) → 볼륨 오토메이션 → (디제잉 효과)
+ * plugins면 플러그인 줄을 끼운다(프로젝트의 트랙). DJ 모드의 덱, 마스터, 메트로놈에는 없다. 줄은 EQ와 팬까지 함께 잇는다(plugin-fx.js).
  * limit이면 끝에 리미터를 끼운다(마스터). 미터는 리미터를 거친, 실제로 나가는 소리를 잰다.
  */
-export const createChannel = (context, destination, withMeter, returns = null, { limit = false } = {}) => {
+export const createChannel = (context, destination, withMeter, returns = null, { limit = false, plugins = false } = {}) => {
   const input = context.createGain();
-  const bands = Object.fromEntries(Object.entries(EQ_BANDS).map(([key, spec]) => {
-    const filter = context.createBiquadFilter();
-    filter.type = spec.type;
-    filter.frequency.value = spec.frequency;
-    if (spec.Q) filter.Q.value = spec.Q;
-    return [key, filter];
-  }));
-  const panner = context.createStereoPanner();
   const fader = context.createGain();
   // 오토메이션 그래프를 예약하는 곳. 그래프가 없으면 1(그대로)이다. 페이더와 곱해진다.
   const auto = context.createGain();
@@ -179,10 +175,45 @@ export const createChannel = (context, destination, withMeter, returns = null, {
   // 노브와 따로 두어 재생 중에 노브를 돌려도 예약한 그래프가 지워지지 않는다.
   const panAuto = context.createConstantSource();
   panAuto.offset.value = 0;
-  panAuto.connect(panner.pan);
   panAuto.start();
 
-  input.connect(bands.low).connect(bands.mid).connect(bands.high).connect(panner).connect(fader).connect(auto);
+  let knobs = {};            // 마지막으로 맞춘 EQ와 팬 { eq, pan }. 나중에 만든 것에도 이 값을 준다.
+  const tones = new Set();   // 소리가 지나는 EQ와 팬. 플러그인 줄을 바꾸는 동안만 옛 길과 새 길의 것 둘이고, 보통은 하나다.
+  const setTone = ({ bands, pans }, set) => {
+    Object.keys(EQ_BANDS).forEach((key) => set(bands[key].gain, knobs.eq?.[key] ?? 0));
+    pans.forEach((param) => { param.value = knobs.pan ?? 0; });
+  };
+  /** EQ 3대역과 팬을 만든다. pan(AudioParam)을 주면 팬 값(노브 + 오토메이션)을 거기에도 보낸다. */
+  const createTone = (pan = null) => {
+    const bands = Object.fromEntries(Object.entries(EQ_BANDS).map(([key, spec]) => {
+      const filter = context.createBiquadFilter();
+      filter.type = spec.type;
+      filter.frequency.value = spec.frequency;
+      if (spec.Q) filter.Q.value = spec.Q;
+      return [key, filter];
+    }));
+    const panner = context.createStereoPanner();
+    const pans = pan ? [panner.pan, pan] : [panner.pan];
+    pans.forEach((param) => panAuto.connect(param));
+    bands.low.connect(bands.mid).connect(bands.high).connect(panner);
+    const dispose = () => {
+      tones.delete(tone);
+      pans.forEach((param) => panAuto.disconnect(param));
+      [...Object.values(bands), panner].forEach((node) => node.disconnect());
+    };
+    const tone = { input: bands.low, output: panner, bands, pans, dispose };
+    tones.add(tone);
+    setTone(tone, (param, value) => { param.value = value; });
+    return tone;
+  };
+
+  const rack = plugins ? createRack(context, { input, output: fader, createTone }) : null;
+  if (!rack) {
+    const tone = createTone();
+    input.connect(tone.input);
+    tone.output.connect(fader);
+  }
+  fader.connect(auto);
   // 트랙에는 디제잉 효과를 끼운다(마스터와 메트로놈 칸에는 없다). 미터는 효과까지 거친 소리를 잰다.
   const dj = returns ? createDjChain(context, returns) : null;
   const limiter = limit ? createLimiter(context) : null;
@@ -209,14 +240,15 @@ export const createChannel = (context, destination, withMeter, returns = null, {
       else param.value = value;
     };
     input.gain.value = track.phase ? -1 : 1;
-    Object.keys(EQ_BANDS).forEach((key) => set(bands[key].gain, track.eq?.[key] ?? 0));
-    panner.pan.value = track.pan ?? 0;
+    knobs = { eq: track.eq, pan: track.pan };
+    tones.forEach((tone) => setTone(tone, set));
     const next = audible ? dbToGain(track.volume) : 0;
     if (next !== level) set(fader.gain, next);
     level = next;
   };
 
   const dispose = () => {
+    rack?.dispose();   // input과 panAuto에서 자기 길을 하나씩 떼므로 그 둘보다 먼저 버린다.
     input.disconnect();
     fader.disconnect();
     auto.disconnect();
@@ -229,7 +261,7 @@ export const createChannel = (context, destination, withMeter, returns = null, {
   // latched: DJ 타임라인에서 재생 중에 돌려 붙잡아 둔 항목 { 항목: 그래프 값 }. 이 항목은 그래프를 예약하지 않는다.
   // delay: 이 채널이 소리를 늦추는 시간(초, 리미터)
   return {
-    input, output: out, auto, panAuto, apply, dispose, meter, dj: dj?.params ?? null, fx: dj, latched: new Map(), delay: limiter?.latency ?? 0,
+    input, output: out, auto, panAuto, apply, dispose, meter, rack, dj: dj?.params ?? null, fx: dj, latched: new Map(), delay: limiter?.latency ?? 0,
   };
 };
 
@@ -315,6 +347,7 @@ export const createEngine = ({ getProject, library }) => {
   let master = null;
   let metronome = null;   // 메트로놈 채널
   let returns = null;     // 모든 트랙이 함께 쓰는 에코, 리버브
+  let trackDelay = 0;     // 플러그인 때문에 모든 트랙이 함께 늦게 나오는 시간(초). 디스토션을 쓴 트랙이 없으면 0
   const channels = new Map();
   let transport = null;   // 재생 중일 때만 있다. { passes: 재생 구간, sounds: 예약한 소리(Set) }
   let held = null;        // 레코드판을 손으로 잡고 있는 동안 { record(소리, 처리기를 쓸 수 없으면 null), at(손이 둔 자리), shown }
@@ -338,7 +371,7 @@ export const createEngine = ({ getProject, library }) => {
 
   /** 트랙의 오디오 경로를 만든다. */
   const addChannel = (track) => {
-    const channel = createChannel(context, master.input, true, returns);
+    const channel = createChannel(context, master.input, true, returns, { plugins: true });
     // 'DJ 효과음' 트랙에 놓인 클립은 문(clipGate)을 하나 더 지난다. 누르는 패드 소리도 이 트랙으로 나므로, 다른 트랙을 솔로하거나
     // 이 트랙을 뮤트해도 트랙은 열어 두고 놓인 클립만 막는다. 그래야 한 트랙만 솔로해 듣는 동안에도 누른 패드가 들린다.
     if (track.djPads) {
@@ -351,7 +384,7 @@ export const createEngine = ({ getProject, library }) => {
   /** 트랙의 클립 소리를 넣을 곳 */
   const clipInput = (channel) => channel.clipGate ?? channel.input;
 
-  /** 프로젝트의 트랙과 오디오 경로를 맞춘다. 볼륨, 팬, EQ도 여기서 반영한다. 재생 중에 켜지거나 꺼진 트랙은 부드럽게 옮긴다. */
+  /** 프로젝트의 트랙과 오디오 경로를 맞춘다. 플러그인, 볼륨, 팬, EQ도 여기서 반영한다. 재생 중에 켜지거나 꺼진 트랙은 부드럽게 옮긴다. */
   const syncMix = () => {
     if (!context) return;
     const project = getProject();
@@ -362,9 +395,12 @@ export const createEngine = ({ getProject, library }) => {
         channels.delete(id);
       }
     });
+    const latency = longestLatency(project.tracks);
+    trackDelay = latency / context.sampleRate;
     project.tracks.forEach((track) => {
       if (!channels.has(track.id)) addChannel(track);
       const channel = channels.get(track.id);
+      channel.rack.sync(track.plugins, latency - latencyOf(track.plugins));
       const heard = isAudible(project, track);
       const smooth = transport && heard !== channel.heard ? MUTE_FADE : 0;
       if (channel.clipGate) {
@@ -476,15 +512,15 @@ export const createEngine = ({ getProject, library }) => {
   const scheduleClicks = (pass, until) => {
     const project = getProject();
     const beat = beatSeconds(project);
+    const late = trackDelay + master.delay;   // 플러그인과 마스터 리미터가 음악을 늦추는 만큼 늦게 쳐서 박을 맞춘다.
     for (;;) {
       const time = pass.beat * beat;
       const when = pass.at + (time - pass.from);
       if (time >= pass.to || when > until) return;
       if (project.metronome && when >= context.currentTime - 0.005) {
-        // 마스터 리미터가 음악을 늦추는 만큼 늦게 쳐서 박을 맞춘다.
         // 정지하거나 레코드판을 잡으면 미리 예약한 박도 함께 멈춘다.
-        const source = click(context, metronome.input, when + master.delay, pass.beat % project.beatsPerBar === 0);
-        transport.sounds.add({ source, envelope: null, when, end: when + master.delay + 0.06 });
+        const source = click(context, metronome.input, when + late, pass.beat % project.beatsPerBar === 0);
+        transport.sounds.add({ source, envelope: null, when, end: when + late + 0.06 });
       }
       pass.beat += 1;
     }
@@ -794,10 +830,12 @@ export const createEngine = ({ getProject, library }) => {
     const uses = (key) => project.tracks.some((track) => readPoints(track, key).some((p) => p.db));
     const tail = Math.max(0.05, uses('echo') ? echoTail(project.bpm) : 0, uses('reverb') ? reverbTail() : 0);
     const length = Math.ceil((end + tail) * sampleRate);
-    // 마스터 리미터가 소리를 늦추는 만큼 더 만들고, 다 만든 뒤 앞을 그만큼 잘라 낸다(처리기와 기본 압축기 모두 같은 만큼 늦춘다).
-    const latency = limiterLatency(sampleRate);
+    // 플러그인과 마스터 리미터가 소리를 늦추는 만큼 더 만들고, 다 만든 뒤 앞을 그만큼 잘라 낸다(처리기를 쓸 수 없을 때도 같은 만큼 늦춘다).
+    const trackLatency = longestLatency(project.tracks);
+    const latency = trackLatency + limiterLatency(sampleRate);
     const offline = new OfflineAudioContext(2, length + latency, sampleRate);
-    await loadDjFx(offline);   // 들을 때와 같은 처리기로 만든다.
+    // 들을 때와 같은 처리기로 만든다.
+    await Promise.all([loadDjFx(offline), project.tracks.some((track) => track.plugins.length) && loadPlugins(offline)]);
     const out = createChannel(offline, offline.destination, false, null, { limit: true });
     out.apply(project.master);   // 마스터 M·S는 재생할 때만 쓴다. 내보내기는 늘 소리를 낸다.
     const fx = createReturns(offline, out.input);
@@ -805,7 +843,8 @@ export const createEngine = ({ getProject, library }) => {
 
     const pass = { at: 0, from: 0, to: Infinity };
     project.tracks.filter((track) => !onlyTrack || track.id === onlyTrack).forEach((track) => {
-      const channel = createChannel(offline, out.input, false, fx);
+      const channel = createChannel(offline, out.input, false, fx, { plugins: true });
+      channel.rack.sync(track.plugins, trackLatency - latencyOf(track.plugins));
       channel.apply(track, onlyTrack ? true : isAudible(project, track));
       channel.fx?.setTempo(project.bpm, 0);
       channel.fx?.sync(0, 0);

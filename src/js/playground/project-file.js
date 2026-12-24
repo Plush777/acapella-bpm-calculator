@@ -2,6 +2,7 @@
 //
 // 파일 모양: 'ABPMPRJ1' (8바이트) + 설명 길이 (4바이트) + 설명(JSON) + 소리 파일들을 이어 붙인 것
 
+import { normalizePlugins } from './plugins.js';
 import { createProject, createTrack, normalizeFormat } from './project.js';
 
 const MAGIC = 'ABPMPRJ1';
@@ -41,6 +42,7 @@ const normalize = (project) => ({
     ...createTrack(i),
     ...track,
     eq: { low: 0, mid: 0, high: 0, ...track.eq },
+    plugins: normalizePlugins(track.plugins),   // 플러그인이 없던 예전 파일은 빈 목록
     // 오토메이션이 없던 예전 파일, 팬 그래프와 레인 목록이 없던 예전 파일
     automation: { volume: [], pan: [], lanes: ['volume'], read: { volume: true }, ...track.automation },
   })),

@@ -9,7 +9,7 @@ import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
 import {
   barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, formatDb, formatText, MAX_PITCH, MAX_RATIO,
-  MIN_PITCH, MIN_RATIO, newId, pitchOf, pitchText, projectEnd, splitClip, stretchClip, transposeClip,
+  MIN_PITCH, MIN_RATIO, newId, pitchOf, pitchText, projectEnd, splitClip, stretchClip, trackOf, transposeClip,
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
 import {
@@ -27,6 +27,8 @@ import { createTabs } from './tabs.js';
 import { createAsk } from './ask.js';
 import { createNewProject } from './new-project.js';
 import { createTranspose } from './transpose.js';
+import { changePlugin, createPlugin, PLUGIN_TYPES, pluginOf, PLUGINS } from './plugins.js';
+import { createPluginWindow } from './plugin-window.js';
 import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
 import {
   cloudEnabled, cloudMessage, deleteCloud, downloadCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
@@ -71,7 +73,7 @@ const view = {
   saveId: null,         // 저장 목록에서 지금 프로젝트가 들어 있는 칸. 아직 저장하지 않았으면 null
 };
 const history = { past: [], future: [] };
-let mixBase = null;     // 페이더를 끄는 동안 실행 취소용으로 붙잡아 둔 처음 상태
+let mixBase = null;     // 페이더나 노브를 끄는 동안 실행 취소용으로 붙잡아 둔 처음 상태
 
 const getProject = () => project;
 
@@ -146,6 +148,18 @@ const replaceTrack = (id, change) => ({
   ...project,
   tracks: project.tracks.map((track) => (track.id === id ? { ...track, ...change(track) } : track)),
 });
+
+/** 페이더나 노브를 끄는 동안의 값을 넣는다. 소리만 바꾸고, 손을 떼면(final) 실행 취소 기록에 하나로 남긴다. */
+const turn = (next, final) => {
+  if (!mixBase) mixBase = project;
+  project = next;
+  markDirty();
+  engine.syncMix();
+  if (final) {
+    remember(mixBase);
+    mixBase = null;
+  }
+};
 
 const replaceClip = (clip) => replaceClips([clip]);
 
@@ -593,23 +607,47 @@ const actions = {
   },
   /** 콘솔의 페이더, 팬, EQ. 끄는 동안에는 소리만 바꾸고, 손을 떼면 실행 취소 기록에 남긴다. */
   mix: (id, key, value, final) => {
-    if (!mixBase) mixBase = project;
-    if (id === 'master') {
-      project = { ...project, master: { ...project.master, [key]: value } };
-    } else if (id === 'metronome') {
-      project = { ...project, metronomeBus: { ...project.metronomeBus, [key]: value } };
-    } else if (key.startsWith('eq.')) {
-      const band = key.slice(3);
-      project = replaceTrack(id, (track) => ({ eq: { ...track.eq, [band]: value } }));
-    } else {
-      project = replaceTrack(id, () => ({ [key]: value }));
+    if (id === 'master') turn({ ...project, master: { ...project.master, [key]: value } }, final);
+    else if (id === 'metronome') turn({ ...project, metronomeBus: { ...project.metronomeBus, [key]: value } }, final);
+    else if (key.startsWith('eq.')) turn(replaceTrack(id, (track) => ({ eq: { ...track.eq, [key.slice(3)]: value } })), final);
+    else turn(replaceTrack(id, () => ({ [key]: value })), final);
+  },
+
+  /* ----- 플러그인 (plugins.js, plugin-window.js) ----- */
+
+  /** 트랙의 플러그인 창을 연다. 아직 넣지 않은 플러그인이면 처음 값으로 넣고 연다. */
+  openPlugin: (id, type) => {
+    const track = trackOf(project, id);
+    if (!track) return;
+    if (!pluginOf(track, type)) commit(replaceTrack(id, () => ({ plugins: [...track.plugins, createPlugin(type)] })));
+    pluginWindow.open(id, type);
+  },
+  removePlugin: (id, type) => {
+    const track = trackOf(project, id);
+    commit(replaceTrack(id, () => ({ plugins: track.plugins.filter((plugin) => plugin.type !== type) })));
+    toast(`'${track.name}' 트랙에서 ${PLUGINS[type].label} 플러그인을 뺐습니다. Ctrl+Z로 되돌릴 수 있습니다.`);
+  },
+  togglePlugin: (id, type) => commit(replaceTrack(id, (track) => ({ plugins: changePlugin(track, type, ({ on }) => ({ on: !on })) }))),
+  /** 플러그인을 지나는 순서를 뒤집는다. */
+  flipPlugins: (id) => commit(replaceTrack(id, (track) => ({ plugins: [...track.plugins].reverse() }))),
+  /** 플러그인 창의 노브와 종류. 콘솔의 페이더처럼 끄는 동안에는 소리만 바꾼다. */
+  turnPlugin: (id, type, key, value, final) => turn(replaceTrack(id, (track) => ({
+    plugins: changePlugin(track, type, ({ params }) => ({ params: { ...params, [key]: value } })),
+  })), final),
+  /** 콘솔 플러그인 칸의 메뉴. 빈 칸(type이 null)이면 넣을 플러그인을 고르고, 넣은 칸이면 그 플러그인을 다룬다. */
+  pluginMenu: (id, type, x, y) => {
+    const track = trackOf(project, id);
+    const item = (act, text) => `<button type="button" role="menuitem" data-act="${act}"><span>${text}</span></button>`;
+    if (!type) {
+      const left = PLUGIN_TYPES.filter((key) => !pluginOf(track, key));
+      openCustomMenu(left.map((key) => item(key, PLUGINS[key].label)).join(''), x, y, '넣을 플러그인', (key) => actions.openPlugin(id, key));
+      return;
     }
-    markDirty();
-    engine.syncMix();
-    if (final) {
-      remember(mixBase);
-      mixBase = null;
-    }
+    const picks = { open: actions.openPlugin, power: actions.togglePlugin, remove: actions.removePlugin };
+    openCustomMenu(
+      `${item('open', '열기')}${item('power', pluginOf(track, type).on ? '끄기' : '켜기')}<hr role="separator">${item('remove', '빼기')}`,
+      x, y, PLUGINS[type].label, (act) => picks[act](id, type),
+    );
   },
 };
 
@@ -623,6 +661,8 @@ const arranger = createArranger({
 });
 
 const mixer = createConsole({ root: byId('strips'), getProject, actions });
+
+const pluginWindow = createPluginWindow(byId('plugin'), { getProject, actions, slotOf: mixer.slotOf, menubar: byId('menubar') });
 
 /* ---------- DJ 타임라인과 DJ 모드 (dj.js) ---------- */
 
@@ -1067,6 +1107,7 @@ const renderAll = () => {
   renderTitle();
   arranger.render();
   mixer.render();
+  pluginWindow.render();
   renderInspector();
   dj.render();
 };
@@ -1834,7 +1875,7 @@ const exportMix = async (ext) => {
 /**
  * 클립이 있는 트랙마다 WAV 하나(스템)를 만들어 ZIP 하나로 내려받는다. 브라우저는 파일 여러 개를 한 번에 받는 것을 막는다.
  * 모든 스템은 0초에서 시작하고 길이가 같아서, 어느 DAW에서든 0초에 놓으면 제자리에 맞는다.
- * 트랙의 볼륨, 팬, EQ, 위상과 마스터 볼륨이 들어가고, 뮤트와 솔로는 따지지 않는다.
+ * 트랙의 플러그인, 볼륨, 팬, EQ, 위상과 마스터 볼륨이 들어가고, 뮤트와 솔로는 따지지 않는다.
  */
 const exportStems = async () => {
   const tracks = project.tracks.filter((track) => project.clips.some((clip) => clip.trackId === track.id));
@@ -1863,7 +1904,7 @@ const exportStems = async () => {
       '',
       '트랙마다 WAV 파일이 하나씩 들어 있습니다. 모든 파일은 0초에서 시작하고 길이가 같습니다.',
       'DAW에서 프로젝트 템포를 위 값으로 맞추고, 파일을 모두 0초 위치에 놓으면 그대로 맞습니다.',
-      '볼륨, 팬, EQ, 마스터 볼륨이 적용된 소리이고, 뮤트나 솔로와 상관없이 모든 트랙을 담았습니다.',
+      '플러그인, 볼륨, 팬, EQ, 마스터 볼륨이 적용된 소리이고, 뮤트나 솔로와 상관없이 모든 트랙을 담았습니다.',
       '',
       ...files.map((file) => file.name),
     ].join('\r\n');
@@ -2011,6 +2052,7 @@ const bindMenubar = () => {
     'move-track-up': () => actions.moveTrack(view.track, trackIndex() - 1),
     'move-track-down': () => actions.moveTrack(view.track, trackIndex() + 1),
     'remove-all-tracks': actions.removeAllTracks,
+    ...Object.fromEntries(PLUGIN_TYPES.map((type) => [`plugin-${type}`, () => actions.openPlugin(view.track, type)])),
     play: togglePlay,
     rewind: () => seek(0),
     back: () => nudge(-1),
@@ -2023,7 +2065,7 @@ const bindMenubar = () => {
   const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'import', 'home', 'help', 'privacy']);
   // DJ 모드에서는 트랙 화면과 프로젝트 재생이 보이지 않으므로, 보이지 않는 것을 바꾸는 명령은 끈다.
   const notInPlay = ['undo', 'redo', 'copy', 'paste', 'delete', 'merge', 'transpose', 'select-all', 'deselect', 'snap', 'zoom-in', 'zoom-out',
-    'add-track', 'move-track-up', 'move-track-down', 'remove-track', 'remove-all-tracks', 'play', 'rewind', 'back', 'forward', 'loop', 'metronome'];
+    'add-track', 'move-track-up', 'move-track-down', 'remove-track', 'remove-all-tracks', ...PLUGIN_TYPES.map((type) => `plugin-${type}`), 'play', 'rewind', 'back', 'forward', 'loop', 'metronome'];
 
   // 로고도 계산기로 가기 전에 저장하지 않은 것을 묻는다. Ctrl, 가운데 단추로 새 탭에 여는 것은 막지 않는다.
   byId('mb-app').addEventListener('click', (event) => {
@@ -2042,8 +2084,14 @@ const bindMenubar = () => {
   // 트랙 지우기는 고른 트랙(트랙 헤더나 트랙 줄을 누르거나 오른쪽 클릭한 트랙)을 지운다. 어느 트랙인지 이름을 보여 준다.
   const pickedTrack = () => project.tracks.find((track) => track.id === view.track);
   const trackIndex = () => project.tracks.findIndex((track) => track.id === view.track);
+  const pluginLabel = (type) => {
+    const track = pickedTrack();
+    if (!track) return '';
+    return `'${track.name}' 트랙${pluginOf(track, type) ? '의' : '에'} ${PLUGINS[type].label} ${pluginOf(track, type) ? '열기' : '넣기'}`;
+  };
   const getState = () => ({
     labels: {
+      ...Object.fromEntries(PLUGIN_TYPES.map((type) => [`plugin-${type}`, pluginLabel(type)])),
       'remove-track': pickedTrack() ? `'${pickedTrack().name}' 트랙 지우기` : '',
       'move-track-up': pickedTrack() ? `'${pickedTrack().name}' 트랙 위로 옮기기` : '',
       'move-track-down': pickedTrack() ? `'${pickedTrack().name}' 트랙 아래로 옮기기` : '',
@@ -2068,6 +2116,7 @@ const bindMenubar = () => {
       view.pps >= MAX_PPS && 'zoom-in',
       view.pps <= MIN_PPS && 'zoom-out',
       !pickedTrack() && 'remove-track',
+      ...(pickedTrack() ? [] : PLUGIN_TYPES.map((type) => `plugin-${type}`)),
       trackIndex() <= 0 && 'move-track-up',
       (trackIndex() < 0 || trackIndex() >= project.tracks.length - 1) && 'move-track-down',
       !project.tracks.length && 'remove-all-tracks',
@@ -2101,8 +2150,8 @@ const bindMenubar = () => {
 const LAYOUT_KEY = 'acapella-playground-layout';
 // djDeck: DJ 타임라인의 터치 패드와 레코드판 높이(0이면 숨김). 노브와 패드 줄의 높이는 폭에 따라 달라지므로 늘고 주는 이것만 기억한다.
 // busShare: 콘솔에서 마스터 칸(마스터, 메트로놈)이 차지하는 폭의 비율. 창 크기가 달라도 같은 자리에 오도록 비율로 둔다.
-const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 450, busShare: 0.52, samples: 380, sampleList: 220, djDeck: 142 };
-const OLD_CONSOLE_FULL = 350;   // 예전 콘솔의 가장 큰 높이. 이 값으로 기억한 사람은 새 가장 큰 높이로 연다.
+const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 497, busShare: 0.52, samples: 380, sampleList: 220, djDeck: 142 };
+const OLD_CONSOLE_FULL = [350, 450];   // 예전 콘솔의 가장 큰 높이들. 이 값으로 기억한 사람은 새 가장 큰 높이로 연다.
 const BAR_HEIGHT = 52 + 28 + 34;   // 컨트롤 바, 메뉴 줄, 탭 줄 높이를 더한 값
 const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
 const TIMELINE_ARRANGER = 260;   // DJ 타임라인을 펼 때 트랙 화면이 이보다 낮아지면 콘솔을 접는다.
@@ -2130,7 +2179,7 @@ const loadLayout = () => {
 };
 
 const layout = loadLayout();
-if (layout.console === OLD_CONSOLE_FULL) layout.console = LAYOUT_DEFAULT.console;
+if (OLD_CONSOLE_FULL.includes(layout.console)) layout.console = LAYOUT_DEFAULT.console;
 
 // DJ 타임라인을 펴느라 접어 둔 콘솔의 접기 전 높이. 접어 둔 것이 없으면 null.
 // 잠시 접은 것이라 접힌 높이 대신 이 높이를 기억한다. 그래서 새로고침하면 콘솔이 원래대로 열린다.
@@ -2248,6 +2297,7 @@ const bindLayout = () => {
     if (open === isDjMode()) return true;   // 묻는 동안 다른 길로 이미 바뀌었다
     if (open) {
       stopTransport();   // 프로젝트 재생과 덱이 겹쳐 들리지 않게
+      pluginWindow.close();   // 트랙이 보이지 않는 동안 트랙의 플러그인 창만 남지 않게
       before = { inspector: !inspector.hidden, console: !consolePanel.hidden };
     }
     const booth = byId('dj-booth');

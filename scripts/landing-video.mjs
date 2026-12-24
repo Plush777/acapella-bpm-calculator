@@ -654,7 +654,7 @@ const heroVideo = async () => {
   await remember({
     'acapella-bpm-v2': JSON.stringify({ bpm: { bi: '67', bv: '73' } }),
     'acapella-playground-inspector-pane': 'clip',
-    'acapella-playground-layout': JSON.stringify({ inspector: 236, head: 220, console: 300, busShare: 0.3, samples: 380, sampleList: 220 }),
+    'acapella-playground-layout': JSON.stringify({ inspector: 236, head: 220, console: 347, busShare: 0.3, samples: 380, sampleList: 220 }),
   });
   // ?daw: 플레이그라운드 입구(계산기)를 거치지 않고 DAW를 바로 연다. 아래 다른 장면도 같다.
   await d(`open('${base}playground.html?daw')`);
@@ -716,19 +716,19 @@ const heroVideo = async () => {
 
 /**
  * 작동 방식 영상: 노트북 없이 플레이그라운드 화면만. 소개 페이지의 플레이그라운드 그림(landing-shots.mjs의 playground)과 같은 배치다.
- * 1440 x 810 창을 1920 x 1080으로 받는다. 늘인 아카펠라 클립을 고른 채 처음부터 10초 재생한다.
+ * 1536 x 864 창을 1920 x 1080으로 받는다. 트랙 넷이 다 보이면서 콘솔에서 미터가 움직이는 자리까지 보이는 크기다. 늘인 아카펠라 클립을 고른 채 처음부터 10초 재생한다.
  */
 const flowVideo = async () => {
-  await launch('flow', [`--force-device-scale-factor=${1920 / 1440}`]);
+  await launch('flow', [`--force-device-scale-factor=${1920 / 1536}`]);
   const rec = recorder(chrome, path.join(frames, 'flow'));
   await mkdir(path.join(frames, 'flow'));
-  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 810, deviceScaleFactor: 1920 / 1440, mobile: false });
+  await send('Emulation.setDeviceMetricsOverride', { width: 1536, height: 864, deviceScaleFactor: 1920 / 1536, mobile: false });
   await send('Page.navigate', { url: `${base}privacy.html` });
   await wait(1000);
   await run('localStorage.clear()');
   await remember({
     'acapella-playground-inspector-pane': 'clip',
-    'acapella-playground-layout': JSON.stringify({ inspector: 228, head: 232, console: 286, busShare: 0.3, samples: 380, sampleList: 220 }),
+    'acapella-playground-layout': JSON.stringify({ inspector: 228, head: 232, console: 333, busShare: 0.3, samples: 380, sampleList: 220 }),
   });
   await send('Page.navigate', { url: `${base}playground.html?daw` });
   await wait(2500);
@@ -752,20 +752,20 @@ const flowVideo = async () => {
 };
 
 /**
- * 강점 구역의 폰 영상: 400 x 800 폰 창에서 연 플레이그라운드(트랙 위, 콘솔 아래)가 처음부터 10초 재생된다.
- * 소개 페이지에서는 폭 300px 안팎으로 작게 보이므로 1.5배(600 x 1200)로 받는다. 상태 표시줄은 영상에 넣지 않는다(폰 틀이 그린다).
+ * 강점 구역의 폰 영상: 424 x 848 폰 창에서 연 플레이그라운드(트랙 위, 콘솔 아래)가 처음부터 10초 재생된다.
+ * 소개 페이지에서는 폭 300px 안팎으로 작게 보이므로 600 x 1200으로 받는다. 상태 표시줄은 영상에 넣지 않는다(폰 틀이 그린다).
  */
 const phoneVideo = async () => {
-  await launch('phone', ['--force-device-scale-factor=1.5']);
+  await launch('phone', [`--force-device-scale-factor=${600 / 424}`]);
   const rec = recorder(chrome, path.join(frames, 'phone'));
   await mkdir(path.join(frames, 'phone'));
-  await send('Emulation.setDeviceMetricsOverride', { width: 400, height: 800, deviceScaleFactor: 1.5, mobile: true });
+  await send('Emulation.setDeviceMetricsOverride', { width: 424, height: 848, deviceScaleFactor: 600 / 424, mobile: true });
   await send('Page.navigate', { url: `${base}privacy.html` });
   await wait(1000);
   await run('localStorage.clear()');
   await remember({
     'acapella-playground-inspector-pane': 'clip',
-    'acapella-playground-layout': JSON.stringify({ inspector: 228, head: 190, console: 360, busShare: 0.3, samples: 380, sampleList: 220 }),
+    'acapella-playground-layout': JSON.stringify({ inspector: 228, head: 190, console: 407, busShare: 0.3, samples: 380, sampleList: 220 }),
   });
   await send('Page.navigate', { url: `${base}playground.html?daw` });
   await wait(2500);
@@ -775,7 +775,7 @@ const phoneVideo = async () => {
   await wait(10000);
   // 아카펠라 클립은 둘째 마디(3.6초쯤)에 들어온다. 폰 화면은 좁아 처음부터 찍으면 빈 보컬 트랙만 보이므로, 재생을 먼저 시작하고 클립이 화면에 들어온 뒤부터 찍는다.
   await run(`document.querySelector('.mb-menu [data-act="play"]').click()`);
-  await wait(2300);
+  await wait(2800);
   await rec.start(600, 1200);
   await rec.resume();
   await wait(10000);

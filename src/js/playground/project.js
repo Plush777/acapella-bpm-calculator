@@ -57,6 +57,7 @@ export const createTrack = (index, name) => ({
   solo: false,
   phase: false,                     // 위상 반전
   eq: { low: 0, mid: 0, high: 0 },  // 각 대역 ±12dB
+  plugins: [],                      // 넣은 플러그인. 소리가 지나는 순서대로 [{ type, on, params }] (plugins.js)
   // 오토메이션 그래프. volume: [{ t: 프로젝트 시간(초), db }]. 페이더 뒤에서 한 번 더 곱해진다(envelope.js).
   // pan: 같은 모양이고 db 칸에 -100(L)~100(R)을 담는다. 팬 노브 값에 더해진다.
   // lanes: 레인으로 둔 항목(위에서부터). 레인이 있는 항목의 그래프만 소리에 쓴다. 없던 예전 파일은 볼륨 하나다.
