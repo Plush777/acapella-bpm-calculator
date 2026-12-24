@@ -2,12 +2,12 @@
 // 두 곡을 섞는 것은 DJ 모드(dj-play.js)가 맡는다.
 //
 // - 재생, 자리, 반복, EQ, 볼륨은 여기에 두지 않는다. 컨트롤 바와 콘솔의 것을 그대로 쓴다. 그래서 들리는 것도 M, S를 따르는 프로젝트 전체다.
-// - 효과 노브와 터치 패드는 트랙 화면에서 고른 트랙에 건다. 녹화하면 그래프로 남는다(dj.js).
+// - 효과 노브와 터치 패드는 왼쪽 칸의 트랙 고르기에서 고른 트랙에 건다. 녹화하면 그래프로 남는다(dj.js).
 //   노브는 멈춰 있을 때 미리 맞춰 두었다가 재생하면서 단축키로 걸 수 있고, 정지해도 맞춘 값이 남는다(dj-settings.js).
 //   효과 노브 다섯은 맨 위에 가로 한 줄로 놓고, 값 양옆의 화살표(< 0% >)나 단축키(Q W E R T, dj-knob-keys.js)로 돌린다.
 // - 왼쪽 칸(.djt-side)은 아래 트랙 헤더와 폭을 맞춘다. 트랙 고르기, REC, 터치 패드 효과 고르기, 그 아래에 정사각형 터치 패드를 둔다.
 //   넓은 창에서 터치 패드가 옆으로 길게 퍼지지 않고, 효과를 고르는 곳 바로 아래에서 누르게 하려는 것이다.
-//   트랙 고르기는 트랙 화면에서 마지막에 고른 트랙과 늘 같다. 어느 쪽에서 골라도 함께 바뀐다. ↑ ↓ 키로도 위아래 트랙으로 옮긴다(moveTrack).
+//   트랙 고르기는 여기서 고르거나 ↑ ↓ 키로 옮길 때만 바뀐다(moveTrack). 트랙 화면에서 트랙이나 클립을 눌러도 따라 움직이지 않는다.
 // - 레코드판은 재생선을 따라 돈다. 잡으면 음악이 멈추고, 돌리면 그 빠르기대로 곡 소리가 앞뒤로 난다. 떼면 그 자리에서 이어 재생한다.
 //   소리는 engine.js와 turntable.js가 낸다.
 // - 효과음 패드와 레코드판은 오른쪽의 한 판(.djt-deck)에 나란히 놓는다. 패드의 두 단추(DJ FX 종류 설정, 소리 멈춤)는 패드 옆에 있다.
@@ -54,27 +54,27 @@ export const createTimeline = ({ host, root, fx }) => {
   const touch = bindTouch(root, fx);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  let last = null;   // 마지막으로 고른 트랙의 id
-
   /**
-   * 효과를 걸 트랙: 트랙 화면에서 고른 트랙. 트랙 바깥을 눌러 풀었으면 마지막에 고른 트랙이다(치는 도중에 다른 트랙으로 튀지 않게).
-   * 아직 고르지 않았으면 소리가 있는 첫 트랙('DJ 효과음' 트랙은 빼고)이다. 트랙이 하나도 없으면 null
+   * 효과를 걸 트랙(view.djTrack). 트랙 화면에서 고른 트랙(view.track)과는 따로다. 편집하느라 다른 트랙을 눌러도 효과를 걸 트랙이 바뀌지 않게 한다.
+   * 아직 고르지 않았거나 그 트랙을 지웠으면 소리가 있는 첫 트랙('DJ 효과음' 트랙은 빼고)으로 정해 둔다.
+   * 정해 두지 않으면 클립을 다른 트랙으로 옮길 때 저절로 바뀐다. 소리가 아직 없으면 맨 위 트랙을 보이기만 하고, 트랙이 하나도 없으면 null
    */
   const track = () => {
     const { tracks, clips } = host.getProject();
-    last = view.track ?? last;
-    return tracks.find(({ id }) => id === last)
-      ?? tracks.find(({ id, djPads }) => !djPads && clips.some((clip) => clip.trackId === id))
-      ?? tracks[0]
-      ?? null;
+    const chosen = tracks.find(({ id }) => id === view.djTrack);
+    if (chosen) return chosen;
+    const first = tracks.find(({ id, djPads }) => !djPads && clips.some((clip) => clip.trackId === id));
+    if (first) view.djTrack = first.id;
+    return first ?? tracks[0] ?? null;
   };
 
   /**
-   * 효과를 걸 트랙을 바꾼다. 두 손으로 치면 효과 키를 떼기 전에 트랙을 바꾸기도 한다.
+   * 효과를 걸 트랙을 바꾼다. 트랙 화면에서도 그 트랙을 골라 어느 줄인지 보인다. 두 손으로 치면 효과 키를 떼기 전에 트랙을 바꾸기도 한다.
    * 톡 누르기는 뗄 때 옮기므로, 그대로 두면 앞 트랙에 걸려던 효과가 새 트랙에 걸린다. 그래서 바꾸기 전에 앞 트랙에서 마친다.
    */
   const pick = (id) => {
     keys.finish();
+    view.djTrack = id;
     host.pickTrack(id);
     renderTarget();
   };
@@ -139,7 +139,6 @@ export const createTimeline = ({ host, root, fx }) => {
 
   /* ---------- 그리기 ---------- */
 
-  let shown;       // 지난 화면에 보인 트랙. 트랙 화면에서 고르는 것은 다시 그리지 않고 표시만 바꾸므로 매 화면마다 견준다.
   let aimed = null;  // 지금 효과를 걸 트랙의 id. 트랙 이름이나 색만 바뀐 것과 다른 트랙으로 바뀐 것을 가린다.
   let listed = '';   // 고르기에 담은 트랙 목록. 그대로면 다시 만들지 않는다(펼쳐 둔 목록이 닫히지 않게).
 
@@ -156,9 +155,7 @@ export const createTimeline = ({ host, root, fx }) => {
 
   function renderTarget() {
     const now = track();
-    if (now === shown) return;
-    shown = now;
-    if (aimed !== (now?.id ?? null)) keys.reset();   // 트랙 화면에서 바로 고른 때에도 앞 트랙에서 누르던 키가 새 트랙을 움직이지 않게
+    if (aimed !== (now?.id ?? null)) keys.reset();   // 트랙을 지우거나 탭을 바꾼 때에도 앞 트랙에서 누르던 키가 새 트랙을 움직이지 않게
     aimed = now?.id ?? null;
     root.style.setProperty('--c', now?.color ?? '#77777d');   // 왼쪽 칸의 색 조각과 레코드판 가운데
     root.classList.toggle('empty', !now);   // 효과를 걸 트랙이 없으면 터치 패드와 레코드판을 흐린다
@@ -189,13 +186,11 @@ export const createTimeline = ({ host, root, fx }) => {
       return Math.max(min, deckHeight ? rest + deckHeight + GAP : 0);
     },
     render: () => {
-      shown = undefined;   // 트랙 이름이나 색이 바뀌었을 수 있다
       renderPicker();
       renderTarget();
     },
-    /** 매 화면마다: 효과를 걸 트랙, 꾹 누른 단축키, 레코드판과 바늘, 노브, 터치 패드 */
+    /** 매 화면마다: 꾹 누른 단축키, 레코드판과 바늘, 노브, 터치 패드 */
     frame: () => {
-      renderTarget();
       keys.frame();
       const now = view.playhead;
       const end = projectEnd(host.getProject());

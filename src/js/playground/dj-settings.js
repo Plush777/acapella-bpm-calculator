@@ -12,7 +12,7 @@ import { dbAt, isFlat, paramOf, readPoints } from './envelope.js';
 const UNSET = { at: null, set: null, on: false };
 
 /**
- * @param {object} deps engine, view(재생선), getProject(), track(): 고른 트랙(없으면 null),
+ * @param {object} deps engine, view(재생선), getProject(), track(): 효과를 걸 트랙(없으면 null),
  *   record(trackId, key, t, value): 녹화 중이면 적기, toast(text, ms)
  */
 export const createKnobSettings = ({ engine, view, getProject, track, record, toast }) => {
