@@ -12,7 +12,8 @@
 // 플러그인 가운데 디스토션도 소리를 조금(0.8ms) 늦춘다(plugin-fx.js). 쓴 트랙이 하나라도 있으면 나머지 트랙도 그만큼 늦춰 트랙끼리 맞추고,
 // 메트로놈과 내보내기에서도 리미터와 함께 셈한다.
 
-import { beatSeconds, dbToGain, busAudible, isAudible, projectEnd } from './project.js';
+import { dbToGain, busAudible, isAudible, projectEnd } from './project.js';
+import { bpmAt, nextBeat, tempoEvents, timeOfBeat } from './tempo-map.js';
 import { CLIP_GAIN, dbAt, DJ_PARAMS, isFlat, levelAt, PAN, paramOf, readPoints, scheduleEnvelope, shiftPoints, VOLUME } from './envelope.js';
 import {
   createEcho, createFlanger, createLimiter, createPhaser, createReverb, djFxReady, echoTail, limiterLatency, loadDjFx, reverbTail,
@@ -82,19 +83,15 @@ const hpFrequency = (v) => (v > 0 ? HP_BOTTOM * (HP_TOP / HP_BOTTOM) ** v : HP_B
 
 /**
  * 모든 트랙이 함께 쓰는 에코와 리버브(리턴). 트랙은 보내는 양(echo, reverb 노드의 입력)만 정한다.
- * 그래서 노브를 내려도 이미 나간 메아리와 울림은 자연스럽게 사라진다. 에코 간격은 프로젝트 템포에 맞춘다(setTempo).
+ * 그래서 노브를 내려도 이미 나간 메아리와 울림은 자연스럽게 사라진다. 에코 간격은 재생하는 자리의 템포에 맞춘다(setTempo).
  */
 export const createReturns = (context, destination) => {
   const echo = createEcho(context);
   const reverb = createReverb(context);
   echo.output.connect(destination);
   reverb.output.connect(destination);
-  let bpm = null;
-  const setTempo = (value, at = context.currentTime) => {
-    if (value === bpm) return;
-    bpm = value;
-    echo.set('bpm', value, at);
-  };
+  /** 오디오 시각 at부터의 템포(BPM). 그 뒤에 예약해 둔 템포는 지운다. */
+  const setTempo = (value, at = context.currentTime) => echo.set('bpm', value, at);
   return { echo: echo.input, reverb: reverb.input, setTempo };
 };
 
@@ -135,13 +132,8 @@ const createDjChain = (context, returns) => {
   };
 
   const synced = [flanger, phaser];
-  let bpm = null;
-  /** 템포(BPM). 몇 박에 한 번 휩쓸지 정한다. */
-  const setTempo = (value, at = context.currentTime) => {
-    if (value === bpm) return;
-    bpm = value;
-    synced.forEach((fx) => fx.set('bpm', value, at));
-  };
+  /** 오디오 시각 at부터의 템포(BPM). 몇 박에 한 번 휩쓸지 정한다. 그 뒤에 예약해 둔 템포는 지운다. */
+  const setTempo = (value, at = context.currentTime) => synced.forEach((fx) => fx.set('bpm', value, at));
   /** 오디오 시각 at에 재생 위치가 from(초)이 된다. 휩쓸기를 마디 눈금에 맞춘다. */
   const sync = (at, from) => synced.forEach((fx) => {
     fx.set('at', at, at);
@@ -352,6 +344,8 @@ export const createEngine = ({ getProject, library }) => {
   let transport = null;   // 재생 중일 때만 있다. { passes: 재생 구간, sounds: 예약한 소리(Set) }
   let held = null;        // 레코드판을 손으로 잡고 있는 동안 { record(소리, 처리기를 쓸 수 없으면 null), at(손이 둔 자리), shown }
   let fading = null;      // 정지 중에 판에서 손을 뗀 직후, 소리가 잦아드는 동안 { record, until(오디오 시각) }
+  let restAt = 0;         // 마지막으로 멈춘 자리(초). 멈춰 있는 동안 남은 메아리가 그 자리의 템포를 따른다.
+  let heldBpm = null;     // 멈추거나 판을 잡아 세워 둔 템포(holdTempo)
 
   const ensureContext = () => {
     if (!context) {
@@ -397,6 +391,7 @@ export const createEngine = ({ getProject, library }) => {
     });
     const latency = longestLatency(project.tracks);
     trackDelay = latency / context.sampleRate;
+    const added = project.tracks.filter((track) => !channels.has(track.id));
     project.tracks.forEach((track) => {
       if (!channels.has(track.id)) addChannel(track);
       const channel = channels.get(track.id);
@@ -412,8 +407,34 @@ export const createEngine = ({ getProject, library }) => {
     });
     master.apply(project.master, busAudible(project, 'master'));
     metronome.apply(project.metronomeBus ?? { volume: 0, pan: 0 }, busAudible(project, 'metronome'));
-    returns.setTempo(project.bpm);
-    channels.forEach((channel) => channel.fx?.setTempo(project.bpm));
+    // 재생 중에는 재생 구간을 예약할 때 템포도 함께 예약한다(schedulePass). 재생 중에 생긴 트랙만 여기서 따라잡는다.
+    if (!transport) holdTempo(held?.at ?? restAt);
+    else if (added.length && !held) {
+      const list = added.map(({ id }) => channels.get(id));
+      transport.passes.forEach((pass) => setTempos(list, tempoEvents(project, pass)));
+    }
+  };
+
+  /* ----- 템포: 에코 간격과 휩쓸기 효과(플랜저, 페이저)의 빠르기 ----- */
+
+  /** 채널들의 휩쓸기 빠르기와 자리를 events(tempo-map.js의 tempoEvents)대로 예약한다. */
+  const setTempos = (list, events) => events.forEach(({ at, bpm, from }) => list.forEach(({ fx }) => {
+    fx?.setTempo(bpm, at);
+    fx?.sync(at, from);
+  }));
+
+  /** 재생 구간의 템포를 예약한다. 구간마다 템포가 다르면 바뀌는 순간마다 에코 간격과 휩쓸기 빠르기도 바뀐다. */
+  const scheduleTempo = (project, pass) => {
+    const events = tempoEvents(project, pass);
+    events.forEach(({ at, bpm }) => returns.setTempo(bpm, at));
+    setTempos([...channels.values()], events);
+  };
+
+  /** 지금부터 프로젝트 위치 at(초)의 템포로 두고, 예약해 둔 템포는 지운다. 멈추거나 레코드판을 잡아 시간이 곧게 흐르지 않을 때 쓴다. */
+  const holdTempo = (at) => {
+    const project = getProject();
+    heldBpm = bpmAt(project, at);
+    scheduleTempo(project, { at: context.currentTime, from: at, to: at + 1e-3 });
   };
 
   /* ----- 재생 ----- */
@@ -496,8 +517,8 @@ export const createEngine = ({ getProject, library }) => {
     // 다 난 소리는 잊는다. 오래 반복해도 목록이 늘지 않게 한다.
     transport.sounds.forEach((sound) => { if (sound.end < context.currentTime) transport.sounds.delete(sound); });
     scheduleAutomation(project, pass);
-    // 플랜저와 페이저의 휩쓸기를 이 재생 구간의 위치에 맞춘다. 반복할 때마다 같은 자리에서 같은 소리가 난다.
-    channels.forEach((channel) => channel.fx?.sync(pass.at, pass.from));
+    // 플랜저와 페이저의 휩쓸기도 이 재생 구간의 위치에 맞춘다. 반복할 때마다 같은 자리에서 같은 소리가 난다.
+    scheduleTempo(project, pass);
     project.clips.forEach((clip) => {
       // 안 들릴 트랙도 예약하고 소리 크기로 막는다(syncMix). 그래야 재생 중에 M, S를 바꿔도 소리를 끊고 다시 예약하지 않는다.
       const channel = channels.get(clip.trackId);
@@ -506,15 +527,14 @@ export const createEngine = ({ getProject, library }) => {
       const sound = scheduleClip(context, { clip, ...audio }, clipInput(channel), pass);
       if (sound) transport.sounds.add(sound);
     });
-    pass.beat = Math.ceil(pass.from / beatSeconds(project) - 1e-6);
+    pass.beat = nextBeat(project, pass.from);
   };
 
   const scheduleClicks = (pass, until) => {
     const project = getProject();
-    const beat = beatSeconds(project);
     const late = trackDelay + master.delay;   // 플러그인과 마스터 리미터가 음악을 늦추는 만큼 늦게 쳐서 박을 맞춘다.
     for (;;) {
-      const time = pass.beat * beat;
+      const time = timeOfBeat(project, pass.beat);
       const when = pass.at + (time - pass.from);
       if (time >= pass.to || when > until) return;
       if (project.metronome && when >= context.currentTime - 0.005) {
@@ -545,6 +565,10 @@ export const createEngine = ({ getProject, library }) => {
   };
 
   const stopSources = () => {
+    if (transport) {
+      restAt = position();
+      holdTempo(restAt);   // 뒤 구간의 템포를 예약해 둔 것이 멈춘 뒤에 바뀌지 않게
+    }
     held?.record?.end();
     fading?.record.end();
     held = null;
@@ -628,6 +652,7 @@ export const createEngine = ({ getProject, library }) => {
    */
   const holdAutomation = (at, smooth = true) => {
     const now = context.currentTime;
+    if (bpmAt(getProject(), at) !== heldBpm) holdTempo(at);   // 템포가 다른 구간으로 돌렸다
     const set = (param, value) => {
       if (smooth) {
         param.setTargetAtTime(value, now, LIVE_SMOOTH);
@@ -664,6 +689,7 @@ export const createEngine = ({ getProject, library }) => {
 
   /** 재생하던 소리를 멈추고 같은 자리에서 돌고 있는 레코드판에 넘긴다. 넘긴 자리(초)를 함께 돌려준다. */
   const handOver = () => {
+    holdTempo(position());
     const record = putRecord(position());
     const when = context.currentTime + HANDOFF;
     const pass = currentPass();
@@ -709,6 +735,7 @@ export const createEngine = ({ getProject, library }) => {
     held = null;
     const time = context.currentTime;
     if (!transport) {
+      restAt = at;
       record?.end();
       if (record) fading = { record, until: time + 0.1 };   // 잦아든 뒤에 세워 둔 그래프 값을 푼다(tick)
       else clearAutomation();
@@ -828,7 +855,7 @@ export const createEngine = ({ getProject, library }) => {
     const { sampleRate } = project.exportFormat;
     // 끝에 에코와 리버브 꼬리가 잘리지 않게 그만큼 더 만든다(그 효과를 쓴 트랙이 있을 때만).
     const uses = (key) => project.tracks.some((track) => readPoints(track, key).some((p) => p.db));
-    const tail = Math.max(0.05, uses('echo') ? echoTail(project.bpm) : 0, uses('reverb') ? reverbTail() : 0);
+    const tail = Math.max(0.05, uses('echo') ? echoTail(bpmAt(project, end)) : 0, uses('reverb') ? reverbTail() : 0);
     const length = Math.ceil((end + tail) * sampleRate);
     // 플러그인과 마스터 리미터가 소리를 늦추는 만큼 더 만들고, 다 만든 뒤 앞을 그만큼 잘라 낸다(처리기를 쓸 수 없을 때도 같은 만큼 늦춘다).
     const trackLatency = longestLatency(project.tracks);
@@ -839,15 +866,15 @@ export const createEngine = ({ getProject, library }) => {
     const out = createChannel(offline, offline.destination, false, null, { limit: true });
     out.apply(project.master);   // 마스터 M·S는 재생할 때만 쓴다. 내보내기는 늘 소리를 낸다.
     const fx = createReturns(offline, out.input);
-    fx.setTempo(project.bpm, 0);
 
     const pass = { at: 0, from: 0, to: Infinity };
+    const tempos = tempoEvents(project, pass);
+    tempos.forEach(({ at, bpm }) => fx.setTempo(bpm, at));
     project.tracks.filter((track) => !onlyTrack || track.id === onlyTrack).forEach((track) => {
       const channel = createChannel(offline, out.input, false, fx, { plugins: true });
       channel.rack.sync(track.plugins, trackLatency - latencyOf(track.plugins));
       channel.apply(track, onlyTrack ? true : isAudible(project, track));
-      channel.fx?.setTempo(project.bpm, 0);
-      channel.fx?.sync(0, 0);
+      setTempos([channel], tempos);
       scheduleTrack(channel, track, pass);
       project.clips
         .filter((clip) => clip.trackId === track.id)
