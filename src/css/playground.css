@@ -70,18 +70,7 @@
 /* 재생 단추는 초록 아이콘으로 눈에 띄게 한다(재생 중 정지 아이콘도 같은 색) */
 .transport .cbtn.play, .booth-play { color: #4ccf6a; }
 
-/* DJ 타임라인 단추: 스냅 옆에 이름을 함께 적는다. 켜면 그림과 이름이 파랗게 켜지고 눌린 모양이 된다. 좁으면 그림만 남긴다. */
-.djt-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: auto;
-  padding: 0 10px;
-  font: 600 11px/1 var(--pg-font);
-  white-space: nowrap;
-}
-
+/* DJ 타임라인 단추: 스냅 옆에 그림만 둔다(이름은 title과 aria-label). 켜면 그림이 파랗게 켜지고 눌린 모양이 된다. */
 .djt-toggle[aria-pressed="true"] { background: linear-gradient(#37373a, #434347); box-shadow: var(--key-down); }
 
 .cbtn.cycle[aria-pressed="true"] { color: #2b2306; background: radial-gradient(ellipse at 50% 45%, #ffe99a, #f0cf55 45%, #d0a82e); box-shadow: var(--lamp-on); }
@@ -3844,7 +3833,7 @@ select.np-input { width: 132px; }
 /* ---------- 좁은 화면 ---------- */
 
 @media (max-width: 1180px) {
-  .lcd-cell.lcd-pos, .djt-toggle span { display: none; }
+  .lcd-cell.lcd-pos { display: none; }
   .master-view .hmeter { width: 70px; }
 }
 
