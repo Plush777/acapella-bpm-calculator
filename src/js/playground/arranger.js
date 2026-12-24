@@ -13,6 +13,7 @@
 // 끄면 박과 상관없이 마우스가 가리킨 자리 그대로 쓴다. 켜져 있어도 Alt를 누른 채 끌면 잠시 끈다.
 //
 // 트랙 헤더나 트랙 줄을 누르면 그 트랙을 고른다. 붙여넣기는 고른 트랙에 한다.
+// 트랙 바깥의 빈 곳을 누르면 고른 트랙과 클립을 모두 푼다. 트랙 화면 밖의 빈 바탕(컨트롤 바, 콘솔 등)은 main.js가 맡는다.
 //
 // 오른쪽 클릭하면 오른쪽 클립 칸에서는 편집 메뉴, 왼쪽 트랙 칸에서는 트랙 메뉴가 그 자리에 뜬다.
 // 고르지 않은 클립을 오른쪽 클릭하면 그 클립 하나를 먼저 고른다(고른 클립이면 고른 것을 그대로 둔다).
@@ -62,6 +63,12 @@ const NODE_HIT = 7;        // 그래프 점을 누른 것으로 보는 거리(px
 const LINE_HIT = 4;        // 클립 게인 선을 누른 것으로 보는 거리(px)
 const TIP_HIT = 6;         // 오토메이션 선 값을 툴팁으로 보이는 거리(px)
 const SHOT_LINGER = 900;   // 효과음이 끝난 뒤 그 모양을 더 두는 시간(ms). 0.2초짜리 Clap도 길이를 읽을 수 있게 한다. playground.css의 .shot-clip.done과 맞춘다.
+
+/** 누른 곳이 el의 스크롤바인지. 스크롤바를 눌러도 이벤트는 el 자신을 누른 것으로 들어온다. */
+export const onScrollbar = (el, { clientX, clientY }) => {
+  const rect = el.getBoundingClientRect();
+  return clientX >= rect.left + el.clientLeft + el.clientWidth || clientY >= rect.top + el.clientTop + el.clientHeight;
+};
 
 /**
  * 오토메이션 레인 오른쪽 값 상자가 보여 주는 값. 재생선 자리에서 실제로 소리에 쓰이는 값이다.
@@ -1337,15 +1344,18 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
 
   /* ---------- 트랙 고르기 ---------- */
 
-  /** 트랙을 고른다. 다시 그리지 않고 표시만 바꾼다. */
-  const selectTrack = (id) => {
-    if (!id || view.track === id) return;
+  /** 고른 트랙을 바꾼다. null이면 푼다. 다시 그리지 않고 표시만 바꾼다. */
+  const setTrack = (id) => {
+    if (view.track === id) return;
     view.track = id;
     sheet.querySelectorAll('.thead[data-track], .lane[data-track]').forEach((el) => {
       el.classList.toggle('tsel', el.dataset.track === id);
     });
     showRemove();
   };
+
+  /** 트랙을 고른다. 누른 곳이 트랙이 아니면(id 없음) 그대로 둔다. */
+  const selectTrack = (id) => { if (id) setTrack(id); };
 
   /** 트랙 화면 밖(DJ 타임라인의 트랙 고르기)에서 트랙을 고른다. 스크롤에 가려져 있으면 보이는 데까지만 위아래로 옮긴다. */
   const pickTrack = (id) => {
@@ -1443,6 +1453,12 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     if (view.selection.length) actions.select(null);
   };
 
+  /** 트랙 바깥의 빈 곳을 눌렀을 때: 고른 트랙, 클립, 그래프 구간을 모두 푼다. */
+  const deselectAll = () => {
+    setTrack(null);
+    if (view.selection.length || view.envSel) actions.select(null);
+  };
+
   sheet.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
     // 트랙 헤더(버튼과 이름 칸 포함)나 트랙 줄, 클립을 누르면 그 트랙을 고른다.
@@ -1495,22 +1511,20 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       }
       return;
     }
-    // 클립 바깥(트랙 줄, 트랙 헤더, 빈 곳)을 누르면 고른 클립을 놓는다.
-    deselect();
+    // 클립 바깥을 누르면 고른 클립을 놓는다. 트랙 줄이면 그 트랙은 고른 채로 두고, 트랙 바깥(트랙 아래 빈 곳, 맨 위 '트랙 N' 칸)이면 트랙도 푼다.
+    if (event.target.closest('[data-track]')) deselect();
+    else deselectAll();
     // 트랙 줄뿐 아니라 트랙 아래 빈 곳(시트 바탕)을 눌러도 그 자리로 옮긴다. 왼쪽 헤더 칸 아래는 빼고.
     const onEmpty = event.target === sheet && timeAt(event.clientX) >= 0;
     if (event.target.closest('.lane') || onEmpty) actions.seek(seekTimeAt(event.clientX, event.altKey));
   });
 
   // 트랙이 적어 시트가 화면 아래까지 닿지 않으면 그 밑은 바깥 상자(root)다. 여기를 눌러도 그 자리로 옮긴다.
-  // 스크롤바를 누른 것은 빼고, 왼쪽 헤더 칸 아래도 뺀다.
+  // 왼쪽 헤더 칸 아래는 고른 것만 푼다. 스크롤바를 누른 것은 화면을 옮기려는 것이라 고른 것도 그대로 둔다.
   root.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || event.target !== root) return;
-    deselect();
-    const rect = root.getBoundingClientRect();
-    const onScrollbar = event.clientX >= rect.left + root.clientLeft + root.clientWidth
-      || event.clientY >= rect.top + root.clientTop + root.clientHeight;
-    if (onScrollbar || timeAt(event.clientX) < 0) return;
+    if (event.button !== 0 || event.target !== root || onScrollbar(root, event)) return;
+    deselectAll();
+    if (timeAt(event.clientX) < 0) return;
     actions.seek(seekTimeAt(event.clientX, event.altKey));
   });
 
@@ -1735,5 +1749,5 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   /** 화면 오른쪽 끝의 시간(초). 트랙 오토메이션 그래프를 켤 때 처음 점 한 쌍의 끝을 정한다. */
   const visibleEnd = () => (root.scrollLeft + root.clientWidth - head()) / view.pps;
 
-  return { render, pickTrack, movePlayhead, follow, extend, zoomAround, visibleEnd, drawMeters, drawLaneValues, setShots, fillShots };
+  return { render, pickTrack, deselectAll, movePlayhead, follow, extend, zoomAround, visibleEnd, drawMeters, drawLaneValues, setShots, fillShots };
 };
