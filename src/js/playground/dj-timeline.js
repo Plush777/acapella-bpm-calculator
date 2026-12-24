@@ -3,7 +3,7 @@
 //
 // - 재생, 자리, 반복, EQ, 볼륨은 여기에 두지 않는다. 컨트롤 바와 콘솔의 것을 그대로 쓴다. 그래서 들리는 것도 M, S를 따르는 프로젝트 전체다.
 // - 효과 노브와 터치 패드는 트랙 화면에서 고른 트랙에 건다. 재생하는 동안 움직이고 정지할 때까지 붙잡는다. 녹화하면 그래프로 남는다(dj.js).
-//   효과 노브 다섯은 맨 위에 가로 한 줄로 놓고, 아래의 단계 단추나 단축키(Q W E R T)로 한 단계씩 돌린다.
+//   효과 노브 다섯은 맨 위에 가로 한 줄로 놓고, 값 양옆의 화살표(< 0% >)나 단축키(Q W E R T)로 한 단계씩 돌린다.
 // - 가운데에는 REC와 효과를 걸 트랙의 이름, 녹화 상태를 둔다.
 // - 레코드판은 재생선을 따라 돈다. 잡으면 음악이 멈추고, 돌리면 그 빠르기대로 곡 소리가 앞뒤로 난다. 떼면 그 자리에서 이어 재생한다.
 //   소리는 engine.js와 turntable.js가 낸다.
@@ -34,7 +34,7 @@ export const createTimeline = ({ host, root, fx }) => {
   const deck = root.querySelector('.deck');
   const target = root.querySelector('.djt-target');
   const targetName = target.querySelector('span');
-  const knobs = createKnobs(root.querySelector('.deck-knobs'), { ...fx, steps: true, keys: fxKeysOf('a') });
+  const knobs = createKnobs(root.querySelector('.deck-knobs'), { ...fx, steps: 'arrows', keys: fxKeysOf('a') });
   const touch = bindTouch(deck, fx);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
