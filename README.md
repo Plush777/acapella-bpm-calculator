@@ -95,8 +95,17 @@ npm run build:app # 앱에 담을 파일을 dist 폴더에 만들기 (플레이�
 ### DJ 효과음 파일
 
 DJ 패드의 효과음(`src/audio/dj`)은 받은 샘플이라 저장소에 올리지 않습니다(`.gitignore`). 저장소를 새로 받거나 작업 폴더(워크트리)를 새로 만들면 이 폴더가 없습니다.
-효과음이 있는 다른 작업 폴더에서 `src/audio/dj`를 복사하거나, 원본 WAV가 있으면 `npm run dj:sounds -- <WAV 폴더>`로 만듭니다.
-없어도 빌드는 되지만 DJ 패드의 기본 소리가 나지 않습니다. Render도 저장소에서 받아 빌드하므로 마찬가지입니다.
+효과음은 비공개 저장소 `Plush777/wavmix-dj-sounds`에 `<패드>/<소리>.mp3`로 따로 둡니다. 내 컴퓨터에서는 효과음이 있는 다른 작업 폴더에서 `src/audio/dj`를 복사하면 됩니다.
+
+`npm run build`와 `npm run build:app`은 먼저 `scripts/dj-fetch.mjs`를 돌려, 없는 효과음만 비공개 저장소에서 받습니다. 이미 있는 파일은 건드리지 않습니다. 받으려면 환경 변수 `DJ_SOUNDS_TOKEN`이 필요합니다.
+
+| 효과음 | `DJ_SOUNDS_TOKEN` | 빌드 |
+|---|---|---|
+| 모두 있음 | 상관없음 | 그대로 빌드합니다 |
+| 없음 | 있음 | 받아서 빌드합니다. 하나라도 받지 못하면 멈춥니다 |
+| 없음 | 없음 | 내 컴퓨터에서는 알리고 빌드합니다(DJ 패드의 기본 소리가 나지 않습니다). Render에서는 멈춥니다 |
+
+효과음을 더하거나 바꿨으면 비공개 저장소에도 올려야 배포에 들어갑니다. 이미 있는 파일은 덮어쓰지 않으므로, 다른 작업 폴더에 있는 옛 효과음은 직접 바꿔 넣습니다.
 
 ## 배포 설정 (Render)
 
@@ -106,6 +115,14 @@ DJ 패드의 효과음(`src/audio/dj`)은 받은 샘플이라 저장소에 올�
 | Publish Directory | `dist` |
 
 `main` 브랜치에 올리면 Render가 자동으로 빌드해서 배포합니다.
+
+DJ 효과음을 받으려면 Render의 **Environment**에 `DJ_SOUNDS_TOKEN`을 넣습니다. 값은 GitHub의 **Settings → Developer settings → Personal access tokens → Fine-grained tokens**에서 만듭니다.
+
+- Repository access: **Only select repositories**에서 `wavmix-dj-sounds`만 고릅니다.
+- Permissions: **Contents**를 **Read-only**로 둡니다.
+- 기한이 지나면 빌드가 멈추고 앞서 배포한 사이트가 그대로 남습니다. 새 토큰을 만들어 바꿔 넣습니다.
+
+이 토큰은 비밀 값이라 저장소나 `.env.example`에 적지 않습니다. 이름에 `VITE_`를 붙이면 브라우저에 실리므로 붙이지 않습니다.
 
 ## 클라우드 저장 (Firebase)
 
@@ -276,6 +293,7 @@ npm run android          # Android Studio로 열기
 | `public/img/brand` | 브랜드 가이드 페이지 그림 (`npm run brand:images`로 만든 것) |
 | `playground.html`, `src/js/playground`, `src/css/playground.css` | 플레이그라운드 ([docs/playground.md](docs/playground.md)) |
 | `src/audio/dj`(저장소에 없음), `scripts/dj-sounds.mjs` | 플레이그라운드 DJ 패드의 효과음과 만드는 스크립트 (`npm run dj:sounds -- <WAV 폴더>`) |
+| `scripts/dj-fetch.mjs` | 빌드하기 전에 없는 효과음을 비공개 저장소에서 받는 스크립트 (`npm run dj:fetch`) |
 | `scripts/dj-peaks.mjs` | DJ FX 종류 설정 창에 그리는 효과음 파형(`src/js/playground/dj-peaks.js`)을 만드는 스크립트 (`npm run dj:peaks`) |
 | `AGENTS.md`, `CLAUDE.md`, `.claude/skills` | 에이전트 작업 규칙과 스킬(화면 바꾸기, 클라우드 바꾸기, prod 시험 브랜치, 브랜드) |
 | `docs` | 문서: [플레이그라운드 기능](docs/playground.md), [로그인과 클라우드 저장](docs/cloud-login.md), [프로젝트 파일(.abpm)과 다른 DAW로 옮기기](docs/project-file.md), [디자인 시스템](docs/design-system.md) |

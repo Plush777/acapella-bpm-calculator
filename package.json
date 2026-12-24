@@ -7,7 +7,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node scripts/dj-fetch.mjs",
     "build": "vite build",
+    "prebuild:app": "node scripts/dj-fetch.mjs",
     "build:app": "vite build --mode app",
     "preview": "vite preview",
     "app:sync": "npm run build:app && cap sync",
@@ -24,6 +26,7 @@
     "landing:fonts": "node scripts/landing-fonts.mjs",
     "landing:wave": "node scripts/hero-wave.mjs",
     "landing:video": "node scripts/landing-video.mjs",
+    "dj:fetch": "node scripts/dj-fetch.mjs",
     "dj:sounds": "node scripts/dj-sounds.mjs",
     "dj:peaks": "node scripts/dj-peaks.mjs",
     "store:graphics": "node scripts/store-graphics.mjs",
