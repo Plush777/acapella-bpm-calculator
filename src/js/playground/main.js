@@ -123,7 +123,10 @@ let restoringTabs = true;
 const renderTitle = () => {
   // 저장하지 않은 내용이 있으면 이름 앞에 *를 붙인다. 탭 줄의 이름과 표시도 함께 바꾼다.
   if (!restoringTabs) {
-    document.title = tabs.length ? `${view.dirty ? '*' : ''}${project.name} - 플레이그라운드` : '플레이그라운드';
+    let name = '';
+    if (isDjMode()) name = 'DJ 모드 - ';
+    else if (tabs.length) name = `${view.dirty ? '*' : ''}${project.name} - `;
+    document.title = `${name}플레이그라운드`;
   }
   renderTabs();
 };
@@ -260,7 +263,7 @@ const importFiles = async (files, trackId, time, tab = activeTab) => {
     return;
   }
   // DJ 모드에서는 트랙 화면이 보이지 않으므로 곡 목록에 넣는다.
-  if (dj.mode() === 'play') {
+  if (isDjMode()) {
     dj.play.addFiles(files);
     return;
   }
@@ -320,7 +323,7 @@ const placeFiles = async (files, trackId, time, tab = activeTab) => {
   });
 
   if (sounds.length) commitTo(tab, next, { clips: true });
-  const where = tab === activeTab ? '' : `'${next.name}' 탭에 `;   // 불러오는 동안 다른 탭으로 옮겨 갔으면 어디에 놓았는지 알린다
+  const where = tab === activeTab && !isDjMode() ? '' : `'${next.name}' 탭에 `;   // 그 탭이 보이지 않으면(다른 탭이나 DJ 모드를 보고 있으면) 어디에 놓았는지 알린다
   toast(failed.length
     ? `${where}${sounds.length}개를 놓았습니다. 열 수 없는 파일: ${failed.join(', ')}`
     : `${where}${sounds.length}개 파일을 놓았습니다.`, failed.length || where ? 5000 : 2600);
@@ -765,6 +768,9 @@ const dj = createDj({
   apply: (next) => commit(next, { record: false }),
   finishTake: finishDjTake,
 });
+
+/** DJ 모드 탭을 보고 있는지. 그동안 지금 프로젝트(activeTab)는 뒤에 가려져 있다. */
+const isDjMode = () => dj.mode() === 'play';
 
 /* ---------- 고른 클립 ---------- */
 
@@ -1307,7 +1313,7 @@ const openSaved = async (id) => {
     return;
   }
   const reused = isPristine();
-  const tab = reused ? activeTab : await addTab();
+  const tab = reused ? (await leaveTab()) && activeTab : await addTab();
   if (!tab) return;
   opening.add(id);
   try {
@@ -1644,6 +1650,9 @@ const saves = createSaves(byId('saves'), {
 // 지금 탭의 상태는 늘 project, history, view에 있다. 다른 탭으로 바꿀 때 지금 상태를 탭에 넣어 두고(stash),
 // 고른 탭의 상태를 꺼낸다(restore). 소리(library)와 복사한 클립은 모든 탭이 함께 쓴다.
 // 그래서 한 탭에서 복사한 클립을 다른 탭에 붙여넣을 수 있다.
+//
+// DJ 모드는 프로젝트와 상관없는 모드라서 프로젝트 탭 옆에 제 탭을 하나 갖는다. tabs에는 넣지 않고 djTab으로만 기억한다.
+// DJ 모드 탭을 보는 동안에도 activeTab은 마지막에 보던 프로젝트이고, 그 탭을 누르면 돌아온다. 보이고 감추는 일은 showDj가 한다.
 
 const TABS_KEY = 'acapella-playground-tabs';   // 다음에 다시 열 탭들 (저장 목록 칸 id)
 const TAB_FIELDS = ['selection', 'selected', 'lanes', 'gainEdit', 'track', 'djTrack', 'playhead', 'playFrom', 'dirty', 'saveId', 'pps', 'envSel'];
@@ -1659,6 +1668,9 @@ const makeTab = (tabProject = createProject(calculator.bpm.bi)) => ({
 // activeTab은 탭 줄에 없는 빈 프로젝트다(adoptTab 참고).
 const tabs = [];
 let activeTab = makeTab(project);
+
+const DJ_TAB = 'dj-mode';   // 탭 줄에서 쓰는 DJ 모드 탭의 id
+let djTab = false;          // DJ 모드 탭이 있는지. DJ 모드를 열면 생기고, 프로젝트 탭으로 옮겨 가도 닫을 때까지 남는다.
 
 /** 탭의 이름과 상태. 지금 탭은 화면에 쓰는 값을, 다른 탭은 넣어 둔 값을 읽는다. */
 const tabInfo = (tab) => (tab === activeTab
@@ -1693,24 +1705,29 @@ const renameTab = (id, name) => {
 };
 
 const tabStrip = createTabs(byId('tabstrip'), {
-  select: (id) => selectTab(id),
-  close: (id) => closeTab(id),
+  select: (id) => (id === DJ_TAB ? showDj(true) : selectTab(id)),
+  close: (id) => (id === DJ_TAB ? closeDj() : closeTab(id)),
   // + 단추와 탭 줄 빈 곳 더블클릭도 메뉴의 '새 프로젝트'처럼 설정 창을 먼저 연다.
   add: () => newProject(),
   rename: renameTab,
 });
 
 const renderTabs = () => {
-  tabStrip.render(tabs.map((tab) => {
+  const inDj = isDjMode();
+  const strip = tabs.map((tab) => {
     const info = tabInfo(tab);
-    return { id: tab.id, title: info.name, dirty: info.dirty, active: tab === activeTab };
-  }));
-  // 탭을 모두 닫으면 작업 화면 대신 빈 화면을 보인다.
+    return { id: tab.id, title: info.name, dirty: info.dirty, active: tab === activeTab && !inDj };
+  });
+  if (djTab) strip.push({ id: DJ_TAB, title: 'DJ 모드', dirty: false, active: inDj, icon: 'dj', fixed: true });
+  tabStrip.render(strip);
+  byId('tabstrip').hidden = !strip.length;
+  // 프로젝트 탭을 모두 닫으면 작업 화면 대신 빈 화면을 보인다. DJ 모드는 프로젝트가 없어도 그대로 쓴다.
   const empty = !tabs.length;
-  byId('no-project').hidden = !empty;
-  document.body.classList.toggle('no-tabs', empty);
-  // DJ 모드와 DJ 타임라인도 닫아, 다음에 연 프로젝트가 느닷없이 그 화면으로 열리지 않게 한다.
-  if (empty) closeDj();
+  byId('no-project').hidden = !empty || inDj;
+  document.body.classList.toggle('no-tabs', empty && !inDj);
+  document.body.classList.toggle('dj-only', empty && inDj);
+  // DJ 타임라인도 접어, 다음에 연 프로젝트가 느닷없이 그 화면으로 열리지 않게 한다.
+  if (empty) closeTimeline();
 };
 
 /**
@@ -1741,12 +1758,27 @@ const persistTabs = () => {
   }
 };
 
-const stash = (tab) => {
-  tab.project = project;
-  tab.history = { past: history.past, future: history.future };
-  TAB_FIELDS.forEach((key) => { tab.state[key] = view[key]; });
+/**
+ * 지금 탭의 트랙 화면을 어디까지 밀어 두었는지 적어 두고(keepScroll) 그 자리로 되돌린다(applyScroll).
+ * DJ 모드에서는 트랙 화면이 숨어 있어 재지도 옮기지도 못한다. 그래서 DJ 모드로 갈 때 적어 두고 나올 때 되돌린다(showDj).
+ */
+const keepScroll = () => {
+  if (isDjMode()) return;
   const arrangerEl = byId('arranger');
-  tab.state.scroll = [arrangerEl.scrollLeft, arrangerEl.scrollTop];
+  activeTab.state.scroll = [arrangerEl.scrollLeft, arrangerEl.scrollTop];
+};
+const applyScroll = () => {
+  if (isDjMode()) return;
+  const arrangerEl = byId('arranger');
+  [arrangerEl.scrollLeft, arrangerEl.scrollTop] = activeTab.state.scroll;
+};
+
+/** 지금 탭(activeTab)의 상태를 탭에 넣어 둔다. */
+const stash = () => {
+  activeTab.project = project;
+  activeTab.history = { past: history.past, future: history.future };
+  TAB_FIELDS.forEach((key) => { activeTab.state[key] = view[key]; });
+  keepScroll();
 };
 
 const restore = (tab) => {
@@ -1759,25 +1791,37 @@ const restore = (tab) => {
   engine.syncMix();
   engine.refresh();
   renderAll();
-  const arrangerEl = byId('arranger');
-  [arrangerEl.scrollLeft, arrangerEl.scrollTop] = tab.state.scroll;
+  applyScroll();
   saves.refresh();
   persistTabs();
 };
 
-/** 탭을 바꾸거나 닫기 전에 재생 중이면 멈추고, DJ 패드 소리도 멈춘다. */
-const leaveTab = async () => {
+/** 지금 프로젝트의 재생을 멈추고, 그 트랙으로 나던 DJ 패드 소리도 멈춘다. DJ 모드의 덱은 프로젝트와 상관없어 그대로 둔다. */
+const stopProject = () => {
   stopTransport();
   dj.leave();
+};
+
+/** 다른 프로젝트를 보이기 전에 부른다. 재생을 멈추고, DJ 모드를 보고 있으면 나간다. 나가지 않기로 했으면 false */
+const leaveTab = async () => {
+  if (!(await showDj(false))) return false;
+  stopProject();
   return true;
 };
 
+/** 지금 프로젝트를 tab의 것으로 바꾼다. DJ 모드를 보고 있으면 뒤에서만 바뀐다. */
+const switchTo = (tab) => {
+  if (tab === activeTab) return;
+  stopProject();
+  stash();
+  restore(tab);
+};
+
+/** 프로젝트 탭을 보인다. DJ 모드를 보고 있었으면 나간다(DJ 모드 탭은 남는다). */
 const selectTab = async (id) => {
   const tab = tabs.find((t) => t.id === id);
-  if (!tab || tab === activeTab) return;
-  if (!(await leaveTab())) return;
-  stash(activeTab);
-  restore(tab);
+  if (!tab || (tab === activeTab && !isDjMode())) return;
+  if (await leaveTab()) switchTo(tab);
 };
 
 /**
@@ -1786,7 +1830,7 @@ const selectTab = async (id) => {
  */
 const addTab = async (tabProject = createProject(calculator.bpm.bi)) => {
   if (!(await leaveTab())) return null;
-  stash(activeTab);
+  stash();
   const tab = makeTab(tabProject);
   tab.state.dirty = true;
   tabs.splice(tabs.indexOf(activeTab) + 1, 0, tab);
@@ -1807,7 +1851,7 @@ const pruneLibrary = () => {
 
 /**
  * 저장하지 않은 탭을 닫기 전에 저장할지 묻는다. 닫아도 되면 true.
- * 저장을 고르면 그 탭으로 가서 저장하고, 저장에 실패하면 닫지 않는다.
+ * 저장을 고르면 그 탭으로 가서(DJ 모드를 보고 있으면 뒤에서) 저장하고, 저장에 실패하면 닫지 않는다.
  * 단추는 저장 안 함 / 저장 둘만 두고, 취소는 제목 줄의 X와 Esc가 맡는다.
  * 제목을 '탭 닫기'로 하면 X를 '탭 닫기 실행'으로 읽을 수 있어서 상황을 제목으로 쓴다.
  */
@@ -1823,8 +1867,7 @@ const askSaveBeforeClose = async (tab) => {
   });
   if (choice === 'cancel') return false;
   if (choice === 'discard') return true;
-  if (tab !== activeTab) await selectTab(tab.id);
-  if (tab !== activeTab) return false;
+  switchTo(tab);
   await save();
   return !hasUnsaved(tab);   // 저장하는 동안 다른 탭으로 갔을 수 있어서 지금 탭(view)이 아니라 닫으려던 탭을 본다
 };
@@ -1852,12 +1895,15 @@ const goCalculator = async () => {
   window.location.href = 'calculator.html';
 };
 
-/** 탭을 닫는다. 마지막 탭을 닫으면 열린 탭이 없는 빈 화면이 된다. */
+/** 프로젝트 탭을 닫는다. 마지막 탭을 닫으면 열린 프로젝트가 없는 빈 화면이 되고, DJ 모드 탭이 있으면 그 탭을 보인다. */
 const closeTab = async (id, { force = false } = {}) => {
   const tab = tabs.find((t) => t.id === id);
   if (!tab) return;
   if (!force && hasUnsaved(tab) && !(await askSaveBeforeClose(tab))) return;
-  if (tab === activeTab && !(await leaveTab())) return;
+  if (tab === activeTab) {
+    if (tabs.length === 1 && djTab) await showDj(true);
+    stopProject();
+  }
   if (tab.closed) return;   // 저장이 오래 걸려 닫기를 또 눌렀으면 먼저 누른 것이 이미 닫았다
   const index = tabs.indexOf(tab);
   tabs.splice(index, 1);
@@ -1908,9 +1954,8 @@ const loadProject = async (blob, tab, { name, saveId = null, before = projectOf(
   // 여기부터는 기다리는 곳 없이 한 번에 한다.
   const shown = tab === activeTab;
   if (shown) {
-    stopTransport();
-    dj.leave();
-    stash(tab);
+    stopProject();
+    stash();
   }
   let target = tab;
   if (tab.project !== before) {
@@ -1946,7 +1991,7 @@ const loadProject = async (blob, tab, { name, saveId = null, before = projectOf(
 /** .abpm 파일을 새 탭에 연다. 지금 탭이 손대지 않은 빈 탭이면 그 탭에 연다. */
 const openProjectFile = async (file) => {
   const reused = isPristine();
-  const tab = reused ? activeTab : await addTab();
+  const tab = reused ? (await leaveTab()) && activeTab : await addTab();
   if (!tab) return;
   try {
     // 파일에서 연 프로젝트는 저장하면 목록에 새 칸으로 들어간다.
@@ -2163,10 +2208,10 @@ const showConsole = (open) => {
   byId('split-console').hidden = !open;
 };
 
-/** 콘솔을 보이고 숨긴다. 메뉴(보기 > 콘솔)와 X 키로 쓴다. DJ 모드에는 콘솔 자리가 없으므로 열려 있으면 닫고 콘솔을 보인다. */
+/** 콘솔을 보이고 숨긴다. 메뉴(보기 > 콘솔)와 X 키로 쓴다. DJ 모드에는 콘솔 자리가 없으므로 프로젝트 탭으로 가서 콘솔을 보인다. */
 const toggleConsole = async () => {
   const open = byId('console').hidden;
-  if (!(await showDj(false))) return;
+  if (!(await toProject())) return;
   showConsole(open);
 };
 
@@ -2178,14 +2223,21 @@ let layoutSamples = () => {};
 // 인스펙터를 열고 클립 내용을 보인다(클립 더블클릭). 실제 내용은 bindLayout에서 채운다.
 let showClipInspector = () => {};
 
-// DJ 모드를 열거나(true) 닫는다(false). 바꾸지 못했으면 false로 끝난다. 실제 내용은 bindLayout에서 채운다.
+// DJ 모드 탭을 보이거나(true, 탭이 없으면 만든다) 프로젝트 탭으로 돌아간다(false, 탭은 남는다).
+// 바꾸지 못했으면 false로 끝난다. 실제 내용은 bindLayout에서 채운다.
 let showDj = async () => true;
+
+/** DJ 모드를 보고 있으면 프로젝트 탭으로 간다. 열린 프로젝트가 없어 갈 곳이 없거나 나가지 않기로 했으면 false */
+const toProject = async () => tabs.length > 0 && showDj(false);
 
 // DJ 타임라인을 펴고 접는다(컨트롤 바의 단추, 보기 메뉴). 실제 내용은 bindLayout에서 채운다.
 let toggleTimeline = async () => {};
 
-// DJ 모드와 DJ 타임라인을 묻지 않고 모두 닫는다(탭을 모두 닫았을 때). 실제 내용은 bindLayout에서 채운다.
+// DJ 모드 탭을 닫는다. 실제 내용은 bindLayout에서 채운다.
 let closeDj = async () => {};
+
+// DJ 타임라인을 접는다(프로젝트 탭을 모두 닫았을 때). 실제 내용은 bindLayout에서 채운다.
+let closeTimeline = async () => {};
 
 const samples = createSamples({
   toast,
@@ -2236,7 +2288,7 @@ const bindMenubar = () => {
     console: toggleConsole,
     samples: samples.toggle,
     'dj-timeline': () => toggleTimeline(),
-    'dj-play': () => showDj(dj.mode() !== 'play'),
+    'dj-play': () => (isDjMode() ? closeDj() : showDj(true)),
     'dj-kinds': dj.openKinds,
     'zoom-in': () => zoomBy(1.25),
     'zoom-out': () => zoomBy(0.8),
@@ -2254,8 +2306,9 @@ const bindMenubar = () => {
     metronome: () => byId('metro').click(),
     help: openHelp,
   };
-  // 열린 탭이 없는 빈 화면에서도 쓸 수 있는 명령. 나머지는 보이는 프로젝트가 있어야 하므로 끈다.
-  const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'import', 'home', 'help', 'privacy']);
+  // 열린 프로젝트가 없어도 쓸 수 있는 명령. 나머지는 보이는 프로젝트가 있어야 하므로 끈다.
+  const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'import', 'home', 'help', 'privacy', 'dj-play']);
+  const withDj = new Set(['dj-kinds', 'samples']);   // 프로젝트가 없어도 DJ 모드를 보고 있으면 쓸 수 있는 명령
   // DJ 모드에서는 트랙 화면과 프로젝트 재생이 보이지 않으므로, 보이지 않는 것을 바꾸는 명령은 끈다.
   const notInPlay = ['undo', 'redo', 'copy', 'paste', 'delete', 'merge', 'transpose', 'select-all', 'deselect', 'tempo', 'snap', 'zoom-in', 'zoom-out',
     'add-track', 'move-track-up', 'move-track-down', 'remove-track', 'remove-all-tracks', ...PLUGIN_TYPES.map((type) => `plugin-${type}`), 'play', 'rewind', 'back', 'forward', 'loop', 'metronome'];
@@ -2295,8 +2348,8 @@ const bindMenubar = () => {
       paste: view.copied === 'env' && view.envClipboard ? '그래프 붙여넣기' : '',
     },
     disabled: new Set([
-      ...(tabs.length ? [] : Object.keys(commands).filter((act) => !withoutTabs.has(act))),
-      ...(dj.mode() === 'play' ? notInPlay : []),
+      ...(tabs.length ? [] : Object.keys(commands).filter((act) => !withoutTabs.has(act) && !(isDjMode() && withDj.has(act)))),
+      ...(isDjMode() ? notInPlay : []),
       !history.past.length && 'undo',
       !history.future.length && 'redo',
       !view.selection.length && !view.envSel && 'delete',
@@ -2321,7 +2374,7 @@ const bindMenubar = () => {
       console: !byId('console').hidden,
       samples: samples.isOpen(),
       'dj-timeline': dj.mode() === 'timeline',
-      'dj-play': dj.mode() === 'play',
+      'dj-play': isDjMode(),
       loop: project.loop.on,
       metronome: project.metronome,
     },
@@ -2413,13 +2466,11 @@ const bindLayout = () => {
   const inspectorTabs = inspectorOrder.tabs();
   let inspectorOpen = Math.max(INSPECTOR_MIN, layout.inspector);   // 닫기 전 폭. 다시 열 때 쓴다.
   // 인스펙터에 보이는 내용(clip, ext, tips). 세로 단추 줄에서 고르고, 다음에 열 때도 이어서 보인다.
-  // 같은 줄의 DJ 단추는 인스펙터가 아니라 트랙 화면 자리에 DJ 모드를 연다. 그래서 기억하지 않는다.
+  // 같은 줄의 DJ 단추는 인스펙터가 아니라 DJ 모드 탭을 연다. 그래서 기억하지 않는다.
   const panes = inspectorTabs.map((tab) => tab.dataset.insp).filter((key) => key !== 'dj');
   let inspectorPane = panes.includes(localStorage.getItem(INSPECTOR_PANE_KEY)) ? localStorage.getItem(INSPECTOR_PANE_KEY) : 'clip';
 
-  const isDjMode = () => dj.mode() === 'play';
-
-  /** 세로 단추 줄의 표시를 지금 보이는 것에 맞춘다. DJ 모드를 열었으면 DJ 단추, 아니면 인스펙터가 열려 있을 때 그 내용의 단추다. */
+  /** 세로 단추 줄의 표시를 지금 보이는 것에 맞춘다. DJ 모드를 보고 있으면 DJ 단추, 아니면 인스펙터가 열려 있을 때 그 내용의 단추다. */
   const renderInspectorBar = () => {
     const open = !inspector.hidden;
     const shown = isDjMode() ? 'dj' : inspectorPane;
@@ -2455,15 +2506,15 @@ const bindLayout = () => {
 
   /**
    * 세로 단추 줄의 내용 단추. 닫혀 있으면 그 내용으로 열고, 이미 그 내용을 보고 있으면 닫고, 아니면 그 내용으로 바꾼다.
-   * 키보드로 옮길 때(toggle: false)는 닫지 않는다. DJ 단추는 DJ 모드를 열고, 열려 있으면 닫는다.
+   * 키보드로 옮길 때(toggle: false)는 닫지 않는다. DJ 단추는 DJ 모드 탭을 열고, 그 탭을 보고 있으면 닫는다.
    */
   const pickInspectorPane = async (key, { toggle = true } = {}) => {
     const wasDj = isDjMode();
     if (key === 'dj') {
-      await showDj(!wasDj);
+      await (wasDj ? closeDj() : showDj(true));
       return;
     }
-    if (!(await showDj(false))) return;   // DJ 모드를 닫고 그 내용을 보인다
+    if (!(await toProject())) return;   // 프로젝트 탭으로 가서 그 내용을 보인다
     const same = key === inspectorPane && !inspector.hidden && !wasDj;
     inspectorPane = key;
     try { localStorage.setItem(INSPECTOR_PANE_KEY, key); } catch { /* 기억하지 못해도 괜찮다 */ }
@@ -2475,9 +2526,10 @@ const bindLayout = () => {
   // 닫혀 있으면 열고, 다른 내용(확장, 도움말)을 보고 있으면 어레인지 모드로 바꾼다. 이미 어레인지 모드를 보고 있으면 그대로 둔다.
   showClipInspector = () => pickInspectorPane('clip', { toggle: false });
 
-  // DJ 모드. 인스펙터와 콘솔을 잠시 접고 트랙 화면 자리에 편다. 접은 것은 닫을 때 그대로 되돌리므로, 잘못 눌렀어도 다시 누르면 된다.
+  // DJ 모드. 어레인지 모드(트랙 화면)와 다른 모드라서 탭 줄에 제 탭이 생긴다. 프로젝트 탭으로 가도 DJ 모드 탭은 남아 오갈 수 있다.
+  // 그 탭을 보는 동안 인스펙터와 콘솔을 접고 트랙 화면 자리에 편다. 접은 것은 프로젝트 탭으로 돌아올 때 그대로 되돌린다.
   // 새로고침한 뒤에는 이어서 열지 않는다. 화면이 크게 바뀌는 일은 늘 사용자가 눌렀을 때만 일어나게 한다.
-  let before = null;        // DJ 모드를 열기 전 배치 { inspector, console }
+  let before = null;        // DJ 모드로 가기 전 배치 { inspector, console }
   let timelineOn = false;   // DJ 타임라인을 켜 두었는지. DJ 모드에 다녀와도 켜 둔 대로 다시 보인다.
 
   /** DJ 화면을 바꾸고 그에 맞춰 배치를 바꾼다. dj-playing은 DJ 모드, dj-timeline-on은 DJ 타임라인(콘솔이 화면 아래에 겹쳐 뜬다)이다. */
@@ -2499,31 +2551,39 @@ const bindLayout = () => {
     );
   };
 
-  // force면 묻지 않는다(탭을 모두 닫았을 때).
-  showDj = async (open, { force = false } = {}) => {
+  showDj = async (open) => {
     if (open === isDjMode()) return true;
-    if (!open && !force && !(await leavePlay())) return false;
+    if (!open && !(await leavePlay())) return false;
     if (open === isDjMode()) return true;   // 묻는 동안 다른 길로 이미 바뀌었다
     if (open) {
       stopTransport();   // 프로젝트 재생과 덱이 겹쳐 들리지 않게
       pluginWindow.close();   // 트랙이 보이지 않는 동안 트랙의 플러그인 창만 남지 않게
       before = { inspector: !inspector.hidden, console: !consolePanel.hidden };
+      keepScroll();
     }
     const booth = byId('dj-booth');
     const inside = booth.contains(document.activeElement);
     if (!(await setDjMode(open ? 'play' : timelineOn ? 'timeline' : null))) return false;
     showConsole(!open && before.console);
     showInspector(!open && before.inspector);
+    if (open) djTab = true;
+    renderTitle();   // 탭 줄과 문서 제목. 빈 화면에서 열었으면 여기서 작업 화면이 보인다
     if (open) {
       booth.scrollTop = 0;
       booth.focus({ preventScroll: true });   // 키보드로도 바로 DJ 모드 안을 옮겨 다닐 수 있게
     } else {
       arranger.render();   // 가려져 있던 트랙 화면을 다시 그린다
+      applyScroll();
       if (inside) byId('insp-tab-dj').focus({ preventScroll: true });
     }
     return true;
   };
-  on('dj-close', 'click', () => showDj(false));
+  closeDj = async () => {
+    if (!(await showDj(false))) return;
+    djTab = false;
+    renderTitle();
+  };
+  on('dj-close', 'click', () => closeDj());
 
   // DJ 타임라인. 트랙 화면 위에 펴고 접는다. 프로젝트 재생, 인스펙터, 콘솔은 그대로 쓴다.
   // 펴 둔 동안 콘솔은 화면 아래에 겹쳐 뜬다(playground.css의 .dj-timeline-on). 콘솔을 끌어 올려도 판과 트랙 화면의 크기가 바뀌지 않는다.
@@ -2545,23 +2605,20 @@ const bindLayout = () => {
       splitters[2].apply(CONSOLE_BAR);
     }
   };
-  // DJ 모드에서 메뉴로 골랐으면 DJ 모드를 닫고 편다.
+  // DJ 모드에서 메뉴로 골랐으면 프로젝트 탭으로 가서 편다.
   toggleTimeline = async () => {
     const open = dj.mode() !== 'timeline';
-    if (await showDj(false)) await showTimeline(open);
+    if (await toProject()) await showTimeline(open);
   };
   on('djt-toggle', 'click', () => toggleTimeline());
 
-  closeDj = async () => {
-    await showDj(false, { force: true });
-    await showTimeline(false);
-  };
+  closeTimeline = () => showTimeline(false);
 
   // 맨 위 ◀◀ / ▶▶ 단추는 인스펙터를 열고 닫는다. 메뉴와 I 키도 이 단추를 누른다.
-  // DJ 모드를 열어 두었으면 닫고 인스펙터를 연다.
+  // DJ 모드를 보고 있으면 프로젝트 탭으로 가서 인스펙터를 연다.
   inspectorButton.addEventListener('click', async () => {
     const open = inspector.hidden;
-    if (await showDj(false)) showInspector(open);
+    if (await toProject()) showInspector(open);
   });
   inspectorTabs.forEach((tab) => tab.addEventListener('click', () => pickInspectorPane(tab.dataset.insp)));
   // 내용 단추 사이는 위아래 화살표와 Home, End로 옮긴다. 옮기면 바로 그 내용을 보인다(닫혀 있으면 연다).
@@ -2883,7 +2940,7 @@ const playKeys = (event) => {
     KeyI: () => byId('show-inspector').click(),
     KeyX: toggleConsole,
     KeyB: samples.toggle,
-    Escape: () => showDj(false),
+    Escape: closeDj,
   };
   // 효과음 패드: 덱 A는 숫자 키 1~0, 덱 B는 A S D F G H J K L ;
   const pad = playPadOf(event.code);
@@ -2907,7 +2964,7 @@ const BLANKS = '.menubar, .tabstrip, .bar, .bar-side, .bar-center, .insp-bar, .c
 const bindDeselect = () => {
   document.querySelector('.pg-app').addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || !event.target.matches(BLANKS) || onScrollbar(event.target, event)) return;
-    if (dj.mode() !== 'play') arranger.deselectAll();   // DJ 모드에서는 트랙 화면이 보이지 않는다
+    if (!isDjMode()) arranger.deselectAll();   // DJ 모드에서는 트랙 화면이 보이지 않는다
   });
 };
 
@@ -2934,11 +2991,11 @@ const bindKeys = () => {
     }
     if (isTyping(event.target) || byId('help').open || saves.isOpen() || asker.isOpen() || newProjectDialog.isOpen()
       || transposeDialog.isOpen() || tempoDialog.isOpen() || dj.isPicking()) return;
-    if (!tabs.length) return;   // 빈 화면에서는 재생, 편집 단축키를 받지 않는다.
-    if (dj.mode() === 'play') {
+    if (isDjMode()) {
       playKeys(event);
       return;
     }
+    if (!tabs.length) return;   // 빈 화면에서는 재생, 편집 단축키를 받지 않는다.
 
     if (mod && !event.shiftKey && (key === 'c' || key === 'v')) {
       event.preventDefault();

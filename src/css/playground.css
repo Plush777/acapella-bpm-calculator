@@ -193,6 +193,8 @@ select.lcd-input option { color: #000; }
   border-bottom: 1px solid var(--line);
 }
 
+.tabstrip[hidden] { display: none; }
+
 .tabstrip::-webkit-scrollbar { display: none; }
 
 .ptab {
@@ -315,13 +317,15 @@ select.lcd-input option { color: #000; }
   .pg-tip { animation: none; }
 }
 
-/* ---------- 빈 화면: 탭을 모두 닫았을 때 ---------- */
+/* ---------- 빈 화면: 프로젝트 탭을 모두 닫았을 때 ---------- */
 
 .no-tabs .pg-app > .bar,
 .no-tabs .pg-app > .workspace,
 .no-tabs .pg-app > #split-console,
-.no-tabs .pg-app > .console,
-.no-tabs .pg-app > .tabstrip { display: none; }
+.no-tabs .pg-app > .console { display: none; }
+
+/* 프로젝트 없이 DJ 모드 탭만 있을 때는 인스펙터에 보일 것이 없으므로 세로 단추 줄도 숨긴다. */
+.dj-only .insp-bar { display: none; }
 
 .pg-none {
   display: flex;
