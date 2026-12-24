@@ -2,7 +2,7 @@
 // 여기에는 모양과 손동작만 있다. 무엇을 움직이는지는 부르는 쪽이 정한다.
 // - createKnobs: 효과 노브 다섯. 노브 위에 이름과 단축키 글자, 아래에 값과 그 양옆의 화살표 단추(< 0% >)를 둔다. 화살표는 한 단계(25%)씩 옮긴다. EQ에는 addEqArrows로 붙인다.
 //   노브 다섯은 덱 안이 아니라 맨 위의 가로 줄(fxRowHtml)에 놓는다.
-// - bindTouch: 터치 패드. 누르고 있는 동안만 필터와 고른 효과를 건다. 옆의 ON/OFF 단추는 고른 효과를 패드 가운데 값으로 켜 둔다.
+// - bindTouch: 터치 패드. 누르고 있는 동안만 필터와 고른 효과를 건다. 효과 고르기(fxPickHtml) 옆의 ON/OFF 단추는 고른 효과를 패드 가운데 값으로 켜 둔다.
 // - bindPlatter: 레코드판. 손이 돌린 만큼을 초로 알려 준다.
 
 import { knobHtml, knobSvg } from './console.js';
@@ -64,6 +64,7 @@ export const knobValueAt = (knob, at) => Number(knob.dataset.min) + at * (Number
 // DJ 타임라인의 효과 노브는 덱 A의 키를 쓴다. 패드도 덱 A와 같은 숫자 줄이다. EQ는 콘솔에 있어 키가 없다.
 // 이미 쓰는 I(인스펙터), X(콘솔), B(샘플 브라우저)는 건너뛴다. 글자는 노브 이름 옆에 적는다.
 // 누르면 한 단계(25%) 오른쪽으로, Shift와 함께 누르면 왼쪽으로 돌린다. 꺼진 효과는 처음 누르면 50%로 켠다.
+// DJ 타임라인에서는 꾹 누르기(1%씩)와 끝에서 되돌아오기도 된다(dj-knob-keys.js).
 const FX_KEYS = { a: 'QWERT', b: 'YUOP[' };   // Filter, Echo, Reverb, Flanger, Phaser 순서(DJ_PARAMS)
 const EQ_KEYS = { a: 'ZCV', b: 'NM,' };       // HI, MID, LO 순서
 const BANDS = EQ.map(([band]) => band);
@@ -122,18 +123,32 @@ export const showEq = (knob, db) => {
 export const fxRowHtml = (side, name, letter = '') => `<div class="booth-fx-deck" data-side="${side}" role="group" aria-label="${name} 효과">${
   letter ? `<span class="deck-letter" aria-hidden="true" title="${name}의 효과 노브">${letter}</span>` : ''}<div class="dj-knobs deck-knobs"></div></div>`;
 
-/** 터치 패드와 그 아래 효과 고르기. name은 '덱 A'처럼 읽어 줄 이름이다. */
-export const touchHtml = (name) => {
+/** 터치 패드로 걸 효과 고르기와 ON/OFF 단추. name은 '덱 A'처럼 읽어 줄 이름이다. */
+export const fxPickHtml = (name) => {
   const fx = DJ_PARAMS.filter(({ key }) => key !== 'filter');
-  return `<div class="deck-touch">
-      <div class="deck-pad" title="누르고 있는 동안만 효과가 걸립니다. 좌우는 Filter(왼쪽 LP, 오른쪽 HP), 위로 갈수록 아래에서 고른 효과가 세집니다."><span class="deck-pad-fx"></span><i class="deck-dot"></i></div>
-      <div class="deck-fx">
+  return `<div class="deck-fx">
         <label><span>FX</span><select class="dj-track" aria-label="${name} 터치 패드 효과">${
   fx.map(({ key, label }) => `<option value="${key}">${label}</option>`).join('')}</select></label>
         <button type="button" class="cbtn deck-fx-on" aria-pressed="false" aria-label="${name} 고른 효과 켜기"
           title="켜면 고른 효과를 터치 패드 한가운데 값(${MIDDLE}%)으로 걸어 둡니다. 다시 누르면 끕니다.">OFF</button>
-      </div>
+      </div>`;
+};
+
+/** 터치 패드. DJ 모드는 바로 아래에 효과 고르기를 두고, DJ 타임라인은 왼쪽 칸에 따로 둔다(pick: ''). */
+export const touchHtml = (name, pick = fxPickHtml(name)) => `<div class="deck-touch">
+      <div class="deck-pad" title="누르고 있는 동안만 효과가 걸립니다. 좌우는 Filter(왼쪽 LP, 오른쪽 HP), 위로 갈수록 FX에서 고른 효과가 세집니다."><span class="deck-pad-fx"></span><i class="deck-dot"></i></div>
+      ${pick}
     </div>`;
+
+/**
+ * 고르기(select)를 마우스로 바꿨으면 포커스를 놓는다. 포커스가 남아 있으면 이어서 누르는 단축키(Space, 효과, 패드)를 고르기가 가져간다.
+ * 키보드로 고르는 중이면 이어서 고를 수 있게 그대로 둔다.
+ */
+export const freeSelect = (select) => {
+  let byMouse = false;
+  select.addEventListener('pointerdown', () => { byMouse = true; });
+  select.addEventListener('keydown', () => { byMouse = false; });
+  select.addEventListener('change', () => { if (byMouse) select.blur(); });
 };
 
 /**
@@ -272,12 +287,12 @@ const fxTips = ({ label, scale }) => (scale.min < 0
   ? [`${label} LP 쪽으로 한 단계`, `${label} HP 쪽으로 한 단계`]
   : [`${label} 한 단계(25%) 내리기`, `${label} 한 단계(25%) 올리기`]);
 
-const fxKnobHtml = (param, how, keys) => {
+const fxKnobHtml = (param, how, keys, tipOf) => {
   const { key, label, scale } = param;
   return `<div class="dj-knob-cell">
     <span class="knob-lab">${label}${keyHtml(keys[key])}</span>
     <div class="knob md dj-knob" role="slider" tabindex="0" aria-label="${label}"
-      title="${KNOB_TIPS[key]} ${how} 위아래로 끌어 돌리고(Shift는 세밀하게), 더블클릭하면 끕니다. 값 양옆의 화살표를 누르면 한 단계(25%)씩 옮깁니다.${keys[key] ? ` ${keyTip(key, keys[key])}` : ''}"
+      title="${KNOB_TIPS[key]} ${how} 위아래로 끌어 돌리고(Shift는 세밀하게), 더블클릭하면 끕니다. 값 양옆의 화살표를 누르면 한 단계(25%)씩 옮깁니다.${keys[key] ? ` ${tipOf(key, keys[key])}` : ''}"
       aria-valuemin="${scale.min}" aria-valuemax="${scale.max}" aria-valuenow="0" aria-valuetext="${scale.text(0)}"
       ${keys[key] ? `aria-keyshortcuts="${keys[key]} Shift+${keys[key]}" ` : ''}data-k="${key}" data-value="0">${knobSvg(0, scale.min, scale.max)}</div>
     ${arrowsHtml(`<output class="dj-knob-out" data-k="${key}">${scale.text(0)}</output>`, fxTips(param), scale.toLevel(0))}
@@ -288,12 +303,12 @@ const fxKnobHtml = (param, how, keys) => {
  * 효과 노브 다섯 개를 el 안에 만든다.
  * @param {object} deck read(key): { value, latched(재생 중에 붙잡은 값인지) }, write(key, value): 움직였으면 true,
  *   how: 설명에서 '위아래로 끌어' 앞에 붙일 말,
- *   keys: 노브마다 적을 단축키 글자 { filter: 'Q', … }
- * @returns {{ draw: () => void, step: (key, dir) => boolean }} draw는 노브를 지금 값에 맞춘다.
- *   step은 노브 key를 dir쪽(1, -1)으로 한 단계 돌린다(단축키). 움직였으면 true
+ *   keys: 노브마다 적을 단축키 글자 { filter: 'Q', … }, tipOf(key, 글자): 노브 설명에 덧붙일 단축키 설명
+ * @returns {{ draw: () => void, step: (key, dir) => boolean, move: (key, value) => boolean }} draw는 노브를 지금 값에 맞춘다.
+ *   step은 노브 key를 dir쪽(1, -1)으로 한 단계 돌리고, move는 value에 놓는다(단축키). 움직였으면 true
  */
-export const createKnobs = (el, { read, write, how = '', keys = {} }) => {
-  el.innerHTML = DJ_PARAMS.map((param) => fxKnobHtml(param, how, keys)).join('');
+export const createKnobs = (el, { read, write, how = '', keys = {}, tipOf = keyTip }) => {
+  el.innerHTML = DJ_PARAMS.map((param) => fxKnobHtml(param, how, keys, tipOf)).join('');
 
   /** 노브 하나의 모양을 값에 맞춘다. latched면 재생 중에 붙잡은 값이라 표시를 바꾼다. */
   const show = (key, value, latched) => {
@@ -383,7 +398,7 @@ export const createKnobs = (el, { read, write, how = '', keys = {} }) => {
     move(knob.dataset.k, dir ? Number(knob.dataset.value) + dir * (event.shiftKey ? 10 : 2) : 0);
   });
 
-  return { draw, step };
+  return { draw, step, move };
 };
 
 /* ---------- 터치 패드와 레코드판 ---------- */
@@ -392,7 +407,7 @@ export const createKnobs = (el, { read, write, how = '', keys = {} }) => {
  * 터치 패드(touchHtml). 누르는 동안만 필터와 고른 효과를 걸고, 떼면 누르기 전 값으로 돌린다.
  * 옆의 ON/OFF 단추는 고른 효과를 패드 한가운데 값(MIDDLE)으로 켜 두거나 끈다(0). 처음에는 꺼져 있다.
  * 단추는 따로 상태를 두지 않고 고른 효과가 지금 걸려 있는지(0보다 큰지)를 보인다. 노브나 그래프로 건 것도 켜짐으로 보인다.
- * @param {Element} el 덱
+ * @param {Element} el 덱. DJ 타임라인은 효과 고르기가 왼쪽 칸에 따로 있어 판 전체를 준다
  * @param {object} deck createKnobs와 같은 read, write와 live(): 지금 효과를 걸 수 있는지
  * @returns {{ draw: () => void }} draw는 ON/OFF 단추를 지금 값에 맞춘다. 노브와 함께 매 화면마다 부른다.
  */
@@ -435,6 +450,7 @@ export const bindTouch = (el, { read, write, live }) => {
     showFx();
     draw();
   });
+  freeSelect(fx);
   showFx();
 
   pad.addEventListener('pointerdown', (event) => {
