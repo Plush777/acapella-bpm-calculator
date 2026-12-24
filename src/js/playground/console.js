@@ -98,9 +98,9 @@ const TICKS_MINOR = tickPath([-4, -3, -2, -1, 1, 2, 3, 4].map((i) => (i * ANGLE)
  * 노브 그림. 실제 믹서의 노브처럼 톱니가 있는 검은 몸통에 깎은 알루미늄 윗면을 얹은 모양이다.
  * 몸통과 윗면은 빛이 늘 위에서 비치도록 돌리지 않고 CSS(.knob::before, ::after)가 그린다. 여기서는 그 위에 얹을
  * 눈금, 가운데(0)에서 지금 값까지 빛나는 호, 값에 맞춰 돌아가는 톱니와 지시선을 그린다.
- * 디제잉 효과 노브(dj-deck.js)도 같은 모양을 쓴다.
+ * 디제잉 효과 노브(dj-deck.js)도 같은 모양을 쓴다. mark를 주면 그 값 자리에 눈금(세팅값)을 하나 더 긋는다.
  */
-export const knobSvg = (value, min, max) => {
+export const knobSvg = (value, min, max, mark = null) => {
   const angleOf = (v) => -ANGLE + ((v - min) / (max - min)) * 2 * ANGLE;
   const angle = angleOf(value);
   const zero = angleOf(Math.max(min, Math.min(max, 0)));
@@ -108,7 +108,8 @@ export const knobSvg = (value, min, max) => {
   return `<svg viewBox="0 0 32 32" aria-hidden="true">
     <path class="k-tick" d="${TICKS}"/><path class="k-tick minor" d="${TICKS_MINOR}"/>
     <path class="k-track" d="${arc(13.4, -ANGLE, ANGLE)}"/>
-    <path class="k-glow" d="${lit}"/><path class="k-value" d="${lit}"/>
+    <path class="k-glow" d="${lit}"/><path class="k-value" d="${lit}"/>${
+  mark === null ? '' : `<path class="k-mark" d="M16 4.6V0.4" transform="rotate(${angleOf(mark).toFixed(1)} 16 16)"/>`}
     <circle class="k-cap" cx="16" cy="16" r="11"/>
     <g transform="rotate(${angle.toFixed(1)} 16 16)">
       <circle class="k-grip" cx="16" cy="16" r="10.1" pathLength="60"/>

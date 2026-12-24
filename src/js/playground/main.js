@@ -2611,7 +2611,7 @@ const playKeys = (event) => {
   // 효과음 패드: 덱 A는 숫자 키 1~0, 덱 B는 A S D F G H J K L ;
   const pad = playPadOf(event.code);
   // 효과와 EQ 노브(덱 A는 Q W E R T, Z C V, 덱 B는 Y U O P [, N M ,), 크로스페이더(← →). Shift와 함께 누르면 반대쪽으로 돌린다.
-  // 노브는 톡 누르면 한 단계, 꾹 누르면 1%씩이다(dj-knob-keys.js).
+  // 노브는 톡 누르면 한 단계, 꾹 누르면 1%씩이다. 누르고 있는 동안 ← →는 크로스페이더가 아니라 그 노브를 돌린다(dj-knob-keys.js).
   const control = pad ? null : playControlOf(event.code);
   if (control?.cross && arrowTaken(event)) return;
   let handle = handlers[event.code];
@@ -2686,8 +2686,8 @@ const bindKeys = () => {
       return;
     }
 
-    // DJ 타임라인의 효과 노브는 DJ 모드의 덱 A처럼 Q W E R T로 돌린다. 톡 누르면 한 단계, 꾹 누르면 1%씩이다(dj-knob-keys.js).
-    // Shift와 함께 누르면 반대쪽으로 돌린다. EQ는 콘솔에 있어 단축키가 없다.
+    // DJ 타임라인의 효과 노브는 DJ 모드의 덱 A처럼 Q W E R T로 돌린다. 톡 누르면 한 단계, 꾹 누르면 1%씩이고, 누른 채 ← →로 줄이고 키운다(dj-knob-keys.js).
+    // 멈춰 있을 때는 세팅값을 맞춘다. Shift와 함께 누르면 반대쪽으로 돌린다. EQ는 콘솔에 있어 단축키가 없다.
     const knob = timeline ? knobKeyOf(event.code) : null;
     if (knob?.side === 'a' && knob.fx) {
       event.preventDefault();

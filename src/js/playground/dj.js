@@ -8,7 +8,7 @@
 //   REC는 덱에 곡이 하나 이상 올라가야 켤 수 있다. DJ 타임라인도 프로젝트에 클립이 있어야 켤 수 있다.
 //
 // DJ 타임라인:
-// - 효과 노브는 트랙 화면에서 고른 트랙에 건다. 재생 중에 돌리면 정지할 때까지 그 값으로 붙잡는다(래치, engine.js).
+// - 효과 노브는 트랙 화면에서 고른 트랙에 건다. 멈춰 있을 때 미리 맞춰 둘 수 있고, 정지해도 0으로 돌아가지 않는다(dj-settings.js).
 // - 녹화(REC)를 켜고 재생하면 돌린 움직임을 정지할 때 그 트랙의 오토메이션 그래프(Filter, Echo, Reverb, Flanger, Phaser 레인)로 남긴다.
 //   그래프는 볼륨, 팬 그래프처럼 점을 옮기고 지우며 고친다. 녹화한 구간에 있던 점은 새 움직임으로 바뀐다.
 // - 패드를 누르면 효과음이 바로 나고, 녹화 중이면 'DJ 효과음' 트랙의 그 자리에 클립으로 놓인다.
@@ -24,7 +24,8 @@ import { createKinds } from './dj-kinds.js';
 import { COLORS as DECK_COLORS, createPlay } from './dj-play.js';
 import { AUDIO_FILE } from './dj-songs.js';
 import { createTimeline } from './dj-timeline.js';
-import { defaultPair, DJ_PARAMS, dbAt, pasteRange, paramOf, pointsOf, readMap, readPoints, lanesOf } from './envelope.js';
+import { createKnobSettings } from './dj-settings.js';
+import { defaultPair, DJ_PARAMS, pasteRange, paramOf, pointsOf, readMap, lanesOf } from './envelope.js';
 import { createDb } from './idb.js';
 import { padGain } from './loudness.js';
 import { loudnessOf } from './loudness-job.js';
@@ -128,33 +129,14 @@ export const createDj = (host) => {
 
   /* ---------- 노브 ---------- */
 
-  /** 노브에 보일 값: 붙잡은 값이 있으면 그 값, 없으면 재생선 자리의 그래프 값 */
-  const read = (key) => {
-    const track = timeline.track();
-    if (!track) return { value: 0, latched: false };
-    const latched = engine.latchedValue(track.id, key);
-    if (latched !== null) return { value: latched, latched: true };
-    return { value: dbAt(readPoints(track, key), host.view.playhead, paramOf(key).scale), latched: false };
-  };
-
-  let warned = false;
-  /** 고른 트랙의 항목 key를 value로 움직인다. 재생 중일 때만 소리에 걸고, 녹화 중이면 기록한다. 움직였으면 true */
-  const write = (key, value) => {
-    const track = timeline.track();
-    if (!track) return false;
-    if (!engine.isPlaying()) {
-      if (!warned) host.toast('효과 노브, 터치 패드, FX ON/OFF는 재생하는 동안 움직입니다. REC를 켜고 재생하면 움직임이 그래프로 남습니다.', 4000);
-      warned = true;
-      return false;
-    }
-    const fitted = paramOf(key).scale.fit(value);
-    engine.latch(track.id, key, fitted);
-    // 레코드판을 잡고 있는 동안은 위치가 앞뒤로 오가므로 적지 않는다. 손을 떼면 그 자리부터 다시 적는다.
-    if (!engine.isHeld()) record(track.id, key, engine.position(), fitted);
-    return true;
-  };
-
-  const fx = { read, write, live: () => engine.isPlaying(), how: '재생하는 동안' };
+  const settings = createKnobSettings({
+    engine,
+    view: host.view,
+    getProject: host.getProject,
+    track: () => timeline.track(),
+    record: (...args) => record(...args),
+    toast: host.toast,
+  });
 
   /* ---------- 녹화: 노브 움직임을 구간마다 점으로 모은다 ---------- */
 
@@ -662,7 +644,7 @@ export const createDj = (host) => {
 
   /* ---------- 두 화면 ---------- */
 
-  const timeline = createTimeline({ host, root: document.getElementById('djt-panel'), fx });
+  const timeline = createTimeline({ host, root: document.getElementById('djt-panel'), fx: settings.fx });
   const play = createPlay({ host, root: document.getElementById('booth-play'), onChange: () => renderRec() });
 
   // 화면마다 REC 단추와 상태 글
@@ -676,7 +658,7 @@ export const createDj = (host) => {
   /**
    * DJ 타임라인이나 DJ 모드를 펴거나(이름) 둘 다 닫는다(null). 배치는 main.js가 바꾼다.
    * DJ 타임라인을 닫아도 프로젝트 재생은 이어진다. 보이지 않는 채로 걸리거나 적히지 않게, 녹화하던 것은 그때까지 남기고
-   * REC를 끄고 붙잡은 효과를 푼다. DJ 모드를 떠나면 두 덱이 멈추고 녹음이 끝난다.
+   * REC를 끄고 붙잡은 효과를 푼다. 노브에 맞춰 둔 값은 남는다. DJ 모드를 떠나면 두 덱이 멈추고 녹음이 끝난다.
    * @returns {Promise<boolean>} 펴지 못했으면 false
    */
   const setMode = async (next) => {
@@ -691,6 +673,7 @@ export const createDj = (host) => {
       finishTake();
       armed = false;
       engine.unlatch();
+      settings.release();
       renderRec();
     }
     mode = next;
@@ -709,6 +692,7 @@ export const createDj = (host) => {
     render,
     /** 매 화면마다: 녹화 기록과 노브 표시 */
     frame: () => {
+      settings.keep();
       sample();
       if (mode === 'play') {
         play.frame();
@@ -716,15 +700,17 @@ export const createDj = (host) => {
         if (taped !== null) setText(recTime, clockText(taped));
       } else if (mode) timeline.frame();
     },
-    /** 프로젝트 재생을 시작했다. REC를 켜 두었으면 여기서부터 기록한다. */
+    /** 프로젝트 재생을 시작했다. 정지하기 전에 걸려 있던 노브를 다시 걸고, REC를 켜 두었으면 여기서부터 기록한다. */
     onPlay: () => {
+      settings.keep();
       if (armed) startTake();
       render();
     },
-    /** 프로젝트를 곧 정지한다. 정지하면 붙잡은 값이 풀리므로 그 전에 마저 적고 녹화를 마친다. */
+    /** 프로젝트를 곧 정지한다. 정지하면 소리 엔진이 붙잡은 값을 풀므로 그 전에 마저 적고 녹화를 마친다. */
     onStopping: finishTake,
     /** 정지했다. 놓은 클립은 소리 길이 그대로 둔다. 그래서 녹화를 마친 뒤에 패드 소리를 멈춘다. */
     onStopped: () => {
+      settings.onStopped();
       hush();
       render();
     },
