@@ -842,11 +842,11 @@ export const createEngine = ({ getProject, library }) => {
   /* ----- 내보내기 ----- */
 
   /**
-   * 프로젝트 전체를 처음부터 끝까지 섞어 하나의 소리로 만든다.
+   * project 전체를 처음부터 끝까지 섞어 하나의 소리로 만든다. 만드는 동안 편집하거나 다른 탭으로 갈 수 있어서,
+   * 지금 프로젝트(getProject)를 읽지 않고 받은 것으로 만든다.
    * onlyTrack을 주면 그 트랙만 만든다(스템). 이때는 뮤트와 솔로를 따지지 않고, 길이는 전체와 같다.
    */
-  const renderMix = async (onlyTrack = null) => {
-    const project = getProject();
+  const renderMix = async (project, onlyTrack = null) => {
     const end = projectEnd(project);
     if (end <= 0) throw new Error('내보낼 클립이 없습니다.');
     await Promise.all(project.clips.map((clip) => library.prepare(clip)));

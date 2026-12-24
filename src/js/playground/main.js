@@ -75,7 +75,8 @@ const view = {
   playhead: 0,          // 재생선 위치(초)
   playFrom: 0,          // 정지하면 돌아갈 위치
   dirty: false,
-  saveId: null,         // 저장 목록에서 지금 프로젝트가 들어 있는 칸. 아직 저장하지 않았으면 null
+  saveId: null,         // 저장 목록에서 지금 프로젝트가 들어 있는 칸(처음 저장하는 중이면 들어갈 칸). 아직 저장하지 않았으면 null
+  exporting: null,      // 파일로 내보내는 중인 프로젝트. 탭과 상관없이 한 번에 하나만 내보낸다.
 };
 const history = { past: [], future: [] };
 let mixBase = null;     // 페이더나 노브를 끄는 동안 실행 취소용으로 붙잡아 둔 처음 상태
@@ -1235,24 +1236,36 @@ const drawMasterBar = () => {
 
 /* ---------- 저장, 열기, 내보내기 ---------- */
 
-/** 지금 프로젝트를 저장 목록의 제 칸에 저장한다. 처음 저장하면 새 칸을 만든다. */
+/**
+ * 지금 프로젝트를 저장 목록의 제 칸에 저장한다. 처음 저장하면 새 칸을 만든다.
+ * 큰 프로젝트는 저장하는 데 시간이 걸려서 그동안 편집하거나 다른 탭으로 갈 수 있다. 그래서 끝났을 때 보이는 탭이 아니라
+ * 저장을 시작한 탭에 저장했다고 표시하고, 그사이 고친 것이 있으면 저장하지 않은 상태로 둔다.
+ * @returns 저장한 칸의 id. 저장하지 못했으면 null
+ */
 const save = async () => {
-  if (!tabs.length) return;   // 열린 탭이 없는 빈 화면에서는 저장할 것이 없다.
+  if (!tabs.length) return null;   // 열린 탭이 없는 빈 화면에서는 저장할 것이 없다.
+  const tab = activeTab;
+  const saved = project;
+  const isNew = !view.saveId;
+  if (isNew) view.saveId = newId('p');   // 미리 정해 둔다. 끝나기 전에 저장을 또 눌러도 같은 칸에 들어간다.
+  const id = view.saveId;
+  let entry;
   try {
-    const id = view.saveId || newId('p');
-    const entry = await putSave(id, project, packProject(project, library.all()));
-    view.saveId = id;
-    view.dirty = false;
-    renderTitle();
-    persistTabs();
-    toast(cloudUser
-      ? `'${entry.name}' 프로젝트를 저장했습니다. 클라우드에도 올리는 중…`
-      : `'${entry.name}' 프로젝트를 저장했습니다. 파일 → 저장한 프로젝트에서 볼 수 있습니다.`);
-    saves.refresh();
-    uploadSaved(id);
+    entry = await putSave(id, saved, packProject(saved, library.all()));
   } catch {
+    if (isNew && stateOf(tab).saveId === id) stateOf(tab).saveId = null;
     toast('저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.', 4000);
+    return null;
   }
+  if (projectOf(tab) === saved) Object.assign(stateOf(tab), { saveId: id, dirty: false });
+  renderTitle();
+  persistTabs();
+  toast(cloudUser
+    ? `'${entry.name}' 프로젝트를 저장했습니다. 클라우드에도 올리는 중…`
+    : `'${entry.name}' 프로젝트를 저장했습니다. 파일 → 저장한 프로젝트에서 볼 수 있습니다.`);
+  saves.refresh();
+  uploadSaved(id);
+  return id;
 };
 
 /**
@@ -1261,12 +1274,12 @@ const save = async () => {
  */
 const saveCopy = async () => {
   project = { ...project, name: `${project.name} 사본` };
-  view.saveId = null;
-  renderBar();
-  await save();
-  if (!view.saveId) return;
+  Object.assign(view, { saveId: null, dirty: true });   // 사본은 아직 어디에도 저장하지 않았다
+  renderTitle();
+  const id = await save();
+  if (!id) return;
   await saves.open();
-  saves.rename(view.saveId);
+  saves.rename(id);
 };
 
 const opening = new Set();   // 여는 중인 저장 칸 id
@@ -1645,6 +1658,9 @@ const hasUnsaved = (tab) => tabInfo(tab).dirty;
 /** 탭의 지금 프로젝트 */
 const projectOf = (tab) => (tab === activeTab ? project : tab.project);
 
+/** 탭의 지금 상태(TAB_FIELDS). 저장하지 않은 내용이 있는지(dirty)와 저장 칸(saveId)도 여기에 있다. */
+const stateOf = (tab) => (tab === activeTab ? view : tab.state);
+
 /** 탭의 프로젝트를 바꾼다. 실행 취소할 수 있다. 지금 탭은 화면과 소리에도 반영하고(commit), 다른 탭은 넣어 둔 것을 바꾼다. */
 const commitTo = (tab, next, options) => {
   if (tab === activeTab) {
@@ -1765,9 +1781,9 @@ const addTab = async (tabProject = createProject(calculator.bpm.bi)) => {
   return tab;
 };
 
-/** 모든 탭(실행 취소 기록 포함)과 복사한 클립이 쓰지 않는 소리를 지운다. */
+/** 모든 탭(실행 취소 기록 포함), 복사한 클립, 내보내는 중인 프로젝트가 쓰지 않는 소리를 지운다. */
 const pruneLibrary = () => {
-  const clips = [...(view.clipboard || [])];
+  const clips = [...(view.clipboard || []), ...(view.exporting?.clips || [])];
   tabs.forEach((tab) => {
     const current = tab === activeTab;
     const tabHistory = current ? history : tab.history;
@@ -1797,7 +1813,7 @@ const askSaveBeforeClose = async (tab) => {
   if (tab !== activeTab) await selectTab(tab.id);
   if (tab !== activeTab) return false;
   await save();
-  return !view.dirty;
+  return !hasUnsaved(tab);   // 저장하는 동안 다른 탭으로 갔을 수 있어서 지금 탭(view)이 아니라 닫으려던 탭을 본다
 };
 
 /**
@@ -1829,6 +1845,7 @@ const closeTab = async (id, { force = false } = {}) => {
   if (!tab) return;
   if (!force && hasUnsaved(tab) && !(await askSaveBeforeClose(tab))) return;
   if (tab === activeTab && !(await leaveTab())) return;
+  if (tab.closed) return;   // 저장이 오래 걸려 닫기를 또 눌렀으면 먼저 누른 것이 이미 닫았다
   const index = tabs.indexOf(tab);
   tabs.splice(index, 1);
   tab.closed = true;   // 불러오던 파일을 닫은 탭에 놓지 않게 한다(placeFiles, loadProject)
@@ -1990,27 +2007,32 @@ const mixToMp3 = async (buffer) => {
   }
 };
 
+// 파일을 만드는 데 몇 초씩 걸리고, 그동안 편집하거나 다른 탭으로 가거나 그 탭을 닫을 수 있다. 그래서 시작할 때의 프로젝트(exported)로
+// 끝까지 만들고, 다 만들 때까지 그 소리를 지우지 않는다(pruneLibrary). 닫은 탭의 소리는 다 만든 뒤에 지운다.
+
 /** 프로젝트 전체를 하나로 섞어 내려받는다. ext는 'wav'나 'mp3' */
 const exportMix = async (ext) => {
-  if (!project.clips.length) {
+  const exported = project;
+  if (!exported.clips.length) {
     toast('내보낼 클립이 없습니다.');
     return;
   }
   if (view.exporting) return;
-  view.exporting = true;
-  const { name, exportFormat } = project;   // 만드는 동안 다른 탭으로 옮겨도 시작한 프로젝트의 것을 쓴다
+  view.exporting = exported;
+  const { name, exportFormat } = exported;
   const type = ext.toUpperCase();
   const format = ext === 'mp3' ? `${MP3_KBPS}kbps` : formatText(exportFormat);
   toast(`${type} 파일을 만드는 중… (${format})`, 60000);
   try {
-    const buffer = await engine.renderMix();
+    const buffer = await engine.renderMix(exported);
     const file = ext === 'mp3' ? await mixToMp3(buffer) : encodeWav(buffer, exportFormat.bitDepth);
     download(file, `${safeName(name)}.${ext}`);
     toast(`${type} 파일로 내보냈습니다. (${format})`);
   } catch (error) {
     toast(error?.message || '내보내지 못했습니다.', 4000);
   } finally {
-    view.exporting = false;
+    view.exporting = null;
+    pruneLibrary();
   }
 };
 
@@ -2020,31 +2042,32 @@ const exportMix = async (ext) => {
  * 트랙의 플러그인, 볼륨, 팬, EQ, 위상과 마스터 볼륨이 들어가고, 뮤트와 솔로는 따지지 않는다.
  */
 const exportStems = async () => {
-  const tracks = project.tracks.filter((track) => project.clips.some((clip) => clip.trackId === track.id));
+  const exported = project;
+  const tracks = exported.tracks.filter((track) => exported.clips.some((clip) => clip.trackId === track.id));
   if (!tracks.length) {
     toast('내보낼 클립이 없습니다.');
     return;
   }
   if (view.exporting) return;
-  view.exporting = true;
+  view.exporting = exported;
   try {
     const digits = String(tracks.length).length;
     const files = [];
     for (const [i, track] of tracks.entries()) {
       toast(`트랙별 WAV를 만드는 중… (${i + 1}/${tracks.length}) ${track.name}`, 60000);
       // eslint-disable-next-line no-await-in-loop
-      const wav = encodeWav(await engine.renderMix(track.id), project.exportFormat.bitDepth);
+      const wav = encodeWav(await engine.renderMix(exported, track.id), exported.exportFormat.bitDepth);
       // eslint-disable-next-line no-await-in-loop
       const data = new Uint8Array(await wav.arrayBuffer());
       files.push({ name: `${String(i + 1).padStart(digits, '0')} ${safeName(track.name)}.wav`, data });
     }
     // 중간에 템포를 바꿨으면 바뀌는 마디도 적어, 다른 DAW에서 같은 자리에 템포를 넣을 수 있게 한다.
-    const tempos = tempoSections(project).map(({ bar, bpm }) => `${bar + 1}마디부터 ${bpmText(bpm)} BPM`);
+    const tempos = tempoSections(exported).map(({ bar, bpm }) => `${bar + 1}마디부터 ${bpmText(bpm)} BPM`);
     const info = [
-      `프로젝트: ${project.name}`,
-      `템포: ${tempos.length > 1 ? tempos.join(', ') : `${bpmText(project.bpm)} BPM`}`,
-      `박자: ${project.beatsPerBar}/4`,
-      `형식: ${formatText(project.exportFormat)} WAV`,
+      `프로젝트: ${exported.name}`,
+      `템포: ${tempos.length > 1 ? tempos.join(', ') : `${bpmText(exported.bpm)} BPM`}`,
+      `박자: ${exported.beatsPerBar}/4`,
+      `형식: ${formatText(exported.exportFormat)} WAV`,
       '',
       '트랙마다 WAV 파일이 하나씩 들어 있습니다. 모든 파일은 0초에서 시작하고 길이가 같습니다.',
       `DAW에서 프로젝트 템포를 위 값으로 맞추고${tempos.length > 1 ? '(중간에 바뀌는 마디에는 템포 변경을 넣고)' : ''}, 파일을 모두 0초 위치에 놓으면 그대로 맞습니다.`,
@@ -2054,12 +2077,13 @@ const exportStems = async () => {
     ].join('\r\n');
     // 윈도우 메모장에서 한글이 깨지지 않게 맨 앞에 BOM을 붙인다.
     files.push({ name: '읽어 주세요.txt', data: `\ufeff${info}\r\n` });
-    download(createZip(files), `${safeName(project.name)} 스템.zip`);
+    download(createZip(files), `${safeName(exported.name)} 스템.zip`);
     toast(`트랙 ${tracks.length}개를 WAV로 내보냈습니다. ZIP을 풀고 DAW에서 모두 0초 위치에 놓으세요.`, 5000);
   } catch (error) {
     toast(error?.message || '내보내지 못했습니다.', 4000);
   } finally {
-    view.exporting = false;
+    view.exporting = null;
+    pruneLibrary();
   }
 };
 
