@@ -134,7 +134,7 @@ export const fxPickHtml = (name, tip = `켜면 고른 효과를 터치 패드 �
       </div>`;
 };
 
-/** 터치 패드. DJ 모드는 바로 아래에 효과 고르기를 두고, DJ 타임라인은 왼쪽 칸에 따로 둔다(pick: ''). */
+/** 터치 패드. DJ 모드는 바로 아래에 효과 고르기를 두고, DJ 타임라인은 왼쪽 칸의 바로 위에 따로 둔다(pick: ''). */
 export const touchHtml = (name, pick = fxPickHtml(name)) => `<div class="deck-touch">
       <div class="deck-pad" title="누르고 있는 동안만 효과가 걸립니다. 좌우는 Filter(왼쪽 LP, 오른쪽 HP), 위로 갈수록 FX에서 고른 효과가 세집니다."><span class="deck-pad-fx"></span><i class="deck-dot"></i></div>
       ${pick}

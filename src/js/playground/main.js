@@ -2334,9 +2334,11 @@ const bindMenubar = () => {
 /* ---------- 패널 크기 ---------- */
 
 const LAYOUT_KEY = 'acapella-playground-layout';
-// djDeck: DJ 타임라인의 터치 패드와 레코드판 높이(0이면 숨김). 노브와 패드 줄의 높이는 폭에 따라 달라지므로 늘고 주는 이것만 기억한다.
+// djDeck: DJ 타임라인에서 늘고 주는 높이(0이면 터치 패드와 레코드판을 숨김). 노브 줄 같은 나머지 높이는 폭에 따라 달라지므로 이것만 기억한다.
+//   처음 높이는 왼쪽 칸(head)이 처음 폭일 때 터치 패드가 칸을 꽉 채우는 정사각형이 되는 높이다.
 // busShare: 콘솔에서 마스터 칸(마스터, 메트로놈)이 차지하는 폭의 비율. 창 크기가 달라도 같은 자리에 오도록 비율로 둔다.
-const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 497, busShare: 0.52, samples: 380, sampleList: 220, djDeck: 142 };
+const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 497, busShare: 0.52, samples: 380, sampleList: 220, djDeck: 146 };
+const OLD_DJ_DECK = 142;               // 예전 DJ 타임라인의 처음 높이. 이 값으로 기억한 사람은 새 처음 높이로 연다.
 const OLD_CONSOLE_FULL = [350, 450];   // 예전 콘솔의 가장 큰 높이들. 이 값으로 기억한 사람은 새 가장 큰 높이로 연다.
 const BAR_HEIGHT = 52 + 28 + 34;   // 컨트롤 바, 메뉴 줄, 탭 줄 높이를 더한 값
 const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
@@ -2366,6 +2368,7 @@ const loadLayout = () => {
 
 const layout = loadLayout();
 if (OLD_CONSOLE_FULL.includes(layout.console)) layout.console = LAYOUT_DEFAULT.console;
+if (layout.djDeck === OLD_DJ_DECK) layout.djDeck = LAYOUT_DEFAULT.djDeck;
 
 // DJ 타임라인을 펴느라 접어 둔 콘솔의 접기 전 높이. 접어 둔 것이 없으면 null.
 // 잠시 접은 것이라 접힌 높이 대신 이 높이를 기억한다. 그래서 새로고침하면 콘솔이 원래대로 열린다.
@@ -2577,7 +2580,7 @@ const bindLayout = () => {
   };
 
   // DJ 타임라인과 트랙 화면 사이의 경계. 콘솔 경계처럼 위아래로 끌어 DJ 타임라인을 늘리고 줄인다.
-  // 끝까지 줄이면 터치 패드와 레코드판을 숨기고 노브와 효과음 패드만 남긴다.
+  // 끝까지 줄이면 터치 패드와 레코드판을 숨기고 노브와 낮은 효과음 패드만 남긴다.
   const splitTimeline = byId('split-timeline');
   const timelineSplitter = attachSplitter(splitTimeline, {
     axis: 'y',
