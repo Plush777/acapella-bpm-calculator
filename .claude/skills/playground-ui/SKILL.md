@@ -28,7 +28,9 @@ description: 플레이그라운드(playground.html) 화면에 대화상자, 단�
   `window.confirm`/`alert`/`prompt`는 쓰지 않는다.
 - **알리기**: `toast(text, ms)`. 오래 걸리는 일은 시작할 때 긴 시간으로 띄우고 끝나면 다시 띄운다.
 - **단추**: 대화상자 `.win-btn`(+`.default`/`.danger`), 인스펙터 `.ibtn`, 컨트롤 바·트랙 `.cbtn`(켜짐은 `aria-pressed`).
-- **설명**: 단추 글자에 길게 쓰지 말고 옆에 ⓘ 툴팁 단추(`.win-btn-row` > `.win-btn` + `.win-tip` > `.win-tip-btn` + `.win-tip-box[role=tooltip]`).
+- **툴팁**: 이름이나 짧은 설명은 요소의 `title`에 적기만 하면 된다. `tooltip.js`가 기본 툴팁 대신 DAW 모양(`.pg-tip`)으로 띄운다.
+  여러 줄이면 `\n`으로 나누고 첫 줄에 이름을 적는다(굵게 보인다). 아이콘만 있는 단추는 `aria-label`도 함께 적는다.
+- **긴 설명**: 단추 글자에 길게 쓰지 말고 옆에 ⓘ 툴팁 단추(`.win-btn-row` > `.win-btn` + `.win-tip` > `.win-tip-btn` + `.win-tip-box[role=tooltip]`).
   두 단추가 `aria-describedby`로 설명 상자를 가리킨다.
 - **새 대화상자**: `<dialog class="win-dialog …" aria-labelledby>` + `.win-titlebar`(h2 + `.win-close[data-act=close]`) + 본문.
   `ask`와 `saves` 마크업을 본뜬다.
