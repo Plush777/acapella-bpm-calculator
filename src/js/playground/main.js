@@ -332,7 +332,7 @@ const warnNotDownloaded = () => {
 
 /* ---------- 재생 ---------- */
 //
-// 프로젝트 전체를 낸다. DJ 타임라인의 효과, 녹화, 레코드판도 이 재생에 맞물려 돈다(dj.js). DJ 모드의 두 덱은 따로 재생한다.
+// 프로젝트 전체를 낸다. DJ 타임라인의 효과와 녹화도 이 재생에 맞물려 돈다(dj.js). DJ 모드의 두 덱은 따로 재생한다.
 
 const renderTransport = () => {
   const playing = engine.isPlaying();
@@ -751,9 +751,9 @@ const dj = createDj({
   view,
   engine,
   library,
-  pickTrack: (id) => arranger.pickTrack(id),
-  scrub: seekInView,   // 정지 중에 DJ 타임라인의 레코드판을 돌리면 재생선이 따라온다
-  claimSound: () => solo.claim(),   // 덱을 재생하거나 레코드판을 잡을 때 다른 창의 소리를 멈추게 한다
+  // DJ 타임라인을 펴 두면 콘솔이 트랙 화면 위에 겹쳐 뜨므로, 콘솔에 가려진 트랙도 보이는 데까지 옮긴다.
+  pickTrack: (id) => arranger.pickTrack(id, byId('console').hidden ? Infinity : byId('console').getBoundingClientRect().top),
+  claimSound: () => solo.claim(),   // 덱에서 소리를 낼 때 다른 창의 소리를 멈추게 한다
   toast,
   confirmAsk: (...args) => confirmAsk(...args),
   menu: (html, x, y, label, onPick) => openCustomMenu(html, x, y, label, onPick),
@@ -2335,8 +2335,7 @@ const bindMenubar = () => {
 /* ---------- 패널 크기 ---------- */
 
 const LAYOUT_KEY = 'acapella-playground-layout';
-// djDeck: DJ 타임라인에서 늘고 주는 높이(0이면 터치 패드와 레코드판을 숨김). 노브 줄 같은 나머지 높이는 폭에 따라 달라지므로 이것만 기억한다.
-//   처음 높이는 왼쪽 칸(head)이 처음 폭일 때 터치 패드가 칸을 꽉 채우는 정사각형이 되는 높이다.
+// djDeck: DJ 타임라인에서 늘고 주는 높이(0이면 터치 패드를 숨김). 노브 줄 같은 나머지 높이는 폭에 따라 달라지므로 이것만 기억한다.
 // busShare: 콘솔에서 마스터 칸(마스터, 메트로놈)이 차지하는 폭의 비율. 창 크기가 달라도 같은 자리에 오도록 비율로 둔다.
 const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 497, busShare: 0.52, samples: 380, sampleList: 220, djDeck: 146 };
 const OLD_DJ_DECK = 142;               // 예전 DJ 타임라인의 처음 높이. 이 값으로 기억한 사람은 새 처음 높이로 연다.
@@ -2345,7 +2344,7 @@ const BAR_HEIGHT = 52 + 28 + 34;   // 컨트롤 바, 메뉴 줄, 탭 줄 높이�
 const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
 const TIMELINE_ARRANGER = 260;   // DJ 타임라인을 펼 때 트랙 화면이 이보다 낮아지면 콘솔을 접는다.
 const CONSOLE_BAR = 28;     // 콘솔을 끝까지 줄였을 때 남는 바 높이. playground.css의 --console-bar와 같다.
-const CONSOLE_OPEN = 260;   // DJ 타임라인을 펴 둔 채 콘솔을 폈을 때 남기는 높이
+const CONSOLE_OPEN = 260;   // DJ 타임라인을 펴 둔 채 접힌 콘솔을 펼칠 때 적어도 이만큼은 연다. 노브와 페이더가 보이는 높이다.
 const CONSOLE_SNAP = 120;   // 이보다 낮게 줄이면 바만 남긴다.
 const INSPECTOR_MIN = 170;   // 인스펙터를 펼쳐 둘 때 가장 좁은 폭
 const INSPECTOR_SNAP = 120;  // 이보다 좁게 줄이고 손을 떼면 인스펙터를 닫는다.
@@ -2471,6 +2470,14 @@ const bindLayout = () => {
   let before = null;        // DJ 모드를 열기 전 배치 { inspector, console }
   let timelineOn = false;   // DJ 타임라인을 켜 두었는지. DJ 모드에 다녀와도 켜 둔 대로 다시 보인다.
 
+  /** DJ 화면을 바꾸고 그에 맞춰 배치를 바꾼다. dj-playing은 DJ 모드, dj-timeline-on은 DJ 타임라인(콘솔이 화면 아래에 겹쳐 뜬다)이다. */
+  const setDjMode = async (mode) => {
+    const done = await dj.setMode(mode);
+    document.body.classList.toggle('dj-playing', isDjMode());
+    document.body.classList.toggle('dj-timeline-on', dj.mode() === 'timeline');
+    return done;
+  };
+
   /** DJ 모드를 떠나면 두 덱이 멈춘다. 음악이 나가고 있으면 잘못 누른 것일 수 있으니 먼저 묻는다. */
   const leavePlay = () => {
     const taped = dj.play.taped() !== null;
@@ -2494,8 +2501,7 @@ const bindLayout = () => {
     }
     const booth = byId('dj-booth');
     const inside = booth.contains(document.activeElement);
-    if (!(await dj.setMode(open ? 'play' : timelineOn ? 'timeline' : null))) return false;
-    document.body.classList.toggle('dj-playing', open);
+    if (!(await setDjMode(open ? 'play' : timelineOn ? 'timeline' : null))) return false;
     showConsole(!open && before.console);
     showInspector(!open && before.inspector);
     if (open) {
@@ -2510,19 +2516,23 @@ const bindLayout = () => {
   on('dj-close', 'click', () => showDj(false));
 
   // DJ 타임라인. 트랙 화면 위에 펴고 접는다. 프로젝트 재생, 인스펙터, 콘솔은 그대로 쓴다.
+  // 펴 둔 동안 콘솔은 화면 아래에 겹쳐 뜬다(playground.css의 .dj-timeline-on). 콘솔을 끌어 올려도 판과 트랙 화면의 크기가 바뀌지 않는다.
   // 창이 낮아 트랙 화면이 너무 작아지면 콘솔을 바만 남기고 접어 두고, 닫을 때 그 높이로 되돌린다. 그사이 콘솔 높이를 직접 바꿨으면 건드리지 않는다.
   const showTimeline = async (open) => {
     timelineOn = open;
     setPressed('djt-toggle', open);
     if (isDjMode()) return;
-    await dj.setMode(open ? 'timeline' : null);
+    await setDjMode(open ? 'timeline' : null);
     fitTimeline();
-    if (open && !consolePanel.hidden && !isFolded() && byId('arranger').clientHeight < TIMELINE_ARRANGER) {
+    if (!open) {
+      splitters[2].apply(consoleWas ?? layout.console);   // 겹쳐 뜬 동안 높이 올렸으면 트랙 화면을 남기는 높이로 줄어든다
+      consoleWas = null;
+      return;
+    }
+    const seen = byId('arranger').clientHeight - (layout.console - CONSOLE_BAR);   // 겹쳐 뜬 콘솔이 가리지 않는 트랙 화면의 높이
+    if (!consolePanel.hidden && !isFolded() && seen < TIMELINE_ARRANGER) {
       consoleWas = layout.console;
       splitters[2].apply(CONSOLE_BAR);
-    } else if (!open && consoleWas) {
-      splitters[2].apply(consoleWas);
-      consoleWas = null;
     }
   };
   // DJ 모드에서 메뉴로 골랐으면 DJ 모드를 닫고 편다.
@@ -2565,6 +2575,7 @@ const bindLayout = () => {
 
   // 접기 전 높이. 다시 펼 때 쓴다. 접힌 채로 열었으면 처음 높이로 편다.
   let lastOpen = layout.console >= CONSOLE_SNAP ? layout.console : LAYOUT_DEFAULT.console;
+  let raised = null;   // DJ 타임라인을 펴 둔 채 직접 정한 콘솔 높이. 아직 정하지 않았으면 null
   const isFolded = () => consolePanel.classList.contains('folded');
 
   /** 콘솔 높이를 정한다. 아주 낮으면 바만 남기고, 안쪽 배치는 그대로 둔 채 아래가 가려진다. */
@@ -2573,6 +2584,7 @@ const bindLayout = () => {
     const next = folded ? CONSOLE_BAR : height;
     layout.console = next;
     consolePanel.style.height = `${next}px`;
+    document.body.style.setProperty('--console-now', `${next}px`);   // 겹쳐 뜬 콘솔의 경계 손잡이가 따라간다
     consolePanel.classList.toggle('folded', folded);
     fold.setAttribute('aria-expanded', String(!folded));
     const label = folded ? '콘솔 펼치기' : '콘솔 접기';
@@ -2581,7 +2593,7 @@ const bindLayout = () => {
   };
 
   // DJ 타임라인과 트랙 화면 사이의 경계. 콘솔 경계처럼 위아래로 끌어 DJ 타임라인을 늘리고 줄인다.
-  // 끝까지 줄이면 터치 패드와 레코드판을 숨기고 노브와 낮은 효과음 패드만 남긴다.
+  // 끝까지 줄이면 터치 패드를 숨기고 노브와 낮은 효과음 패드만 남긴다.
   const splitTimeline = byId('split-timeline');
   const timelineSplitter = attachSplitter(splitTimeline, {
     axis: 'y',
@@ -2593,8 +2605,6 @@ const bindLayout = () => {
     max: () => Math.max(dj.timeline.heightFor(0), splitTimeline.parentElement.clientHeight - splitTimeline.offsetHeight - MIN_ARRANGER),
     onEnd: () => saveLayout(),
   });
-  /** 펴 둔 DJ 타임라인이 경계까지 차지할 높이. 접혀 있으면 0 */
-  const timelineHeight = () => (dj.mode() === 'timeline' ? dj.timeline.heightFor(layout.djDeck) + splitTimeline.offsetHeight : 0);
   /** 펴거나 창 크기가 바뀌었을 때 기억한 높이로 맞춘다. 창이 낮아 줄어든 것은 기억하지 않는다. */
   const fitTimeline = () => {
     const { djDeck } = layout;
@@ -2615,13 +2625,21 @@ const bindLayout = () => {
   };
 
   /**
-   * 콘솔의 가장 큰 높이. 처음 높이보다 크게는 늘리지 않고, 트랙 영역과 펴 둔 DJ 타임라인을 남긴다.
-   * 창이 낮아 둘 다 남길 수 없으면 콘솔을 폈을 때 노브와 페이더가 보일 만큼(CONSOLE_OPEN)은 주고, DJ 타임라인이 줄어든다(모자라면 안에서 스크롤).
+   * 콘솔의 가장 큰 높이. 처음 높이보다 크게는 늘리지 않고, 트랙 영역을 남긴다.
+   * DJ 타임라인을 펴 두었으면 겹쳐 떠서 다른 화면의 자리를 빼앗지 않으므로, 컨트롤 바 바로 아래까지 올릴 수 있다.
    */
   const consoleMax = () => {
-    const room = window.innerHeight - BAR_HEIGHT - MIN_ARRANGER;
-    const left = Math.max(room - timelineHeight(), Math.min(room, CONSOLE_OPEN));
-    return Math.max(CONSOLE_BAR, Math.min(LAYOUT_DEFAULT.console, left));
+    const room = dj.mode() === 'timeline'
+      ? document.querySelector('.workspace').offsetHeight + (consolePanel.hidden ? 0 : CONSOLE_BAR)   // 콘솔이 보이면 작업 영역이 바의 높이만큼 비켜 있다
+      : window.innerHeight - BAR_HEIGHT - MIN_ARRANGER;
+    return Math.max(CONSOLE_BAR, Math.min(LAYOUT_DEFAULT.console, room));
+  };
+
+  /** 접힌 콘솔을 펼칠 높이. DJ 타임라인을 펴 두었으면 직접 정한 높이로, 정한 적이 없으면 판을 가리지 않고 트랙 화면도 조금 보이는 높이로 연다. */
+  const openHeight = () => {
+    if (dj.mode() !== 'timeline') return lastOpen;
+    const clear = byId('arranger').offsetHeight + CONSOLE_BAR - MIN_ARRANGER;
+    return raised ?? Math.min(lastOpen, Math.max(CONSOLE_OPEN, clear));
   };
 
   const splitters = [
@@ -2666,7 +2684,10 @@ const bindLayout = () => {
       // 끄는 도중의 높이가 아니라 다 끈 뒤의 높이를 기억한다.
       onEnd: () => {
         consoleWas = null;
-        if (!isFolded()) lastOpen = layout.console;
+        if (!isFolded()) {
+          if (dj.mode() === 'timeline') raised = layout.console;
+          else lastOpen = layout.console;
+        }
         saveLayout();
       },
     }),
@@ -2758,7 +2779,7 @@ const bindLayout = () => {
   };
 
   const toggleFold = () => {
-    splitters[2].apply(isFolded() ? lastOpen : CONSOLE_BAR);
+    splitters[2].apply(isFolded() ? openHeight() : CONSOLE_BAR);
     consoleWas = null;
     saveLayout();
   };

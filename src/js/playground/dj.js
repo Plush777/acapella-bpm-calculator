@@ -105,7 +105,7 @@ const simplify = (points, scale, eps = SIMPLIFY) => {
 
 /**
  * @param {object} host main.js가 넘기는 것들
- *   getProject(), view, engine, library, scrub(time): 정지 중에 레코드판으로 재생선 옮기기,
+ *   getProject(), view, engine, library,
  *   pickTrack(id): 트랙 화면에서 그 트랙을 고르고 보이게 하기,
  *   claimSound(): 소리를 내기 시작했다고 다른 브라우저 창에 알려 그쪽 소리를 멈추게 하기,
  *   toast(text, ms), confirmAsk(title, message, options), menu(html, x, y, label, onPick), placeFile(file): 새 트랙에 놓기,
@@ -646,7 +646,7 @@ export const createDj = (host) => {
 
   /* ---------- 그리기 ---------- */
 
-  // DJ 타임라인의 REC 단추 안에 보일 짧은 글
+  // DJ 타임라인의 맨 위 줄에서 이름 대신 보일 짧은 글
   const recState = () => {
     if (take) return '녹화 중';
     return armed ? '대기: 재생하면 시작' : '';
@@ -658,7 +658,7 @@ export const createDj = (host) => {
       if (play.taped() !== null) return '녹음 중: 들리는 믹스를 그대로 담고 있습니다. REC를 다시 누르면 WAV나 MP3로 저장할 수 있습니다.';
       return play.isArmed() ? '녹음 대기: 재생하면 그때부터 믹스를 담습니다.' : '';
     }
-    if (take) return '녹화 중: 정지하면 그래프와 클립으로 남습니다.';   // 휴대폰 폭에서 REC 옆에 두 줄로 들어가는 길이
+    if (take) return '녹화 중: 정지하면 그래프와 클립으로 남습니다.';
     return armed ? '녹화 대기: 재생하면 기록을 시작합니다.' : '';
   };
 
@@ -688,7 +688,7 @@ export const createDj = (host) => {
     button.disabled = off;
     button.title = off ? `${REC_TIPS[mode]} ${REC_OFF[mode]}` : REC_TIPS[mode];
     if (mode === 'play' && !live) recTime.textContent = '';
-    if (mode === 'timeline') setText(button.querySelector('.djt-rec-state'), recState());
+    if (mode === 'timeline') setText(screens.timeline.querySelector('.djt-title'), recState() || 'DJ 타임라인');
     setText(status, statusText());
   };
 
@@ -742,7 +742,7 @@ export const createDj = (host) => {
     if (was === 'play') play.close().then(renderRec);
     if (next) {
       preparePads();
-      engine.ensureContext();   // 레코드판 소리를 내는 처리기를 미리 불러, 정지한 채 처음 돌려도 소리가 나게 한다
+      engine.ensureContext();   // 소리 처리기를 미리 불러, 처음 누른 효과나 효과음이 늦지 않게 한다
     }
     render();
     return true;
