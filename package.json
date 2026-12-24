@@ -2,22 +2,28 @@
   "name": "acapella-bpm-calculator",
   "version": "1.0.0",
   "private": true,
-  "description": "반주와 아카펠라의 BPM으로 아카펠라 길이 비율을 계산하는 웹 도구",
+  "description": "노래의 보컬을 다른 노래의 비트에 얹는 아카펠라 리믹스 서비스 .wavmix (소개, 박자 계산기, 플레이그라운드)",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:app": "vite build --mode app",
     "preview": "vite preview",
-    "app:sync": "vite build && cap sync",
+    "app:sync": "npm run build:app && cap sync",
     "android": "cap open android",
-    "android:apk": "vite build && cap sync android && node scripts/gradle.mjs assembleDebug",
-    "android:bundle": "vite build && cap sync android && node scripts/gradle.mjs bundleRelease",
+    "android:apk": "npm run build:app && cap sync android && node scripts/gradle.mjs assembleDebug",
+    "android:bundle": "npm run build:app && cap sync android && node scripts/gradle.mjs bundleRelease",
     "ios": "cap open ios",
-    "desktop": "vite build && npm --prefix electron start",
-    "desktop:win": "vite build && npm --prefix electron run dist:win",
-    "desktop:mac": "vite build && npm --prefix electron run dist:mac",
-    "icons": "node scripts/icons.mjs && capacitor-assets generate --android --ios --iconBackgroundColor \"#256ef4\" --iconBackgroundColorDark \"#256ef4\" --splashBackgroundColor \"#ffffff\" --splashBackgroundColorDark \"#131416\"",
+    "desktop": "npm run build:app && npm --prefix electron start",
+    "desktop:win": "npm run build:app && npm --prefix electron run dist:win",
+    "desktop:mac": "npm run build:app && npm --prefix electron run dist:mac",
+    "icons": "node scripts/icons.mjs && capacitor-assets generate --android --ios --iconBackgroundColor \"#16192b\" --iconBackgroundColorDark \"#16192b\" --splashBackgroundColor \"#ffffff\" --splashBackgroundColorDark \"#131416\"",
+    "brand:images": "node scripts/brand-images.mjs",
+    "landing:images": "node scripts/landing-shots.mjs",
+    "landing:fonts": "node scripts/landing-fonts.mjs",
+    "dj:sounds": "node scripts/dj-sounds.mjs",
+    "dj:peaks": "node scripts/dj-peaks.mjs",
     "store:graphics": "node scripts/store-graphics.mjs",
     "store:screenshots": "vite build && npm --prefix electron run shots"
   },
@@ -27,6 +33,7 @@
     "@capacitor/cli": "8.6.2",
     "@capacitor/ios": "8.6.2",
     "sharp": "0.35.5",
+    "subset-font": "2.10.0",
     "vite": "8.3.8"
   },
   "engines": {
@@ -34,7 +41,11 @@
   },
   "dependencies": {
     "@capacitor/core": "8.6.2",
+    "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/inter": "5.3.1",
-    "pretendard": "1.3.9"
+    "@fontsource/space-grotesk": "5.3.1",
+    "firebase": "13.4.0",
+    "pretendard": "1.3.9",
+    "wasm-media-encoders": "0.7.0"
   }
 }

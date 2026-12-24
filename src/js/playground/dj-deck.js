@@ -1,0 +1,393 @@
+// DJ 화면의 덱과 믹서 부품. 타임라인 모드(dj-booth.js, 덱 하나)와 플레이 모드(dj-play.js, 덱 두 개)가 함께 쓴다.
+// 여기에는 모양과 손동작만 있다. 무엇을 움직이는지는 부르는 쪽이 정한다.
+// - createKnobs: 효과 노브 다섯.
+// - bindTouch: 터치 패드. 누르고 있는 동안만 필터와 고른 효과를 건다. 옆의 ON/OFF 단추는 고른 효과를 패드 가운데 값으로 켜 둔다.
+// - bindPlatter: 레코드판. 손이 돌린 만큼을 초로 알려 준다.
+
+import { knobHtml, knobSvg } from './console.js';
+import { DJ_PARAMS, paramOf } from './envelope.js';
+import { clamp } from './project.js';
+
+const KNOB_TRAVEL = 150;         // 노브를 끝에서 끝까지 돌리는 데 드는 픽셀(콘솔 노브와 같다)
+const CENTER = 8;                // 터치 패드 가운데에서 필터를 끈 채로 두는 폭(필터 값)
+const MIDDLE = 50;               // 터치 패드 한가운데 높이의 효과 값(%). FX ON 단추를 켜면 고른 효과를 이 값으로 건다
+const TURN = 1.8;                // 레코드판이 한 바퀴 도는 시간(초). 1분에 33과 1/3바퀴
+const ARM = [4.2, 29.4];         // 바늘이 판의 바깥 홈과 안쪽 홈에 닿는 톤암 각도
+const EQ = [['high', 'HI'], ['mid', 'MID'], ['low', 'LO']];
+
+export const LOOPS = [1, 2, 4, 8, 16, 32];   // 반복 길이(박)
+
+export const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+export const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/icons.svg#${name}"/></svg>`;
+export const clockText = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
+/* ---------- 모양 ---------- */
+
+/** 터치 패드와 그 아래 효과 고르기. name은 '덱 A'처럼 읽어 줄 이름이다. */
+export const touchHtml = (name) => {
+  const fx = DJ_PARAMS.filter(({ key }) => key !== 'filter');
+  return `<div class="deck-touch">
+      <div class="deck-pad" title="누르고 있는 동안만 효과가 걸립니다. 좌우는 Filter(왼쪽 LP, 오른쪽 HP), 위로 갈수록 아래에서 고른 효과가 세집니다."><span class="deck-pad-fx"></span><i class="deck-dot"></i></div>
+      <div class="deck-fx">
+        <label><span>FX</span><select class="dj-track" aria-label="${name} 터치 패드 효과">${
+  fx.map(({ key, label }) => `<option value="${key}">${label}</option>`).join('')}</select></label>
+        <button type="button" class="cbtn deck-fx-on" aria-pressed="false" aria-label="${name} 고른 효과 켜기"
+          title="켜면 고른 효과를 터치 패드 한가운데 값(${MIDDLE}%)으로 걸어 둡니다. 다시 누르면 끕니다.">OFF</button>
+      </div>
+    </div>`;
+};
+
+/** 레코드판. letter는 판 가운데에 적을 글자, title은 마우스를 올리면 보일 설명이다. */
+export const platterHtml = (letter, title) => `<div class="deck-platter" title="${title}">
+    <svg class="deck-disc" viewBox="0 0 180 180" aria-hidden="true">
+      <circle cx="90" cy="90" r="90" fill="#0c0c0d"/>
+      ${[86, 81, 76, 71, 66, 61, 56, 51, 46, 41].map((r) => `<circle class="deck-groove" cx="90" cy="90" r="${r}"/>`).join('')}
+      <circle class="deck-label" cx="90" cy="90" r="31"/>
+      <path class="deck-mark" d="M90 61v10"/>
+      <text class="deck-name" x="90" y="107">${letter}</text>
+      <circle cx="90" cy="90" r="3" fill="#d9d9dc"/>
+    </svg>
+    <i class="deck-shine"></i>
+    <svg class="deck-arm" viewBox="0 0 200 200" aria-hidden="true">
+      <circle cx="182" cy="22" r="15" fill="#2a2a2d" stroke="#0c0c0d"/>
+      <g class="deck-arm-turn"><path d="M182 8v104l-5 12" class="deck-tube"/><path d="M173 117h8v17h-8z" class="deck-shell"/></g>
+      <circle cx="182" cy="22" r="7" fill="#b9b9be" stroke="#3a3a3d"/>
+    </svg>
+  </div>`;
+
+/** 파형 칸. 지나온 곳(deck-done)과 남은 곳(deck-rest)을 겹쳐 그리고 재생선과 반복 구간을 얹는다. */
+export const waveHtml = (title) => `<div class="deck-wave" title="${title}">
+    <canvas class="deck-rest"></canvas><canvas class="deck-done"></canvas>
+    <i class="deck-loop" hidden></i><i class="deck-line"></i>
+  </div>`;
+
+/** 반복 단추 묶음: 짧게, 반복(길이를 보인다), 길게 */
+export const loopHtml = (name) => `<span class="seg-group deck-loops" role="group" aria-label="${name} 반복">
+    <button type="button" class="cbtn" data-act="shorter" title="반복 길이를 반으로" aria-label="반복 길이를 반으로">${icon('minus')}</button>
+    <button type="button" class="cbtn cycle" data-act="loop" aria-pressed="false" title="지금 박부터 이 길이(박)만큼 되풀이합니다. 다시 누르면 풀립니다.">${icon('loop')}<b></b></button>
+    <button type="button" class="cbtn" data-act="longer" title="반복 길이를 두 배로" aria-label="반복 길이를 두 배로">${icon('plus')}</button>
+  </span>`;
+
+/** 믹서의 EQ 노브 셋. range는 노브가 도는 범위(dB)다. */
+export const eqHtml = (side, name, title, range = 12) => `<div class="booth-eq" data-side="${side}" title="${title}">${
+  EQ.map(([band, label]) => `<div class="knob-cell">${
+    knobHtml({ key: `eq.${band}`, min: -range, max: range, step: 0.5, value: 0, label: `${name} EQ ${label}`, size: 'md' })
+  }<span class="knob-lab">${label}</span></div>`).join('')}</div>`;
+
+/** 믹서의 볼륨 페이더와 미터 */
+export const channelHtml = (side, name, title) => `<div class="booth-ch" data-side="${side}">
+    <div class="fader-area">
+      <div class="fader-slot"><input class="fader" type="range" min="0" max="1000" step="1" data-k="volume" data-default="0"
+        aria-label="${name} 볼륨" title="${title}"></div>
+      <span class="vmeter" aria-hidden="true"><canvas width="13" height="140"></canvas></span>
+    </div>
+    <output class="booth-db"></output>
+  </div>`;
+
+/* ---------- 그리기 ---------- */
+
+/** 칸마다 높이(0~1)를 가운데에서 위아래로 뻗은 막대로 그린다. */
+const paintWave = (canvas, heights, height, color) => {
+  canvas.width = heights.length;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = color;
+  heights.forEach((h, x) => {
+    const half = Math.max(0.5, (h * height * 0.94) / 2);
+    ctx.fillRect(x, height / 2 - half, 1, half * 2);
+  });
+};
+
+/**
+ * 파형 칸(waveHtml)을 그리는 함수를 만든다. 폭이나 keys가 그대로면 다시 그리지 않는다.
+ * draw(keys, color, heightsOf): heightsOf(width)는 칸마다 높이(0~1)를 돌려준다.
+ */
+export const createWave = (wave) => {
+  let drawn = null;
+  return (keys, color, heightsOf) => {
+    const { clientWidth, clientHeight } = wave;
+    if (!clientWidth) return;
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    const now = [...keys, color, clientWidth, scale];
+    if (drawn?.length === now.length && drawn.every((value, i) => value === now[i])) return;
+    drawn = now;
+    const heights = heightsOf(Math.round(clientWidth * scale));
+    const height = Math.round(clientHeight * scale);
+    paintWave(wave.querySelector('.deck-rest'), heights, height, '#77777d');
+    paintWave(wave.querySelector('.deck-done'), heights, height, color);
+  };
+};
+
+/** 파형 칸의 반복 구간. from, to는 0~1이고 from이 null이면 숨긴다. */
+export const showLoop = (wave, from, to) => {
+  const bar = wave.querySelector('.deck-loop');
+  bar.hidden = from === null;
+  if (from === null) return;
+  const [a, b] = [from, to].map((v) => clamp(v, 0, 1) * 100);
+  bar.style.left = `${a}%`;
+  bar.style.width = `${b - a}%`;
+};
+
+const setVar = (el, name, value) => { if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value); };
+
+/**
+ * 판과 바늘, 파형의 재생선을 자리에 맞춘다.
+ * @param {number} ratio 곡에서 지금 자리(0~1)
+ * @param {number | null} seconds 판의 각도를 정하는 시간(초). null이면 판을 그대로 둔다(움직임 줄이기).
+ */
+export const moveDeck = (el, ratio, seconds) => {
+  const at = clamp(ratio, 0, 1);
+  if (seconds !== null) setVar(el, '--turn', `${(((seconds / TURN) * 360) % 360).toFixed(1)}deg`);
+  setVar(el, '--arm', `${(ARM[0] + (ARM[1] - ARM[0]) * at).toFixed(2)}deg`);
+  setVar(el, '--at', `${(at * 100).toFixed(3)}%`);
+};
+
+export const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+
+/* ---------- 효과 노브 ---------- */
+
+const KNOB_TIPS = {
+  filter: 'Filter: 왼쪽으로 돌리면 높은 소리를 깎는 LP, 오른쪽으로 돌리면 낮은 소리를 깎는 HP입니다. 가운데는 끔입니다.',
+  echo: 'Echo: 반 박 간격으로 소리가 되풀이되고, 되풀이될수록 가늘고 어두워집니다. 올렸다가 내려도 메아리는 자연스럽게 사라집니다.',
+  reverb: 'Reverb: 길게 남는 넓은 울림을 더합니다(약 9초, 높은 소리는 더 빨리 사라집니다). 올렸다가 내려도 울림은 자연스럽게 사라집니다.',
+  flanger: 'Flanger: 소리가 비행기 지나가듯 쉬익 하고 휘감깁니다. 저음까지 함께 휘감으며 8박에 한 번 오르내리고, 50%가 기본 소리이며 그 위로 올릴수록 세집니다.',
+  phaser: 'Phaser: 골 셋이 물결치듯 오르내리며 소리가 출렁입니다. 8박에 한 번 오르내리고, 50%가 기본 소리이며 그 위로 올릴수록 세집니다.',
+};
+
+const fxKnobHtml = ({ key, label, scale }, how) => `<div class="dj-knob-cell">
+    <div class="knob md dj-knob" role="slider" tabindex="0" aria-label="${label}"
+      title="${KNOB_TIPS[key]} ${how} 위아래로 끌어 돌리고(Shift는 세밀하게), 더블클릭하면 끕니다."
+      aria-valuemin="${scale.min}" aria-valuemax="${scale.max}" aria-valuenow="0" aria-valuetext="${scale.text(0)}"
+      data-k="${key}" data-value="0">${knobSvg(0, scale.min, scale.max)}</div>
+    <span class="knob-lab">${label}</span>
+    <output class="dj-knob-out" data-k="${key}">${scale.text(0)}</output>
+  </div>`;
+
+/**
+ * 효과 노브 다섯 개를 el 안에 만든다.
+ * @param {object} deck read(key): { value, latched(재생 중에 붙잡은 값인지) }, write(key, value): 움직였으면 true,
+ *   how: 설명에서 '위아래로 끌어' 앞에 붙일 말
+ * @returns {{ draw: () => void }} draw는 노브를 지금 값에 맞춘다.
+ */
+export const createKnobs = (el, { read, write, how = '' }) => {
+  el.innerHTML = DJ_PARAMS.map((param) => fxKnobHtml(param, how)).join('');
+
+  /** 노브 하나의 모양을 값에 맞춘다. latched면 재생 중에 붙잡은 값이라 표시를 바꾼다. */
+  const show = (key, value, latched) => {
+    const knob = el.querySelector(`.dj-knob[data-k="${key}"]`);
+    const { scale } = paramOf(key);
+    const rounded = scale.fit(value);
+    knob.classList.toggle('latched', latched);
+    if (knob.dataset.value === String(rounded)) return;
+    knob.dataset.value = String(rounded);
+    knob.innerHTML = knobSvg(rounded, scale.min, scale.max);
+    knob.setAttribute('aria-valuenow', String(rounded));
+    knob.setAttribute('aria-valuetext', scale.text(rounded));
+    el.querySelector(`.dj-knob-out[data-k="${key}"]`).textContent = scale.text(rounded);
+  };
+
+  const draw = () => DJ_PARAMS.forEach(({ key }) => {
+    const { value, latched } = read(key);
+    show(key, value, latched);
+  });
+
+  const move = (key, value) => {
+    if (write(key, value)) show(key, value, read(key).latched);
+  };
+
+  const turnKnob = (event, knob) => {
+    event.preventDefault();
+    knob.focus();
+    knob.setPointerCapture(event.pointerId);
+    knob.classList.add('turning');
+    const { scale } = paramOf(knob.dataset.k);
+    const startY = event.clientY;
+    const start = Number(knob.dataset.value);
+    const onMove = (ev) => {
+      const travel = ev.shiftKey ? KNOB_TRAVEL * 4 : KNOB_TRAVEL;
+      const value = scale.fit(start + ((startY - ev.clientY) * (scale.max - scale.min)) / travel);
+      if (value !== Number(knob.dataset.value)) move(knob.dataset.k, value);
+    };
+    const onUp = () => {
+      knob.removeEventListener('pointermove', onMove);
+      knob.removeEventListener('pointerup', onUp);
+      knob.removeEventListener('pointercancel', onUp);
+      knob.classList.remove('turning');
+    };
+    knob.addEventListener('pointermove', onMove);
+    knob.addEventListener('pointerup', onUp);
+    knob.addEventListener('pointercancel', onUp);
+  };
+
+  el.addEventListener('pointerdown', (event) => {
+    const knob = event.target.closest('.dj-knob');
+    if (knob && event.button === 0) turnKnob(event, knob);
+  });
+  // 더블클릭하면 효과를 끈다(0).
+  el.addEventListener('dblclick', (event) => {
+    const knob = event.target.closest('.dj-knob');
+    if (knob) move(knob.dataset.k, 0);
+  });
+  // 키보드: 위, 오른쪽은 올리고 아래, 왼쪽은 내린다. Shift를 누르면 10씩, Home은 끔(0)
+  el.addEventListener('keydown', (event) => {
+    const knob = event.target.closest('.dj-knob');
+    if (!knob) return;
+    const dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
+    if (!dir && event.key !== 'Home') return;
+    event.preventDefault();
+    event.stopPropagation();
+    move(knob.dataset.k, dir ? Number(knob.dataset.value) + dir * (event.shiftKey ? 10 : 2) : 0);
+  });
+
+  return { draw };
+};
+
+/* ---------- 터치 패드와 레코드판 ---------- */
+
+/**
+ * 터치 패드(touchHtml). 누르는 동안만 필터와 고른 효과를 걸고, 떼면 누르기 전 값으로 돌린다.
+ * 옆의 ON/OFF 단추는 고른 효과를 패드 한가운데 값(MIDDLE)으로 켜 두거나 끈다(0). 처음에는 꺼져 있다.
+ * 단추는 따로 상태를 두지 않고 고른 효과가 지금 걸려 있는지(0보다 큰지)를 보인다. 노브나 그래프로 건 것도 켜짐으로 보인다.
+ * @param {Element} el 덱
+ * @param {object} deck createKnobs와 같은 read, write와 live(): 지금 효과를 걸 수 있는지
+ * @returns {{ draw: () => void }} draw는 ON/OFF 단추를 지금 값에 맞춘다. 노브와 함께 매 화면마다 부른다.
+ */
+export const bindTouch = (el, { read, write, live }) => {
+  const pad = el.querySelector('.deck-pad');
+  const fx = el.querySelector('.deck-fx select');
+  const onButton = el.querySelector('.deck-fx-on');
+  const dot = pad.querySelector('.deck-dot');
+  const showFx = () => { pad.querySelector('.deck-pad-fx').textContent = paramOf(fx.value).label; };
+  const isOn = (key = fx.value) => read(key).value > 0;
+
+  /**
+   * ON/OFF 단추와 패드의 켜짐 표시를 지금 값에 맞춘다.
+   * 켜져 있으면 손을 떼고 있어도 패드에 불빛 점이 효과가 걸린 자리(좌우는 Filter, 높이는 고른 효과 값)에 남는다.
+   */
+  const draw = () => {
+    const on = isOn();
+    if (onButton.getAttribute('aria-pressed') !== String(on)) {
+      onButton.setAttribute('aria-pressed', String(on));
+      onButton.textContent = on ? 'ON' : 'OFF';
+      pad.classList.toggle('on', on);
+    }
+    if (!on || pad.classList.contains('held')) return;   // 누르는 동안은 손끝이 점을 옮긴다
+    const left = `${(read('filter').value + 100) / 2}%`;
+    const top = `${100 - read(fx.value).value}%`;
+    if (dot.style.left !== left) dot.style.left = left;
+    if (dot.style.top !== top) dot.style.top = top;
+  };
+
+  onButton.addEventListener('click', () => {
+    write(fx.value, isOn() ? 0 : MIDDLE);
+    draw();
+  });
+
+  // 켜 둔 채로 효과를 바꾸면 앞의 효과는 끄고 새로 고른 효과를 켠다. 꺼져 있으면 이름만 바뀐다.
+  let picked = fx.value;
+  fx.addEventListener('change', () => {
+    if (isOn(picked) && write(picked, 0)) write(fx.value, MIDDLE);
+    picked = fx.value;
+    showFx();
+    draw();
+  });
+  showFx();
+
+  pad.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const key = fx.value;
+    const before = ['filter', key].map((param) => [param, read(param).value]);
+    const move = (ev) => {
+      const { left, top, width, height } = pad.getBoundingClientRect();
+      const x = clamp((ev.clientX - left) / width, 0, 1);
+      const y = clamp((ev.clientY - top) / height, 0, 1);
+      const filter = x * 200 - 100;
+      dot.style.left = `${x * 100}%`;
+      dot.style.top = `${y * 100}%`;
+      return write('filter', Math.abs(filter) < CENTER ? 0 : filter) && write(key, (1 - y) * 100);
+    };
+    if (!move(event)) return;   // 지금은 효과를 걸 수 없다
+    pad.setPointerCapture(event.pointerId);
+    pad.classList.add('held');
+    const end = () => {
+      pad.removeEventListener('pointermove', move);
+      pad.removeEventListener('pointerup', end);
+      pad.removeEventListener('pointercancel', end);
+      pad.classList.remove('held');
+      if (live()) before.forEach(([param, value]) => write(param, value));
+    };
+    pad.addEventListener('pointermove', move);
+    pad.addEventListener('pointerup', end);
+    pad.addEventListener('pointercancel', end);
+  });
+
+  return { draw };
+};
+
+/**
+ * 레코드판(platterHtml)을 손으로 돌린다.
+ * @param {Element} el 덱
+ * @param {object} hand grab(): 잡았다(false면 잡지 못했다), turn(seconds): 판을 이만큼(초) 돌렸다, release(): 뗐다
+ */
+export const bindPlatter = (el, { grab, turn, release }) => {
+  const platter = el.querySelector('.deck-platter');
+  platter.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || grab() === false) return;
+    event.preventDefault();
+    platter.setPointerCapture(event.pointerId);
+    platter.classList.add('held');
+    const { left, top, width } = platter.getBoundingClientRect();
+    const angle = (ev) => Math.atan2(ev.clientY - (top + width * 0.53), ev.clientX - (left + width * 0.47));
+    let last = angle(event);
+    const move = (ev) => {
+      const now = angle(ev);
+      let by = now - last;
+      if (by > Math.PI) by -= 2 * Math.PI;
+      if (by < -Math.PI) by += 2 * Math.PI;
+      last = now;
+      if (by) turn((by / (2 * Math.PI)) * TURN);
+    };
+    const end = () => {
+      platter.removeEventListener('pointermove', move);
+      platter.removeEventListener('pointerup', end);
+      platter.removeEventListener('pointercancel', end);
+      platter.classList.remove('held');
+      release();
+    };
+    platter.addEventListener('pointermove', move);
+    platter.addEventListener('pointerup', end);
+    platter.addEventListener('pointercancel', end);
+  });
+};
+
+/**
+ * 파형 칸을 누르거나 끌어 자리를 옮긴다.
+ * @param {object} hand go(ratio, done): 손이 있는 자리(0~1). done은 손을 뗐을 때만 true다.
+ */
+export const bindWave = (wave, go) => {
+  wave.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    wave.setPointerCapture(event.pointerId);
+    wave.classList.add('held');
+    const { left, width } = wave.getBoundingClientRect();
+    const ratio = (ev) => clamp((ev.clientX - left) / width, 0, 1);
+    let last = ratio(event);
+    const move = (ev) => {
+      last = ratio(ev);
+      go(last, false);
+    };
+    const end = () => {
+      wave.removeEventListener('pointermove', move);
+      wave.removeEventListener('pointerup', end);
+      wave.removeEventListener('pointercancel', end);
+      wave.classList.remove('held');
+      go(last, true);
+    };
+    wave.addEventListener('pointermove', move);
+    wave.addEventListener('pointerup', end);
+    wave.addEventListener('pointercancel', end);
+    go(last, false);
+  });
+};
