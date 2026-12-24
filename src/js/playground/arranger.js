@@ -29,10 +29,12 @@
 //   고른 구간                    Ctrl+C 복사, Ctrl+V는 고른 트랙(또는 클립)의 재생선 자리에 붙여넣기, Delete는 구간의 점 지우기
 //   그래프 위에 마우스           그 자리의 값(dB, 팬은 L/C/R)을 작은 표로 보인다.
 //   그래프 오른쪽 클릭           점 더하기, 값 입력, 점 초기화, 점 지우기, 구간 모양, 모든 점 지우기 메뉴
+//
+// DJ 타임라인에서 누른 효과음은 소리가 나는 동안 'DJ 효과음' 트랙 자리에 클립 모양으로 보인다(아래 '나고 있는 효과음').
 
 import {
-  barSeconds, beatSeconds, clamp, clipEnd, clipOf, formatDb, formatPan, isAudible, MIN_CLIP, MIN_DB, pitchOf, pitchText, projectEnd,
-  snapTime, stretchClip, trimEnd, trimStart,
+  barSeconds, beatSeconds, clamp, clipEnd, clipOf, formatDb, formatPan, isAudible, MIN_CLIP, MIN_DB, PAD_TRACK_NAME, pitchOf, pitchText, projectEnd,
+  snapTime, stretchClip, TRACK_COLORS, trimEnd, trimStart,
 } from './project.js';
 import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
 import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
@@ -52,6 +54,7 @@ const GAIN_PAD = 3;        // 클립 게인 그래프의 위아래 여백(px)
 const NODE_HIT = 7;        // 그래프 점을 누른 것으로 보는 거리(px)
 const LINE_HIT = 4;        // 클립 게인 선을 누른 것으로 보는 거리(px)
 const TIP_HIT = 6;         // 오토메이션 선 값을 툴팁으로 보이는 거리(px)
+const SHOT_LINGER = 900;   // 효과음이 끝난 뒤 그 모양을 더 두는 시간(ms). 0.2초짜리 Clap도 길이를 읽을 수 있게 한다. playground.css의 .shot-clip.done과 맞춘다.
 
 /**
  * 오토메이션 레인 오른쪽 값 상자가 보여 주는 값. 재생선 자리에서 실제로 소리에 쓰이는 값이다.
@@ -135,7 +138,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   /* ---------- 그리기 ---------- */
 
   const laneWidth = (project) => {
-    const content = Math.max(projectEnd(project), project.loop.end, view.playhead) + TAIL;
+    const shotEnd = Math.max(0, ...[...ghosts.values()].map(({ shot }) => shot.start + shot.length));
+    const content = Math.max(projectEnd(project), project.loop.end, view.playhead, shotEnd) + TAIL;
     return Math.max(root.clientWidth - head(), content * view.pps);
   };
 
@@ -316,6 +320,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       return;
     }
     deferred = false;
+    // 이미 끝나 사라지던 효과음은 다시 그리지 않는다. 다른 프로젝트로 옮겨 왔을 때 앞 프로젝트의 것이 남지 않게도 한다.
+    ghosts.forEach(({ done }, id) => { if (done) ghosts.delete(id); });
     const project = getProject();
     const width = laneWidth(project);
     const beat = px(beatSeconds(project));
@@ -353,6 +359,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
       drawClip(el);
     });
     sheet.querySelectorAll('.auto-lane').forEach((lane) => drawAuto(lane));
+    drawShots();
     movePlayhead(view.playhead);
   };
 
@@ -947,6 +954,105 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     if (x < root.scrollLeft || x > root.scrollLeft + visible - 40) root.scrollLeft = Math.max(0, x - 40);
   };
 
+  /* ---------- 나고 있는 효과음 (DJ 타임라인의 패드) ---------- */
+
+  // 누른 효과음이 어디서부터 얼마나 길게 나는지, 소리가 나는 동안만 클립 모양으로 보인다.
+  // 보여 주기만 하는 것이라 프로젝트에 넣지 않는다. 고르거나 끌 수 없고, 저장, 실행 취소, 내보내기에도 들어가지 않는다.
+  // 자리는 녹화할 때 클립이 놓이는 'DJ 효과음' 트랙이다. 그 트랙이 아직 없으면 생길 자리(맨 아래)에 줄을 잠깐 둔다.
+  // 그 줄이 스크롤에 가려 있으면 소리가 나는 동안 화면 위나 아래 끝에 붙어 보인다(CSS의 .shot-row).
+
+  /** 효과음 id → { shot(setShots가 받은 것), slot(겹친 것끼리 나눈 칸, 위에서부터 0), el, done(끝나서 사라지는 중) } */
+  const ghosts = new Map();
+
+  /** 효과음을 그릴 줄. 트랙을 끄는 중이라 아직 다시 그리지 못했으면 null */
+  const shotLane = () => {
+    const { tracks } = getProject();
+    const track = tracks.find(({ djPads }) => djPads);
+    if (track) return sheet.querySelector(`.lane[data-track="${track.id}"]`);
+    if (!sheet.querySelector('.shot-lane')) {
+      sheet.querySelector('.add-row').insertAdjacentHTML('beforebegin', `
+        <div class="thead shot-head" style="--c:${TRACK_COLORS[tracks.length % TRACK_COLORS.length]}">
+          <span class="tnum">${tracks.length + 1}</span><span class="ticon">${icon('wave')}</span><span class="tname">${PAD_TRACK_NAME}</span>
+        </div><div class="lane shot-lane"></div>`);
+    }
+    return sheet.querySelector('.shot-lane');
+  };
+
+  /** 효과음들을 줄에 놓는다. 다시 그릴 때와 효과음이 바뀔 때 부른다. */
+  const drawShots = () => {
+    if (!ghosts.size) {
+      sheet.querySelectorAll('.shot-head, .shot-lane').forEach((el) => el.remove());
+      sheet.querySelectorAll('.shot-row').forEach((el) => el.classList.remove('shot-row'));
+      return;
+    }
+    const lane = shotLane();
+    if (!lane) return;
+    [lane, lane.previousElementSibling].forEach((el) => el.classList.add('shot-row'));
+    lane.style.setProperty('--slots', Math.max(...[...ghosts.values()].map(({ slot }) => slot)) + 1);
+    ghosts.forEach(({ shot, slot, el }) => {
+      if (el.parentElement !== lane) lane.append(el);
+      el.style.left = `${px(shot.start)}px`;
+      el.style.width = `${px(shot.length)}px`;
+      el.style.setProperty('--slot', slot);
+      drawWaveform(el.querySelector('canvas'), { offset: 0, length: shot.length, ratio: 1 }, shot.source, WAVE_COLOR, () => shot.gain);
+    });
+    fillShots();
+  };
+
+  /** 난 만큼 왼쪽부터 밝게 채운다. 매 화면마다 부른다. */
+  const fillShots = () => ghosts.forEach(({ shot, el, done }) => {
+    if (!done) el.style.setProperty('--p', Math.min(1, shot.elapsed() / shot.length).toFixed(4));
+  });
+
+  /** 새 효과음이 들어갈 칸. 시간이 겹치는 것이 있으면 줄을 나눠 쓰고, 이미 끝나 사라지는 중인 것은 치운다. */
+  const slotFor = ({ start, length }) => {
+    const taken = new Set();
+    ghosts.forEach(({ shot, slot, el, done }, id) => {
+      if (shot.start >= start + length || shot.start + shot.length <= start) return;
+      if (done) {
+        el.remove();
+        ghosts.delete(id);
+      } else taken.add(slot);
+    });
+    let slot = 0;
+    while (taken.has(slot)) slot += 1;
+    return slot;
+  };
+
+  const createShot = ({ name, length, color }) => {
+    const el = document.createElement('div');
+    el.className = 'shot-clip';
+    el.setAttribute('aria-hidden', 'true');   // 무엇이 나는지는 패드가 알린다
+    el.style.setProperty('--pc', color);
+    el.innerHTML = `<span class="shot-fill"></span><canvas></canvas><span class="shot-name">${escape(name)} <b>${length.toFixed(1)}초</b></span>`;
+    return el;
+  };
+
+  /**
+   * 나고 있는 효과음을 알린다. 목록에서 빠진 것은 잠깐 더 보이다가 사라진다.
+   * shots: [{ id, name, start(누른 자리), length(초), color, source({ peaks, perPeak }), gain(배율), elapsed(): 지금까지 난 시간(초) }]
+   */
+  const setShots = (shots) => {
+    ghosts.forEach((ghost, id) => {
+      if (ghost.done || shots.some((shot) => shot.id === id)) return;
+      fillShots();
+      ghost.done = true;
+      ghost.el.classList.add('done');
+      setTimeout(() => {
+        ghosts.delete(id);
+        ghost.el.remove();
+        drawShots();
+      }, SHOT_LINGER);
+    });
+    const added = shots.filter(({ id }) => !ghosts.has(id));
+    added.forEach((shot) => ghosts.set(shot.id, { shot, slot: slotFor(shot), el: createShot(shot), done: false }));
+    drawShots();
+    added.forEach(({ start, length }) => {
+      extend(start + length);
+      follow(start);   // 멈춘 채 다른 곳을 보고 있었으면 누른 자리가 보이게 옮긴다
+    });
+  };
+
   /* ---------- 클립 끌기 ---------- */
 
   const trackLanes = () => [...sheet.querySelectorAll('.lane[data-track]')];
@@ -1475,5 +1581,5 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
   /** 화면 오른쪽 끝의 시간(초). 트랙 오토메이션 그래프를 켤 때 처음 점 한 쌍의 끝을 정한다. */
   const visibleEnd = () => (root.scrollLeft + root.clientWidth - head()) / view.pps;
 
-  return { render, pickTrack, movePlayhead, follow, extend, zoomAround, visibleEnd, drawMeters, drawLaneValues };
+  return { render, pickTrack, movePlayhead, follow, extend, zoomAround, visibleEnd, drawMeters, drawLaneValues, setShots, fillShots };
 };

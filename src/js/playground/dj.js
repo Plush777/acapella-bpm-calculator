@@ -12,6 +12,8 @@
 // - 녹화(REC)를 켜고 재생하면 돌린 움직임을 정지할 때 그 트랙의 오토메이션 그래프(Filter, Echo, Reverb, Flanger, Phaser 레인)로 남긴다.
 //   그래프는 볼륨, 팬 그래프처럼 점을 옮기고 지우며 고친다. 녹화한 구간에 있던 점은 새 움직임으로 바뀐다.
 // - 패드를 누르면 효과음이 바로 나고, 녹화 중이면 'DJ 효과음' 트랙의 그 자리에 클립으로 놓인다.
+//   녹화하지 않을 때는 소리가 나는 동안만 그 자리에 클립 모양으로 보인다(arranger.js의 setShots). 재생 중이든 멈춰 있든 같다.
+// - 효과음이 나는 동안에는 그 패드를 다시 누를 수 없다. 끝나거나 '소리 멈춤'을 누르면 풀린다. DJ 모드의 패드는 겹쳐 누를 수 있다.
 // - 녹화 한 번(재생부터 정지까지)은 실행 취소 한 번으로 되돌린다.
 // - 패드마다 소리가 네 가지(Vox는 다섯 가지) 있다(dj-sounds.js). 'DJ FX 종류 설정' 창(dj-kinds.js)에서 하나를 고르고, 오디오 파일을 끌어 놓으면 그 소리로 바꾼다.
 //   고른 것과 파일은 이 브라우저에 기억한다.
@@ -27,12 +29,12 @@ import { createTimeline } from './dj-timeline.js';
 import { createKnobSettings } from './dj-settings.js';
 import { defaultPair, DJ_PARAMS, pasteRange, paramOf, pointsOf, readMap, lanesOf } from './envelope.js';
 import { createDb } from './idb.js';
+import { computePeaks } from './library.js';
 import { padGain } from './loudness.js';
 import { loudnessOf } from './loudness-job.js';
 import { SAMPLE_TYPE } from './samples.js';
-import { createClip, createTrack } from './project.js';
+import { createClip, createTrack, dbToGain, newId, PAD_TRACK_NAME } from './project.js';
 
-const PAD_TRACK_NAME = 'DJ 효과음';
 const PAD_TYPE = 'dj-pad=1';     // 패드 소리임을 알리는 표시. library.js가 템포와 키를 찾지 않는다.
 const JUMP = 0.5;                // 재생 위치가 이보다 크게 건너뛰면(반복, 재생선 옮기기) 기록을 새 구간으로 나눈다(초).
 const SIMPLIFY = 0.004;          // 녹화한 점을 줄일 때 그래프 높이(0~1)로 이만큼 안 차이는 점은 뺀다.
@@ -106,6 +108,7 @@ const simplify = (points, scale, eps = SIMPLIFY) => {
  *   pickTrack(id): 트랙 화면에서 그 트랙을 고르고 보이게 하기,
  *   claimSound(): 소리를 내기 시작했다고 다른 브라우저 창에 알려 그쪽 소리를 멈추게 하기,
  *   toast(text, ms), confirmAsk(title, message, options), menu(html, x, y, label, onPick), placeFile(file): 새 트랙에 놓기,
+ *   showShots(shots): 나고 있는 효과음을 트랙 화면에 클립 모양으로 보이기(arranger.js의 setShots),
  *   sampleFile(id): 받은 샘플을 File로, apply(next): 실행 취소 기록 없이 바꾸기,
  *   finishTake(base, next, info): 녹화 한 번을 실행 취소 한 번으로 남기기
  */
@@ -264,7 +267,7 @@ export const createDj = (host) => {
   /* ---------- 패드 ---------- */
 
   // 패드마다 { key, name(기본 이름), kinds, pick: 고른 소리 id, custom: 사용자가 넣은 파일 { name, type, bytes } | null,
-  // sound: 풀어 둔 소리 { buffer, db(크기 맞추기) } | null, sourceId, job }
+  // sound: 풀어 둔 소리 { buffer, db(크기 맞추기), peaks와 perPeak(파형 요약) } | null, sourceId, job }
   const picks = readPicks();
   const pads = PAD_SOUNDS.map((sound) => ({ ...sound, pick: picks[sound.key] ?? null, custom: null, sound: null, sourceId: null, job: null }));
 
@@ -281,14 +284,14 @@ export const createDj = (host) => {
   const boardOf = (side) => (side ? deckPads[side].querySelector('.dj-pads') : padsEl);
 
   /** 패드 열 개. keys는 패드마다 적을 단축키 글자 */
-  const padsHtml = (keys) => pads.map((pad, i) => `<button type="button" class="dj-pad${isOwn(pad) ? ' custom' : ''}" data-i="${i}"
-        title="${escapeHtml(isOwn(pad) ? padName(pad) : `${pad.name}: ${kindOf(pad).name}`)} (${keys[i]} 키). 누르면 소리가 나고, 녹화 중이면 함께 남습니다. 오디오 파일을 끌어 놓거나 오른쪽 클릭해 소리를 바꿉니다.">
+  const padsHtml = (keys, note = '') => pads.map((pad, i) => `<button type="button" class="dj-pad${isOwn(pad) ? ' custom' : ''}" data-i="${i}"
+        title="${escapeHtml(isOwn(pad) ? padName(pad) : `${pad.name}: ${kindOf(pad).name}`)} (${keys[i]} 키). 누르면 소리가 나고, 녹화 중이면 함께 남습니다.${note} 오디오 파일을 끌어 놓거나 오른쪽 클릭해 소리를 바꿉니다.">
         <kbd class="dj-pad-key">${keys[i]}</kbd><span class="dj-pad-name">${escapeHtml(padName(pad))}</span>
       </button>`).join('');
 
   // 판 셋에 같은 패드를 그린다(단축키 글자만 다르다). 보이는 것은 지금 화면의 판뿐이다.
   const renderPads = () => {
-    padsEl.innerHTML = padsHtml(PAD_KEYS.a);
+    padsEl.innerHTML = padsHtml(PAD_KEYS.a, ' 소리가 끝나야 다시 누를 수 있습니다.');
     Object.entries(deckPads).forEach(([side, el]) => { el.querySelector('.dj-pads').innerHTML = padsHtml(PAD_KEYS[side]); });
     renderShots();   // 다시 그려도 소리가 나는 패드의 불은 켜 둔다.
   };
@@ -304,10 +307,10 @@ export const createDj = (host) => {
   /** 패드 소리를 풀고 음량을 잰다. pick을 주면 그 소리, 주지 않으면 지금 고른 소리 */
   const prepare = async (pad, pick) => {
     const buffer = await decode(pad, pick);
-    return { buffer, db: padGain(await loudnessOf(buffer)) };
+    return { buffer, db: padGain(await loudnessOf(buffer)), ...computePeaks(buffer) };
   };
 
-  /** 패드에서 낼 소리 { buffer, db }. 한 번 준비한 것은 다시 쓴다. */
+  /** 패드에서 낼 소리 { buffer, db, peaks, perPeak }. 한 번 준비한 것은 다시 쓴다. */
   const soundOf = (pad) => {
     if (pad.sound) return Promise.resolve(pad.sound);
     if (!pad.job) {
@@ -357,19 +360,59 @@ export const createDj = (host) => {
   /* ----- 나고 있는 패드 소리 ----- */
 
   // 2분짜리 사이렌처럼 긴 소리도 있어서, 내고 있는 소리를 기억해 두고 멈출 수 있게 한다.
-  // { pad(누른 패드 번호), side(DJ 모드에서 누른 덱, DJ 타임라인은 null), stop, since(시작한 시각), heard(멈출 때까지 난 시간, 멈추지 않았으면 null), clipId(녹화하며 놓은 클립) }
+  // { id, pad(누른 패드 번호), side(DJ 모드에서 누른 덱, DJ 타임라인은 null), sound(내고 있는 소리), name(누를 때의 패드 이름), at(누른 자리, 프로젝트 시간),
+  //   stop, since(시작한 시각), heard(멈출 때까지 난 시간, 멈추지 않았으면 null), clipId(녹화하며 놓은 클립) }
   const shots = new Set();
+  const waiting = new Map();   // DJ 타임라인에서 누른 패드 번호 → 그때 기다린 소리(pad.job)
 
-  /** '소리 멈춤' 단추를 켜고 끄고, 소리가 나는 패드에 불(.on)을 켠다. DJ 컨트롤러의 샘플러 패드처럼 끝날 때까지 켜져 있다. */
-  const renderShots = () => {
-    hushButtons.forEach((button) => { button.disabled = !shots.size; });
-    const lit = new Set([...shots].map((shot) => `${shot.side}:${shot.pad}`));
-    padRows.forEach((row) => row.querySelectorAll('.dj-pad').forEach((el) => el.classList.toggle('on', lit.has(`${sideOf(el)}:${el.dataset.i}`))));
+  /** 멈추지 않은 소리. '소리 멈춤'을 누르면 뚝 끊기지 않게 잠깐 줄어들지만, 그동안은 이미 끝난 것으로 본다. */
+  const sounding = () => [...shots].filter((shot) => shot.heard === null);
+
+  /**
+   * DJ 타임라인의 패드 i가 아직 나고 있는지. 나는 동안에는 다시 누를 수 없다. 처음 누른 소리를 받는 동안도 같다.
+   * 그사이 패드의 소리를 다른 것으로 바꿨으면 새 소리는 아직 나지 않은 것이라 누를 수 있다.
+   */
+  const isBusy = (i) => {
+    const { job, sound } = pads[i];
+    return (job !== null && waiting.get(i) === job) || sounding().some((shot) => shot.side === null && shot.pad === i && shot.sound === sound);
   };
 
-  /** 패드 i의 소리를 내고 나고 있는 소리로 기억한다. start는 끝났을 때 부를 함수를 받아 멈추는 함수를 돌려준다. */
-  const shoot = (i, side, start) => {
-    const shot = { pad: i, side, stop: null, since: engine.ensureContext().currentTime, heard: null, clipId: null };
+  /**
+   * DJ 타임라인에서 나고 있는 소리를 트랙 화면에 클립 모양으로 보인다. 색은 누른 패드의 색(CSS의 --pc)이다.
+   * 녹화하며 진짜 클립을 놓은 소리는 그 클립이 보이므로 뺀다.
+   */
+  const showShots = () => host.showShots(sounding().filter((shot) => shot.side === null && !shot.clipId).map((shot) => ({
+    id: shot.id,
+    name: shot.name,
+    start: shot.at,
+    length: shot.sound.buffer.duration,
+    color: getComputedStyle(padsEl.children[shot.pad]).getPropertyValue('--pc'),
+    source: shot.sound,
+    gain: dbToGain(shot.sound.db),
+    elapsed: () => shot.heard ?? engine.ensureContext().currentTime - shot.since,
+  })));
+
+  /**
+   * '소리 멈춤' 단추를 켜고 끄고, 소리가 나는 패드에 불(.on)을 켠다. DJ 컨트롤러의 샘플러 패드처럼 끝날 때까지 켜져 있다.
+   * DJ 타임라인의 패드는 그동안 다시 누를 수 없다고도 알린다. disabled로 막으면 오른쪽 클릭 메뉴와 파일 놓기까지 막혀서 aria-disabled로 둔다.
+   */
+  const renderShots = () => {
+    const now = sounding();
+    hushButtons.forEach((button) => { button.disabled = !now.length; });
+    const lit = new Set(now.map((shot) => `${shot.side}:${shot.pad}`));
+    padRows.forEach((row) => row.querySelectorAll('.dj-pad').forEach((el) => {
+      const side = sideOf(el);
+      el.classList.toggle('on', lit.has(`${side}:${el.dataset.i}`));
+      if (side === null) el.setAttribute('aria-disabled', String(isBusy(Number(el.dataset.i))));
+    }));
+    showShots();
+  };
+
+  /** 패드 i의 소리 sound를 내고 나고 있는 소리로 기억한다. at은 누른 자리, start는 끝났을 때 부를 함수를 받아 멈추는 함수를 돌려준다. */
+  const shoot = (i, side, sound, at, start) => {
+    const shot = {
+      id: newId('x'), pad: i, side, sound, name: padName(pads[i]), at, stop: null, since: engine.ensureContext().currentTime, heard: null, clipId: null,
+    };
     shot.stop = start(() => {
       shots.delete(shot);
       renderShots();
@@ -390,6 +433,7 @@ export const createDj = (host) => {
       shot.stop();
       if (take && shot.clipId) heard.set(shot.clipId, shot.heard);
     });
+    renderShots();
     if (!heard.size) return;
     const project = host.getProject();
     host.apply({
@@ -401,30 +445,35 @@ export const createDj = (host) => {
 
   /**
    * 패드 i를 누른다. 소리를 바로 내고, 녹화 중이면 누른 자리에 클립을 놓는다.
+   * DJ 타임라인에서는 그 패드의 소리가 끝날 때까지 다시 누른 것을 받지 않는다. 숫자 키와 오른쪽 클릭 메뉴의 들어 보기도 여기로 온다.
    * DJ 모드에서는 덱 side('a', 'b')의 패드다.
    */
   const trigger = async (i, side = null) => {
     const pad = pads[i];
     if (!pad) return;
     const deck = mode === 'play' ? side ?? 'a' : null;
+    if (deck === null && isBusy(i)) return;
     flash(i, deck);
     const recording = Boolean(take) && engine.isPlaying();
     const at = recording ? engine.position() : null;
+    const job = soundOf(pad);
+    if (deck === null) waiting.set(i, job);
     let sound;
     try {
-      sound = await soundOf(pad);
+      sound = await job;
     } catch {
       host.toast(isOwn(pad) ? `'${padName(pad)}' 소리를 열 수 없습니다. 다른 오디오 파일로 바꿔 주세요.`
         : `'${padName(pad)}' 소리를 받지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.`, 4000);
       return;
     }
+    const here = at ?? engine.position() ?? host.view.playhead;
     if (mode === 'play') {
       const to = deck ?? 'a';   // 소리를 받는 동안 DJ 타임라인에서 DJ 모드로 바뀌었으면 덱 A
-      shoot(i, to, (onEnd) => play.playOneShot(to, sound, onEnd));
+      shoot(i, to, sound, here, (onEnd) => play.playOneShot(to, sound, onEnd));
       return;
     }
     const trackId = recording ? ensurePadTrack() : padTrack()?.id ?? null;
-    const shot = shoot(i, null, (onEnd) => engine.playOneShot(sound, trackId, onEnd));
+    const shot = shoot(i, null, sound, here, (onEnd) => engine.playOneShot(sound, trackId, onEnd));
     if (!recording) return;
     const source = await sourceOf(pad);
     const project = host.getProject();
@@ -434,6 +483,7 @@ export const createDj = (host) => {
     // 다시 재생하거나 내보낼 때도 누를 때와 같은 크기로 난다.
     if (sound.db) clip.gain = defaultPair(0, source.duration).map((point) => ({ ...point, db: sound.db }));
     shot.clipId = clip.id;
+    showShots();   // 이제 진짜 클립이 보인다
     take.clips += 1;
     host.apply({ ...project, clips: [...project.clips, clip] });
   };
@@ -506,7 +556,7 @@ export const createDj = (host) => {
     const side = sideOf(el);
     const item = (act, label, disabled = false) => `<button type="button" role="menuitem" data-act="${act}"${disabled ? ' disabled' : ''}><span>${label}</span></button>`;
     host.menu(
-      item('play', '들어 보기') + item('kinds', 'DJ FX 종류 설정…') + item('file', '오디오 파일로 바꾸기…')
+      item('play', '들어 보기', side === null && isBusy(pads.indexOf(pad))) + item('kinds', 'DJ FX 종류 설정…') + item('file', '오디오 파일로 바꾸기…')
         + item('reset', `기본 소리로 되돌리기 (${pad.kinds[0].name})`, !pad.custom && kindOf(pad) === pad.kinds[0]),
       event.clientX, event.clientY, `${padName(pad)} 패드`,
       (act) => {

@@ -119,6 +119,9 @@ export const clock = (time) => {
 
 /* ---------- 트랙 ---------- */
 
+/** DJ 타임라인에서 녹화한 효과음 클립이 놓이는 트랙(track.djPads)의 이름 */
+export const PAD_TRACK_NAME = 'DJ 효과음';
+
 export const trackOf = (project, id) => project.tracks.find((track) => track.id === id);
 
 export const anySolo = (project) => project.tracks.some((track) => track.solo);
