@@ -2105,7 +2105,13 @@ const downloadProject = () => {
   download(packProject(project, library.all()), filename);
   toast(`'${filename}' 파일로 내보냈습니다. 다운로드 폴더를 확인하세요.`, 4000);
 };
-const openHelp = () => { if (!byId('help').open) byId('help').showModal(); };
+/** 단축키와 사용법 창. 그냥 열면 브라우저가 창 안의 단추에 포커스를 주며 그리로 스크롤하므로, 목록에 포커스를 두고 늘 맨 위부터 보인다. */
+const openHelp = () => {
+  if (byId('help').open) return;
+  byId('help').showModal();
+  byId('help-list').focus({ preventScroll: true });
+  byId('help-list').scrollTop = 0;
+};
 
 /* ---------- 입력 연결 ---------- */
 
@@ -2321,6 +2327,9 @@ const bindMenubar = () => {
   });
   const onAction = (act) => commands[act]?.();
   createMenubar(byId('menubar'), { onAction, getState });
+  byId('help').addEventListener('click', (event) => {
+    if (event.target.closest('[data-act="close"]')) byId('help').close();
+  });
 
   // 오른쪽 클릭 메뉴: 메뉴 줄의 편집, 트랙 메뉴를 그대로 띄운다(트랙 화면에서 부른다).
   const contextMenu = createContextMenu(document.body, { onAction, getState });
