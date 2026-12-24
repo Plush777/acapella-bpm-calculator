@@ -223,7 +223,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, actions
     const from = key ? `원본 ${camelotOf(key.source)} ${keyName(key.source)}(${KEY_FROM[key.from]})` : '원본 키 모름';
     el.title = semitones
       ? `${from}에서 피치를 ${pitchText(semitones)}반음 조절했습니다. 길이는 그대로입니다.`
-      : `${from}. 오른쪽 클릭, 피치 조절…에서 키를 옮기거나 원본 키를 고칠 수 있습니다.`;
+      : `${from}. 오른쪽 클릭해 '피치 조절…'을 고르면 키를 옮기거나 원본 키를 고칠 수 있습니다.`;
   };
 
   /** 늘인 비율, 지금 템포, 지금 키 표시. 템포가 클립이 놓인 자리의 프로젝트 템포와 같으면 초록, 다르면 주황. 피치를 조절한 키는 보라 */

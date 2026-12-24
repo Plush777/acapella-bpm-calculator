@@ -2791,6 +2791,9 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   border-radius: 3px;
 }
 
+/* 설명 툴팁(title)이 뜨도록 마우스를 받는다. 누르기와 끌기는 클립으로 그대로 올라가서, 표시를 잡고 끌어도 클립이 움직인다. */
+.clip-bpm, .clip-key { pointer-events: auto; }
+
 .clip-ratio { color: var(--cycle); }
 
 /* 키는 흰 글자, 피치를 조절했으면 보라 */
