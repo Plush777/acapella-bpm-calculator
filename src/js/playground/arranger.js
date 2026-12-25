@@ -37,6 +37,13 @@
 //   눈금자 오른쪽 클릭            그 마디부터 템포를 바꾸거나, 바꾼 것을 고치고 지우는 메뉴
 //   눈금자의 템포 표시 누르기      그 구간의 템포 고치기. 표시는 템포를 한 번이라도 바꾼 프로젝트에만 보인다.
 //
+// 폰 화면의 손가락 (phone.js의 isPhone)
+//   끌기                          화면을 민다. 고르지 않은 클립 위에서 끌어도 클립은 움직이지 않는다.
+//   톡 누르기                     클립이나 트랙 고르기, 빈 곳이면 재생선 옮기기
+//   고른 클립 끌기, 양 끝 끌기    옮기기, 앞뒤 자르기. 편집 판에서 늘이기를 열어 두었으면 오른쪽 끝은 타임 스트레치다.
+//   눈금자                        누르면 재생선, 끌면 반복 구간(마우스와 같다)
+//   두 손가락으로 벌리고 오므리기 확대, 축소
+//
 // DJ 타임라인에서 누른 효과음은 소리가 나는 동안 'DJ 효과음' 트랙 자리에 클립 모양으로 보인다(아래 '나고 있는 효과음').
 
 import {
@@ -50,6 +57,7 @@ import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
 import { drawWaveform } from './waveform.js';
 import { drawLevelBar, PEAK_TITLE } from './console.js';
 import { SAMPLE_TYPE } from './samples.js';
+import { isPhone } from './phone.js';
 import {
   AUTO_PARAMS, CLIP_GAIN, dbAt, DJ_PARAMS, envelopeSvg, isDefault, isFlat, isReading, lanesOf, levelAt, levelOfY, paramOf, pointsOf,
   PAN, readPoints, readState, SAME_TIME, segmentAt, SHAPES, VOLUME,
@@ -57,6 +65,8 @@ import {
 
 const WAVE_COLOR = 'rgba(12, 14, 18, 0.62)';
 const DRAG_START = 3;      // 이만큼 움직여야 끌기로 본다.
+const TAP_SLOP = 10;       // 손가락이 이보다 적게 움직였다 떨어지면(px) 톡 누른 것으로 본다.
+const PINCH_MIN = 24;      // 두 손가락 사이를 이보다 좁게는 보지 않는다(px). 아주 가까우면 조금만 움직여도 크게 확대된다.
 const TAIL = 60;           // 마지막 클립 뒤로 더 보여 줄 시간(초)
 const BEAT_MIN = 8;        // 한 박이 이보다 좁으면(px) 박 선은 빼고 마디 선만 그린다.
 const BAR_NO_GAP = 44;     // 마디 번호 사이의 가장 좁은 거리(px)
@@ -152,6 +162,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   const multiKey = (event) => event.ctrlKey || event.metaKey || event.shiftKey || held.ctrl || held.shift;
   let dragging = false;      // 끄는 동안에는 다시 그리지 않고 미뤄 둔다.
   let deferred = false;
+  let dropDrag = () => {};   // 클립이나 눈금자를 끌던 것을 없던 일로 한다(끄는 중에 두 번째 손가락이 닿았을 때).
+  let stretchTool = false;   // 폰의 편집 판에서 늘이기를 열어 두었는지. 고른 클립의 오른쪽 끝을 끌면 Ctrl+Shift를 누른 것처럼 늘인다.
   const timeAt = (clientX) => (clientX - sheet.getBoundingClientRect().left - head()) / view.pps;
   // 맨 앞 몇 픽셀 안을 누르면 0초로 본다. 헤더 경계 바로 옆이라 정확히 누르기 어렵다.
   const START_SNAP = 6;
@@ -1371,10 +1383,11 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       place(el, draft);
     };
 
-    const onUp = () => {
+    const onUp = (ev) => {
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onUp);
+      dropDrag = () => {};
       els.forEach((clipEl) => {
         clipEl.classList.remove('dragging', `drag-${mode}`);
         clipEl.style.transform = '';
@@ -1382,6 +1395,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       root.classList.remove('stretching');
       dragging = false;
       hideTip();
+      if (ev.type === 'pointercancel') {   // 끊겼으면 끌기 전 모습으로 되돌린다
+        render();
+        return;
+      }
       // 누르는 순간 고르면 다시 그리면서 끌고 있는 클립이 사라지므로, 손을 뗀 뒤에 고른다.
       // 여러 개를 고른 채 끌거나 끝을 잘랐으면 고른 것을 그대로 두고, 그냥 눌렀다 떼면 그 클립 하나만 고른다.
       const keep = moved && actions.isSelected(clip.id);
@@ -1394,6 +1411,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
+    dropDrag = () => onUp({ type: 'pointercancel' });
   };
 
   /* ---------- 눈금자 끌기: 재생 위치와 반복 구간 ---------- */
@@ -1418,17 +1436,20 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       range.style.width = `${px(loop.end - loop.start)}px`;
     };
 
-    const onUp = () => {
+    const onUp = (ev) => {
       ruler.removeEventListener('pointermove', onMove);
       ruler.removeEventListener('pointerup', onUp);
       ruler.removeEventListener('pointercancel', onUp);
-      if (loop && loop.end - loop.start > 0.05) actions.setLoop(loop);
+      dropDrag = () => {};
+      if (ev.type === 'pointercancel') render();   // 끊겼으면 원래 반복 구간으로 되돌린다
+      else if (loop && loop.end - loop.start > 0.05) actions.setLoop(loop);
       else actions.seek(from);
     };
 
     ruler.addEventListener('pointermove', onMove);
     ruler.addEventListener('pointerup', onUp);
     ruler.addEventListener('pointercancel', onUp);
+    dropDrag = () => onUp({ type: 'pointercancel' });
   };
 
   /* ---------- 트랙 고르기 ---------- */
@@ -1551,8 +1572,92 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     if (view.selection.length || view.envSel) actions.select(null);
   };
 
+  /** 클립 바깥(트랙 줄, 트랙 헤더, 트랙 아래 빈 곳)을 눌렀을 때 */
+  const pressEmpty = (event) => {
+    // 고른 클립을 놓는다. 트랙 줄이면 그 트랙은 고른 채로 두고, 트랙 바깥(트랙 아래 빈 곳, 맨 위 '트랙 N' 칸)이면 트랙도 푼다.
+    if (event.target.closest('[data-track]')) deselect();
+    else deselectAll();
+    // 트랙 줄뿐 아니라 트랙 아래 빈 곳(시트 바탕)을 눌러도 그 자리로 옮긴다. 왼쪽 헤더 칸 아래는 빼고.
+    const onEmpty = event.target === sheet && timeAt(event.clientX) >= 0;
+    if (event.target.closest('.lane') || onEmpty) actions.seek(seekTimeAt(event.clientX, event.altKey));
+  };
+
+  /* ---------- 폰 화면의 손가락 ---------- */
+
+  const byFinger = (event) => isPhone() && event.pointerType === 'touch';
+
+  /** 손가락이 거의 움직이지 않고 떨어지면 run을 부른다. 화면을 밀기 시작했거나(pointercancel) 다른 손가락이 닿으면 부르지 않는다. */
+  const onTap = ({ pointerId, clientX, clientY }, run) => {
+    const types = ['pointerup', 'pointercancel', 'pointerdown'];
+    const end = (ev) => {
+      const same = ev.pointerId === pointerId;
+      if (same === (ev.type === 'pointerdown')) return;   // 이 손가락의 떼기와 끊김, 다른 손가락의 누르기만 본다
+      types.forEach((type) => window.removeEventListener(type, end, true));
+      if (ev.type === 'pointerup' && Math.hypot(ev.clientX - clientX, ev.clientY - clientY) < TAP_SLOP) run();
+    };
+    types.forEach((type) => window.addEventListener(type, end, true));
+  };
+
+  /** 톡 누른 곳의 트랙과 클립을 고른다. 클립이 아니면 재생선을 옮긴다. */
+  const tap = (event) => {
+    const { target } = event;
+    selectTrack(target.closest('[data-track]')?.dataset.track);
+    if (target.closest('button, input, select')) return;
+    clearEnvSel();
+    const el = target.closest('.clip');
+    if (el) actions.select(el.dataset.clip);
+    else pressEmpty(event);
+  };
+
+  /** 두 손가락 사이가 벌어진 만큼 확대하고 좁아진 만큼 축소한다. 두 손가락의 가운데에 있던 시간이 제자리에 남는다. */
+  const pinch = (event) => {
+    const spread = ([a, b]) => Math.max(PINCH_MIN, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
+    const middle = ([a, b]) => (a.clientX + b.clientX) / 2;
+    // 확대하면 화면을 다시 그려 손가락 밑의 요소가 사라진다. 사라진 요소의 터치는 위로 올라오지 않으므로, 처음 닿은 요소에 직접 건다.
+    const targets = new Set([...event.touches].map(({ target }) => target));
+    let before = spread(event.touches);
+    let now = before;
+    let at = middle(event.touches);
+    let frame = 0;
+    const apply = () => {
+      frame = 0;
+      if (now !== before) actions.zoom(now / before, at);
+      before = now;
+    };
+    const onMove = (ev) => {
+      if (ev.touches.length < 2) return;
+      if (ev.cancelable) ev.preventDefault();
+      now = spread(ev.touches);
+      at = middle(ev.touches);
+      if (!frame) frame = requestAnimationFrame(apply);   // 다시 그리기는 화면이 바뀔 때 한 번만
+    };
+    const listen = (method) => targets.forEach((el) => {
+      el[method]('touchmove', onMove, { passive: false });
+      el[method]('touchend', onEnd);
+      el[method]('touchcancel', onEnd);
+    });
+    function onEnd() {
+      listen('removeEventListener');
+      cancelAnimationFrame(frame);
+      apply();
+    }
+    listen('addEventListener');
+  };
+
+  root.addEventListener('touchstart', (event) => {
+    if (!isPhone() || event.touches.length !== 2) return;
+    if (event.cancelable) event.preventDefault();
+    dropDrag();
+    pinch(event);
+  }, { passive: false });
+
   sheet.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
+    // 손가락은 화면을 밀려고 댄 것일 수 있으므로 뗄 때까지 기다린다. 눈금자, 오토메이션 레인, 이미 고른 클립만 바로 끈다(playground.css의 touch-action과 맞춘다).
+    if (byFinger(event) && !event.target.closest('.ruler, .auto-lane, .clip.sel')) {
+      onTap(event, () => tap(event));
+      return;
+    }
     // 트랙 헤더(버튼과 이름 칸 포함)나 트랙 줄, 클립을 누르면 그 트랙을 고른다.
     selectTrack(event.target.closest('[data-track]')?.dataset.track);
     if (event.target.closest('button, input, select')) return;
@@ -1591,7 +1696,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       // 게인 그래프의 처음 한 쌍은 클립 양 끝에 있어 끝 자르기 손잡이와 겹친다. 점을 바로 누르면 점을 끈다.
       const node = edge && !multiKey(event) && !stretchKeys(event) ? gainHit(el, event.clientX, event.clientY) : null;
       if (node && node.index !== null) editGain(event, el, node.index);
-      else if (edge === 'r' && stretchKeys(event) && selected) dragClip(event, el, 'stretch');
+      else if (edge === 'r' && (stretchKeys(event) || stretchTool) && selected) dragClip(event, el, 'stretch');
       else if (multiKey(event)) actions.toggleSelect(el.dataset.clip);
       else if (fade) dragClip(event, el, fade);
       else if (edge) dragClip(event, el, edge === 'l' ? 'trim-start' : 'trim-end');
@@ -1605,21 +1710,19 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       }
       return;
     }
-    // 클립 바깥을 누르면 고른 클립을 놓는다. 트랙 줄이면 그 트랙은 고른 채로 두고, 트랙 바깥(트랙 아래 빈 곳, 맨 위 '트랙 N' 칸)이면 트랙도 푼다.
-    if (event.target.closest('[data-track]')) deselect();
-    else deselectAll();
-    // 트랙 줄뿐 아니라 트랙 아래 빈 곳(시트 바탕)을 눌러도 그 자리로 옮긴다. 왼쪽 헤더 칸 아래는 빼고.
-    const onEmpty = event.target === sheet && timeAt(event.clientX) >= 0;
-    if (event.target.closest('.lane') || onEmpty) actions.seek(seekTimeAt(event.clientX, event.altKey));
+    pressEmpty(event);
   });
 
   // 트랙이 적어 시트가 화면 아래까지 닿지 않으면 그 밑은 바깥 상자(root)다. 여기를 눌러도 그 자리로 옮긴다.
   // 왼쪽 헤더 칸 아래는 고른 것만 푼다. 스크롤바를 누른 것은 화면을 옮기려는 것이라 고른 것도 그대로 둔다.
   root.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || event.target !== root || onScrollbar(root, event)) return;
-    deselectAll();
-    if (timeAt(event.clientX) < 0) return;
-    actions.seek(seekTimeAt(event.clientX, event.altKey));
+    const press = () => {
+      deselectAll();
+      if (timeAt(event.clientX) >= 0) actions.seek(seekTimeAt(event.clientX, event.altKey));
+    };
+    if (byFinger(event)) onTap(event, press);
+    else press();
   });
 
   /* ---------- 오른쪽 클릭 메뉴 ---------- */
@@ -1736,7 +1839,13 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     actions.zoom(event.deltaY < 0 ? 1.25 : 0.8, event.clientX);
   }, { passive: false });
 
-  // Ctrl과 Shift를 함께 누르고 있는 동안 고른 클립의 오른쪽 끝을 스트레치 모양으로 보여 준다.
+  /** 고른 클립의 오른쪽 끝을 스트레치 모양으로 보일지: Ctrl과 Shift를 함께 누르고 있거나, 폰의 편집 판에서 늘이기를 열어 두었을 때 */
+  const showStretch = () => root.classList.toggle('stretch-mode', stretchTool || (held.ctrl && held.shift));
+  const setStretchTool = (on) => {
+    stretchTool = on;
+    showStretch();
+  };
+
   const trackKeys = (event) => {
     const down = event.type === 'keydown';
     if (event.key === 'Control' || event.key === 'Meta') held.ctrl = down;
@@ -1750,7 +1859,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       held.shift = event.shiftKey;
       held.alt = event.altKey;
     }
-    root.classList.toggle('stretch-mode', held.ctrl && held.shift);
+    showStretch();
     root.classList.toggle('cut-mode', held.alt);
     showCutLine();
   };
@@ -1760,7 +1869,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     held.ctrl = false;
     held.shift = false;
     held.alt = false;
-    root.classList.remove('stretch-mode', 'cut-mode');
+    showStretch();
+    root.classList.remove('cut-mode');
     showCutLine();
   });
 
@@ -1854,5 +1964,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   /** 화면 오른쪽 끝의 시간(초). 트랙 오토메이션 그래프를 켤 때 처음 점 한 쌍의 끝을 정한다. */
   const visibleEnd = () => (root.scrollLeft + root.clientWidth - head()) / view.pps;
 
-  return { render, pickTrack, deselectAll, movePlayhead, follow, extend, zoomAround, visibleEnd, drawMeters, drawLaneValues, setShots, fillShots };
+  return {
+    render, pickTrack, deselectAll, movePlayhead, follow, extend, zoomAround, visibleEnd, drawMeters, drawLaneValues, setShots, fillShots, setStretchTool,
+  };
 };

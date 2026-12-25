@@ -1,0 +1,266 @@
+// 폰 화면. 창의 폭이 560px 이하면(세로로 든 폰) 메뉴 줄, 탭 줄, 컨트롤 바, 콘솔 경계 대신 손가락으로 쓰는 부품을 보인다.
+// 넓은 화면은 바뀌지 않는다. 모양은 playground.css의 '폰 화면' 구역에 있고, 명령은 메뉴 줄과 같은 것(main.js의 commands)을 부른다.
+//
+//   맨 위 줄(.ph-top)       메뉴 서랍, 화면 바꾸기(트랙, 콘솔, DJ 타임라인), 저장
+//   눈금자 줄의 양 끝       시간과 템포(누르면 프로젝트 설정), 스냅
+//   클립 편집 줄(.ph-tools) 클립을 고르면 뜬다. 자르기(재생선 자리), BPM에 맞추기, 늘이기, 피치, 페이드, 게인, 복사, 붙여넣기, 지우기
+//                           복사한 다음에는 고른 클립이 없어도 붙여넣기만 남아, 붙여넣을 자리를 누르고 바로 넣을 수 있다.
+//   편집 판                 늘이기, 피치, 페이드, 게인을 누르면 뜬다. 인스펙터의 칸을 그대로 쓰고, 고른 도구의 줄(data-tool)만 보인다.
+//   재생 줄(.ph-bar)        파일 가져오기, 실행 취소, 처음으로, 재생, 반복 구간, 다시 실행, 메트로놈
+//
+// 트랙 화면을 손가락으로 다루는 법(톡 눌러 고르기, 고른 클립만 끌기, 두 손가락으로 확대)은 arranger.js가 맡는다.
+
+import { byId } from '../views/dom.js';
+import { applyMenuState } from './menubar.js';
+
+const PHONE = window.matchMedia('(max-width: 560px)');   // playground.css의 '폰 화면' 구역과 같은 폭이다.
+const STEP_WAIT = 350;   // -/+ 단추를 잇달아 누르는 동안 기다리는 시간(ms). 늘이기와 피치는 누를 때마다 소리를 다시 계산하므로 다 누른 뒤에 한 번만 한다.
+
+/** 지금 폰 화면인지 */
+export const isPhone = () => PHONE.matches;
+
+/** 편집 판을 여는 도구와 판의 이름 */
+const TOOLS = { stretch: '늘이기', pitch: '피치', fade: '페이드', gain: '게인' };
+
+/** -/+ 단추를 붙일 인스펙터의 숫자 칸과 한 번에 움직일 만큼. from은 칸이 비어 있을 때 시작할 값이다. */
+const STEPS = {
+  'ins-ratio': { by: 1, from: 100, name: '늘이기 비율' },
+  'ins-bpm': { by: 1, from: 120, name: '원본 템포' },
+  'ins-pitch': { by: 1, from: 0, name: '피치' },
+  'ins-fade-in': { by: 0.1, from: 0, name: '페이드 인' },
+  'ins-fade-out': { by: 0.1, from: 0, name: '페이드 아웃' },
+};
+
+/** 폰 화면에 없는 것을 다루는 메뉴 항목. 콘솔은 화면 바꾸기로, 탭 닫기는 열린 프로젝트 목록의 X로 한다. */
+const NOT_ON_PHONE = ['inspector', 'samples', 'console', 'close-tab'];
+
+const escape = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/icons.svg#${name}"/></svg>`;
+
+/**
+ * @param {object} deps
+ * @param {(act: string) => void} deps.onAction  메뉴 줄과 같은 명령
+ * @param {() => object} deps.getState   메뉴 상태(disabled, checked, labels)에 아래를 더한 것
+ *        view: 보이는 화면('tracks' | 'console' | 'dj' | 'decks'(DJ 모드)), playing, dirty,
+ *        clips: 고른 클립 수, fit: { text, disabled } BPM에 맞추기 단추
+ * @param {(view: string) => void} deps.showView   화면 바꾸기
+ * @param {() => object[]} deps.getTabs   열린 탭들(탭 줄에 그리는 것과 같다)
+ * @param {(id: string) => void} deps.selectTab
+ * @param {(id: string) => void} deps.closeTab
+ * @param {(amount: number) => void} deps.shiftGain   고른 클립의 게인을 amount dB만큼 옮긴다
+ * @param {(tool: string | null) => void} deps.onTool   편집 판의 도구가 바뀌었다(판을 닫으면 null)
+ * @param {() => void} deps.onRoom   클립 편집 줄이나 판이 떠서 트랙 화면이 낮아졌다
+ * @param {() => void} deps.onChange   폰 화면이 되거나 넓은 화면으로 돌아갔다
+ */
+export const createPhone = ({
+  onAction, getState, showView, getTabs, selectTab, closeTab, shiftGain, onTool, onRoom, onChange,
+}) => {
+  const tools = byId('ph-tools');
+  const sheet = byId('inspector');
+  const menu = byId('ph-menu');
+  const menuBody = byId('ph-menu-body');
+  let tool = null;             // 편집 판에 보이는 도구. 닫혀 있으면 null
+  let openGroup = 'mb-file';   // 메뉴 서랍에서 펼쳐 둔 메뉴. 다음에 열 때도 펼쳐 둔다.
+  let pasting = false;         // 복사하고 아직 붙여넣지 않았는지
+
+  /** 명령을 부른다. 복사하면 붙여넣기 단추를 남겨 두고, 붙여넣으면 거둔다. */
+  const act = (name) => {
+    if (name === 'copy') pasting = true;
+    if (name === 'paste') pasting = false;
+    onAction(name);
+    render();
+  };
+
+  /* ---------- 편집 판의 -/+ 단추 ---------- */
+
+  let pending = null;   // 아직 넣지 않은 값 { input, value, timer }
+
+  /** 기다리던 값을 칸에 넣는다. 칸에 직접 친 것과 같은 길(change)로 들어간다. */
+  const flush = () => {
+    if (!pending) return;
+    const { input, value, timer } = pending;
+    clearTimeout(timer);
+    pending = null;
+    input.value = value;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+
+  const step = (input, dir) => {
+    const { by, from } = STEPS[input.id];
+    if (pending && pending.input !== input) flush();
+    const now = pending?.value ?? input.value;
+    const wanted = (now === '' ? from : Number(now) + dir * by);
+    const max = input.max === '' ? Infinity : Number(input.max);
+    const value = String(Number(Math.min(max, Math.max(Number(input.min), wanted)).toFixed(2)));
+    clearTimeout(pending?.timer);
+    input.value = value;
+    pending = { input, value, timer: setTimeout(flush, STEP_WAIT) };
+  };
+
+  const stepButton = (dir, name, press) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ph-step';
+    button.setAttribute('aria-label', `${name} ${dir < 0 ? '줄이기' : '늘리기'}`);
+    button.innerHTML = icon(dir < 0 ? 'minus' : 'plus');
+    button.addEventListener('click', press);
+    return button;
+  };
+
+  Object.entries(STEPS).forEach(([id, { name }]) => {
+    const input = byId(id);
+    input.before(stepButton(-1, name, () => step(input, -1)));
+    input.after(stepButton(1, name, () => step(input, 1)));
+  });
+  // 게인은 숫자 칸이 없어 값의 양옆에 붙인다. 한 번에 1dB씩 그래프 전체를 옮긴다.
+  byId('ins-gain').before(stepButton(-1, '게인', () => shiftGain(-1)));
+  byId('ins-gain').after(stepButton(1, '게인', () => shiftGain(1)));
+
+  // 다른 곳을 누르면 바로 넣는다. 기다리는 사이 다른 클립을 고르면 그 클립에 들어가기 때문이다.
+  document.addEventListener('pointerdown', (event) => {
+    if (pending && !event.target.closest('.ph-step')) flush();
+  }, true);
+
+  /* ---------- 편집 판 ---------- */
+
+  const setTool = (next) => {
+    if (next === tool) return;
+    flush();
+    tool = next;
+    if (tool) {
+      sheet.dataset.phTool = tool;
+      byId('ph-sheet-name').textContent = TOOLS[tool];
+      sheet.scrollTop = 0;
+    } else delete sheet.dataset.phTool;
+    tools.querySelectorAll('[data-tool]').forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.tool === tool)));
+    onTool(tool);
+    if (tool) onRoom();
+  };
+
+  byId('ph-sheet-close').addEventListener('click', () => setTool(null));
+
+  tools.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const { act: name, tool: picked } = button.dataset;
+    if (name) act(name);
+    else if (getState().clips > 1) onAction('transpose');   // 여러 클립의 피치는 창에서 한 번에 조절한다
+    else setTool(picked === tool ? null : picked);
+  });
+
+  /* ---------- 단추 상태 ---------- */
+
+  const bars = [byId('ph-top'), byId('ph-bar'), byId('ph-clock'), byId('ph-snap')];
+
+  /** 단추를 지금 상태에 맞춘다. 프로젝트나 고른 클립, 화면이 바뀔 때마다 부른다. */
+  const render = () => {
+    if (!isPhone()) return;
+    const state = getState();
+    document.body.dataset.phView = state.view;
+    byId('ph-views').querySelectorAll('[data-view]').forEach((el) => {
+      el.setAttribute('aria-pressed', String(el.dataset.view === state.view));
+    });
+    const acts = (root) => (root.matches('[data-act]') ? [root] : [...root.querySelectorAll('[data-act]')]);
+    [...bars, tools].flatMap(acts).forEach((el) => {
+      const name = el.dataset.act;
+      el.disabled = state.disabled.has(name);
+      if (el.hasAttribute('aria-pressed')) el.setAttribute('aria-pressed', String(Boolean(state.checked[name])));
+    });
+    byId('ph-playicon').setAttribute('href', `img/icons.svg#${state.playing ? 'stop' : 'play'}`);
+    byId('ph-play').setAttribute('aria-label', state.playing ? '정지' : '재생');
+    byId('ph-save').classList.toggle('dirty', state.dirty);
+    byId('ph-save').setAttribute('aria-label', state.dirty ? '저장 (저장하지 않은 내용 있음)' : '저장');
+
+    const wasHidden = tools.hidden;
+    const toPaste = pasting && !state.disabled.has('paste');
+    tools.hidden = state.view !== 'tracks' || !(state.clips || toPaste);
+    tools.classList.toggle('many', state.clips > 1);
+    tools.classList.toggle('paste-only', !state.clips);
+    byId('ph-fit').textContent = state.fit.text;
+    byId('ph-fit').closest('button').disabled = state.fit.disabled;
+    if (tools.hidden || state.clips !== 1) setTool(null);
+    if (wasHidden && !tools.hidden) onRoom();
+  };
+
+  byId('ph-views').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-view]');
+    if (button) showView(button.dataset.view);
+  });
+  bars.forEach((bar) => bar.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-act]');
+    if (button) act(button.dataset.act);
+  }));
+
+  /* ---------- 메뉴 서랍 ---------- */
+
+  const projectsHtml = () => getTabs().map(({ id, title, dirty, active, icon: name }) => `
+    <div class="ph-project${active ? ' active' : ''}" data-id="${escape(id)}">
+      <button type="button" class="ph-project-main"${active ? ' aria-current="true"' : ''}>${icon(name ?? 'wave')}<span>${escape(title)}</span>${
+        dirty ? '<i class="ph-dot" role="img" aria-label="저장하지 않은 내용 있음"></i>' : ''}</button>
+      <button type="button" class="ph-btn" data-close aria-label="${escape(title)} 닫기">${icon('close')}</button>
+    </div>`).join('');
+
+  /** 메뉴 줄의 메뉴 하나를 접었다 펴는 묶음으로 옮긴다. 항목을 따로 적지 않아, 메뉴 줄을 고치면 여기도 함께 바뀐다. */
+  const groupOf = (item) => {
+    const top = item.querySelector('.mb-top');
+    const group = document.createElement('details');
+    group.name = 'ph-menu-group';   // 한 번에 하나만 펼친다
+    group.dataset.group = top.id;
+    group.open = top.id === openGroup;
+    const summary = document.createElement('summary');
+    summary.textContent = item.matches('.mb-account') ? `계정: ${top.querySelector('#mb-user-name').textContent}` : top.textContent;
+    summary.insertAdjacentHTML('beforeend', icon('chevron'));
+    const list = item.querySelector('.mb-menu').cloneNode(true);
+    list.className = 'ph-menu-list';
+    ['hidden', 'role', 'aria-labelledby'].forEach((name) => list.removeAttribute(name));
+    list.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+    list.querySelectorAll('[role="menuitem"]').forEach((el) => el.removeAttribute('role'));
+    list.querySelectorAll(NOT_ON_PHONE.map((act) => `[data-act="${act}"]`).join()).forEach((el) => el.remove());
+    applyMenuState(list, getState());
+    list.querySelectorAll('[role="menuitemcheckbox"]').forEach((el) => el.setAttribute('role', 'switch'));   // 메뉴가 아닌 곳에서는 켜고 끄는 단추다
+    group.append(summary, list);
+    return group;
+  };
+
+  const openMenu = () => {
+    menuBody.innerHTML = `${projectsHtml()}
+      <button type="button" class="ph-new" data-act="new">${icon('plus')}새 프로젝트…</button>`;
+    menuBody.append(...[...byId('menubar').querySelectorAll('.mb-item:not([hidden])')].map(groupOf));
+    menu.showModal();
+    menuBody.scrollTop = 0;
+    (menuBody.querySelector('.ph-project.active .ph-project-main') || menuBody.querySelector('.ph-new')).focus({ preventScroll: true });
+  };
+
+  byId('ph-menu-open').addEventListener('click', openMenu);
+  byId('ph-menu-close').addEventListener('click', () => menu.close());
+  menu.addEventListener('click', (event) => {
+    const { target } = event;
+    if (target === menu) menu.close();   // 서랍 바깥(뒤쪽)을 눌렀다
+    const project = target.closest('.ph-project');
+    const item = target.closest('[data-act]');
+    if (project) {
+      menu.close();
+      (target.closest('[data-close]') ? closeTab : selectTab)(project.dataset.id);
+    } else if (item && !item.disabled) {
+      menu.close();
+      act(item.dataset.act);
+    }
+  });
+  menuBody.addEventListener('toggle', ({ target }) => {
+    if (target.open) openGroup = target.dataset.group;
+  }, true);
+
+  // 폰을 눕히거나 창을 넓히면 넓은 화면으로 돌아간다. 폰에서만 뜨는 것은 닫는다.
+  PHONE.addEventListener('change', () => {
+    if (!isPhone()) {
+      menu.close();
+      setTool(null);
+      delete document.body.dataset.phView;
+    }
+    onChange();
+    render();
+  });
+
+  return { render, openTool: setTool, isOpen: () => menu.open };
+};

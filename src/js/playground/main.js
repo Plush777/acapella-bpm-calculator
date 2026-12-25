@@ -40,6 +40,7 @@ import {
 } from './cloud.js';
 import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
+import { createPhone, isPhone } from './phone.js';
 import { createInspectorOrder } from './insp-order.js';
 import { encodeMp3, MP3_KBPS } from './mp3.js';
 import { encodeWav } from './wav.js';
@@ -92,7 +93,9 @@ const engine = createEngine({ getProject, library });
 // 확인 창. 브라우저 기본 confirm 대신 플레이그라운드 모양으로 묻는다(ask.js).
 const asker = createAsk(byId('ask'));
 const { ask } = asker;
-const confirmAsk = asker.confirm;
+/** 폰 화면에는 키보드가 없으므로 안내의 단축키를 단추 이름으로 바꿔 적는다. */
+const keyless = (text) => (isPhone() ? text.replaceAll('Ctrl+Z로', '실행 취소로').replaceAll('Ctrl+V를', '붙여넣기를') : text);
+const confirmAsk = (title, message, options) => asker.confirm(title, keyless(message), options);
 
 // 새 프로젝트 창(new-project.js)
 const newProjectDialog = createNewProject(byId('new-project'));
@@ -109,7 +112,7 @@ const tempoDialog = createTempoChange(byId('tempo-change'));
 let toastTimer = 0;
 const toast = (message, ms = 2600) => {
   const el = byId('toast');
-  el.textContent = message;
+  el.textContent = keyless(message);
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
@@ -131,6 +134,9 @@ const renderTitle = () => {
   }
   renderTabs();
 };
+
+// 폰 화면의 단추들을 지금 상태에 맞춘다(phone.js). 실제 내용은 bindMenubar에서 채운다.
+let renderPhone = () => {};
 
 const markDirty = () => {
   // 열린 탭이 없는 빈 화면에서 무언가 바뀌면(소리 가져오기 등) 그 프로젝트를 탭으로 연다.
@@ -175,6 +181,7 @@ const turn = (next, final) => {
   if (final) {
     remember(mixBase);
     mixBase = null;
+    renderPhone();   // 실행 취소 단추
   }
 };
 
@@ -342,6 +349,7 @@ const renderTransport = () => {
   const playing = engine.isPlaying();
   byId('playicon').setAttribute('href', `img/icons.svg#${playing ? 'stop' : 'play'}`);
   byId('play').setAttribute('aria-label', playing ? '정지' : '재생');
+  renderPhone();
 };
 
 const startPlay = () => {
@@ -413,8 +421,8 @@ const actions = {
     renderSelection();
   },
   isSelected,
-  /** 클립을 더블클릭하면 인스펙터를 열고 클립 내용을 보인다. 이미 열려 있으면 클립 내용으로만 바꾼다. */
-  openClipInspector: () => showClipInspector(),
+  /** 클립을 더블클릭하면 인스펙터를 열고 클립 내용을 보인다. 이미 열려 있으면 클립 내용으로만 바꾼다. 폰 화면에서는 클립 편집 줄이 대신한다. */
+  openClipInspector: () => { if (!isPhone()) showClipInspector(); },
   /** 트랙 화면의 오른쪽 클릭. 클립 칸은 편집 메뉴, 트랙 칸은 트랙 메뉴 */
   contextMenu: (kind, x, y) => openContextMenu(kind, x, y),
   /** 메뉴 줄에 없는 오른쪽 클릭 메뉴(그래프 점 메뉴). html은 메뉴 항목들, onPick(act)는 고른 항목 */
@@ -762,7 +770,8 @@ const dj = createDj({
   engine,
   library,
   // DJ 타임라인을 펴 두면 콘솔이 트랙 화면 위에 겹쳐 뜨므로, 콘솔에 가려진 트랙도 보이는 데까지 옮긴다.
-  pickTrack: (id) => arranger.pickTrack(id, byId('console').hidden ? Infinity : byId('console').getBoundingClientRect().top),
+  // 폰 화면에서는 콘솔이 트랙 화면에 겹쳐 뜨지 않는다.
+  pickTrack: (id) => arranger.pickTrack(id, byId('console').hidden || isPhone() ? Infinity : byId('console').getBoundingClientRect().top),
   claimSound: () => solo.claim(),   // 덱에서 소리를 낼 때 다른 창의 소리를 멈추게 한다
   toast,
   confirmAsk: (...args) => confirmAsk(...args),
@@ -787,6 +796,7 @@ const selectedClip = () => (view.selection.length === 1 ? clipOf(project, view.s
 const renderSelection = () => {
   arranger.render();
   renderInspector();
+  renderPhone();
 };
 
 /** 모든 클립을 고른다(Ctrl+A). */
@@ -1080,6 +1090,36 @@ const setRatio = (ratio) => {
   actions.updateClip(stretchClip(clip, ratio), true);
 };
 
+/** 고른 클립을 재생선 자리에서 둘로 자른다(폰 화면의 자르기 단추). 재생선이 클립 밖이면 어떻게 하는지 알린다. */
+const cutAtPlayhead = () => {
+  const clip = selectedClip();
+  if (!clip) return;
+  const at = view.playhead;
+  if (splitClip(clip, at)) actions.splitClip(clip.id, at);
+  else toast('재생선이 고른 클립 위에 있어야 자를 수 있습니다. 위쪽 눈금자를 눌러 자를 자리로 옮기세요.', 4000);
+};
+
+/** 고른 클립의 게인 그래프를 통째로 amount dB만큼 옮긴다(폰 화면의 게인 -/+). 소리를 끈 점(-∞)은 그대로 둔다. */
+const shiftGain = (amount) => {
+  const clip = selectedClip();
+  if (!clip) return;
+  const points = clip.gain?.length ? clip.gain : gainPair(clip);
+  const moved = points.map((p) => (p.db <= CLIP_GAIN.min ? p : { ...p, db: CLIP_GAIN.fit(Math.max(CLIP_GAIN.min + 1, p.db + amount)) }));
+  if (moved.some((p, i) => p.db !== points[i].db)) actions.setClipGain(clip.id, moved);
+};
+
+/**
+ * 폰 화면의 'BPM에 맞추기' 단추. 인스펙터의 맞추기 단추(ins-fit)와 같은 일을 하고, 그 단추가 숨어 있으면 끈다.
+ * 원본 템포를 모르면 켜 둔다. 누르면 원본 템포를 넣을 칸을 연다.
+ */
+const fitState = () => {
+  const clip = selectedClip();
+  const tempo = clip && clipTempo(project, clip, library.get(clip.sourceId));
+  if (!tempo) return { text: 'BPM에 맞추기', disabled: !clip };
+  if (tempo.match) return { text: `${bpmText(tempo.target)} BPM`, disabled: true };
+  return { text: `${bpmText(tempo.target)} BPM에 맞추기`, disabled: byId('ins-fit').hidden };
+};
+
 /** 고른 클립 하나의 피치를 semitones(반음)로 정한다(인스펙터의 피치 칸). */
 const setPitch = (semitones) => {
   const clip = selectedClip();
@@ -1231,6 +1271,8 @@ const renderTempo = () => {
   if (document.activeElement !== input && input.value !== String(bpm)) input.value = String(bpm);
   const title = project.tempoChanges.length ? `재생선이 있는 구간(${bar + 1}마디부터)의 템포. 고치면 이 구간만 바뀝니다.` : '';
   if (input.title !== title) input.title = title;
+  const text = `${bpmText(bpm)} BPM  ${project.beatsPerBar}/4`;   // 폰 화면의 눈금자 줄
+  if (byId('ph-tempo').textContent !== text) byId('ph-tempo').textContent = text;
 };
 
 const renderBar = () => {
@@ -1249,6 +1291,7 @@ const renderAll = () => {
   pluginWindow.render();
   renderInspector();
   dj.render();
+  renderPhone();
 };
 
 let lastLcd = '';
@@ -1259,6 +1302,7 @@ const renderLcd = (time) => {
   // LCD에서는 1.1.000 대신 칸을 띄워 1 1 000으로 보여 준다.
   byId('pos-bars').textContent = barsBeats(project, time).split('.').join(' ');
   byId('pos-time').textContent = clock(time);
+  byId('ph-time').textContent = clock(time).slice(0, -2);   // 폰 화면은 좁아 0.1초까지만
   renderTempo();
 };
 
@@ -1724,21 +1768,31 @@ const renameTab = (id, name) => {
   if (tab) commitTo(tab, { ...projectOf(tab), name });
 };
 
+const pickTab = (id) => (id === DJ_TAB ? showDj(true) : selectTab(id));
+const dropTab = (id) => (id === DJ_TAB ? closeDj() : closeTab(id));
+
 const tabStrip = createTabs(byId('tabstrip'), {
-  select: (id) => (id === DJ_TAB ? showDj(true) : selectTab(id)),
-  close: (id) => (id === DJ_TAB ? closeDj() : closeTab(id)),
+  select: pickTab,
+  close: dropTab,
   // + 단추와 탭 줄 빈 곳 더블클릭도 메뉴의 '새 프로젝트'처럼 설정 창을 먼저 연다.
   add: () => newProject(),
   rename: renameTab,
 });
 
-const renderTabs = () => {
+/** 탭 줄에 그릴 탭들. 폰 화면의 메뉴 서랍도 이 목록을 보인다. */
+const tabList = () => {
   const inDj = isDjMode();
   const strip = tabs.map((tab) => {
     const info = tabInfo(tab);
     return { id: tab.id, title: info.name, dirty: info.dirty, active: tab === activeTab && !inDj };
   });
   if (djTab) strip.push({ id: DJ_TAB, title: 'DJ 모드', dirty: false, active: inDj, icon: 'dj', fixed: true });
+  return strip;
+};
+
+const renderTabs = () => {
+  const inDj = isDjMode();
+  const strip = tabList();
   tabStrip.render(strip);
   byId('tabstrip').hidden = !strip.length;
   // 프로젝트 탭을 모두 닫으면 작업 화면 대신 빈 화면을 보인다. DJ 모드는 프로젝트가 없어도 그대로 쓴다.
@@ -1748,6 +1802,7 @@ const renderTabs = () => {
   document.body.classList.toggle('dj-only', empty && inDj);
   // DJ 타임라인도 접어, 다음에 연 프로젝트가 느닷없이 그 화면으로 열리지 않게 한다.
   if (empty) closeTimeline();
+  renderPhone();
 };
 
 /**
@@ -2230,6 +2285,10 @@ const showConsole = (open) => {
 
 /** 콘솔을 보이고 숨긴다. 메뉴(보기 > 콘솔)와 X 키로 쓴다. DJ 모드에는 콘솔 자리가 없으므로 프로젝트 탭으로 가서 콘솔을 보인다. */
 const toggleConsole = async () => {
+  if (isPhone()) {
+    showPhoneView(phoneView() === 'console' ? 'tracks' : 'console');
+    return;
+  }
   const open = byId('console').hidden;
   if (!(await toProject())) return;
   showConsole(open);
@@ -2253,6 +2312,17 @@ const toProject = async () => tabs.length > 0 && showDj(false);
 // DJ 타임라인을 펴고 접는다(컨트롤 바의 단추, 보기 메뉴). 실제 내용은 bindLayout에서 채운다.
 let toggleTimeline = async () => {};
 
+// 폰 화면은 트랙, 콘솔, DJ 타임라인을 한 번에 하나씩 보인다. 실제 내용은 bindLayout에서 채운다.
+let showPhoneView = async () => {};
+let phoneConsole = false;   // 폰 화면에서 콘솔을 보고 있는지
+
+/** 폰 화면에 지금 보이는 것: 'tracks', 'console', 'dj'(DJ 타임라인), 'decks'(DJ 모드) */
+const phoneView = () => {
+  if (isDjMode()) return 'decks';
+  if (phoneConsole) return 'console';
+  return dj.mode() === 'timeline' ? 'dj' : 'tracks';
+};
+
 // DJ 모드 탭을 닫는다. 실제 내용은 bindLayout에서 채운다.
 let closeDj = async () => {};
 
@@ -2272,6 +2342,9 @@ const samples = createSamples({
 // 오른쪽 클릭 메뉴를 연다(kind: 'edit' | 'track'). 실제 내용은 bindMenubar에서 채운다.
 let openContextMenu = () => {};
 let openCustomMenu = () => {};
+
+// 폰 화면의 메뉴 서랍이 열려 있는지. 실제 내용은 bindMenubar에서 채운다.
+let isPhoneMenuOpen = () => false;
 
 const bindMenubar = () => {
   const zoomBy = (factor) => actions.zoom(factor, null);
@@ -2325,12 +2398,22 @@ const bindMenubar = () => {
     loop: () => byId('loop').click(),
     metronome: () => byId('metro').click(),
     help: openHelp,
+    // 폰 화면의 클립 편집 줄에만 있는 것
+    cut: cutAtPlayhead,
+    fit: () => {
+      if (!byId('ins-fit').hidden) {
+        byId('ins-fit').click();
+        return;
+      }
+      phone.openTool('stretch');
+      toast('이 소리의 원본 템포를 모릅니다. 원본 칸에 BPM을 넣으면 맞출 수 있습니다.', 4000);
+    },
   };
   // 열린 프로젝트가 없어도 쓸 수 있는 명령. 나머지는 보이는 프로젝트가 있어야 하므로 끈다.
   const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'import', 'home', 'help', 'privacy', 'dj-play']);
   const withDj = new Set(['dj-kinds', 'samples']);   // 프로젝트가 없어도 DJ 모드를 보고 있으면 쓸 수 있는 명령
   // DJ 모드에서는 트랙 화면과 프로젝트 재생이 보이지 않으므로, 보이지 않는 것을 바꾸는 명령은 끈다.
-  const notInPlay = ['undo', 'redo', 'copy', 'paste', 'delete', 'merge', 'transpose', 'select-all', 'deselect', 'tempo', 'snap', 'zoom-in', 'zoom-out',
+  const notInPlay = ['undo', 'redo', 'copy', 'paste', 'delete', 'merge', 'cut', 'fit', 'transpose', 'select-all', 'deselect', 'tempo', 'snap', 'zoom-in', 'zoom-out',
     'add-track', 'move-track-up', 'move-track-down', 'remove-track', 'remove-all-tracks', ...PLUGIN_TYPES.map((type) => `plugin-${type}`), 'play', 'rewind', 'back', 'forward', 'loop', 'metronome'];
 
   // 로고도 계산기로 가기 전에 저장하지 않은 것을 묻는다. Ctrl, 가운데 단추로 새 탭에 여는 것은 막지 않는다.
@@ -2404,6 +2487,30 @@ const bindMenubar = () => {
   byId('help').addEventListener('click', (event) => {
     if (event.target.closest('[data-act="close"]')) byId('help').close();
   });
+
+  // 폰 화면(phone.js): 메뉴 줄, 탭 줄, 컨트롤 바 대신 보이는 단추들. 메뉴와 같은 명령을 부른다.
+  const phone = createPhone({
+    onAction,
+    getState: () => ({
+      ...getState(),
+      view: phoneView(),
+      playing: engine.isPlaying(),
+      dirty: view.dirty,
+      clips: view.selection.length,
+      fit: fitState(),
+    }),
+    showView: (next) => showPhoneView(next),
+    getTabs: tabList,
+    selectTab: pickTab,
+    closeTab: dropTab,
+    shiftGain,
+    onTool: (tool) => arranger.setStretchTool(tool === 'stretch'),
+    // 줄이나 판이 떠서 트랙 화면이 낮아지면 고른 클립의 트랙이 가려질 수 있다. 자리가 바뀐 다음 보이는 데로 옮긴다.
+    onRoom: () => requestAnimationFrame(() => { if (selectedClip()) arranger.pickTrack(selectedClip().trackId); }),
+    onChange: () => arranger.render(),
+  });
+  renderPhone = phone.render;
+  isPhoneMenuOpen = phone.isOpen;
 
   // 오른쪽 클릭 메뉴: 메뉴 줄의 편집, 트랙 메뉴를 그대로 띄운다(트랙 화면에서 부른다).
   const contextMenu = createContextMenu(document.body, { onAction, getState });
@@ -2554,6 +2661,7 @@ const bindLayout = () => {
     const done = await dj.setMode(mode);
     document.body.classList.toggle('dj-playing', isDjMode());
     document.body.classList.toggle('dj-timeline-on', dj.mode() === 'timeline');
+    renderPhone();
     return done;
   };
 
@@ -2616,6 +2724,7 @@ const bindLayout = () => {
       return;
     }
     dj.timeline.fitPhone();   // 폰의 배치부터 맞춰야 트랙 화면의 높이를 바로 잰다
+    if (isPhone()) return;    // 폰 화면에서는 콘솔이 다른 화면이라 접을 것이 없다
     const seen = byId('arranger').clientHeight - (layout.console - CONSOLE_BAR);   // 겹쳐 뜬 콘솔이 가리지 않는 트랙 화면의 높이
     if (!consolePanel.hidden && !isFolded() && seen < TIMELINE_ARRANGER) {
       consoleWas = layout.console;
@@ -2624,12 +2733,25 @@ const bindLayout = () => {
   };
   // DJ 모드에서 메뉴로 골랐으면 프로젝트 탭으로 가서 편다.
   toggleTimeline = async () => {
+    if (isPhone()) {
+      await showPhoneView(phoneView() === 'dj' ? 'tracks' : 'dj');
+      return;
+    }
     const open = dj.mode() !== 'timeline';
     if (await toProject()) await showTimeline(open);
   };
   on('djt-toggle', 'click', () => toggleTimeline());
 
   closeTimeline = () => showTimeline(false);
+
+  // 폰 화면의 화면 바꾸기. 콘솔을 보는 동안 DJ 타임라인은 켜 둔 채 가려져서, 걸어 둔 효과를 들으며 볼륨을 맞출 수 있다.
+  showPhoneView = async (next) => {
+    if (!(await toProject())) return;
+    phoneConsole = next === 'console';
+    if (phoneConsole) showConsole(true);
+    else if ((next === 'dj') !== (dj.mode() === 'timeline')) await showTimeline(next === 'dj');
+    renderPhone();
+  };
 
   // 맨 위 ◀◀ / ▶▶ 단추는 인스펙터를 열고 닫는다. 메뉴와 I 키도 이 단추를 누른다.
   // DJ 모드를 보고 있으면 프로젝트 탭으로 가서 인스펙터를 연다.
@@ -3008,7 +3130,7 @@ const bindKeys = () => {
       return;
     }
     if (isTyping(event.target) || byId('help').open || saves.isOpen() || asker.isOpen() || newProjectDialog.isOpen()
-      || transposeDialog.isOpen() || tempoDialog.isOpen() || dj.isPicking()) return;
+      || transposeDialog.isOpen() || tempoDialog.isOpen() || dj.isPicking() || isPhoneMenuOpen()) return;
     if (isDjMode()) {
       playKeys(event);
       return;
