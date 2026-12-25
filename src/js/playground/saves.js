@@ -5,6 +5,8 @@
 // 실제 저장과 열기는 main.js가 넘겨준 actions가 한다.
 // cloud를 넘기면 아래에 클라우드 구역(로그인, 클라우드 목록)을 보인다.
 
+import { isPhone } from './phone.js';
+
 const escape = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
 const sizeText = (bytes) => {
@@ -107,7 +109,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
         <th class="c-name">이름</th><th class="c-time">저장한 시각</th><th class="c-num">트랙</th><th class="c-num">클립</th><th class="c-num c-size">크기</th>
         ${withCloud ? `<th class="c-state">클라우드${tipButton('tip-state-local', '클라우드 열 설명')}</th>` : ''}
       </tr></thead>
-      <tbody>${rows || emptyRow(withCloud ? 6 : 5, '아직 저장한 프로젝트가 없습니다. Ctrl+S를 누르면 지금 프로젝트가 여기에 저장됩니다.')}</tbody>`;
+      <tbody>${rows || emptyRow(withCloud ? 6 : 5, `아직 저장한 프로젝트가 없습니다. ${isPhone() ? '저장 단추를' : 'Ctrl+S를'} 누르면 지금 프로젝트가 여기에 저장됩니다.`)}</tbody>`;
   };
 
   const paintCloud = () => {

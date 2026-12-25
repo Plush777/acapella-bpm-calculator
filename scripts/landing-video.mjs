@@ -815,15 +815,16 @@ const sweep = async (points, ms) => {
 
 /**
  * 강점 구역의 DJ 영상: 트랙 화면 위에 편 DJ 타임라인을 찍는다.
- * 600 x 900 창을 2배로 받고, 화면 중계 장면에서 DJ 타임라인(#dj-timeline) 맨 위부터 트랙 화면까지 600 x 594만 잘라 영상으로 굳힌다.
+ * 800 x 1200 창을 1.5배로 받고, 화면 중계 장면에서 DJ 타임라인(#dj-timeline) 맨 위부터 트랙 화면까지 800 x 792만 잘라 영상으로 굳힌다.
+ * 창의 폭이 768px 이하면 폰 배치가 되어 노브와 패드가 한 번에 보이지 않으므로 그보다 넓게 연다.
  * 프로젝트를 재생하는 동안 터치 패드를 문지르고, 효과음 패드 몇 개를 두드리고, 리버브 노브를 올렸다 되돌린다.
  * 영상이 되풀이될 때 튀지 않게, 끝날 때 노브와 패드는 처음 모습으로 돌아온다(터치 패드는 떼면 누르기 전 값으로 돌아간다).
  */
 const djVideo = async () => {
-  await launch('dj', ['--force-device-scale-factor=2']);
+  await launch('dj', ['--force-device-scale-factor=1.5']);
   const rec = recorder(chrome, path.join(frames, 'dj'));
   await mkdir(path.join(frames, 'dj'));
-  await send('Emulation.setDeviceMetricsOverride', { width: 600, height: 900, deviceScaleFactor: 2, mobile: false });
+  await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 1200, deviceScaleFactor: 1.5, mobile: false });
   await send('Page.navigate', { url: `${base}privacy.html` });
   await wait(1000);
   await run('localStorage.clear()');
@@ -866,9 +867,9 @@ const djVideo = async () => {
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
   await wait(400);
 
-  // 잘라 낼 칸: DJ 타임라인 맨 위부터 594픽셀(index.html의 영상 크기 1200 x 1188). CSS 픽셀을 2배 한 화소로 바꾼다. 정수 CSS 픽셀의 2배라 늘 짝수다(영상 yuv420p는 가로세로가 짝수여야 한다).
-  const box = await run(`(() => { const r = document.getElementById('dj-timeline').getBoundingClientRect(); return [r.left, r.top, r.width, 594]; })()`);
-  const [x, y, w, h] = box.map((v) => Math.round(v) * 2);
+  // 잘라 낼 칸: DJ 타임라인 맨 위부터 792픽셀(index.html의 영상 크기 1200 x 1188). CSS 픽셀을 1.5배 한 화소로 바꾸고 짝수로 맞춘다(영상 yuv420p는 가로세로가 짝수여야 한다).
+  const box = await run(`(() => { const r = document.getElementById('dj-timeline').getBoundingClientRect(); return [r.left, r.top, r.width, 792]; })()`);
+  const [x, y, w, h] = box.map((v) => Math.round((v * 1.5) / 2) * 2);
   const crop = { x, y, w, h };
 
   const touch = (fx, fy) => centerOf('#djt-panel .deck-pad', 0, fx, fy);
