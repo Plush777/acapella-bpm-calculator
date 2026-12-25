@@ -472,7 +472,7 @@
         <!-- DJ 타임라인(dj-timeline.js). 컨트롤 바의 DJ 타임라인 단추로 트랙 화면 위에 편다. 재생은 컨트롤 바, EQ와 볼륨은 콘솔의 것을 쓴다.
              왼쪽 칸(djt-side)은 아래 트랙 헤더와 폭이 같고, 맨 위 줄(djt-head)은 아래 '트랙 N' 줄과 같은 모양이다. 오른쪽(djt-main)은 왼쪽 끝에 터치 패드를 세우고, 그 옆에 효과 노브 줄과 효과음 패드 줄을 쌓는다. 높이는 정해져 있다.
              터치 패드와 효과 노브 줄은 스크립트가 그려 넣는다.
-             폰에서는 터치 패드와 효과 노브 가운데 하나만 보이고, 보기 단추(djt-view)로 바꾼다. 효과음 패드는 늘 보인다. -->
+             폰에서는 터치 패드, 효과 노브, 효과음 패드 가운데 하나만 보이고, 보기 단추(djt-view)로 바꾼다. 가로로 눕히면 효과음 패드는 늘 보인다. -->
         <section class="booth dj" id="dj-timeline" aria-label="DJ 타임라인" hidden>
           <div class="djt-panel" id="djt-panel">
             <div class="djt-side" role="group" aria-label="녹화, 트랙, 효과">
@@ -488,9 +488,10 @@
                 <kbd class="dj-key">↑</kbd><kbd class="dj-key">↓</kbd>
               </label>
               <!-- 폰에서만 보인다 -->
-              <div class="seg-group djt-view" role="group" aria-label="터치 패드와 효과 노브 바꿔 보기">
+              <div class="seg-group djt-view" role="group" aria-label="터치 패드, 효과 노브, 효과음 바꿔 보기">
                 <button type="button" class="cbtn" data-view="touch" aria-pressed="true">터치 패드</button>
                 <button type="button" class="cbtn" data-view="knobs" aria-pressed="false">효과 노브</button>
+                <button type="button" class="cbtn" data-view="pads" aria-pressed="false">효과음</button>
               </div>
               <div class="djt-fx"></div>
               <div class="dj-pad-tools">
@@ -1035,6 +1036,7 @@
             <div><dt>늘이기 단추</dt><dd>늘이기 비율과 원본 템포를 고칩니다. 열어 둔 동안 고른 클립의 오른쪽 끝을 끌면 자르는 대신 늘입니다.</dd></div>
             <div><dt>트랙 머리 누르기</dt><dd>왼쪽의 트랙 아이콘을 누르면 아래에 트랙 편집 줄을 띄웁니다. 뮤트, 솔로, 이름 바꾸기, 오토메이션, 게인 그래프, 순서 옮기기, 지우기가 있습니다. 다시 누르면 닫힙니다.</dd></div>
             <div><dt>눈금자 끌기</dt><dd>반복 구간을 정합니다.</dd></div>
+            <div><dt>DJ 화면</dt><dd>터치 패드, 효과 노브, 효과음 가운데 하나를 골라 씁니다. 아래 트랙은 트랙 화면과 똑같이 고칩니다. 폰을 눕히면 터치 패드(효과 노브)와 효과음 패드를 두 손으로 함께 칠 수 있습니다.</dd></div>
             <div><dt>폰 눕히기</dt><dd>타임라인을 길게 봅니다. 재생 단추는 맨 위 줄에, 늘이기나 피치 같은 편집 판은 오른쪽에 놓입니다. 쓰는 법은 같습니다.</dd></div>
           </dl>
         </section>
