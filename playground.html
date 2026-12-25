@@ -577,10 +577,7 @@
             <div class="sheet" id="sheet"></div>
           </main>
           <div class="splitter v" id="split-head"></div>
-          <!-- 폰 화면: 눈금자 줄의 왼쪽 끝에 시간과 템포(누르면 프로젝트 설정), 오른쪽 끝에 스냅 -->
-          <button type="button" class="ph-clock" id="ph-clock" data-act="project-settings" aria-label="프로젝트 설정(템포, 박자)">
-            <span class="ph-time" id="ph-time">00:00.0</span><span class="ph-tempo" id="ph-tempo"></span>
-          </button>
+          <!-- 폰 화면: 눈금자 줄의 왼쪽 끝(눕히면 오른쪽 끝)에 스냅 -->
           <button type="button" class="ph-snap" id="ph-snap" data-act="snap" aria-label="스냅" aria-pressed="true">
             <svg class="icon" aria-hidden="true"><use href="img/icons.svg#magnet"/></svg>
           </button>
@@ -609,6 +606,13 @@
       </div>
     </section>
 
+    <!-- 폰 화면의 시간, 템포, 박자(phone.js): 맨 위 줄 아래에 크게 보인다(눕히면 눈금자 줄의 왼쪽 끝). 누르면 프로젝트 설정이다. -->
+    <button type="button" class="ph-clock" id="ph-clock" data-act="project-settings" aria-label="프로젝트 설정(템포, 박자)">
+      <span class="ph-lcd"><b class="ph-time" id="ph-time">00:00.0</b><small>시간</small></span>
+      <span class="ph-lcd"><b id="ph-bpm"></b><small>BPM</small></span>
+      <span class="ph-lcd"><b id="ph-meter"></b><small>박자</small></span>
+    </button>
+
     <!-- 폰 화면의 클립 편집 줄(phone.js): 클립을 고르면 재생 줄 위에 뜬다. 넘치면 옆으로 밀어 본다. -->
     <div class="ph-tools" id="ph-tools" role="group" aria-label="클립 편집" hidden>
       <button type="button" class="ph-tool" data-act="cut"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#scissors"/></svg><span>자르기</span></button>
@@ -629,6 +633,8 @@
       <button type="submit" class="win-btn default">완료</button>
     </form>
     <div class="ph-tools" id="ph-track-tools" role="group" aria-label="트랙 편집" hidden>
+      <button type="button" class="ph-tool ph-ms" data-act="track-mute" aria-pressed="false"><b class="ph-r ph-m" aria-hidden="true">M</b><span>뮤트</span></button>
+      <button type="button" class="ph-tool ph-ms" data-act="track-solo" aria-pressed="false"><b class="ph-r ph-s" aria-hidden="true">S</b><span>솔로</span></button>
       <button type="button" class="ph-tool" id="ph-rename-open" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#pencil"/></svg><span>이름</span></button>
       <button type="button" class="ph-tool ph-paste" data-act="paste"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#paste"/></svg><span>붙여넣기</span></button>
       <button type="button" class="ph-tool" data-act="track-lanes" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#envelope"/></svg><span>오토메이션</span></button>
@@ -1027,7 +1033,7 @@
             <div><dt>자르기 단추</dt><dd>재생선 자리에서 클립을 둘로 자릅니다. 위쪽 눈금자를 눌러 재생선을 먼저 옮기세요.</dd></div>
             <div><dt>BPM에 맞추기 단추</dt><dd>클립을 프로젝트 템포에 맞게 늘이거나 줄입니다. 음높이는 그대로입니다.</dd></div>
             <div><dt>늘이기 단추</dt><dd>늘이기 비율과 원본 템포를 고칩니다. 열어 둔 동안 고른 클립의 오른쪽 끝을 끌면 자르는 대신 늘입니다.</dd></div>
-            <div><dt>트랙 머리 누르기</dt><dd>M과 S를 뺀 어디를 눌러도 아래에 트랙 편집 줄을 띄웁니다. 이름 바꾸기, 오토메이션, 게인 그래프, 순서 옮기기, 지우기가 있습니다. 다시 누르면 닫힙니다.</dd></div>
+            <div><dt>트랙 머리 누르기</dt><dd>왼쪽의 트랙 아이콘을 누르면 아래에 트랙 편집 줄을 띄웁니다. 뮤트, 솔로, 이름 바꾸기, 오토메이션, 게인 그래프, 순서 옮기기, 지우기가 있습니다. 다시 누르면 닫힙니다.</dd></div>
             <div><dt>눈금자 끌기</dt><dd>반복 구간을 정합니다.</dd></div>
             <div><dt>폰 눕히기</dt><dd>타임라인을 길게 봅니다. 재생 단추는 맨 위 줄에, 늘이기나 피치 같은 편집 판은 오른쪽에 놓입니다. 쓰는 법은 같습니다.</dd></div>
           </dl>

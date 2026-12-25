@@ -3,11 +3,12 @@
 // 넓은 화면은 바뀌지 않는다. 모양은 playground.css의 '폰 화면' 구역에 있고, 명령은 메뉴 줄과 같은 것(main.js의 commands)을 부른다.
 //
 //   맨 위 줄(.ph-top)       메뉴 서랍, 화면 바꾸기(트랙, 콘솔, DJ 타임라인), 저장
-//   눈금자 줄의 양 끝       시간과 템포(누르면 프로젝트 설정), 스냅
+//   시간 줄(.ph-clock)      시간, 템포, 박자를 크게 보인다(누르면 프로젝트 설정). 눕히면 눈금자 줄의 왼쪽 끝에 작게 둔다.
+//   눈금자 줄의 왼쪽 끝     스냅(눕히면 오른쪽 끝)
 //   클립 편집 줄(.ph-tools) 클립을 고르면 뜬다. 자르기(재생선 자리), BPM에 맞추기, 늘이기, 피치, 페이드, 게인, 복사, 붙여넣기, 지우기
 //                           복사한 다음에는 고른 클립이 없어도 붙여넣기만 남아, 붙여넣을 자리를 누르고 바로 넣을 수 있다.
-//   트랙 편집 줄            트랙 머리를 누르면 클립 편집 줄 자리에 뜬다. 이름, 오토메이션, 읽기, 게인 그래프, 위아래로 옮기기, 지우기.
-//                           폰의 트랙 머리에는 이름과 M, S, 미터만 있고 나머지는 모두 여기서 한다.
+//   트랙 편집 줄            트랙 머리를 누르면 클립 편집 줄 자리에 뜬다. 뮤트, 솔로, 이름, 오토메이션, 읽기, 게인 그래프, 위아래로 옮기기, 지우기.
+//                           폰의 트랙 머리에는 아이콘과 이름, 미터만 있고 나머지는 모두 여기서 한다. 눕히거나 DJ 타임라인을 볼 때는 머리가 조금 넓고 M, S가 거기 있다.
 //   편집 판                 늘이기, 피치, 페이드, 게인을 누르면 뜬다. 인스펙터의 칸을 그대로 쓰고, 고른 도구의 줄(data-tool)만 보인다.
 //   재생 줄(.ph-bar)        파일 가져오기, 실행 취소, 처음으로, 재생, 반복 구간, 다시 실행, 메트로놈
 //
@@ -238,7 +239,9 @@ export const createPhone = ({
     const wasHidden = tools.hidden && trackTools.hidden;
     const toPaste = pasting && !state.disabled.has('paste');
     if (state.view !== 'tracks' || state.clips || !state.track) trackOpen = false;
+    const opening = trackOpen && trackTools.hidden;
     trackTools.hidden = !trackOpen;
+    if (opening) trackTools.scrollLeft = 0;   // 전에 옆으로 밀어 두었어도 맨 앞의 뮤트, 솔로부터 보인다
     trackTools.classList.toggle('pasting', toPaste);
     if (renaming && (!trackOpen || state.track.id !== renaming.id)) setRenaming(null);
     tools.hidden = trackOpen || state.view !== 'tracks' || !(state.clips || toPaste);
