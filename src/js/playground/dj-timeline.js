@@ -11,19 +11,18 @@
 // - 오른쪽(.djt-main)은 왼쪽 끝에 터치 패드를 세우고, 그 옆에 효과 노브 줄과 효과음 패드 줄을 쌓는다. 터치 패드는 두 줄에 걸쳐 낮은 판에서도 문지를 만큼 높다.
 //   높이는 정해져 있다. 끌어서 바꾸게 하면 높이마다 배치가 달라져 부품의 자리를 외울 수 없다.
 //   레코드판은 DJ 모드에만 둔다. 여기서는 재생선을 트랙 화면에서 바로 옮길 수 있다.
-// - 폰에서는 보기 단추(.djt-view)로 하나씩 본다(fitPhone, showView). 다 펴면 판이 화면의 절반을 차지해 트랙 화면이 좁아진다.
-//   세로로 들면(data-phone="tall") 터치 패드, 효과 노브, 효과음 패드 가운데 하나와 거기에 쓰는 고르기만 보인다.
+// - 폰에서는(data-phone) 보기 단추(.djt-view)로 하나씩 본다(fitPhone, showView). 다 펴면 판이 화면의 절반을 차지해 트랙 화면이 좁아진다.
+//   터치 패드, 효과 노브, 효과음 패드 가운데 하나와 거기에 쓰는 고르기만 보인다. 눕혀도 같고, 판이 트랙 화면의 왼쪽에 설 뿐이다.
 //   터치 패드 옆에는 고른 효과음 패드 네 개까지를 함께 두어, 문지르면서 다른 손가락으로 칠 수 있다(dj.js의 quick).
-//   가로로 눕히면(data-phone="wide") 트랙 화면을 숨기고, 왼쪽에 터치 패드나 효과 노브, 오른쪽에 효과음 패드를 늘 둔다.
 
 import {
   bindTouch, createKnobs, escapeHtml, freeSelect, fxKeysOf, fxPickHtml, fxRowHtml, touchHtml,
 } from './dj-deck.js';
 import { bindKeysTip, createKnobKeys } from './dj-knob-keys.js';
 import { DJ_PARAMS } from './envelope.js';
-import { isLying, isPhone } from './phone.js';
+import { isPhone } from './phone.js';
 
-const NARROW = 560;    // 넓은 화면이어도 옆의 패널에 밀려 DJ 타임라인의 폭이 이만큼(px)이거나 더 좁으면 세로로 든 폰의 배치로 둔다.
+const NARROW = 560;    // 넓은 화면이어도 옆의 패널에 밀려 DJ 타임라인의 폭이 이만큼(px)이거나 더 좁으면 폰의 배치로 둔다.
 
 
 /**
@@ -90,36 +89,24 @@ export const createTimeline = ({ host, root, fx }) => {
 
   const booth = root.closest('.booth');
 
-  /** 폰의 배치인지 정해 data-phone에 적는다. 세로로 들었으면 tall, 가로로 눕혔으면 wide, 넓은 화면이면 없다. 모양은 모두 playground.css에 있다. */
+  /** 폰의 배치인지 정해 data-phone을 붙이거나 뗀다. 모양은 모두 playground.css에 있다. */
   const fitPhone = () => {
     const width = booth.offsetWidth;
-    if (!width) return;   // 접혀 있어 잴 수 없다. 펼 때 다시 본다(main.js의 showTimeline).
-    const tall = isPhone() || width <= NARROW;
-    const next = isLying() ? 'wide' : tall ? 'tall' : null;
-    if (next === (booth.dataset.phone ?? null)) return;
-    if (next) booth.dataset.phone = next;
-    else delete booth.dataset.phone;
-    showView();
+    if (width) booth.toggleAttribute('data-phone', isPhone() || width <= NARROW);   // 접혀 있으면 잴 수 없다. 펼 때 다시 본다(main.js의 showTimeline).
   };
 
   // 보기 단추: 터치 패드, 효과 노브, 효과음 패드 가운데 하나를 보인다. 넓은 화면에서는 모두 보이고 단추가 없다.
   const views = [...side.querySelectorAll('.djt-view [data-view]')];
   const viewOf = (name) => views.find(({ dataset }) => dataset.view === name);
-  let picked = 'touch';
-
-  /** 고른 보기를 보인다. 눕힌 폰에서는 효과음 패드가 늘 보이고 그 단추가 없으므로 터치 패드를 보인다. 다시 세우면 효과음으로 돌아온다. */
-  function showView() {
-    const now = picked === 'pads' && booth.dataset.phone === 'wide' ? 'touch' : picked;
-    root.dataset.view = now;
-    views.forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.view === now)));
-  }
-  showView();
+  const showView = (name) => {
+    root.dataset.view = name;
+    views.forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.view === name)));
+  };
+  showView('touch');
   new ResizeObserver(fitPhone).observe(booth);   // 창 크기를 바꾸거나 인스펙터를 여닫아 폭이 바뀔 때
   side.querySelector('.djt-view').addEventListener('click', (event) => {
     const button = event.target.closest('[data-view]');
-    if (!button) return;
-    picked = button.dataset.view;
-    showView();
+    if (button) showView(button.dataset.view);
   });
 
   /** 보기 단추에 불을 켜고 끈다. note는 불이 켜져 있을 때 화면 읽기 프로그램이 읽을 말이다. */
@@ -133,7 +120,7 @@ export const createTimeline = ({ host, root, fx }) => {
 
   /** 걸린 효과가 있으면 효과 노브 단추에, 나는 패드 소리가 있으면 효과음 단추에 불을 켠다. 다른 것을 보는 동안에는 보이지 않아 잊기 쉽다. */
   const showLit = () => {
-    if (!booth.dataset.phone) return;
+    if (!booth.hasAttribute('data-phone')) return;
     light(viewOf('knobs'), DJ_PARAMS.some(({ key }) => fx.heard(key) !== 0), '걸린 효과 있음');
     light(viewOf('pads'), !hush.disabled, '나는 소리 있음');
   };

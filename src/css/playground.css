@@ -1958,8 +1958,8 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 }
 
 /*
- * 폰의 DJ 타임라인. dj-timeline.js의 fitPhone이 data-phone을 붙인다: 세로로 들면(화면 폭 768px 이하) tall, 가로로 눕히면 wide.
- * 넓은 화면이어도 옆의 패널에 밀려 폭이 560px 이하면 tall이다.
+ * 폰의 DJ 타임라인. dj-timeline.js의 fitPhone이 data-phone을 붙인다. 세로로 들었든 눕혔든 같은 배치이고, 눕히면 판이 트랙 화면의 위가 아니라 왼쪽에 선다('눕힌 폰').
+ * 넓은 화면이어도 옆의 패널에 밀려 폭이 560px 이하면 이 배치다.
  * 다 펴면 판이 폰 화면의 절반을 차지해 트랙 화면이 좁으므로, 보기 단추(.djt-view)로 하나씩 본다. 고른 보기는 판의 data-view(touch, knobs, pads)에 있다.
  * 위의 좁은 폭 규칙(djt-main)이 섞이지 않게 .djt-main은 컨테이너에서 뺀다.
  */
@@ -2002,7 +2002,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 0 5px var(--env);
 }
 
-/* 아래쪽: 터치 패드나 효과 노브(세로로 들었으면 효과음 패드도)가 번갈아 들어가는 자리 */
+/* 아래쪽: 터치 패드, 효과 노브, 효과음 패드가 번갈아 들어가는 자리 */
 #dj-timeline[data-phone] .djt-main { align-content: stretch; min-height: 0; container: none; }
 
 #dj-timeline[data-phone] :is(.booth-fx, .deck-touch) { grid-area: 1 / 1; }
@@ -2095,52 +2095,52 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 }
 
 /*
- * 세로: 첫 줄은 보기 단추와 REC, 둘째 줄은 고른 보기에 쓰는 것만 보인다.
- * 터치 패드는 트랙과 FX, 효과 노브는 트랙, 효과음은 종류 설정과 소리 멈춤이다. 세 보기의 높이가 같아 바꿔도 아래 트랙 화면이 움직이지 않는다.
+ * 첫 줄은 보기 단추와 REC, 둘째 줄은 고른 보기에 쓰는 것만 보인다.
+ * 터치 패드는 트랙과 FX, 효과 노브는 트랙, 효과음은 종류 설정과 소리 멈춤이다. 세 보기의 크기가 같아 바꿔도 트랙 화면이 움직이지 않는다.
  */
-#dj-timeline[data-phone="tall"] .djt-side { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) 56px; }
+#dj-timeline[data-phone] .djt-side { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) 56px; }
 
-#dj-timeline[data-phone="tall"] .djt-view { grid-area: 1 / 1 / 2 / 3; }
+#dj-timeline[data-phone] .djt-view { grid-area: 1 / 1 / 2 / 3; }
 
-#dj-timeline[data-phone="tall"] .dj-rec { grid-area: 1 / 3; }
+#dj-timeline[data-phone] .dj-rec { grid-area: 1 / 3; }
 
-#dj-timeline[data-phone="tall"] .djt-target { grid-area: 2 / 1; }
+#dj-timeline[data-phone] .djt-target { grid-area: 2 / 1; }
 
-#dj-timeline[data-phone="tall"] .djt-fx { grid-area: 2 / 2 / 3 / 4; }
+#dj-timeline[data-phone] .djt-fx { grid-area: 2 / 2 / 3 / 4; }
 
-#dj-timeline[data-phone="tall"] .deck-fx-on { width: 56px; }   /* 위의 REC와 폭을 맞춘다 */
+#dj-timeline[data-phone] .deck-fx-on { width: 56px; }   /* 위의 REC와 폭을 맞춘다 */
 
-#dj-timeline[data-phone="tall"] .djt-panel[data-view="knobs"] .djt-target { grid-column-end: 4; }
+#dj-timeline[data-phone] .djt-panel[data-view="knobs"] .djt-target { grid-column-end: 4; }
 
-#dj-timeline[data-phone="tall"] .dj-pad-tools { grid-area: 2 / 1 / 3 / 4; }
+#dj-timeline[data-phone] .dj-pad-tools { grid-area: 2 / 1 / 3 / 4; }
 
-#dj-timeline[data-phone="tall"] .dj-pad-tools .ibtn { flex: 1 1 0; max-width: none; font-size: 12px; }
+#dj-timeline[data-phone] .dj-pad-tools .ibtn { flex: 1 1 0; max-width: none; font-size: 12px; }
 
-#dj-timeline[data-phone="tall"] .djt-panel:not([data-view="touch"]) .djt-fx,
-#dj-timeline[data-phone="tall"] .djt-panel[data-view="pads"] .djt-target,
-#dj-timeline[data-phone="tall"] .djt-panel:not([data-view="pads"]) .dj-pad-tools,
-#dj-timeline[data-phone="tall"] .djt-panel[data-view="knobs"] .booth-pads,
-#dj-timeline[data-phone="tall"] .djt-panel[data-view="touch"] .booth-pads:not(:has(.quick)) { display: none; }
+#dj-timeline[data-phone] .djt-panel:not([data-view="touch"]) .djt-fx,
+#dj-timeline[data-phone] .djt-panel[data-view="pads"] .djt-target,
+#dj-timeline[data-phone] .djt-panel:not([data-view="pads"]) .dj-pad-tools,
+#dj-timeline[data-phone] .djt-panel[data-view="knobs"] .booth-pads,
+#dj-timeline[data-phone] .djt-panel[data-view="touch"] .booth-pads:not(:has(.quick)) { display: none; }
 
 /* 자리의 높이: 화면이 높으면 조금 높아지고, 창이 아주 낮으면 효과 노브가 들어가는 104px까지 줄어든다. */
-#dj-timeline[data-phone="tall"] .djt-main { flex: 1 1 auto; grid-template: minmax(104px, clamp(112px, 16dvh, 136px)) / minmax(0, 1fr); }
+#dj-timeline[data-phone] .djt-main { flex: 1 1 auto; grid-template: minmax(104px, clamp(112px, 16dvh, 136px)) / minmax(0, 1fr); }
 
-#dj-timeline[data-phone="tall"] .booth-pads { grid-area: 1 / 1; }
+#dj-timeline[data-phone] .booth-pads { grid-area: 1 / 1; }
 
 /*
  * 터치 패드를 볼 때는 오른쪽에 고른 효과음 패드 네 개까지(.quick, dj.js)를 함께 둔다. 한 엄지로 문지르면서 다른 엄지로 친다.
  * 가장 좁은 폰에서도 패드 이름이 쪼개지지 않게 패드 칸은 128px보다 좁히지 않는다. 고른 패드가 없으면 터치 패드가 폭을 다 쓴다.
  */
-#dj-timeline[data-phone="tall"] .djt-panel[data-view="touch"] .djt-main:has(.quick) { grid-template-columns: minmax(0, 3fr) minmax(128px, 2fr); }
+#dj-timeline[data-phone] .djt-panel[data-view="touch"] .djt-main:has(.quick) { grid-template-columns: minmax(0, 3fr) minmax(128px, 2fr); }
 
-#dj-timeline[data-phone="tall"] .djt-panel[data-view="touch"] .booth-pads { grid-area: 1 / 2; }
+#dj-timeline[data-phone] .djt-panel[data-view="touch"] .booth-pads { grid-area: 1 / 2; }
 
-#dj-timeline[data-phone="tall"] .djt-panel[data-view="touch"] .dj-pads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#dj-timeline[data-phone] .djt-panel[data-view="touch"] .dj-pads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-#dj-timeline[data-phone="tall"] .djt-panel[data-view="touch"] .dj-pad:not(.quick) { display: none; }
+#dj-timeline[data-phone] .djt-panel[data-view="touch"] .dj-pad:not(.quick) { display: none; }
 
 /* 고른 패드가 하나나 셋이면 마지막 패드가 빈칸까지 채운다. */
-#dj-timeline[data-phone="tall"] .djt-panel[data-view="touch"] .dj-pad:nth-child(odd of .quick):nth-last-child(1 of .quick) { grid-column: 1 / -1; }
+#dj-timeline[data-phone] .djt-panel[data-view="touch"] .dj-pad:nth-child(odd of .quick):nth-last-child(1 of .quick) { grid-column: 1 / -1; }
 
 /* 가장 좁은 폰(320px쯤): 가장 긴 패드 이름이 쪼개지지 않게 줄인다. */
 @container booth (max-width: 340px) {
@@ -2148,54 +2148,6 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
   #dj-booth .dj-pad { font-size: 10px; }   /* DJ 모드는 왼쪽에 덱 글자 칸이 있어 패드가 더 좁다 */
 }
-
-/*
- * 가로: 위쪽 칸을 한 줄로 눕히고, 그 아래 왼쪽에 터치 패드(효과 노브), 오른쪽에 효과음 패드를 두어 두 엄지로 친다. 효과음 패드가 늘 보이므로 효과음 단추는 뺀다.
- * 높이가 모자라므로 펴 둔 동안 트랙 화면, 콘솔, 인스펙터를 숨기고 자리를 다 쓴다. 판을 접거나 세로로 들면 돌아온다.
- */
-#dj-timeline[data-phone="wide"]:not([hidden]) { flex: 1 1 0; }
-
-#dj-timeline[data-phone="wide"] .djt-side { flex-direction: row; }
-
-#dj-timeline[data-phone="wide"] .djt-target { flex: 1 1 0; }
-
-#dj-timeline[data-phone="wide"] .djt-view { flex: 0 0 160px; }
-
-#dj-timeline[data-phone="wide"] .djt-view [data-view="pads"] { display: none; }
-
-#dj-timeline[data-phone="wide"] .djt-view [data-view="knobs"] { border-radius: 0 5px 5px 0; }
-
-#dj-timeline[data-phone="wide"] .djt-fx { flex: 0 0 150px; }
-
-/* 두 단추는 아이콘과 이름 앞부분(DJ FX)을 빼고 좁게 둔다. */
-#dj-timeline[data-phone="wide"] :is(.djt-long, .dj-pad-tools .icon) { display: none; }
-
-#dj-timeline[data-phone="wide"] .dj-pad-tools .ibtn { flex: none; width: 64px; padding: 0; }
-
-#dj-timeline[data-phone="wide"] .dj-rec { order: 1; }   /* 세로 배치처럼 오른쪽 끝에 둔다 */
-
-/* 왼쪽은 작은 폰에서도 노브 칸마다 값과 화살표가 한 줄에 들어가는 폭(300px)을 지킨다. 아주 작으면 패드 이름이 들어가게 반보다 조금 좁게 둔다. */
-#dj-timeline[data-phone="wide"] .djt-main { flex: 1 1 0; grid-template: minmax(0, 1fr) / minmax(min(300px, 46%), 3fr) minmax(0, 4fr); }
-
-#dj-timeline[data-phone="wide"] .booth-pads { grid-area: 1 / 2; }
-
-/* 작은 폰을 눕혀도 가장 긴 패드 이름(Backspin)이 쪼개지지 않게 안쪽 여백을 줄인다. */
-#dj-timeline[data-phone="wide"] .dj-pad { padding: 0 3px 4px; }
-
-@container booth (max-width: 600px) {
-  #dj-timeline[data-phone="wide"] .dj-pads { gap: 4px; }
-
-  #dj-timeline[data-phone="wide"] .dj-pad { font-size: 10.5px; }
-}
-
-/* 트랙 화면은 크기를 그대로 두고 보이지만 않게 한다. 없애면(display: none) 스크롤한 자리와 재생선 따라가기가 처음으로 돌아간다. */
-.stage:has(> #dj-timeline[data-phone="wide"]:not([hidden])) { position: relative; }
-
-#dj-timeline[data-phone="wide"]:not([hidden]) ~ .arranger-wrap { position: absolute; inset: 0; visibility: hidden; }
-
-.dj-timeline-on .pg-app:has(#dj-timeline[data-phone="wide"]) :is(.console, #split-console, .inspector, #split-inspector, .insp-bar, .sb-panel, #split-sample) { display: none; }
-
-.dj-timeline-on .pg-app:has(> .console:not([hidden])):has(#dj-timeline[data-phone="wide"]) > .workspace { margin-bottom: 0; }
 
 /* 작은 휴대폰(360px쯤): 패드가 다섯 개씩이라 좁아 가장 긴 이름(Backspin)이 쪼개지므로 패드 사이 틈과 안쪽 여백을 줄인다. */
 @container booth (max-width: 400px) {
@@ -4645,7 +4597,7 @@ select.np-input { width: 132px; }
 /* ---------- 폰 화면 (phone.js) ----------
    세로로 든 폰(폭 768px 이하)과 가로로 눕힌 폰(손가락으로 쓰는 높이 500px 이하 화면). 메뉴 줄, 탭 줄, 컨트롤 바 대신 위에는 화면 바꾸기, 아래에는 재생 줄을 두고,
    트랙, 콘솔, DJ 타임라인을 한 번에 하나씩 보인다. 조건은 phone.js의 PHONE, LYING과 같아야 한다.
-   먼저 둘이 함께 쓰는 것을 세로 화면에 맞춰 적고, 눕혔을 때 달라지는 것만 아래 '눕힌 폰'에 적는다. */
+   둘은 같은 부품을 쓴다. 세로 화면에 맞춰 적고, 아래 '눕힌 폰'에는 놓는 자리와 크기만 적는다. 부품의 모양이나 쓰는 법이 갈라지지 않게 한다. */
 
 .ph-top, .ph-bar, .ph-tools, .ph-rename, .ph-clock, .ph-seek, .ph-snap, .ph-sheet-head, .ph-step, .ph-more, .ph-help { display: none; }
 
@@ -4834,8 +4786,6 @@ select.np-input { width: 132px; }
 
   [aria-pressed="true"] > .ph-s { color: #06290f; background: radial-gradient(ellipse at 50% 45%, #b9f7c5, var(--solo) 75%); }
 
-  .pg:not([data-ph-head="slim"]) .ph-ms { display: none; }   /* 트랙 머리에 M, S가 있을 때는 빼 둔다 */
-
   .ph-tool:is([data-act="track-read"], .ph-ms)[aria-pressed="true"] { color: var(--tx-1); background: none; }
 
   .ph-tools:not(.pasting) .ph-paste { display: none; }
@@ -4944,7 +4894,7 @@ select.np-input { width: 132px; }
 
   .ph-seek.held .ph-seek-rail::after { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55), 0 0 0 5px rgb(63 140 240 / 0.45); }
 
-  .ph-seek small { font: 600 10px/1 var(--pg-font); font-variant-numeric: tabular-nums; letter-spacing: 0.06em; color: var(--tx-3); }
+  .ph-seek small { font: 600 10px/1 var(--pg-font); white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: 0.06em; color: var(--tx-3); }
 
   .ph-seek[aria-disabled="true"] { cursor: default; }
 
@@ -4973,55 +4923,91 @@ select.np-input { width: 132px; }
   .ph-snap .icon { width: 19px; height: 19px; }
 
   /*
-   * 트랙 머리(눕힌 폰): 이름, M, S, 미터만 둔다. 나머지는 머리를 누르면 뜨는 트랙 편집 줄(.ph-tools)에 있다.
-   * 폭은 main.js의 PHONE_HEAD_WIDE다. 이름 칸은 바로 고치지 않고, 눌러도 머리를 누른 것으로 본다. 세로 화면의 더 좁은 머리는 아래 '좁은 트랙 머리'에 있다.
+   * 트랙 머리: 색 아이콘, 작은 이름, 얇은 미터만 두어 클립이 넓게 보인다. 폭은 main.js의 PHONE_HEAD다. 나머지는 머리를 누르면 뜨는 트랙 편집 줄(.ph-tools)에 있다.
+   * M과 S도 트랙 편집 줄에 있고, 켜져 있을 때만 아이콘 위에 작은 불로 보인다. 이름 칸은 바로 고치지 않고, 눌러도 머리를 누른 것으로 본다.
    */
-  .thead { grid-template: auto auto / minmax(0, 1fr); gap: 6px; padding: 0 5px 0 11px; }
+  .thead { grid-template: auto auto / minmax(0, 1fr); justify-items: center; gap: 5px; padding: 0 3px 0 6px; }
 
-  .thead::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--c, transparent); }
+  .thead::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--c, transparent); }
 
-  .thead > :is(.tnum, .ticon, .tauto-row), .thead :is(.auto-read, .tpeak) { display: none; }
+  .thead > :is(.tnum, .tauto-row), .thead :is(.auto-read, .tpeak) { display: none; }
 
-  .tname { height: 22px; padding: 0 18px 0 0; font-size: 13px; text-overflow: ellipsis; border: 0; pointer-events: none; }
+  .thead > .ticon { grid-area: auto; width: 32px; height: 30px; }
+
+  .tname {
+    width: 100%;
+    height: 13px;
+    padding: 0;
+    overflow: hidden;
+    font-size: 10.5px;
+    line-height: 13px;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border: 0;
+    pointer-events: none;
+  }
+
+  .shot-head .tname { grid-row: auto; order: 1; }   /* 효과음이 나는 동안 잠깐 생기는 'DJ 효과음' 줄도 아이콘 아래에 이름 */
 
   /*
-   * M과 S를 뺀 머리 전체를 덮는 투명한 단추. 폰 브라우저는 손가락이 닿은 넓이 안에 단추가 있으면 누르기를 그 단추로 끌어당긴다.
-   * 머리가 단추가 아니면 이름을 눌러도 M이나 옆 클립의 끝 손잡이가 눌리므로, 머리도 단추로 만든다.
+   * 머리 전체를 덮는 투명한 단추. 폰 브라우저는 손가락이 닿은 넓이 안에 단추가 있으면 누르기를 그 단추로 끌어당긴다.
+   * 머리가 단추가 아니면 머리를 눌러도 옆 클립의 끝 손잡이가 눌리므로, 머리도 단추로 만든다.
    */
-  .ph-more {
-    position: absolute;
-    inset: 0;
-    display: block;
-    padding: 0;
-    color: var(--tx-3);
-    background: none;
-    border: 0;
-    cursor: inherit;
-  }
+  .ph-more { position: absolute; inset: 0; display: block; padding: 0; background: none; border: 0; cursor: inherit; }
 
   .ph-more:active { background: rgb(255 255 255 / 0.07); }
 
-  .ph-more .icon { position: absolute; top: 12px; right: 6px; width: 14px; height: 14px; }
+  .msr-row { display: block; grid-column: 1; width: 44px; padding: 0; }
 
-  /* M과 S는 머리를 누르는 데 걸리지 않게 작게, 왼쪽에 붙인다. 오른쪽과 위는 머리를 누르는 자리다. */
-  .msr-row { display: grid; grid-column: 1; grid-template-columns: 30px 30px 1fr; gap: 5px 6px; padding: 0; }
+  .msr-row .msr { display: none; }
 
-  .msr-row .msr { position: relative; height: 24px; min-width: 0; font-size: 11px; border-radius: 4px; touch-action: manipulation; }   /* relative: 머리를 덮는 단추보다 위 */
+  .msr-row .msr:is(.m, .s)[aria-pressed="true"] {
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    display: block;
+    width: 17px;
+    min-width: 0;
+    height: 15px;
+    font-size: 10px;
+    border-radius: 3px;
+    pointer-events: none;
+  }
 
-  .tmeter-wrap { grid-column: 1 / 4; margin: 0; }
+  .msr-row .msr.s[aria-pressed="true"] { right: 3px; left: auto; }
 
-  .tmeter { height: 4px; }
+  .tmeter-wrap { margin: 0; }
 
-  .add-track { justify-content: center; width: 100%; height: 40px; padding: 0; }
+  .tmeter { height: 3px; }
+
+  .add-row { display: grid; place-content: center; }
+
+  .add-track { justify-content: center; width: 40px; height: 40px; padding: 0; }
+
+  .add-track span { display: none; }
 
   /* 오토메이션 레인의 머리: 항목 고르기 아래에 R과 초기화, 빼기와 더하기를 두 줄로. 값 상자는 빼고 그래프를 넓게 본다. */
-  .auto-head { grid-template: 32px 28px 28px / 1fr 1fr; gap: 3px 4px; padding: 0 5px 0 8px; }
+  .auto-head { grid-template: 26px 30px 30px / 1fr 1fr; gap: 3px 2px; padding: 0 3px 0 5px; }
 
   .auto-head :is(.auto-top, .auto-pm) { display: contents; }
 
-  .auto-head .auto-param { grid-area: 1 / 1 / 2 / 3; height: 32px; font-size: 16px; }
+  /* 글자가 16px보다 작으면 아이폰이 누를 때 화면을 키우므로, 16px로 두고 모양만 줄인다. */
+  .auto-head .auto-param {
+    grid-area: 1 / 1 / 2 / 3;
+    width: calc(100% / 0.7);
+    height: calc(26px / 0.7);
+    margin: 0 -50% -12px 0;
+    padding: 0;
+    font-size: 16px;
+    text-align: center;
+    text-align-last: center;
+    appearance: none;
+    transform: scale(0.7);
+    transform-origin: 0 0;
+  }
 
-  .auto-head :is(.msr.auto-read, .auto-clear, .auto-pm button) { width: auto; height: 28px; margin: 0; border-radius: 4px; touch-action: manipulation; }
+  .auto-head :is(.msr.auto-read, .auto-clear, .auto-pm button) { width: auto; min-width: 0; height: 30px; margin: 0; padding: 0; border-radius: 4px; touch-action: manipulation; }
 
   .auto-head .auto-read { grid-area: 2 / 1; }
 
@@ -5034,65 +5020,6 @@ select.np-input { width: 132px; }
   .auto-head .icon { width: 14px; height: 14px; }
 
   .auto-value { display: none; }
-
-  /*
-   * 좁은 트랙 머리(세로로 든 폰): 색 아이콘, 작은 이름, 얇은 미터만 두어 클립이 넓게 보인다. 폭은 main.js의 PHONE_HEAD다.
-   * M과 S는 트랙 편집 줄에 있고, 켜져 있을 때만 아이콘 위에 작은 불로 보인다. 머리 전체가 누르는 자리다.
-   */
-  .pg[data-ph-head="slim"] .thead { justify-items: center; gap: 5px; padding: 0 3px 0 6px; }
-
-  .pg[data-ph-head="slim"] .thead::before { width: 3px; }
-
-  .pg[data-ph-head="slim"] .thead > .ticon { display: grid; grid-area: auto; width: 32px; height: 30px; }
-
-  .pg[data-ph-head="slim"] .tname { width: 100%; height: 13px; padding: 0; overflow: hidden; font-size: 10.5px; line-height: 13px; text-align: center; white-space: nowrap; }
-
-  .pg[data-ph-head="slim"] .shot-head .tname { grid-row: auto; order: 1; }   /* 효과음이 나는 동안 잠깐 생기는 'DJ 효과음' 줄도 아이콘 아래에 이름 */
-
-  .pg[data-ph-head="slim"] .ph-more .icon { display: none; }
-
-  .pg[data-ph-head="slim"] .msr-row { display: block; width: 44px; }
-
-  .pg[data-ph-head="slim"] .msr-row .msr { display: none; }
-
-  .pg[data-ph-head="slim"] .msr-row .msr:is(.m, .s)[aria-pressed="true"] {
-    position: absolute;
-    top: 5px;
-    left: 5px;
-    display: block;
-    width: 17px;
-    height: 15px;
-    font-size: 10px;
-    border-radius: 3px;
-    pointer-events: none;
-  }
-
-  .pg[data-ph-head="slim"] .msr-row .msr.s[aria-pressed="true"] { right: 3px; left: auto; }
-
-  .pg[data-ph-head="slim"] .tmeter { height: 3px; }
-
-  .pg[data-ph-head="slim"] .add-row { display: grid; place-content: center; }
-
-  .pg[data-ph-head="slim"] .add-track { width: 40px; }
-
-  .pg[data-ph-head="slim"] .add-track span { display: none; }
-
-  /* 레인의 머리: 항목 고르기는 글자가 16px보다 작으면 아이폰이 누를 때 화면을 키우므로, 16px로 두고 모양만 줄인다. */
-  .pg[data-ph-head="slim"] .auto-head { grid-template: 26px 30px 30px / 1fr 1fr; gap: 3px 2px; padding: 0 3px 0 5px; }
-
-  .pg[data-ph-head="slim"] .auto-head .auto-param {
-    width: calc(100% / 0.7);
-    height: calc(26px / 0.7);
-    margin: 0 -50% -12px 0;
-    padding: 0;
-    text-align: center;
-    text-align-last: center;
-    appearance: none;
-    transform: scale(0.7);
-    transform-origin: 0 0;
-  }
-
-  .pg[data-ph-head="slim"] .auto-head :is(.msr.auto-read, .auto-clear, .auto-pm button) { height: 30px; min-width: 0; padding: 0; }
 
   /* 손가락 조작: 화면은 아무 데나 밀어 옮기고, 고른 클립과 눈금자만 끈다(arranger.js의 byFinger와 맞춘다). */
   .arranger, .clip { touch-action: pan-x pan-y; }
@@ -5375,87 +5302,85 @@ select.np-input { width: 132px; }
 }
 
 /* ---------- 눕힌 폰 ----------
-   높이가 300~430px뿐이라 줄을 아낀다: 화면 바꾸기와 재생 줄을 한 줄로 합치고, 편집 판은 트랙 화면의 오른쪽에 세우고, 콘솔 스트립은 두 칸으로 나눈다. */
+   높이가 300~430px뿐이라 위아래로 쌓던 것을 옆으로 놓는다: 맨 위 줄, 시간 줄, 재생 줄을 한 줄로 합치고, DJ 타임라인은 트랙 화면의 왼쪽, 편집 판은 오른쪽에 세우고, 콘솔 스트립은 두 칸으로 나눈다. */
 
 @media (min-width: 561px) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse) {
   .pg { --ruler: 36px; --row: 64px; }
 
-  .pg-app { grid-template: 48px minmax(0, 1fr) auto auto / minmax(0, 1fr) auto; }
+  /* 맨 위 한 줄: 메뉴, 화면 바꾸기, 저장 / 시간 / 재생 단추. 시간에 숫자 셋이 들어갈 폭(168px)을 먼저 주고, 단추들은 남는 만큼 커진다. */
+  .pg-app { grid-template: 48px minmax(0, 1fr) auto auto / auto minmax(168px, 1fr) auto; }
 
-  .pg-app > :is(.workspace, .pg-none, .console) { grid-area: 2 / 1 / 3 / 3; }
+  .pg-app > :is(.workspace, .pg-none, .console) { grid-area: 2 / 1 / 3 / 4; }
 
-  .ph-rename { grid-area: 3 / 1 / 4 / 3; }
+  .ph-rename { grid-area: 3 / 1 / 4 / 4; }
 
-  .ph-tools { grid-area: 4 / 1 / 5 / 3; }
+  .ph-tools { grid-area: 4 / 1 / 5 / 4; }
 
-  /* 시간 줄을 따로 둘 높이가 없어 트랙 머리 위의 빈칸에 두 줄로 줄여 두고, 스냅은 눈금자 줄의 오른쪽 끝으로 옮긴다. */
-  .ph-clock {
-    z-index: 8;
-    grid-area: 2 / 1;
-    place-self: start;
-    grid-template: 16px 12px / auto 1fr;
-    align-content: center;
-    gap: 0 8px;
-    width: var(--head);
-    height: var(--ruler);
-    padding-left: 10px;
-    text-align: left;
-    border-right: 1px solid var(--line);
-    box-shadow: none;
-  }
-
-  body:not([data-ph-view="tracks"]) .ph-clock, body[data-ph-view="console"]:not(.no-tabs) .ph-seek { display: none; }
-
-  .ph-lcd { display: block; font-size: 0; white-space: nowrap; }
-
-  .ph-lcd + .ph-lcd { border: 0; }
-
-  .ph-lcd:first-child { grid-column: 1 / 3; }
-
-  .ph-lcd b { font-size: 10.5px; line-height: 12px; color: var(--tx-2); text-shadow: none; }
-
-  .ph-lcd .ph-time { font-size: 15px; font-weight: 600; line-height: 16px; color: var(--lcd); }
-
-  .ph-lcd small { display: none; }
-
-  .ph-lcd:nth-child(2) small { display: inline; margin-left: 3px; font: 500 10.5px/12px var(--num); letter-spacing: 0; color: var(--tx-2); }
-
-  .ph-snap { right: 0; left: auto; width: 44px; border-right: 0; border-left: 1px solid var(--line); box-shadow: -6px 0 10px rgb(0 0 0 / 0.25); }
-
-  /* 맨 위 줄: 왼쪽에 메뉴, 화면 바꾸기, 저장. 오른쪽에 재생 줄 */
   .ph-top { height: 48px; }
 
-  .ph-views { flex-basis: 250px; }
+  :is(.no-tabs, .dj-playing) .ph-top { grid-column: 1 / 4; }   /* 시간과 재생 단추가 없을 때 */
 
-  @media (max-width: 620px) {
-    .ph-view .icon { display: none; }   /* 가장 작은 폰(568px)에서는 글자만 */
+  .ph-views { display: grid; flex: 0 1 auto; grid-template-columns: repeat(3, minmax(48px, 72px)); }
+
+  .ph-view .icon { display: none; }
+
+  @media (min-width: 900px) {
+    .ph-view .icon { display: block; }
   }
 
-  .ph-save { margin-left: auto; }
+  .ph-clock, .ph-seek { grid-area: 1 / 2; }
+
+  .ph-clock { height: 48px; border-right: 1px solid var(--line); border-left: 1px solid var(--line); container-type: inline-size; }
+
+  .ph-lcd { gap: 3px; }
+
+  .ph-lcd b { font-size: clamp(15px, 9.5cqi, 22px); }
+
+  body[data-ph-view="console"]:not(.no-tabs) .ph-seek { gap: 3px; padding: 0 12px; }
+
+  .ph-seek-rail { height: 22px; }
+
+  .ph-seek-rail::before { inset: 8px 0; }
 
   .ph-bar {
-    grid-area: 1 / 2;
-    grid-template-columns: repeat(7, 42px);
+    grid-area: 1 / 3;
+    grid-template-columns: repeat(7, minmax(36px, 42px));
     height: 48px;
     padding: 0 4px;
     background: linear-gradient(#444447, #333336);
     border-top: 0;
     border-bottom: 1px solid var(--line);
-    border-left: 1px solid var(--line);
   }
 
-  .ph-bar .ph-btn { width: 42px; }
+  .ph-bar .ph-btn { width: 100%; }
 
-  .ph-play { width: 42px; height: 42px; }
+  .ph-play { width: min(100%, 42px); height: auto; aspect-ratio: 1; }
 
-  /* 트랙 화면 */
+  /* 작은 폰(아이폰 SE 667px, 640px): 단추를 가장 작게 줄이고 남는 폭(498px은 단추들의 몫)을 시간에 준다. */
+  @media (max-width: 700px) {
+    .pg-app { grid-template-columns: auto minmax(min(168px, 100vw - 498px), 1fr) auto; }
+
+    .ph-top { gap: 2px; padding: 0 2px; }
+
+    .ph-top .ph-btn { width: 38px; }
+  }
+
+  /* 가장 작은 폰(568px): 시간만 보인다 */
+  @media (max-width: 620px) {
+    .ph-clock { grid-template-columns: minmax(0, 1fr); }
+
+    .ph-lcd + .ph-lcd, body[data-ph-view="console"]:not(.no-tabs) .ph-seek { display: none; }
+  }
+
+  /* 트랙 줄이 낮아(64px) 머리의 틈을 줄인다 */
   .thead { gap: 4px; }
 
-  .tname { height: 18px; }
+  /* DJ 타임라인: 세로 화면에서 위에 있던 판을 트랙 화면의 왼쪽에 세운다. 폭은 가장 좁은 세로 폰(320px)보다 좁히지 않고, 남는 높이는 터치 패드와 효과음 패드가 쓴다. */
+  .stage:has(> #dj-timeline[data-phone]:not([hidden])) { flex-direction: row; }
 
-  .ph-more .icon { top: 8px; }
+  #dj-timeline[data-phone] { flex: 0 0 clamp(320px, 46%, 420px); border-right: 1px solid #0d0d0e; border-bottom: 0; }
 
-  .msr-row { row-gap: 4px; }
+  #dj-timeline[data-phone] .djt-main { grid-template-rows: minmax(104px, 1fr); }
 
   /* 편집 줄: 단추가 모두 한 번에 보이게 폭을 나눠 갖는다 */
   .ph-tools:not([hidden]) { height: 48px; padding: 0 4px; mask-image: none; }
@@ -5481,9 +5406,7 @@ select.np-input { width: 132px; }
 
   .inspector .insp-ratio input { width: 68px; }
 
-  /* 콘솔: 왼쪽 칸에 플러그인, EQ, 팬, 오른쪽 칸에 페이더를 두어 페이더를 길게 쓴다. DJ 타임라인을 켜 둔 채로도 보인다. */
-  body[data-ph-view="console"] .pg-app > .console { display: flex !important; }
-
+  /* 콘솔: 왼쪽 칸에 플러그인, EQ, 팬, 오른쪽 칸에 페이더를 두어 페이더를 길게 쓴다. */
   .strip, .strip.master {
     display: grid;
     grid-template: repeat(4, auto) minmax(0, 1fr) auto auto / 78px 78px;

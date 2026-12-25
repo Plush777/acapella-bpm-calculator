@@ -311,7 +311,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     <span class="tnum">${i + 1}</span>
     <span class="ticon">${icon('wave')}</span>
     <input class="tname" type="text" value="${escape(track.name)}" data-act="rename" aria-label="트랙 ${i + 1} 이름" spellcheck="false">
-    <button type="button" class="ph-more" aria-label="트랙 ${i + 1} 편집 줄">${icon('chevron')}</button>
+    <button type="button" class="ph-more" aria-label="트랙 ${i + 1} 편집 줄"></button>
     <div class="msr-row">
       <button type="button" class="msr m" data-act="mute" ${pressed(track.mute)} title="뮤트">M</button>
       <button type="button" class="msr s" data-act="solo" ${pressed(track.solo)} title="솔로">S</button>
