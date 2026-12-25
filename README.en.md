@@ -76,6 +76,15 @@ Built with plain JavaScript and CSS, without a framework.
 - Apps: [Electron](https://www.electronjs.org), [Capacitor](https://capacitorjs.com)
 - Cloud: [Firebase](https://firebase.google.com)
 
+## References
+
+These are the services and software we referred to while making .wavmix.
+
+- Design system: [Vercel](https://vercel.com/design), Logic Pro
+- Main page layout: [Suno Studio](https://suno.com/studio-welcome), [BandLab](https://www.bandlab.com/), [NAVER Whale](https://whale.naver.com/ko/)
+- DAW: Cakewalk Sonar, Logic Pro, FL Studio, FL Studio Mobile, BandLab mobile app
+- DJ software: rekordbox, VirtualDJ, YOU.DJ
+
 ## Documentation
 
 The documents are written in Korean.
