@@ -421,6 +421,8 @@ const actions = {
     renderSelection();
   },
   isSelected,
+  /** 폰 화면에서 트랙 화면을 톡 눌렀다. on은 트랙 머리(이름)를 눌렀는지, again은 이미 고른 트랙이었는지다. */
+  tapHead: (on, again) => tapHead(on, again),
   /** 클립을 더블클릭하면 인스펙터를 열고 클립 내용을 보인다. 이미 열려 있으면 클립 내용으로만 바꾼다. 폰 화면에서는 클립 편집 줄이 대신한다. */
   openClipInspector: () => { if (!isPhone()) showClipInspector(); },
   /** 트랙 화면의 오른쪽 클릭. 클립 칸은 편집 메뉴, 트랙 칸은 트랙 메뉴 */
@@ -2343,8 +2345,9 @@ const samples = createSamples({
 let openContextMenu = () => {};
 let openCustomMenu = () => {};
 
-// 폰 화면의 메뉴 서랍이 열려 있는지. 실제 내용은 bindMenubar에서 채운다.
+// 폰 화면의 메뉴 서랍이 열려 있는지와, 트랙 편집 줄을 여닫는 것. 실제 내용은 bindMenubar에서 채운다.
 let isPhoneMenuOpen = () => false;
+let tapHead = () => {};
 
 const bindMenubar = () => {
   const zoomBy = (factor) => actions.zoom(factor, null);
@@ -2408,6 +2411,10 @@ const bindMenubar = () => {
       phone.openTool('stretch');
       toast('이 소리의 원본 템포를 모릅니다. 원본 칸에 BPM을 넣으면 맞출 수 있습니다.', 4000);
     },
+    // 폰 화면의 트랙 편집 줄에만 있는 것. 넓은 화면에서는 트랙 머리의 단추와 고르기 칸이 한다.
+    'track-lanes': () => actions.toggleLanes(view.track),
+    'track-read': () => actions.toggleAllAutoRead(view.track),
+    'track-gain': () => actions.setClipEdit(view.track, view.gainEdit.includes(view.track) ? 'clips' : 'gain'),
   };
   // 열린 프로젝트가 없어도 쓸 수 있는 명령. 나머지는 보이는 프로젝트가 있어야 하므로 끈다.
   const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'import', 'home', 'help', 'privacy', 'dj-play']);
@@ -2489,28 +2496,45 @@ const bindMenubar = () => {
   });
 
   // 폰 화면(phone.js): 메뉴 줄, 탭 줄, 컨트롤 바 대신 보이는 단추들. 메뉴와 같은 명령을 부른다.
-  const phone = createPhone({
-    onAction,
-    getState: () => ({
-      ...getState(),
+  const phoneState = () => {
+    const base = getState();
+    const track = pickedTrack();
+    return {
+      ...base,
+      checked: {
+        ...base.checked,
+        'track-lanes': Boolean(track) && view.lanes.includes(track.id),
+        'track-read': track && { on: true, mixed: 'mixed', off: false }[readState(track)],
+        'track-gain': Boolean(track) && view.gainEdit.includes(track.id),
+      },
       view: phoneView(),
       playing: engine.isPlaying(),
       dirty: view.dirty,
       clips: view.selection.length,
       fit: fitState(),
-    }),
+      track,
+    };
+  };
+  const phone = createPhone({
+    onAction,
+    getState: phoneState,
+    renameTrack: (id, name) => actions.renameTrack(id, name),
     showView: (next) => showPhoneView(next),
     getTabs: tabList,
     selectTab: pickTab,
     closeTab: dropTab,
     shiftGain,
     onTool: (tool) => arranger.setStretchTool(tool === 'stretch'),
-    // 줄이나 판이 떠서 트랙 화면이 낮아지면 고른 클립의 트랙이 가려질 수 있다. 자리가 바뀐 다음 보이는 데로 옮긴다.
-    onRoom: () => requestAnimationFrame(() => { if (selectedClip()) arranger.pickTrack(selectedClip().trackId); }),
+    // 줄이나 판이 떠서 트랙 화면이 낮아지면 고른 클립이나 트랙이 가려질 수 있다. 자리가 바뀐 다음 보이는 데로 옮긴다.
+    onRoom: () => requestAnimationFrame(() => {
+      const id = selectedClip()?.trackId ?? view.track;
+      if (id) arranger.pickTrack(id);
+    }),
     onChange: () => arranger.render(),
   });
   renderPhone = phone.render;
   isPhoneMenuOpen = phone.isOpen;
+  tapHead = phone.tapHead;
 
   // 오른쪽 클릭 메뉴: 메뉴 줄의 편집, 트랙 메뉴를 그대로 띄운다(트랙 화면에서 부른다).
   const contextMenu = createContextMenu(document.body, { onAction, getState });
@@ -2542,6 +2566,7 @@ const STRIPS_MIN = 120;      // 마스터 칸을 넓혀도 트랙 스트립 칸�
 const SAMPLES_MIN = 280;     // 샘플 브라우저의 가장 좁은 폭. 사이트 화면이 이보다 좁으면 쓰기 어렵다.
 const SAMPLES_MAX = 900;
 const ARRANGER_MIN = 320;    // 샘플 브라우저를 넓혀도 트랙 영역은 이만큼 남긴다.
+const PHONE_HEAD = 108;      // 폰 화면의 트랙 헤더 폭. 손가락으로 누를 M, S 단추(44px) 두 개가 들어간다.
 const SAMPLE_LIST_SNAP = 80; // 받은 샘플 목록을 이보다 낮게 줄이면 머리 줄만 남긴다. 0으로 기억한다.
 
 const loadLayout = () => {
@@ -2570,13 +2595,17 @@ const saveLayout = () => {
 };
 
 let headFrame = 0;
-const setHead = (width) => {
-  layout.head = width;
+/** 트랙 헤더를 이 폭으로 그린다. 폰 화면의 폭은 정해져 있어 기억하지 않는다(setHead는 기억할 폭까지 바꾼다). */
+const showHead = (width) => {
   view.head = width;
   document.body.style.setProperty('--head', `${width}px`);
   // 끄는 동안 너무 자주 다시 그리지 않도록 화면이 바뀔 때 한 번만 그린다.
   cancelAnimationFrame(headFrame);
   headFrame = requestAnimationFrame(() => arranger.render());
+};
+const setHead = (width) => {
+  layout.head = width;
+  showHead(width);
 };
 
 const bindLayout = () => {
@@ -2979,7 +3008,8 @@ const bindLayout = () => {
       sampleSplitter.apply(layout.samples);
       fitShelf();
     }
-    splitters[1].apply(layout.head);
+    if (isPhone()) showHead(PHONE_HEAD);
+    else splitters[1].apply(layout.head);
     splitters[2].apply(layout.console);
   };
   // 마스터 칸 폭은 비율(%)이라 창 크기가 바뀌어도 CSS가 맞춘다.

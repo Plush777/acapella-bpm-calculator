@@ -50,7 +50,7 @@ export default {
   'samples.terms.samplefocus': 'View Sample Focus terms',
   'light.any.title': 'Work comfortably anywhere',
   'light.any.body': 'The web, Windows, and Android are all supported. You can get to work right away even where installing a DAW is difficult.',
-  'light.any.shot': 'The playground on a phone, with tracks above and the console below.',
+  'light.any.shot': 'The playground on a phone, switching from tracks to the console during playback.',
   'light.free.title': 'Light and free',
   'light.free.body': 'No need to install or launch a heavy DAW. Open it right on the web and start with ease.',
   'features.title': 'Core features for acapella remixes',

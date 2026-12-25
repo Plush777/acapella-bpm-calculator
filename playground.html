@@ -620,7 +620,23 @@
       <button type="button" class="ph-tool" data-act="merge"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#merge"/></svg><span>합치기</span></button>
       <button type="button" class="ph-tool" data-act="copy"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#copy"/></svg><span>복사</span></button>
       <button type="button" class="ph-tool" data-act="paste"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#paste"/></svg><span>붙여넣기</span></button>
-      <button type="button" class="ph-tool" data-act="delete"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg><span>지우기</span></button>
+      <button type="button" class="ph-tool ph-danger" data-act="delete"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg><span>지우기</span></button>
+    </div>
+
+    <!-- 폰 화면의 트랙 편집 줄(phone.js): 트랙 이름을 누르면 클립 편집 줄 자리에 뜬다. 좁은 트랙 머리에서 뺀 것을 모두 여기서 한다. -->
+    <form class="ph-rename" id="ph-rename" hidden>
+      <input type="text" id="ph-track-name" aria-label="트랙 이름" autocomplete="off" spellcheck="false" enterkeyhint="done">
+      <button type="submit" class="win-btn default">완료</button>
+    </form>
+    <div class="ph-tools" id="ph-track-tools" role="group" aria-label="트랙 편집" hidden>
+      <button type="button" class="ph-tool" id="ph-rename-open" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#pencil"/></svg><span>이름</span></button>
+      <button type="button" class="ph-tool ph-paste" data-act="paste"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#paste"/></svg><span>붙여넣기</span></button>
+      <button type="button" class="ph-tool" data-act="track-lanes" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#envelope"/></svg><span>오토메이션</span></button>
+      <button type="button" class="ph-tool" data-act="track-read" aria-pressed="true" aria-label="오토메이션 읽기(모든 항목)"><b class="ph-r" aria-hidden="true">R</b><span>읽기</span></button>
+      <button type="button" class="ph-tool" data-act="track-gain" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#chart"/></svg><span>게인 그래프</span></button>
+      <button type="button" class="ph-tool ph-up" data-act="move-track-up" aria-label="트랙 위로 옮기기"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg><span>위로</span></button>
+      <button type="button" class="ph-tool" data-act="move-track-down" aria-label="트랙 아래로 옮기기"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg><span>아래로</span></button>
+      <button type="button" class="ph-tool ph-danger" data-act="remove-track" aria-label="트랙 지우기"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg><span>지우기</span></button>
     </div>
 
     <!-- 폰 화면의 재생 줄(phone.js): 컨트롤 바 대신 맨 아래에 둔다 -->
@@ -1011,6 +1027,7 @@
             <div><dt>자르기 단추</dt><dd>재생선 자리에서 클립을 둘로 자릅니다. 위쪽 눈금자를 눌러 재생선을 먼저 옮기세요.</dd></div>
             <div><dt>BPM에 맞추기 단추</dt><dd>클립을 프로젝트 템포에 맞게 늘이거나 줄입니다. 음높이는 그대로입니다.</dd></div>
             <div><dt>늘이기 단추</dt><dd>늘이기 비율과 원본 템포를 고칩니다. 열어 둔 동안 고른 클립의 오른쪽 끝을 끌면 자르는 대신 늘입니다.</dd></div>
+            <div><dt>트랙 이름 누르기</dt><dd>아래에 트랙 편집 줄을 띄웁니다. 이름 바꾸기, 오토메이션, 게인 그래프, 순서 옮기기, 지우기가 있습니다. 다시 누르면 닫힙니다.</dd></div>
             <div><dt>눈금자 끌기</dt><dd>반복 구간을 정합니다.</dd></div>
           </dl>
         </section>

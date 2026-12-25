@@ -5,6 +5,8 @@
 //   눈금자 줄의 양 끝       시간과 템포(누르면 프로젝트 설정), 스냅
 //   클립 편집 줄(.ph-tools) 클립을 고르면 뜬다. 자르기(재생선 자리), BPM에 맞추기, 늘이기, 피치, 페이드, 게인, 복사, 붙여넣기, 지우기
 //                           복사한 다음에는 고른 클립이 없어도 붙여넣기만 남아, 붙여넣을 자리를 누르고 바로 넣을 수 있다.
+//   트랙 편집 줄            트랙 이름을 누르면 클립 편집 줄 자리에 뜬다. 이름, 오토메이션, 읽기, 게인 그래프, 위아래로 옮기기, 지우기.
+//                           폰의 트랙 머리에는 이름과 M, S, 미터만 있고 나머지는 모두 여기서 한다.
 //   편집 판                 늘이기, 피치, 페이드, 게인을 누르면 뜬다. 인스펙터의 칸을 그대로 쓰고, 고른 도구의 줄(data-tool)만 보인다.
 //   재생 줄(.ph-bar)        파일 가져오기, 실행 취소, 처음으로, 재생, 반복 구간, 다시 실행, 메트로놈
 //
@@ -43,26 +45,32 @@ const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/icon
  * @param {(act: string) => void} deps.onAction  메뉴 줄과 같은 명령
  * @param {() => object} deps.getState   메뉴 상태(disabled, checked, labels)에 아래를 더한 것
  *        view: 보이는 화면('tracks' | 'console' | 'dj' | 'decks'(DJ 모드)), playing, dirty,
- *        clips: 고른 클립 수, fit: { text, disabled } BPM에 맞추기 단추
+ *        clips: 고른 클립 수, fit: { text, disabled } BPM에 맞추기 단추, track: 고른 트랙(없으면 undefined)
+ * @param {(id: string, name: string) => void} deps.renameTrack
  * @param {(view: string) => void} deps.showView   화면 바꾸기
  * @param {() => object[]} deps.getTabs   열린 탭들(탭 줄에 그리는 것과 같다)
  * @param {(id: string) => void} deps.selectTab
  * @param {(id: string) => void} deps.closeTab
  * @param {(amount: number) => void} deps.shiftGain   고른 클립의 게인을 amount dB만큼 옮긴다
  * @param {(tool: string | null) => void} deps.onTool   편집 판의 도구가 바뀌었다(판을 닫으면 null)
- * @param {() => void} deps.onRoom   클립 편집 줄이나 판이 떠서 트랙 화면이 낮아졌다
+ * @param {() => void} deps.onRoom   편집 줄이나 판이 떠서 트랙 화면이 낮아졌거나, 고른 트랙의 자리가 바뀌었다
  * @param {() => void} deps.onChange   폰 화면이 되거나 넓은 화면으로 돌아갔다
  */
 export const createPhone = ({
-  onAction, getState, showView, getTabs, selectTab, closeTab, shiftGain, onTool, onRoom, onChange,
+  onAction, getState, renameTrack, showView, getTabs, selectTab, closeTab, shiftGain, onTool, onRoom, onChange,
 }) => {
   const tools = byId('ph-tools');
+  const trackTools = byId('ph-track-tools');
+  const rename = byId('ph-rename');
+  const nameInput = byId('ph-track-name');
   const sheet = byId('inspector');
   const menu = byId('ph-menu');
   const menuBody = byId('ph-menu-body');
   let tool = null;             // 편집 판에 보이는 도구. 닫혀 있으면 null
   let openGroup = 'mb-file';   // 메뉴 서랍에서 펼쳐 둔 메뉴. 다음에 열 때도 펼쳐 둔다.
   let pasting = false;         // 복사하고 아직 붙여넣지 않았는지
+  let trackOpen = false;       // 트랙 편집 줄을 열어 두었는지
+  let renaming = null;         // 이름을 고치는 중인 트랙 { id, name }
 
   /** 명령을 부른다. 복사하면 붙여넣기 단추를 남겨 두고, 붙여넣으면 거둔다. */
   const act = (name) => {
@@ -70,6 +78,7 @@ export const createPhone = ({
     if (name === 'paste') pasting = false;
     onAction(name);
     render();
+    if (name.startsWith('move-track')) onRoom();
   };
 
   /* ---------- 편집 판의 -/+ 단추 ---------- */
@@ -149,6 +158,52 @@ export const createPhone = ({
     else setTool(picked === tool ? null : picked);
   });
 
+  /* ---------- 트랙 편집 줄 ---------- */
+
+  const saveName = () => {
+    const name = nameInput.value.trim();
+    if (!renaming || !name || name === renaming.name) return;
+    const { id } = renaming;
+    renaming.name = name;
+    renameTrack(id, name);
+  };
+
+  /** 이름 칸을 track의 것으로 연다. null이면 적은 이름을 넣고 닫는다. */
+  const setRenaming = (track) => {
+    saveName();
+    renaming = track && { id: track.id, name: track.name };
+    rename.hidden = !track;
+    byId('ph-rename-open').setAttribute('aria-pressed', String(Boolean(track)));
+    if (!track) return;
+    nameInput.value = track.name;
+    nameInput.focus();
+    nameInput.select();
+  };
+
+  nameInput.addEventListener('change', saveName);
+  nameInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    nameInput.value = renaming.name;   // 고치지 않은 것으로 하고 닫는다
+    setRenaming(null);
+  });
+  rename.addEventListener('submit', (event) => {
+    event.preventDefault();
+    setRenaming(null);
+  });
+
+  trackTools.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.act) act(button.dataset.act);
+    else setRenaming(renaming ? null : getState().track);
+  });
+
+  /** 트랙 화면을 톡 눌렀다. 트랙 이름이면 편집 줄을 열고, 열어 둔 트랙을 다시 눌렀거나 다른 곳이면 닫는다. */
+  const tapHead = (on, again) => {
+    trackOpen = on && !(again && trackOpen);
+    render();
+  };
+
   /* ---------- 단추 상태 ---------- */
 
   const bars = [byId('ph-top'), byId('ph-bar'), byId('ph-clock'), byId('ph-snap')];
@@ -162,25 +217,29 @@ export const createPhone = ({
       el.setAttribute('aria-pressed', String(el.dataset.view === state.view));
     });
     const acts = (root) => (root.matches('[data-act]') ? [root] : [...root.querySelectorAll('[data-act]')]);
-    [...bars, tools].flatMap(acts).forEach((el) => {
+    [...bars, tools, trackTools].flatMap(acts).forEach((el) => {
       const name = el.dataset.act;
       el.disabled = state.disabled.has(name);
-      if (el.hasAttribute('aria-pressed')) el.setAttribute('aria-pressed', String(Boolean(state.checked[name])));
+      if (el.hasAttribute('aria-pressed')) el.setAttribute('aria-pressed', String(state.checked[name] || false));   // 읽기는 일부만 켜져 있으면 mixed
     });
     byId('ph-playicon').setAttribute('href', `img/icons.svg#${state.playing ? 'stop' : 'play'}`);
     byId('ph-play').setAttribute('aria-label', state.playing ? '정지' : '재생');
     byId('ph-save').classList.toggle('dirty', state.dirty);
     byId('ph-save').setAttribute('aria-label', state.dirty ? '저장 (저장하지 않은 내용 있음)' : '저장');
 
-    const wasHidden = tools.hidden;
+    const wasHidden = tools.hidden && trackTools.hidden;
     const toPaste = pasting && !state.disabled.has('paste');
-    tools.hidden = state.view !== 'tracks' || !(state.clips || toPaste);
+    if (state.view !== 'tracks' || state.clips || !state.track) trackOpen = false;
+    trackTools.hidden = !trackOpen;
+    trackTools.classList.toggle('pasting', toPaste);
+    if (renaming && (!trackOpen || state.track.id !== renaming.id)) setRenaming(null);
+    tools.hidden = trackOpen || state.view !== 'tracks' || !(state.clips || toPaste);
     tools.classList.toggle('many', state.clips > 1);
     tools.classList.toggle('paste-only', !state.clips);
     byId('ph-fit').textContent = state.fit.text;
     byId('ph-fit').closest('button').disabled = state.fit.disabled;
     if (tools.hidden || state.clips !== 1) setTool(null);
-    if (wasHidden && !tools.hidden) onRoom();
+    if (wasHidden && !(tools.hidden && trackTools.hidden)) onRoom();
   };
 
   byId('ph-views').addEventListener('click', (event) => {
@@ -262,5 +321,5 @@ export const createPhone = ({
     render();
   });
 
-  return { render, openTool: setTool, isOpen: () => menu.open };
+  return { render, openTool: setTool, tapHead, isOpen: () => menu.open };
 };

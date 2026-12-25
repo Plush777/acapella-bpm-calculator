@@ -50,7 +50,7 @@ export default {
   'samples.terms.samplefocus': 'Sample Focusの利用規約を見る',
   'light.any.title': 'どこでも快適に作業できます',
   'light.any.body': 'Web、Windows、Androidのすべてに対応しています。DAWを入れにくい環境でも、すぐに作業できます。',
-  'light.any.shot': 'スマホで開いたプレイグラウンド。上にトラック、下にコンソールが見える。',
+  'light.any.shot': 'スマホで開いたプレイグラウンド。再生しながらトラックからコンソールに切り替わる。',
   'light.free.title': '軽くて無料です',
   'light.free.body': '重いDAWをインストールしたり起動したりする必要はありません。Webですぐに開いて、気軽に始められます。',
   'features.title': 'アカペラリミックスのための主な機能',
