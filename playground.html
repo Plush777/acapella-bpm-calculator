@@ -272,13 +272,23 @@
         <!-- 클립: 고른 클립의 위치, 길이, 늘이기 -->
         <section class="insp-pane" id="insp-clip" role="tabpanel" aria-labelledby="insp-tab-clip">
         <h2 class="insp-head">어레인지 모드</h2>
-        <p class="ins-empty" id="ins-empty">클립을 <b>클릭</b>해 고르면 위치, 길이, 늘이기 비율, 피치를 보고 바꿀 수 있습니다. <kbd>Ctrl</kbd>이나 <kbd>Shift</kbd>를 누른 채 누르면 여러 개를 고릅니다.</p>
+        <p class="ins-empty" id="ins-empty">클립을 <b>클릭</b>해 고르면 위치, 길이, 페이드, 늘이기 비율, 피치를 보고 바꿀 수 있습니다. <kbd>Ctrl</kbd>이나 <kbd>Shift</kbd>를 누른 채 누르면 여러 개를 고릅니다.</p>
         <div class="ins-body" id="ins-body" hidden>
           <strong class="clip-title" id="ins-name"></strong>
           <dl class="insp-rows">
             <div><dt>위치</dt><dd id="ins-start"></dd></div>
             <div><dt>길이</dt><dd id="ins-length"></dd></div>
             <div><dt>게인</dt><dd id="ins-gain" title="트랙 헤더의 클립 편집 대상을 'Gain'으로 고르면 클립 위 빨간 선으로 게인을 그립니다."></dd></div>
+            <div>
+              <dt><label for="ins-fade-in">페이드 인</label></dt>
+              <dd class="insp-ratio insp-fade"><input id="ins-fade-in" type="number" inputmode="decimal" min="0" step="0.1" title="클립 처음에서 소리가 서서히 커지는 시간입니다. 클립 왼쪽 위 모서리의 손잡이를 끌어도 됩니다."><span>초</span>
+                <select id="ins-fade-in-shape" aria-label="페이드 인 곡선" title="소리가 커지는 모양입니다. 느린 곡선은 천천히 시작하고, 빠른 곡선은 처음에 많이 커집니다."><option value="linear">직선</option><option value="slow">느린 곡선</option><option value="fast">빠른 곡선</option></select></dd>
+            </div>
+            <div>
+              <dt><label for="ins-fade-out">페이드 아웃</label></dt>
+              <dd class="insp-ratio insp-fade"><input id="ins-fade-out" type="number" inputmode="decimal" min="0" step="0.1" title="클립 끝에서 소리가 서서히 작아지는 시간입니다. 클립 오른쪽 위 모서리의 손잡이를 끌어도 됩니다."><span>초</span>
+                <select id="ins-fade-out-shape" aria-label="페이드 아웃 곡선" title="소리가 작아지는 모양입니다. 느린 곡선은 천천히 시작하고, 빠른 곡선은 처음에 많이 작아집니다."><option value="linear">직선</option><option value="slow">느린 곡선</option><option value="fast">빠른 곡선</option></select></dd>
+            </div>
             <div>
               <dt><label for="ins-ratio">늘이기</label></dt>
               <dd class="insp-ratio"><input id="ins-ratio" type="number" inputmode="decimal" min="25" max="400" step="0.01"><span>%</span></dd>
@@ -344,6 +354,7 @@
           <li><kbd>Ctrl</kbd><kbd>Shift</kbd> + 오른쪽 끝 끌기: <b>타임 스트레치</b></li>
           <li>클립 오른쪽 클릭, <b>피치 조절…</b>: 길이는 두고 넣은 숫자(반음)만큼 음을 올리거나 내리기</li>
           <li>끝 끌기: 자르기</li>
+          <li>클립 위쪽 모서리 끌기: 왼쪽은 <b>페이드 인</b>, 오른쪽은 <b>페이드 아웃</b>. 오른쪽 클릭으로 곡선 고르기</li>
           <li><kbd>Ctrl</kbd><kbd>C</kbd> 복사, 트랙을 누르고 <kbd>Ctrl</kbd><kbd>V</kbd> 붙여넣기</li>
           <li><kbd>Alt</kbd> + 클립 누르기: <b>클립 자르기</b></li>
           <li>눈금자 끌기: 반복 구간</li>
@@ -957,10 +968,11 @@
             <div><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>실행 취소 (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd> 다시 실행)</dd></div>
             <div><dt>클립 끌기</dt><dd>위치 옮기기. 다른 트랙으로도 옮길 수 있습니다.</dd></div>
             <div><dt>클립 끝 끌기</dt><dd>앞뒤 자르기</dd></div>
+            <div><dt>클립 위쪽 모서리 끌기</dt><dd>왼쪽 모서리를 오른쪽으로 끌면 <b>페이드 인</b>(소리가 서서히 커짐), 오른쪽 모서리를 왼쪽으로 끌면 <b>페이드 아웃</b>(서서히 작아짐)이 생깁니다. 클립에 마우스를 올리거나 클립을 고르면 모서리에 흰 삼각형 손잡이가 보입니다. 손잡이를 다시 끌면 길이가 바뀌고, 더블클릭하면 지웁니다. 손잡이나 페이드 선을 오른쪽 클릭하면 곡선(직선, 느린 곡선, 빠른 곡선)을 고릅니다. 여러 클립을 고르고 끌면 모두 같은 길이가 됩니다. 인스펙터에서 초 단위로 넣을 수도 있습니다.</dd></div>
             <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> + 오른쪽 끝 끌기</dt><dd>고른 클립을 타임 스트레치 (음높이는 그대로, 길이만 바뀝니다)</dd></div>
             <div><dt><kbd>Alt</kbd> + 클립 누르기</dt><dd>누른 자리에서 클립을 둘로 자르기. <kbd>Alt</kbd>를 누르면 커서가 가위로 바뀝니다.</dd></div>
             <div><dt><kbd>Ctrl</kbd> <kbd>J</kbd></dt><dd>고른 클립 합치기. 한 클립을 잘라 만든 조각들을 다시 하나로 붙입니다. 자른 그대로 있거나 함께 옮긴 조각만 합쳐지고, 사이의 빈 곳은 잘라 내기 전의 소리로 채워집니다.</dd></div>
-            <div><dt>스냅 버튼</dt><dd>켜면 클립 옮기기·자르기, 재생 위치, 반복 구간이 박에 맞춰집니다. 끄면 박과 상관없이 자유롭게 놓입니다.</dd></div>
+            <div><dt>스냅 버튼</dt><dd>켜면 클립 옮기기·자르기, 페이드, 재생 위치, 반복 구간이 박에 맞춰집니다. 끄면 박과 상관없이 자유롭게 놓입니다.</dd></div>
             <div><dt><kbd>Alt</kbd> + 끌기</dt><dd>스냅이 켜져 있어도 잠시 끄고 자유롭게 옮기기 (클립은 이미 끄는 중일 때 <kbd>Alt</kbd>를 누릅니다)</dd></div>
           </dl>
         </section>
