@@ -95,7 +95,9 @@ const engine = createEngine({ getProject, library });
 const asker = createAsk(byId('ask'));
 const { ask } = asker;
 /** 폰 화면에는 키보드가 없으므로 안내의 단축키를 단추 이름으로 바꿔 적는다. */
-const keyless = (text) => (isPhone() ? text.replaceAll('Ctrl+Z로', '실행 취소로').replaceAll('Ctrl+V를', '붙여넣기를') : text);
+const keyless = (text) => (isPhone()
+  ? text.replaceAll('Ctrl+Z로', '실행 취소로').replaceAll('Ctrl+V를', '붙여넣기를').replaceAll('단축키나 노브를', '노브를')
+  : text);
 const confirmAsk = (title, message, options) => asker.confirm(title, keyless(message), options);
 
 // 새 프로젝트 창(new-project.js)
@@ -111,12 +113,30 @@ const transposeDialog = createTranspose(byId('transpose'));
 const tempoDialog = createTempoChange(byId('tempo-change'));
 
 let toastTimer = 0;
+let toastBusy = false;   // '불러오는 중…'처럼 일이 끝날 때까지 길게(20초 이상) 띄운 알림인지
 const toast = (message, ms = 2600) => {
   const el = byId('toast');
   el.textContent = keyless(message);
   el.classList.add('show');
+  toastBusy = ms >= 20000;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+};
+
+/**
+ * 결과가 화면에 그대로 보이는 일의 알림(붙여넣기, 합치기, 열기 등). 폰은 화면이 좁아 알림이 일하던 자리를 가리므로 띄우지 않는다.
+ * 그 일이 끝났으니 '불러오는 중…' 알림은 거두고, 화면 읽기 프로그램이 읽도록 글은 넣어 둔다(#toast는 aria-live). 다른 알림이 떠 있으면 건드리지 않는다.
+ */
+const toastDone = (message, ms) => {
+  if (!isPhone()) {
+    toast(message, ms);
+    return;
+  }
+  const el = byId('toast');
+  if (el.classList.contains('show') && !toastBusy) return;
+  clearTimeout(toastTimer);
+  el.classList.remove('show');
+  el.textContent = keyless(message);
 };
 
 /* ---------- 바꾸기 ---------- */
@@ -333,9 +353,9 @@ const placeFiles = async (files, trackId, time, tab = activeTab) => {
 
   if (sounds.length) commitTo(tab, next, { clips: true });
   const where = tab === activeTab && !isDjMode() ? '' : `'${next.name}' 탭에 `;   // 그 탭이 보이지 않으면(다른 탭이나 DJ 모드를 보고 있으면) 어디에 놓았는지 알린다
-  toast(failed.length
-    ? `${where}${sounds.length}개를 놓았습니다. 열 수 없는 파일: ${failed.join(', ')}`
-    : `${where}${sounds.length}개 파일을 놓았습니다.`, failed.length || where ? 5000 : 2600);
+  if (failed.length) toast(`${where}${sounds.length}개를 놓았습니다. 열 수 없는 파일: ${failed.join(', ')}`, 5000);
+  else if (where) toast(`${where}${sounds.length}개 파일을 놓았습니다.`, 5000);
+  else toastDone(`${sounds.length}개 파일을 놓았습니다.`);
 };
 
 const warnNotDownloaded = () => {
@@ -784,6 +804,7 @@ const dj = createDj({
   pickTrack: (id) => arranger.pickTrack(id, byId('console').hidden || isPhone() ? Infinity : byId('console').getBoundingClientRect().top),
   claimSound: () => solo.claim(),   // 덱에서 소리를 낼 때 다른 창의 소리를 멈추게 한다
   toast,
+  toastDone,
   confirmAsk: (...args) => confirmAsk(...args),
   menu: (html, x, y, label, onPick) => openCustomMenu(html, x, y, label, onPick),
   showShots: (shots) => arranger.setShots(shots),   // 나고 있는 효과음을 트랙 화면에 클립 모양으로 보인다
@@ -888,7 +909,7 @@ const pasteClip = () => {
   clips.forEach((clip) => library.prepare(clip));
   commit({ ...next, clips: [...next.clips, ...clips] }, { clips: true });
   const what = clips.length === 1 ? '' : `클립 ${clips.length}개를 `;
-  toast(`'${track.name}' 트랙 ${clock(view.playhead)} 위치에 ${what}붙여넣었습니다.`);
+  toastDone(`'${track.name}' 트랙 ${clock(view.playhead)} 위치에 ${what}붙여넣었습니다.`);
 };
 
 /* ---------- 그래프 구간: 처음 점 한 쌍, 고르기, 복사, 붙여넣기 (Cakewalk 참고) ---------- */
@@ -991,7 +1012,7 @@ const pasteEnvelope = (target = pasteTarget()) => {
   if (view.selection.length) setSelection([]);
   view.envSel = { ...ref, from: at, to: at + copied.length };
   graph.save(pasteRange(graph.points, copied, at, graph.scale));
-  toast(`${graph.name} 그래프의 ${clock(graph.toProject(at))} 위치에 붙여넣었습니다.`);
+  toastDone(`${graph.name} 그래프의 ${clock(graph.toProject(at))} 위치에 붙여넣었습니다.`);
 };
 
 /* ---------- 템포 (tempo-map.js, tempo-move.js) ---------- */
@@ -1006,7 +1027,8 @@ const applyTempo = (changes, message = '') => {
   if (!engine.isPlaying()) view.playhead = shift(view.playhead);   // 멈춘 재생선도 있던 마디에 그대로 둔다.
   commit(next, { clips: true });
   const parts = [message, moved && `뒤 구간의 클립 ${moved}개도 마디를 따라 옮겼습니다.`].filter(Boolean);
-  if (parts.length) toast(`${parts.join(' ')} Ctrl+Z로 되돌릴 수 있습니다.`, moved ? 4500 : 3000);
+  if (moved) toast(`${parts.join(' ')} Ctrl+Z로 되돌릴 수 있습니다.`, 4500);
+  else if (message) toastDone(`${message} Ctrl+Z로 되돌릴 수 있습니다.`, 3000);
 };
 
 /** bar(0부터) 마디의 템포를 바꾸는 메뉴 항목의 글 */
@@ -1091,7 +1113,7 @@ const mergeSelected = async () => {
       return ids.has(c.id) ? [] : [c];
     }),
   }, { clips: true });
-  toast(`클립 ${clips.length}개를 하나로 합쳤습니다. Ctrl+Z로 되돌릴 수 있습니다.`);
+  toastDone(`클립 ${clips.length}개를 하나로 합쳤습니다. Ctrl+Z로 되돌릴 수 있습니다.`);
 };
 
 const setRatio = (ratio) => {
@@ -1183,7 +1205,7 @@ const transposeSelected = async () => {
   const moved = clips.length > 1 ? result.amount : total - before;
   const keyText = after ? `, ${camelotOf(after.key)} ${keyName(after.key)}` : '';
   const totalText = clips.length === 1 && total !== moved ? `(원본에서 ${pitchText(total)}반음)` : '';
-  toast(changed.length
+  toastDone(changed.length
     ? `${clips.length > 1 ? `클립 ${changed.length}개의 ` : ''}피치를 ${Math.abs(moved)}반음 ${moved > 0 ? '올렸습니다' : '내렸습니다'}${totalText}${keyText}. Ctrl+Z로 되돌릴 수 있습니다.`
     : '원본 키를 바꿨습니다.');
 };
@@ -1402,7 +1424,7 @@ const openSaved = async (id) => {
     }
     if (!(await loadProject(entry.blob, tab, { name: entry.name, saveId: id }))) return;
     saves.close();
-    toast(`'${entry.name}' 프로젝트를 열었습니다.`);
+    toastDone(`'${entry.name}' 프로젝트를 열었습니다.`);
   } catch (error) {
     if (!reused && isPristine(tab)) await closeTab(tab.id, { force: true });
     toast(error?.message || '프로젝트를 열지 못했습니다.', 4000);
@@ -1443,7 +1465,7 @@ const removeSaved = async (id, name) => {
     });
     renderTabs();
     persistTabs();
-    toast(`'${name}' 프로젝트를 지웠습니다.`);
+    toastDone(`'${name}' 프로젝트를 지웠습니다.`);
   } catch {
     toast('지우지 못했습니다.', 4000);
   }
@@ -1693,7 +1715,7 @@ const removeCloud = async (item) => {
   if (!(await confirmAsk('클라우드에서 지우기', `'${item.name}' 프로젝트를 클라우드에서 지울까요? 이 브라우저의 저장 목록에 있는 것은 남습니다.`, { ok: '지우기', danger: true }))) return;
   try {
     await deleteCloud(item.id);
-    toast(`'${item.name}' 프로젝트를 클라우드에서 지웠습니다.`);
+    toastDone(`'${item.name}' 프로젝트를 클라우드에서 지웠습니다.`);
   } catch (error) {
     toast(cloudMessage(error, '클라우드에서 지우지 못했습니다.'), 4000);
   }
@@ -2083,7 +2105,7 @@ const openProjectFile = async (file) => {
   try {
     // 파일에서 연 프로젝트는 저장하면 목록에 새 칸으로 들어간다.
     const opened = await loadProject(file, tab);
-    if (opened) toast(`'${opened.name}' 프로젝트를 열었습니다.`);
+    if (opened) toastDone(`'${opened.name}' 프로젝트를 열었습니다.`);
   } catch (error) {
     if (!reused && isPristine(tab)) await closeTab(tab.id, { force: true });
     toast(error?.message || '프로젝트를 열지 못했습니다.', 4000);
@@ -3404,6 +3426,6 @@ async function restoreTabs() {
   }
   const target = tabs.find((tab) => tabInfo(tab).saveId === active);
   if (target) await selectTab(target.id);
-  if (opened > 1) toast(`지난번에 열어 둔 프로젝트 ${opened}개를 탭으로 다시 엽니다.`);
-  else if (opened === 1 && project.clips.length) toast(`저장해 둔 '${project.name}' 프로젝트를 이어서 엽니다.`);
+  if (opened > 1) toastDone(`지난번에 열어 둔 프로젝트 ${opened}개를 탭으로 다시 엽니다.`);
+  else if (opened === 1 && project.clips.length) toastDone(`저장해 둔 '${project.name}' 프로젝트를 이어서 엽니다.`);
 }

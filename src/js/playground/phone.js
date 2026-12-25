@@ -221,6 +221,28 @@ export const createPhone = ({
     render();
   };
 
+  /* ---------- 알림의 자리 ---------- */
+
+  const stage = document.querySelector('.stage');
+  const mixer = byId('console');
+  const toastBox = byId('toast');
+
+  /**
+   * 알림을 보고 있는 화면(트랙 화면, DJ, 콘솔)의 맨 아래 가운데에 둔다. 재생 줄과 편집 줄, 편집 판의 바로 위라 누르던 것을 가리지 않는다.
+   * 편집 줄이 뜨거나 판이 열려 화면이 낮아지면 따라 올라간다. 모양은 playground.css의 '폰 화면' 구역에 있다.
+   */
+  const placeToast = () => {
+    if (!isPhone()) return;
+    const { left, bottom, width } = (document.body.dataset.phView === 'console' ? mixer : stage).getBoundingClientRect();
+    const set = (name, value) => (width ? toastBox.style.setProperty(name, `${value}px`) : toastBox.style.removeProperty(name));   // 열린 프로젝트가 없으면 창의 맨 아래
+    set('--toast-x', left + width / 2);
+    set('--toast-y', bottom);
+    set('--toast-w', width);
+  };
+  const roomWatch = new ResizeObserver(placeToast);
+  roomWatch.observe(stage);
+  roomWatch.observe(mixer);
+
   /* ---------- 단추 상태 ---------- */
 
   const bars = [byId('ph-top'), byId('ph-bar'), byId('ph-clock'), byId('ph-snap')];
@@ -260,6 +282,7 @@ export const createPhone = ({
     byId('ph-fit').textContent = state.fit.text;
     byId('ph-fit').closest('button').disabled = state.fit.disabled;
     if (tools.hidden || state.clips !== 1) setTool(null);
+    placeToast();
     if (wasHidden && !(tools.hidden && trackTools.hidden)) onRoom();
   };
 

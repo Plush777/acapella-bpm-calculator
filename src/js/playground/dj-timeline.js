@@ -42,6 +42,8 @@ export const createTimeline = ({ host, root, fx }) => {
   main.insertAdjacentHTML('beforeend', touchHtml('고른 트랙', ''));
   // 멈춰 있는 동안 터치 패드에 보이는 안내. 폰에서만 보인다. 손가락으로는 툴팁을 볼 수 없어, 눌러도 아무 일이 없는 까닭을 알기 어렵다.
   main.querySelector('.deck-pad').insertAdjacentHTML('beforeend', '<span class="djt-hint">재생하면서 문지르면 효과가 걸립니다</span>');
+  const hint = main.querySelector('.djt-hint');
+  hint.addEventListener('animationend', () => hint.classList.remove('nudge'));
   const picker = side.querySelector('.djt-target select');
   const fxRow = main.querySelector('.booth-fx-deck');
   const knobs = createKnobs(fxRow.querySelector('.deck-knobs'), {
@@ -177,6 +179,8 @@ export const createTimeline = ({ host, root, fx }) => {
       hideTip();
     },
     fitPhone,
+    /** 멈춰 있을 때 터치 패드를 눌렀다: 가운데의 안내를 잠깐 밝혀 재생해야 함을 알린다(폰). 넓은 화면에는 안내가 없어 아무 일도 없다. */
+    nudgeHint: () => { if (hint.checkVisibility()) hint.classList.add('nudge'); },
     render: () => {
       renderPicker();
       renderTarget();

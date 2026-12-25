@@ -27,7 +27,8 @@ description: 플레이그라운드(playground.html) 화면에 대화상자, 단�
   단추가 셋 이상이면 `ask({ title, message, buttons: [{ label, value, kind }], cancelValue })`.
   되돌릴 수 없는 일은 `danger`(빨강, 처음 포커스는 취소). 안전한 기본 선택은 `kind: 'default'`(파랑).
   `window.confirm`/`alert`/`prompt`는 쓰지 않는다.
-- **알리기**: `toast(text, ms)`. 오래 걸리는 일은 시작할 때 긴 시간으로 띄우고 끝나면 다시 띄운다.
+- **알리기**: `toast(text, ms)`. 오래 걸리는 일은 시작할 때 긴 시간(20초 이상)으로 띄우고 끝나면 다시 띄운다.
+  결과가 화면에 그대로 보이는 일은 `toastDone(text, ms)`을 쓴다. 폰에서는 띄우지 않고 '불러오는 중' 알림만 거둔다.
 - **단추**: 대화상자 `.win-btn`(+`.default`/`.danger`), 인스펙터 `.ibtn`, 컨트롤 바·트랙 `.cbtn`(켜짐은 `aria-pressed`).
 - **툴팁**: 이름이나 짧은 설명은 요소의 `title`에 적기만 하면 된다. `tooltip.js`가 기본 툴팁 대신 DAW 모양(`.pg-tip`)으로 띄운다.
   여러 줄이면 `\n`으로 나누고 첫 줄에 이름을 적는다(굵게 보인다). 아이콘만 있는 단추는 `aria-label`도 함께 적는다.
