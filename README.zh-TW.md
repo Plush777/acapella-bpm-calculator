@@ -76,6 +76,13 @@ npm run dev
 - 應用程式：[Electron](https://www.electronjs.org)、[Capacitor](https://capacitorjs.com)
 - 雲端：[Firebase](https://firebase.google.com)
 
+## 使用的 AI
+
+以下是製作 .wavmix 時使用的 AI 工具。
+
+- 程式開發：Claude Code（Opus 5.5、Opus 5.6）
+- 品牌設計（標誌、圖片、內容企劃等）：Gemini 4（Hydrogen、Neon）、Nano Banana 3
+
 ## 參考
 
 以下是製作 .wavmix 時參考的服務和軟體。

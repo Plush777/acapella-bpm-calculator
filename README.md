@@ -76,6 +76,13 @@ npm run dev
 - 앱: [Electron](https://www.electronjs.org), [Capacitor](https://capacitorjs.com)
 - 클라우드: [Firebase](https://firebase.google.com)
 
+## 사용한 AI
+
+.wavmix를 만들 때 사용한 AI 도구입니다.
+
+- 코딩: Claude Code (Opus 5.5, Opus 5.6)
+- 브랜딩 디자인(로고, 이미지, 내용 기획 등): Gemini 4 (Hydrogen, Neon), Nano Banana 3
+
 ## 레퍼런스
 
 .wavmix를 만들 때 참고한 서비스와 프로그램입니다.
