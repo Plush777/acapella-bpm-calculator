@@ -1,7 +1,9 @@
 // 프로젝트를 파일 하나로 묶고 푼다. 브라우저 저장소(IndexedDB)에도 같은 모양으로 넣는다.
 //
 // 파일 모양: 'ABPMPRJ1' (8바이트) + 설명 길이 (4바이트) + 설명(JSON) + 소리 파일들을 이어 붙인 것
+// DJ 패드 효과음은 이 파일에서 MP3를 바로 꺼내 가지 못하게 암호화해 넣고, 설명의 그 소리에 sealed: true를 적는다.
 
+import { seal, unseal } from './dj-seal.js';
 import { normalizePlugins } from './plugins.js';
 import { createProject, createTrack, normalizeFormat } from './project.js';
 import { normalizeTempoChanges } from './tempo-map.js';
@@ -11,16 +13,20 @@ const DB_NAME = 'acapella-playground';
 const STORE = 'projects';
 const LAST = 'last';
 
+// DJ 패드 효과음의 열쇠(32글자). 바꾸면 그 전에 저장한 프로젝트의 효과음을 풀 수 없으므로 바꾸지 않는다.
+const PAD_KEY = new TextEncoder().encode('.wavmix playground dj pad sound1');
+
 export const EXTENSION = '.abpm';
 
 /** @param {object} project @param {{ id, name, type, bytes }[]} sources */
 export const packProject = (project, sources) => {
   const used = new Set(project.clips.map((clip) => clip.sourceId));
-  const list = sources.filter((source) => used.has(source.id));
+  const list = sources.filter((source) => used.has(source.id)).map(({ id, name, type, bytes }) => (
+    /dj-pad/.test(type) ? { id, name, type, bytes: seal(bytes, PAD_KEY), sealed: true } : { id, name, type, bytes }));
   const header = new TextEncoder().encode(JSON.stringify({
     version: 1,
     project,
-    sources: list.map(({ id, name, type, bytes }) => ({ id, name, type, size: bytes.byteLength })),
+    sources: list.map(({ bytes, ...source }) => ({ ...source, size: bytes.byteLength })),
   }));
   const size = new DataView(new ArrayBuffer(4));
   size.setUint32(0, header.byteLength, true);
@@ -59,10 +65,10 @@ export const unpackProject = async (blob) => {
   const header = JSON.parse(new TextDecoder().decode(bytes.slice(12, 12 + headerSize)));
 
   let offset = 12 + headerSize;
-  const sources = header.sources.map(({ id, name, type, size }) => {
+  const sources = header.sources.map(({ id, name, type, size, sealed }) => {
     const part = bytes.slice(offset, offset + size);
     offset += size;
-    return { id, name, type, bytes: part };
+    return { id, name, type, bytes: sealed ? unseal(part, PAD_KEY) : part };   // 암호화하기 전에 저장한 파일에는 sealed가 없다.
   });
   return { project: normalize(header.project), sources };
 };
