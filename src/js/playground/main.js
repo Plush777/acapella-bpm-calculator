@@ -2575,7 +2575,7 @@ const SAMPLES_MIN = 280;     // 샘플 브라우저의 가장 좁은 폭. 사이
 const SAMPLES_MAX = 900;
 const ARRANGER_MIN = 320;    // 샘플 브라우저를 넓혀도 트랙 영역은 이만큼 남긴다.
 const PHONE_HEAD = 60;       // 세로로 든 폰의 트랙 헤더 폭. 아이콘과 작은 이름만 두어 클립이 넓게 보인다. M, S는 트랙 편집 줄에 있다.
-const PHONE_HEAD_WIDE = 108; // 눕힌 폰과 폰의 DJ 타임라인에서의 폭. 이름과 M, S 단추(30px), 헤더를 누를 자리가 들어간다. 디제잉 중에는 M, S를 바로 눌러야 한다.
+const PHONE_HEAD_WIDE = 108; // 눕힌 폰에서의 폭. 이름과 M, S 단추(30px), 헤더를 누를 자리가 들어간다.
 const SAMPLE_LIST_SNAP = 80; // 받은 샘플 목록을 이보다 낮게 줄이면 머리 줄만 남긴다. 0으로 기억한다.
 
 const loadLayout = () => {
@@ -2617,9 +2617,9 @@ const setHead = (width) => {
   showHead(width);
 };
 
-/** 폰 화면의 트랙 헤더를 지금 보는 화면에 맞춘다. 좁은 헤더의 모양은 playground.css의 data-ph-head="slim"에 있다. */
+/** 폰 화면의 트랙 헤더를 든 방향에 맞춘다. 좁은 헤더의 모양은 playground.css의 data-ph-head="slim"에 있다. */
 const fitPhoneHead = () => {
-  const slim = isPhone() && !isLying() && phoneView() !== 'dj';
+  const slim = isPhone() && !isLying();
   if (slim) document.body.dataset.phHead = 'slim';
   else delete document.body.dataset.phHead;
   const width = slim ? PHONE_HEAD : PHONE_HEAD_WIDE;

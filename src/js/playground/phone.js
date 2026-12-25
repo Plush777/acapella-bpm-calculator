@@ -238,13 +238,15 @@ export const createPhone = ({
 
     const wasHidden = tools.hidden && trackTools.hidden;
     const toPaste = pasting && !state.disabled.has('paste');
-    if (state.view !== 'tracks' || state.clips || !state.track) trackOpen = false;
+    // 편집 줄은 트랙 화면이 보일 때 뜬다. DJ 타임라인도 세로로 들었으면 아래에 트랙 화면이 있다. 눕히면 트랙 화면을 숨긴다.
+    const editable = state.view === 'tracks' || (state.view === 'dj' && !isLying());
+    if (!editable || state.clips || !state.track) trackOpen = false;
     const opening = trackOpen && trackTools.hidden;
     trackTools.hidden = !trackOpen;
     if (opening) trackTools.scrollLeft = 0;   // 전에 옆으로 밀어 두었어도 맨 앞의 뮤트, 솔로부터 보인다
     trackTools.classList.toggle('pasting', toPaste);
     if (renaming && (!trackOpen || state.track.id !== renaming.id)) setRenaming(null);
-    tools.hidden = trackOpen || state.view !== 'tracks' || !(state.clips || toPaste);
+    tools.hidden = trackOpen || !editable || !(state.clips || toPaste);
     tools.classList.toggle('many', state.clips > 1);
     tools.classList.toggle('paste-only', !state.clips);
     byId('ph-fit').textContent = state.fit.text;
@@ -331,6 +333,7 @@ export const createPhone = ({
     onChange();
     render();
   });
+  LYING_PHONE.addEventListener('change', render);   // DJ 타임라인을 보다가 눕히면 트랙 화면과 함께 편집 줄도 숨긴다
 
   return { render, openTool: setTool, tapHead, isOpen: () => menu.open };
 };

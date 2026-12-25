@@ -11,8 +11,9 @@
 // - 오른쪽(.djt-main)은 왼쪽 끝에 터치 패드를 세우고, 그 옆에 효과 노브 줄과 효과음 패드 줄을 쌓는다. 터치 패드는 두 줄에 걸쳐 낮은 판에서도 문지를 만큼 높다.
 //   높이는 정해져 있다. 끌어서 바꾸게 하면 높이마다 배치가 달라져 부품의 자리를 외울 수 없다.
 //   레코드판은 DJ 모드에만 둔다. 여기서는 재생선을 트랙 화면에서 바로 옮길 수 있다.
-// - 폰에서는 효과음 패드를 늘 보이게 두고, 터치 패드와 효과 노브는 보기 단추(.djt-view)로 하나씩 본다(fitPhone).
-//   세로로 들면 위아래로(data-phone="tall"), 가로로 눕히면 트랙 화면을 숨기고 양옆으로(data-phone="wide") 놓는다.
+// - 폰에서는 보기 단추(.djt-view)로 하나씩 본다(fitPhone, showView). 다 펴면 판이 화면의 절반을 차지해 트랙 화면이 좁아진다.
+//   세로로 들면(data-phone="tall") 터치 패드, 효과 노브, 효과음 패드 가운데 하나와 거기에 쓰는 고르기만 보인다.
+//   가로로 눕히면(data-phone="wide") 트랙 화면을 숨기고, 왼쪽에 터치 패드나 효과 노브, 오른쪽에 효과음 패드를 늘 둔다.
 
 import {
   bindTouch, createKnobs, escapeHtml, freeSelect, fxKeysOf, fxPickHtml, fxRowHtml, touchHtml,
@@ -38,6 +39,8 @@ export const createTimeline = ({ host, root, fx }) => {
   main.insertAdjacentHTML('afterbegin', `<div class="booth-fx">${fxRowHtml('a', '고른 트랙')}</div>`);
 
   main.insertAdjacentHTML('beforeend', touchHtml('고른 트랙', ''));
+  // 멈춰 있는 동안 터치 패드에 보이는 안내. 폰에서만 보인다. 손가락으로는 툴팁을 볼 수 없어, 눌러도 아무 일이 없는 까닭을 알기 어렵다.
+  main.querySelector('.deck-pad').insertAdjacentHTML('beforeend', '<span class="djt-hint">재생하면서 문지르면 효과가 걸립니다</span>');
   const picker = side.querySelector('.djt-target select');
   const fxRow = main.querySelector('.booth-fx-deck');
   const knobs = createKnobs(fxRow.querySelector('.deck-knobs'), {
@@ -92,27 +95,43 @@ export const createTimeline = ({ host, root, fx }) => {
     if (next === (booth.dataset.phone ?? null)) return;
     if (next) booth.dataset.phone = next;
     else delete booth.dataset.phone;
+    showView();
   };
-  new ResizeObserver(fitPhone).observe(booth);   // 창 크기를 바꾸거나 인스펙터를 여닫아 폭이 바뀔 때
 
-  // 보기 단추: 터치 패드와 효과 노브 가운데 하나를 보인다. 넓은 화면에서는 둘 다 보이고 단추가 없다.
+  // 보기 단추: 터치 패드, 효과 노브, 효과음 패드 가운데 하나를 보인다. 넓은 화면에서는 모두 보이고 단추가 없다.
   const views = [...side.querySelectorAll('.djt-view [data-view]')];
-  const knobsView = views.find(({ dataset }) => dataset.view === 'knobs');
+  const viewOf = (name) => views.find(({ dataset }) => dataset.view === name);
+  let picked = 'touch';
+
+  /** 고른 보기를 보인다. 눕힌 폰에서는 효과음 패드가 늘 보이고 그 단추가 없으므로 터치 패드를 보인다. 다시 세우면 효과음으로 돌아온다. */
+  function showView() {
+    const now = picked === 'pads' && booth.dataset.phone === 'wide' ? 'touch' : picked;
+    root.dataset.view = now;
+    views.forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.view === now)));
+  }
+  showView();
+  new ResizeObserver(fitPhone).observe(booth);   // 창 크기를 바꾸거나 인스펙터를 여닫아 폭이 바뀔 때
   side.querySelector('.djt-view').addEventListener('click', (event) => {
-    const picked = event.target.closest('[data-view]');
-    if (!picked) return;
-    views.forEach((el) => el.setAttribute('aria-pressed', String(el === picked)));
-    root.classList.toggle('view-knobs', picked === knobsView);
+    const button = event.target.closest('[data-view]');
+    if (!button) return;
+    picked = button.dataset.view;
+    showView();
   });
 
-  /** 걸린 효과가 있으면 효과 노브 단추에 불을 켠다. 터치 패드를 보는 동안에는 노브가 보이지 않아 효과를 켜 둔 것을 잊기 쉽다. */
+  /** 보기 단추에 불을 켜고 끈다. note는 불이 켜져 있을 때 화면 읽기 프로그램이 읽을 말이다. */
+  const light = (button, lit, note) => {
+    if (lit === button.classList.contains('lit')) return;
+    button.classList.toggle('lit', lit);
+    if (lit) button.setAttribute('aria-label', `${button.textContent} (${note})`);
+    else button.removeAttribute('aria-label');
+  };
+  const hush = side.querySelector('.dj-pad-tools [data-act="hush"]');   // 나는 패드 소리가 있을 때만 켜진다(dj.js)
+
+  /** 걸린 효과가 있으면 효과 노브 단추에, 나는 패드 소리가 있으면 효과음 단추에 불을 켠다. 다른 것을 보는 동안에는 보이지 않아 잊기 쉽다. */
   const showLit = () => {
     if (!booth.dataset.phone) return;
-    const lit = DJ_PARAMS.some(({ key }) => fx.heard(key) !== 0);
-    if (lit === knobsView.classList.contains('lit')) return;
-    knobsView.classList.toggle('lit', lit);
-    if (lit) knobsView.setAttribute('aria-label', '효과 노브 (걸린 효과 있음)');
-    else knobsView.removeAttribute('aria-label');
+    light(viewOf('knobs'), DJ_PARAMS.some(({ key }) => fx.heard(key) !== 0), '걸린 효과 있음');
+    light(viewOf('pads'), !hush.disabled, '나는 소리 있음');
   };
 
   /* ---------- 그리기 ---------- */
@@ -160,7 +179,7 @@ export const createTimeline = ({ host, root, fx }) => {
       renderPicker();
       renderTarget();
     },
-    /** 매 화면마다: 꾹 누른 단축키, 노브, 터치 패드, 폰의 효과 노브 단추에 켜는 불 */
+    /** 매 화면마다: 꾹 누른 단축키, 노브, 터치 패드, 폰의 보기 단추에 켜는 불 */
     frame: () => {
       keys.frame();
       knobs.draw();
