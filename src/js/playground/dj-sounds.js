@@ -2,11 +2,14 @@
 // 파일(src/audio/dj)은 scripts/dj-sounds.mjs가 만든다. 모두 가장 큰 소리를 -6dB에 맞춰 두었고,
 // 귀에 들리는 크기는 낼 때 맞춘다(loudness.js의 padGain).
 // 고르는 창에 그리는 파형(dj-peaks.js)은 scripts/dj-peaks.mjs가 그 파일에서 만든다.
+// Network 탭에서 MP3를 바로 받아 가지 못하게, 브라우저에는 암호화한 것을 보내고 받은 뒤에 푼다(scripts/dj-seal-plugin.mjs, dj-seal.js).
 
+import KEY from 'virtual:dj-key';
 import { unpackBars } from './dj-bars.js';
 import { DJ_PEAKS } from './dj-peaks.js';
+import { unseal } from './dj-seal.js';
 
-const FILES = import.meta.glob('../../audio/dj/*/*.mp3', { eager: true, query: '?url', import: 'default' });
+const FILES = import.meta.glob('../../audio/dj/*/*.mp3', { eager: true, query: '?sealed', import: 'default' });
 
 /**
  * 패드 열 개. key는 패드 자리를 기억하는 이름, name은 화면과 클립에 보이는 이름이다.
@@ -72,14 +75,15 @@ export const PAD_SOUNDS = [
   })),
 }));
 
-const loading = new Map();   // 주소 → 파일 내용(Promise)
+const key = Uint8Array.from(atob(KEY), (c) => c.charCodeAt(0));
+const loading = new Map();   // 주소 → 암호를 푼 파일 내용(Promise)
 
-/** 소리 파일의 내용(ArrayBuffer)을 받는다. 한 번 받은 것은 다시 쓰고, 받지 못했으면 다음에 다시 받는다. */
+/** 소리 파일을 받아 암호를 푼 내용(MP3, ArrayBuffer)을 돌려준다. 한 번 받은 것은 다시 쓰고, 받지 못했으면 다음에 다시 받는다. */
 export const loadKind = ({ url }) => {
   if (!loading.has(url)) {
-    const job = fetch(url).then((response) => {
+    const job = fetch(url).then(async (response) => {
       if (!response.ok) throw new Error(`효과음을 받지 못했습니다 (${response.status})`);
-      return response.arrayBuffer();
+      return unseal(await response.arrayBuffer(), key);
     });
     job.catch(() => loading.delete(url));
     loading.set(url, job);
