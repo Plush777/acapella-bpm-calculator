@@ -3385,7 +3385,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 /*
  * 플러그인 칸 둘. 넣은 플러그인은 튀어나온 단추이고 왼쪽 불이 전원이다. 빈 칸은 패널을 파낸 홈으로 보인다.
- * 마스터, 메트로놈 칸에는 같은 높이의 빈자리만 둔다. 높이를 바꾸면 콘솔 높이(--console-full)도 그만큼 바꿔야 페이더 길이가 그대로다.
+ * 높이를 바꾸면 마스터, 메트로놈 칸의 .bus-top과 콘솔 높이(--console-full)도 그만큼 바꿔야 페이더 길이가 그대로다.
  */
 .plug-slots { display: grid; flex: none; grid-template-rows: 20px 20px; gap: 2px; width: 100%; }
 
@@ -3537,14 +3537,15 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .pan-cell { display: grid; justify-items: center; gap: 1px; }
 
-.pan-out { font: 500 10px var(--num); color: var(--tx-2); }
+.pan-out { font: 500 10px/12px var(--num); color: var(--tx-2); }
 
 /*
- * 마스터, 메트로놈 칸의 팬 아래 자리. 마스터는 VU 미터를, 메트로놈은 박자 램프를 놓는다. 트랙 칸의 EQ 이름표(19.5px) + EQ 노브 칸(38.5px) + 줄 사이 5px 두 번에서
- * 이 칸 자신이 만드는 줄 사이 5px를 뺀 높이라, 페이더 길이와 높이가 트랙 칸과 같아진다.
- * EQ 이름표나 노브 크기를 바꾸면 이 값도 맞춘다.
+ * 마스터, 메트로놈 칸의 페이더 위 자리. 트랙 칸의 플러그인 칸부터 팬까지와 같은 높이라, 페이더 길이와 높이가 트랙 칸과 같아진다.
+ * 플러그인 칸, EQ, 팬의 크기를 바꾸면 이 값도 맞춘다. 마스터는 가운데에 VU 미터를, 메트로놈은 박자 램프를 놓는다.
  */
-.vu, .beat-panel { flex: none; height: 63px; }
+.bus-top { display: grid; flex: none; grid-template-rows: minmax(0, 1fr); place-items: center; width: 100%; height: 188.5px; }
+
+.vu, .beat-panel { height: 63px; }
 
 /*
  * 바늘 VU 미터: 검은 플라스틱 틀 안에 전구가 아래에서 비추는 누런 눈금판이 있고, 그 위를 유리(::after)가 덮는다.
@@ -5447,7 +5448,7 @@ select.np-input { width: 132px; }
 
   .strip, .strip.master {
     display: grid;
-    grid-template: 22px auto auto minmax(0, 1fr) auto 24px auto / repeat(3, minmax(0, 1fr)) 34px;
+    grid-template: 22px 17px 41px minmax(0, 1fr) auto 24px auto / repeat(3, minmax(0, 1fr)) 34px;   /* 앞의 세 줄은 플러그인, 이름표, 노브. 높이를 정해 두어야 셋 다 없는 마스터의 페이더도 트랙과 나란하다 */
     place-items: start center;
     gap: 4px 2px;
     width: 144px;
@@ -5465,7 +5466,7 @@ select.np-input { width: 132px; }
 
   .plug-open { flex: 1 1 auto; letter-spacing: -0.04em; }
 
-  .strip > .slot-label { grid-area: 2 / 1 / 3 / 4; padding: 1px 0; }
+  .strip > .slot-label { grid-area: 2 / 1 / 3 / 4; padding: 1px 0; line-height: 13px; }
 
   .strip > .eq { grid-area: 3 / 1 / 4 / 4; }
 
@@ -5475,9 +5476,12 @@ select.np-input { width: 132px; }
 
   .strip :is(.knob.sm, .knob.md) { width: 28px; height: 28px; }
 
-  .strip :is(.knob-lab, .pan-out) { line-height: 12px; }   /* 줄의 높이가 같아야 EQ가 없는 마스터의 페이더도 트랙과 나란하다 */
+  .strip .knob-lab { line-height: 12px; }
 
-  .strip > :is(.vu, .beat-panel) { grid-area: 1 / 1 / 4 / 4; align-self: center; }   /* 마스터, 메트로놈: 플러그인과 EQ의 자리 */
+  /* 마스터, 메트로놈: 플러그인, EQ, 팬의 자리를 VU 미터와 박자 램프가 다 쓴다 */
+  .strip > .bus-top { grid-area: 1 / 1 / 4 / -1; height: 100%; }
+
+  .bus-top > * { height: 100%; }
 
   .strip > .fader-area { grid-row: 4; align-self: stretch; padding: 2px 0; container: fader / size; }
 
@@ -5504,6 +5508,8 @@ select.np-input { width: 132px; }
 
   /* 아주 낮은 화면(작은 폰): 페이더를 조금이라도 길게 쓰려고 이름표(EQ, PAN)를 빼고, 볼륨 값과 최대 레벨을 페이더 오른쪽에 둔다 */
   @container strips (max-height: 270px) {
+    .strip, .strip.master { grid-template-rows: 22px 0 41px minmax(0, 1fr) auto 24px auto; }
+
     .strip > .slot-label { display: none; }
 
     .strip > .fader-area { grid-column: 1 / 4; }
