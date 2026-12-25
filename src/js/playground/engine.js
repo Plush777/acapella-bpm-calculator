@@ -415,7 +415,7 @@ export const createEngine = ({ getProject, library }) => {
       channel.heard = heard;
     });
     master.apply(project.master, busAudible(project, 'master'));
-    metronome.apply(project.metronomeBus ?? { volume: 0, pan: 0 }, busAudible(project, 'metronome'));
+    metronome.apply(project.metronomeBus ?? { volume: 0 }, busAudible(project, 'metronome'));
     // 재생 중에는 재생 구간을 예약할 때 템포도 함께 예약한다(schedulePass). 재생 중에 생긴 트랙만 여기서 따라잡는다.
     if (!transport) holdTempo(held?.at ?? restAt);
     else if (added.length && !held) {

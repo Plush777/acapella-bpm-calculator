@@ -33,6 +33,9 @@ export const packProject = (project, sources) => {
   return new Blob([MAGIC, size, header, ...list.map((source) => source.bytes)], { type: 'application/octet-stream' });
 };
 
+/** 마스터와 메트로놈에서 팬을 뺀다. 이제 돌릴 노브가 없으므로, 예전에 팬을 돌려 저장한 파일도 가운데로 연다. */
+const withoutPan = ({ pan, ...bus } = {}) => bus;
+
 /** 예전 파일이나 빠진 값이 있어도 열리도록 기본값을 채운다. */
 const normalize = (project) => ({
   // 스냅, 메트로놈, 박자 같은 값이 없는 예전 파일은 새 프로젝트의 기본값을 쓴다.
@@ -40,9 +43,9 @@ const normalize = (project) => ({
   ...project,
   tempoChanges: normalizeTempoChanges(project.tempoChanges),   // 중간에 템포를 바꾸는 기능 전에 만든 파일에는 없다.
   loop: { on: false, start: 0, end: 8, ...project.loop },
-  // pan, mute, solo가 없는 예전 파일은 가운데, 켜짐, 솔로 아님
-  master: { volume: 0, pan: 0, mute: false, solo: false, ...project.master },
-  metronomeBus: { volume: 0, pan: 0, solo: false, ...project.metronomeBus },
+  // mute, solo가 없는 예전 파일은 켜짐, 솔로 아님
+  master: { volume: 0, mute: false, solo: false, ...withoutPan(project.master) },
+  metronomeBus: { volume: 0, solo: false, ...withoutPan(project.metronomeBus) },
   tempos: { ...project.tempos },
   keys: { ...project.keys },   // 원본 키를 고르는 기능 전에 만든 파일에는 없다.
   exportFormat: normalizeFormat(project.exportFormat),   // 이 값이 없는 예전 파일은 44.1kHz · 16비트

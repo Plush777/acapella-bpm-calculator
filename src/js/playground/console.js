@@ -218,7 +218,7 @@ const faderHtml = (name, volume) => `
     <output class="peak" title="${PEAK_TITLE}">-∞</output>
   </div>`;
 
-/** 팬 노브. 트랙, 마스터, 메트로놈 칸이 함께 쓴다. pan은 -1~1이다. */
+/** 트랙의 팬 노브. pan은 -1~1이다. */
 const panHtml = (name, pan = 0) => `
   <div class="slot-label">PAN</div>
   <div class="pan-cell" title="소리의 좌우 위치 (L100–C–R100)">
@@ -280,15 +280,12 @@ const stripHtml = (track, i) => {
 };
 
 /*
- * 마스터, 메트로놈 칸에는 플러그인과 EQ가 없다. 맨 위에 플러그인 칸만큼 빈자리(NO_PLUGS)를 두고, 팬과 페이더 사이에 EQ만큼 자리를 두어
- * 페이더 길이와 높이를 트랙 칸과 같게 한다. 마스터는 팬 아래에 VU 미터를, 메트로놈은 박자 램프를 놓는다.
+ * 마스터, 메트로놈 칸에는 플러그인, EQ, 팬이 없다. 그 자리(.bus-top)에 마스터는 VU 미터를, 메트로놈은 박자 램프를 놓아
+ * 페이더 길이와 높이를 트랙 칸과 같게 한다.
  */
-const NO_PLUGS = '<div class="plug-slots" aria-hidden="true"></div>';
 
 const masterHtml = (master) => `<div class="strip master" data-id="master">
-    ${NO_PLUGS}
-    ${panHtml('마스터', master.pan)}
-    ${vuHtml()}
+    <div class="bus-top">${vuHtml()}</div>
     ${faderHtml('마스터', master.volume)}
     <div class="strip-btns">
       ${button('mute', 'M', !!master.mute, '마스터 뮤트')}${button('solo', 'S', !!master.solo, '마스터 솔로 (메트로놈을 끕니다)')}
@@ -298,9 +295,7 @@ const masterHtml = (master) => `<div class="strip master" data-id="master">
 
 /** 메트로놈 칸. M은 메트로놈 끄기(컨트롤 바의 메트로놈 단추와 같은 값), S는 마스터를 끄고 메트로놈만 듣기다. */
 const metronomeHtml = (bus, on, beatsPerBar) => `<div class="strip master strip-metro" data-id="metronome">
-    ${NO_PLUGS}
-    ${panHtml('메트로놈', bus.pan)}
-    ${beatLampsHtml(beatsPerBar)}
+    <div class="bus-top">${beatLampsHtml(beatsPerBar)}</div>
     ${faderHtml('메트로놈', bus.volume)}
     <div class="strip-btns">
       ${button('mute', 'M', !on, '메트로놈 끄기')}${button('solo', 'S', !!bus.solo, '메트로놈 솔로 (마스터를 끕니다)')}
@@ -424,7 +419,7 @@ export const createConsole = ({ root, getProject, actions }) => {
     // 두 칸과 그 사이 경계는 playground.html에 있다. 경계에 붙은 끌기 처리가 사라지지 않게 칸 안만 바꾼다.
     root.querySelector('.strip-list').innerHTML = project.tracks.map(stripHtml).join('');
     root.querySelector('.bus-pane').innerHTML = masterHtml(project.master)
-      + metronomeHtml(project.metronomeBus ?? { volume: 0, pan: 0 }, project.metronome, project.beatsPerBar);
+      + metronomeHtml(project.metronomeBus ?? { volume: 0 }, project.metronome, project.beatsPerBar);
   };
 
   const stripOf = (el) => el.closest('.strip');
