@@ -2418,7 +2418,7 @@ const bindMenubar = () => {
 /* ---------- 패널 크기 ---------- */
 
 const LAYOUT_KEY = 'acapella-playground-layout';
-// djDeck: DJ 타임라인에서 늘고 주는 높이(0이면 터치 패드를 숨김). 노브 줄 같은 나머지 높이는 폭에 따라 달라지므로 이것만 기억한다.
+// djDeck: DJ 타임라인에서 늘고 주는 높이(0이면 끝까지 줄인 모양). 노브 줄 같은 나머지 높이는 폭에 따라 달라지므로 이것만 기억한다.
 // busShare: 콘솔에서 마스터 칸(마스터, 메트로놈)이 차지하는 폭의 비율. 창 크기가 달라도 같은 자리에 오도록 비율로 둔다.
 const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 497, busShare: 0.52, samples: 380, sampleList: 220, djDeck: 146 };
 const OLD_DJ_DECK = 142;               // 예전 DJ 타임라인의 처음 높이. 이 값으로 기억한 사람은 새 처음 높이로 연다.
@@ -2680,7 +2680,7 @@ const bindLayout = () => {
   };
 
   // DJ 타임라인과 트랙 화면 사이의 경계. 콘솔 경계처럼 위아래로 끌어 DJ 타임라인을 늘리고 줄인다.
-  // 끝까지 줄이면 터치 패드를 숨기고 노브와 낮은 효과음 패드만 남긴다.
+  // 끝까지 줄여도 터치 패드, 노브, 효과음 패드가 모두 남는다. 터치 패드는 왼쪽에 세우고 효과음 패드는 낮게 둔다.
   const splitTimeline = byId('split-timeline');
   const timelineSplitter = attachSplitter(splitTimeline, {
     axis: 'y',
