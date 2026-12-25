@@ -8,7 +8,7 @@ const BIG_STEP = 40;    // Shift + 방향키
  * @param {object} options
  * @param {'x'|'y'} options.axis      x면 좌우로 끌어 폭을, y면 위아래로 끌어 높이를 바꾼다.
  * @param {() => number} options.get
- * @param {(size: number) => void} options.set
+ * @param {(size: number, wanted: number) => void} options.set   size는 min과 max 안으로 맞춘 크기, wanted는 맞추기 전의 크기
  * @param {() => number} options.min
  * @param {() => number} options.max
  * @param {number | (() => number)} options.initial   더블클릭했을 때 돌아갈 크기 (창 크기에 따라 바뀌면 함수로 준다)
@@ -24,7 +24,7 @@ export const attachSplitter = (handle, { axis, get, set, min, max, initial, inve
 
   const apply = (size) => {
     const next = Math.round(Math.min(max(), Math.max(min(), size)));
-    set(next);
+    set(next, size);
     handle.setAttribute('aria-valuenow', String(next));
     handle.setAttribute('aria-valuemin', String(Math.round(min())));
     handle.setAttribute('aria-valuemax', String(Math.round(max())));

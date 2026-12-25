@@ -2796,15 +2796,17 @@ const bindLayout = () => {
     if (isDjMode()) return;
     await setDjMode(open ? 'timeline' : null);
     if (!open) {
-      splitters[2].apply(consoleWas ?? layout.console);   // 겹쳐 뜬 동안 높이 올렸으면 트랙 화면을 남기는 높이로 줄어든다
+      layout.console = consoleWas ?? layout.console;
       consoleWas = null;
+      splitters[2].apply(layout.console);   // 겹쳐 뜬 동안 높이 올렸으면 트랙 화면을 남기는 높이로 줄어든다
       return;
     }
     dj.timeline.fitPhone();   // 폰의 배치부터 맞춰야 트랙 화면의 높이를 바로 잰다
     if (isPhone()) return;    // 폰 화면에서는 콘솔이 다른 화면이라 접을 것이 없다
-    const seen = byId('arranger').clientHeight - (layout.console - CONSOLE_BAR);   // 겹쳐 뜬 콘솔이 가리지 않는 트랙 화면의 높이
+    const seen = byId('arranger').clientHeight - (consoleNow - CONSOLE_BAR);   // 겹쳐 뜬 콘솔이 가리지 않는 트랙 화면의 높이
     if (!consolePanel.hidden && !isFolded() && seen < TIMELINE_ARRANGER) {
       consoleWas = layout.console;
+      layout.console = CONSOLE_BAR;
       splitters[2].apply(CONSOLE_BAR);
     }
   };
@@ -2859,14 +2861,19 @@ const bindLayout = () => {
 
   // 접기 전 높이. 다시 펼 때 쓴다. 접힌 채로 열었으면 처음 높이로 편다.
   let lastOpen = layout.console >= CONSOLE_SNAP ? layout.console : LAYOUT_DEFAULT.console;
+  // 지금 보이는 높이. 창이 낮으면 기억한 높이(layout.console)보다 작다. 기억한 높이는 직접 끌거나 접고 펼 때만 바꿔, 창을 다시 키우면 돌아온다.
+  let consoleNow = layout.console;
   let raised = null;   // DJ 타임라인을 펴 둔 채 직접 정한 콘솔 높이. 아직 정하지 않았으면 null
   const isFolded = () => consolePanel.classList.contains('folded');
 
-  /** 콘솔 높이를 정한다. 아주 낮으면 바만 남기고, 안쪽 배치는 그대로 둔 채 아래가 가려진다. */
-  const setConsole = (height) => {
-    const folded = height < CONSOLE_SNAP;
+  /**
+   * 콘솔을 이 높이로 보인다. 안쪽 배치는 그대로 둔 채 아래가 가려진다.
+   * 아주 낮게 줄이려 했을 때(wanted)만 접어 바를 남긴다. 창이 낮아 바란 높이보다 덜 보이는 것(wanted가 height보다 크다)은 접은 것이 아니다.
+   */
+  const setConsole = (height, wanted) => {
+    const folded = wanted < CONSOLE_SNAP && wanted < height + 1;
     const next = folded ? CONSOLE_BAR : height;
-    layout.console = next;
+    consoleNow = next;
     consolePanel.style.height = `${next}px`;
     document.body.style.setProperty('--console-now', `${next}px`);   // 겹쳐 뜬 콘솔의 경계 손잡이가 따라간다
     consolePanel.classList.toggle('folded', folded);
@@ -2941,14 +2948,18 @@ const bindLayout = () => {
       label: '콘솔 높이',
       initial: LAYOUT_DEFAULT.console,
       invert: true,   // 위로 끌면 콘솔이 커진다.
-      get: () => layout.console,
+      get: () => consoleNow,
       set: setConsole,
       min: () => CONSOLE_BAR,
       max: consoleMax,
       // 끄는 도중의 높이가 아니라 다 끈 뒤의 높이를 기억한다.
       onEnd: () => {
         consoleWas = null;
-        if (!isFolded()) {
+        if (isFolded()) {
+          layout.console = CONSOLE_BAR;
+        } else {
+          // 창이 낮아 더 올릴 수 없는 높이면, 전에 정해 둔 더 큰 높이를 잊지 않는다.
+          layout.console = consoleNow < consoleMax() ? consoleNow : Math.max(consoleNow, layout.console);
           if (dj.mode() === 'timeline') raised = layout.console;
           else lastOpen = layout.console;
         }
@@ -3043,8 +3054,9 @@ const bindLayout = () => {
   };
 
   const toggleFold = () => {
-    splitters[2].apply(isFolded() ? openHeight() : CONSOLE_BAR);
+    layout.console = isFolded() ? openHeight() : CONSOLE_BAR;
     consoleWas = null;
+    splitters[2].apply(layout.console);
     saveLayout();
   };
   fold.addEventListener('click', toggleFold);
@@ -3064,7 +3076,7 @@ const bindLayout = () => {
   // 마스터 칸 폭은 비율(%)이라 창 크기가 바뀌어도 CSS가 맞춘다.
   showBus();
   fit();
-  // 창이 작아지면 콘솔과 헤더가 화면을 넘지 않도록 다시 맞춘다.
+  // 창이 작아지면 콘솔과 헤더가 화면을 넘지 않도록 다시 맞춘다. 콘솔은 창을 다시 키우면 기억한 높이로 돌아온다.
   window.addEventListener('resize', fit);
 };
 
