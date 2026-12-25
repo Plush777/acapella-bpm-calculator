@@ -19,10 +19,10 @@ import {
 } from './dj-deck.js';
 import { bindKeysTip, createKnobKeys } from './dj-knob-keys.js';
 import { DJ_PARAMS } from './envelope.js';
+import { isLying } from './phone.js';
 
 const PHONE = 560;     // DJ 타임라인의 폭이 이만큼(px)이거나 더 좁으면 세로로 든 폰의 배치로 둔다.
-// 가로로 눕힌 폰. 손가락으로 쓰는 화면만 본다. PC에서 창을 낮게 줄였다고 트랙 화면이 사라지면 안 된다.
-const LYING = matchMedia(`(pointer: coarse) and (max-height: 500px) and (min-width: ${PHONE + 1}px)`);
+
 
 /**
  * @param {object} deps host: createDj가 받은 것 그대로다. root: 판(#djt-panel), fx: 효과 노브와 터치 패드가 쓸 것(dj-settings.js의 fx)
@@ -88,7 +88,7 @@ export const createTimeline = ({ host, root, fx }) => {
   const fitPhone = () => {
     const width = booth.offsetWidth;
     if (!width) return;   // 접혀 있어 잴 수 없다. 펼 때 다시 본다(main.js의 showTimeline).
-    const next = LYING.matches ? 'wide' : width <= PHONE ? 'tall' : null;
+    const next = isLying() ? 'wide' : width <= PHONE ? 'tall' : null;
     if (next === (booth.dataset.phone ?? null)) return;
     if (next) booth.dataset.phone = next;
     else delete booth.dataset.phone;

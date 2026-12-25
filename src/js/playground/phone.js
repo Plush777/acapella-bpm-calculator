@@ -1,4 +1,5 @@
-// 폰 화면. 창의 폭이 560px 이하면(세로로 든 폰) 메뉴 줄, 탭 줄, 컨트롤 바, 콘솔 경계 대신 손가락으로 쓰는 부품을 보인다.
+// 폰 화면. 창의 폭이 560px 이하거나(세로로 든 폰) 손가락으로 쓰는 낮은 화면이면(가로로 눕힌 폰)
+// 메뉴 줄, 탭 줄, 컨트롤 바, 콘솔 경계 대신 손가락으로 쓰는 부품을 보인다. 눕히면 자리만 바뀌고(재생 줄은 맨 위 줄 옆, 편집 판은 오른쪽) 쓰는 법은 같다.
 // 넓은 화면은 바뀌지 않는다. 모양은 playground.css의 '폰 화면' 구역에 있고, 명령은 메뉴 줄과 같은 것(main.js의 commands)을 부른다.
 //
 //   맨 위 줄(.ph-top)       메뉴 서랍, 화면 바꾸기(트랙, 콘솔, DJ 타임라인), 저장
@@ -15,11 +16,18 @@
 import { byId } from '../views/dom.js';
 import { applyMenuState } from './menubar.js';
 
-const PHONE = window.matchMedia('(max-width: 560px)');   // playground.css의 '폰 화면' 구역과 같은 폭이다.
+// playground.css의 '폰 화면' 구역과 같은 조건이다.
+// 눕힌 폰은 손가락으로 쓰는 화면만 본다. PC에서 창을 낮게 줄인 것은 그대로 둔다. 폭을 막은 것은 태블릿에서 화면 키보드가 떠 낮아진 것을 폰으로 보지 않으려는 것이다.
+const LYING = '(min-width: 561px) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)';
+const PHONE = window.matchMedia(`(max-width: 560px), ${LYING}`);
+const LYING_PHONE = window.matchMedia(LYING);
 const STEP_WAIT = 350;   // -/+ 단추를 잇달아 누르는 동안 기다리는 시간(ms). 늘이기와 피치는 누를 때마다 소리를 다시 계산하므로 다 누른 뒤에 한 번만 한다.
 
 /** 지금 폰 화면인지 */
 export const isPhone = () => PHONE.matches;
+
+/** 가로로 눕힌 폰인지 */
+export const isLying = () => LYING_PHONE.matches;
 
 /** 편집 판을 여는 도구와 판의 이름 */
 const TOOLS = { stretch: '늘이기', pitch: '피치', fade: '페이드', gain: '게인' };
@@ -310,7 +318,7 @@ export const createPhone = ({
     if (target.open) openGroup = target.dataset.group;
   }, true);
 
-  // 폰을 눕히거나 창을 넓히면 넓은 화면으로 돌아간다. 폰에서만 뜨는 것은 닫는다.
+  // 창을 넓히면 넓은 화면으로 돌아간다. 폰에서만 뜨는 것은 닫는다. 폰을 눕히거나 세우는 것은 여전히 폰 화면이라 여기로 오지 않고, 보던 것이 그대로 남는다.
   PHONE.addEventListener('change', () => {
     if (!isPhone()) {
       menu.close();

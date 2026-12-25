@@ -2525,10 +2525,12 @@ const bindMenubar = () => {
     closeTab: dropTab,
     shiftGain,
     onTool: (tool) => arranger.setStretchTool(tool === 'stretch'),
-    // 줄이나 판이 떠서 트랙 화면이 낮아지면 고른 클립이나 트랙이 가려질 수 있다. 자리가 바뀐 다음 보이는 데로 옮긴다.
+    // 줄이나 판이 떠서 트랙 화면이 낮아지거나 좁아지면 고른 클립이나 트랙이 가려질 수 있다. 자리가 바뀐 다음 보이는 데로 옮긴다.
     onRoom: () => requestAnimationFrame(() => {
-      const id = selectedClip()?.trackId ?? view.track;
+      const clip = selectedClip();
+      const id = clip?.trackId ?? view.track;
       if (id) arranger.pickTrack(id);
+      if (clip) arranger.revealClip(clip.id);
     }),
     onChange: () => arranger.render(),
   });
@@ -2566,7 +2568,7 @@ const STRIPS_MIN = 120;      // 마스터 칸을 넓혀도 트랙 스트립 칸�
 const SAMPLES_MIN = 280;     // 샘플 브라우저의 가장 좁은 폭. 사이트 화면이 이보다 좁으면 쓰기 어렵다.
 const SAMPLES_MAX = 900;
 const ARRANGER_MIN = 320;    // 샘플 브라우저를 넓혀도 트랙 영역은 이만큼 남긴다.
-const PHONE_HEAD = 108;      // 폰 화면의 트랙 헤더 폭. 손가락으로 누를 M, S 단추(44px) 두 개가 들어간다.
+const PHONE_HEAD = 108;      // 폰 화면의 트랙 헤더 폭. 이름과 M, S 단추(30px), 헤더를 누를 자리가 들어간다.
 const SAMPLE_LIST_SNAP = 80; // 받은 샘플 목록을 이보다 낮게 줄이면 머리 줄만 남긴다. 0으로 기억한다.
 
 const loadLayout = () => {
