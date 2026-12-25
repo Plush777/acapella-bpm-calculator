@@ -614,6 +614,11 @@
       <span class="ph-lcd"><b id="ph-bpm"></b><small>BPM</small></span>
       <span class="ph-lcd"><b id="ph-meter"></b><small>박자</small></span>
     </button>
+    <!-- 세로로 든 폰의 콘솔: BPM과 박자 자리에 곡 전체의 위치 막대를 둔다(phone-seek.js) -->
+    <div class="ph-seek" id="ph-seek" role="slider" tabindex="0" aria-label="재생 위치" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-disabled="true">
+      <span class="ph-seek-rail" id="ph-seek-rail"></span>
+      <small id="ph-seek-total">전체 00:00</small>
+    </div>
 
     <!-- 폰 화면의 클립 편집 줄(phone.js): 클립을 고르면 재생 줄 위에 뜬다. 넘치면 옆으로 밀어 본다.
          복사한 뒤 고른 클립이 없으면 붙여넣기와 취소만 남는다. 취소는 그때만 보인다. -->
@@ -1040,6 +1045,7 @@
             <div><dt>복사 단추</dt><dd>고른 클립을 복사합니다. 붙여넣을 트랙의 자리를 누르면 아래에 <b>붙여넣기</b>와 <b>취소</b>가 남습니다. 잘못 복사했으면 취소를 누르세요.</dd></div>
             <div><dt>트랙 머리 누르기</dt><dd>왼쪽의 트랙 아이콘을 누르면 아래에 트랙 편집 줄을 띄웁니다. 뮤트, 솔로, 이름 바꾸기, 오토메이션, 게인 그래프, 순서 옮기기, 지우기가 있습니다. 다시 누르면 닫힙니다.</dd></div>
             <div><dt>눈금자 끌기</dt><dd>반복 구간을 정합니다.</dd></div>
+            <div><dt>콘솔의 위치 막대</dt><dd>시간 오른쪽의 막대가 곡 전체입니다. 누르거나 끌면 재생선이 그 자리로 갑니다. 폰을 세로로 들었을 때 보입니다.</dd></div>
             <div><dt>DJ 화면</dt><dd>터치 패드, 효과 노브, 효과음 가운데 하나를 골라 씁니다. 터치 패드 옆에는 효과음 패드 네 개가 함께 있어, 문지르면서 칠 수 있습니다. 어느 패드를 둘지는 <b>효과음</b>의 <b>DJ FX 종류 설정</b> 맨 위에서 고릅니다. 아래 트랙은 트랙 화면과 똑같이 고칩니다. 폰을 눕히면 효과음 패드 열 개가 모두 함께 보입니다.</dd></div>
             <div><dt>폰 눕히기</dt><dd>타임라인을 길게 봅니다. 재생 단추는 맨 위 줄에, 늘이기나 피치 같은 편집 판은 오른쪽에 놓입니다. 쓰는 법은 같습니다.</dd></div>
           </dl>
