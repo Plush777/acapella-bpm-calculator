@@ -5390,11 +5390,9 @@ select.np-input { width: 132px; }
 
   #dj-timeline[data-phone] .djt-panel[data-view="touch"] .dj-pads:not(:has(.quick ~ .quick ~ .quick)) { grid-template-columns: minmax(0, 1fr); }
 
-  /* 효과음: 다섯 개씩 두 줄이면 길쭉해지는 높이부터 네 개씩 세 줄로 놓고, 마지막 두 개가 줄을 채운다 */
+  /* 효과음: 다섯 개씩 두 줄이면 길쭉해지는 높이부터 네 개씩 세 줄로 놓는다. 열 개라 마지막 줄은 두 개이고, 크기는 모두 같다 */
   @container djt-panel (min-height: 310px) or ((max-width: 340px) and (min-height: 270px)) {
     #dj-timeline[data-phone] .djt-panel[data-view="pads"] .dj-pads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-
-    #dj-timeline[data-phone] .djt-panel[data-view="pads"] .dj-pad:nth-child(n + 9) { grid-column: span 2; }
   }
 
   @container djt-panel (min-height: 310px) {
