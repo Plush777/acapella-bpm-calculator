@@ -98,4 +98,4 @@ Firebase 설정값(`.env.local`)이 없으면 보이지 않는다. `.env.local`�
 | Storage `users/{uid}/projects/{id}.abpm` | 프로젝트 파일 (200MB 미만) |
 
 보안 규칙(`firestore.rules`, `storage.rules`)은 Google로 로그인한 본인만 자기 `users/{uid}` 아래를 읽고 쓰게 한다.
-Firebase 설정 방법은 README의 Firebase 부분을 본다.
+Firebase 설정값은 `.env.example`을 본다.

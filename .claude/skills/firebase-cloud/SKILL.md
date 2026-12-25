@@ -5,7 +5,7 @@ description: 플레이그라운드의 클라우드 저장(Firebase Auth, Firesto
 
 # 클라우드 저장 바꾸기
 
-흐름은 `docs/cloud-login.md`, 처음 설정은 README "클라우드 저장 (Firebase)"에 있다.
+흐름은 `docs/cloud-login.md`, 설정값의 설명은 `.env.example`에 있다.
 
 ## 지금 모양
 
@@ -31,12 +31,12 @@ description: 플레이그라운드의 클라우드 저장(Firebase Auth, Firesto
       `gcloud storage buckets update gs://abpm-playground.firebasestorage.app --cors-file=storage-cors.json`.
       빠지면 올리기는 되는데 `이 브라우저로 가져오기`(getBlob)가 막힌다.
 - [ ] **허용 도메인**: 새 주소는 Firebase 콘솔 → Authentication → 설정 → 승인된 도메인에 더한다.
-- [ ] **환경 변수**: 새 값이 필요하면 `.env.example`과 README, Render 환경 변수(`VITE_FIREBASE_*`)를 함께 고친다. `.env.local`은 커밋하지 않는다.
+- [ ] **환경 변수**: 새 값이 필요하면 `.env.example`과 Render 환경 변수(`VITE_FIREBASE_*`)를 함께 고친다. `.env.local`은 커밋하지 않는다.
 - [ ] **개인정보**: 모으는 정보(지금은 Google 이메일, 이름, 프로필 사진 주소, 프로젝트 파일)가 바뀌면 `privacy.html` 2-1과 시행일을 고친다.
 - [ ] **기존 데이터**: 문서 모양을 바꾸면 이미 올라간 문서도 읽을 수 있게 기본값을 둔다.
 - [ ] **말없이 올리지 않기**: 로그인 전 저장분은 로그인할 때 묻고(`offerSync`) 올린다. 자동으로 모두 올리지 않는다.
 - [ ] **오류 문구**: Firebase 오류는 `cloudMessage(error, 기본문구)`로 바꿔 보인다. 사용자가 창을 닫은 경우(빈 문자열)는 알리지 않는다.
-- [ ] `docs/cloud-login.md`, README를 고쳤다.
+- [ ] `docs/cloud-login.md`를 고쳤다.
 
 ## 시험
 

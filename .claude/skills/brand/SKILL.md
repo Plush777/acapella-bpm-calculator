@@ -95,7 +95,7 @@ description: .wavmix 브랜드를 쓰는 곳(로고, 앱 아이콘, 파비콘, �
 
 ## 바꿀 때 점검표
 
-- [ ] **같이 고치기**: 색, 이름, 규칙을 바꿨으면 `brand.html`, 이 스킬, `assets/brand/README.md`, README "로고와 앱 아이콘"을 함께 고쳤다.
+- [ ] **같이 고치기**: 색, 이름, 규칙을 바꿨으면 `brand.html`, 이 스킬, `assets/brand/README.md`, `docs/development.md` "로고와 앱 아이콘"을 함께 고쳤다.
 - [ ] **아이콘 다시 만들기**: 원본이나 남색을 바꿨으면 `npm run icons`, `npm run store:graphics`를 돌렸다.
   - `unable to open for write` 오류가 나면 같은 명령을 한 번 더 돌린다(Windows에서 가끔 난다).
   - capacitor-assets가 설정 파일 5개를 다시 써서 변경으로 잡힌다. `git diff`로 내용이 그대로인지 보고 되돌린다:

@@ -1,7 +1,7 @@
 # 플레이그라운드 기능
 
 플레이그라운드는 두 화면이다. 입구인 박자 계산기(`calculator.html`)와, DAW를 설치하지 않고 웹에서 오디오 파일을 트랙에 얹어 듣고
-길이를 맞춰 보는 **DAW**(`playground.html`). 이 문서는 대부분 DAW를 다룬다. 녹음은 아직 넣지 않았다(어떻게 할지 정한 뒤에 넣는다). 박자 계산기 자체는 README를 본다.
+길이를 맞춰 보는 **DAW**(`playground.html`). 이 문서는 대부분 DAW를 다룬다. 녹음은 아직 넣지 않았다(어떻게 할지 정한 뒤에 넣는다). 박자 계산기의 쓰는 법은 계산기 화면 맨 아래 '사용 안내'에 있다.
 웹에서는 소개 페이지와 함께 있고, PC 앱과 모바일 앱에는 플레이그라운드(계산기와 DAW)만 들어 있다(`npm run build:app`).
 로그인과 클라우드 저장의 자세한 흐름은 [cloud-login.md](cloud-login.md), 색과 부품 규칙은 [design-system.md](design-system.md)에 따로 적었다.
 
@@ -965,7 +965,7 @@ DJ 타임라인의 REC다. DJ 모드의 REC는 위 '믹스 녹음'에 있다.
 | 9 Backspin `backspin` | Turntable `turntable` | Jersey 1 `jersey` | Jersey 2 `jersey-2` | Vinyl `record` | |
 | 10 Vox `vox` | Hey DJ `hey-dj` | Yo DJ `yo-dj` | Go `go` | Let Me Show You `show-you` | Mixtape Tag `mixtape` |
 
-소리 파일은 `src/audio/dj/<패드>/<소리>.mp3`에 있다. 받은 샘플이라 저장소에는 올리지 않는다(`.gitignore`). 새로 받은 저장소에는 없으므로 다른 작업 폴더에서 복사하고, Render에서는 빌드하기 전에 `scripts/dj-fetch.mjs`가 비공개 저장소에서 받는다(README의 'DJ 효과음 파일'). 원본 WAV(모두 40MB)도 저장소에 두지 않고, `npm run dj:sounds -- <WAV 폴더>`가 MP3(모두 5.1MB)로 바꿔 넣는다.
+소리 파일은 `src/audio/dj/<패드>/<소리>.mp3`에 있다. 받은 샘플이라 저장소에는 올리지 않는다(`.gitignore`). 새로 받은 저장소에는 없으므로 다른 작업 폴더에서 복사하고, Render에서는 빌드하기 전에 `scripts/dj-fetch.mjs`가 비공개 저장소에서 받는다. 원본 WAV(모두 40MB)도 저장소에 두지 않고, `npm run dj:sounds -- <WAV 폴더>`가 MP3(모두 5.1MB)로 바꿔 넣는다.
 폴더 뒤에 패드를 적으면(`npm run dj:sounds -- <WAV 폴더> vox`) 그 패드의 소리만 새로 만들고 나머지 MP3는 그대로 둔다. 원본 WAV를 다 갖고 있지 않아도 패드 하나를 더하거나 바꿀 수 있다.
 어느 WAV가 어느 소리인지는 `scripts/dj-sounds.mjs`의 `SOUNDS`에 적혀 있다. 이 스크립트는 들리지 않는 끝을 자르고, 크기를 맞추고, MP3 앞뒤에 붙는 빈 소리의 길이를 파일에 적어 패드를 눌렀을 때 늦지 않게 한다.
 화면에 보이는 이름과 길이, 순서는 `dj-sounds.js`의 `PAD_SOUNDS`에 있다. 고르는 창의 파형은 `npm run dj:peaks`(`scripts/dj-peaks.mjs`)가 MP3를 화면 없는 Chrome으로 풀어 `dj-peaks.js`에 소리마다 64글자로 적는다. 소리를 바꿨으면 함께 돌린다. 원본은 Sample Focus와 Native Instruments에서 받은 샘플이라 이 저장소의 라이선스(AGPL-3.0)에 들어가지 않는다.
@@ -1208,7 +1208,7 @@ Google 계정으로 로그인하면 저장할 때 클라우드(Firebase)에도 �
   (로그인 전 `로그인`, 로그인 뒤 구름 아이콘 + 사진 + 이름).
 - 로그인할 때 이 브라우저에만 있는 프로젝트를 올릴지 묻고, 로그아웃할 때 이 브라우저의 프로젝트를 지울지 묻는다.
 
-자세한 흐름은 [cloud-login.md](cloud-login.md), Firebase 설정은 README의 "클라우드 저장 (Firebase)"을 본다.
+자세한 흐름은 [cloud-login.md](cloud-login.md), Firebase 설정값은 `.env.example`을 본다.
 
 ## 확인 창 [feat2]
 
