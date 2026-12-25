@@ -13,9 +13,10 @@ const UNSET = { at: null, set: null, on: false };
 
 /**
  * @param {object} deps engine, view(재생선), getProject(), track(): 효과를 걸 트랙(없으면 null),
- *   record(trackId, key, t, value): 녹화 중이면 적기, toast(text, ms)
+ *   record(trackId, key, t, value): 녹화 중이면 적기, toast(text, ms), toastDone(text, ms): 폰에서는 띄우지 않는 알림,
+ *   onIdleTouch(): 멈춰 있을 때 터치 패드를 눌렀다
  */
-export const createKnobSettings = ({ engine, view, getProject, track, record, toast }) => {
+export const createKnobSettings = ({ engine, view, getProject, track, record, toast, toastDone, onIdleTouch }) => {
   // 트랙 id → 항목 → { at: 노브가 있는 값, set: 세팅값, on: 소리에 걸었는지(정지 중이면 재생할 때 걸지) }.
   // 맞춘 적이 없으면 null. 정지 중에는 at과 set이 늘 같다.
   const byTrack = new Map();
@@ -28,10 +29,10 @@ export const createKnobSettings = ({ engine, view, getProject, track, record, to
     if (!byTrack.has(id)) byTrack.set(id, new Map());
     byTrack.get(id).set(key, setting);
   };
-  const tellOnce = (text) => {
+  const tellOnce = (text, tell = toast) => {
     if (told.has(text)) return;
     told.add(text);
-    toast(text, 5000);
+    tell(text, 5000);
   };
 
   /** 그 항목에 들리는 그래프가 있는지. 0에 놓인 점만 있으면 없는 것과 같다. */
@@ -105,7 +106,9 @@ export const createKnobSettings = ({ engine, view, getProject, track, record, to
     const id = hand?.id ?? track()?.id;
     if (!id) return false;
     if (!engine.isPlaying()) {
-      tellOnce('터치 패드는 재생하는 동안 누릅니다. 노브는 멈춰 있을 때도 미리 맞춰 둘 수 있습니다.');
+      // 폰에서는 패드 가운데에 쓰는 법이 적혀 있으므로 알림을 띄우지 않고 그 글을 밝힌다.
+      onIdleTouch();
+      tellOnce('터치 패드는 재생하는 동안 누릅니다. 노브는 멈춰 있을 때도 미리 맞춰 둘 수 있습니다.', toastDone);
       return false;
     }
     // 누른 채 트랙을 바꿔도(↑ ↓) 누르기 시작한 트랙을 끝까지 움직인다. 앞 트랙에 효과가 남거나 새 트랙이 움직이지 않게

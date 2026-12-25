@@ -34,7 +34,7 @@ const tempoOf = (name, peaks, perPeak) => {
  *   onTempo(song): 곡의 템포를 고쳤을 때
  */
 export const createSongs = ({ root, host, load, loaded, onTempo }) => {
-  const { engine, library, toast, confirmAsk } = host;
+  const { engine, library, toast, toastDone, confirmAsk } = host;
   const listEl = root.querySelector('#songs-list');
   const emptyEl = root.querySelector('#songs-empty');
   const fileInput = root.querySelector('#songs-file');
@@ -143,7 +143,7 @@ export const createSongs = ({ root, host, load, loaded, onTempo }) => {
       render();
     }
     if (failed.length) toast(`열 수 없는 파일: ${failed.join(', ')}`, 5000);
-    else toast(audio.length > 1 ? `${added.length}곡을 목록에 넣었습니다.` : `'${added[0].name}' 곡을 목록에 넣었습니다.`);
+    else toastDone(audio.length > 1 ? `${added.length}곡을 목록에 넣었습니다.` : `'${added[0].name}' 곡을 목록에 넣었습니다.`);
     return added;
   };
 

@@ -113,7 +113,8 @@ const simplify = (points, scale, eps = SIMPLIFY) => {
  *   getProject(), view, engine, library,
  *   pickTrack(id): 트랙 화면에서 그 트랙을 고르고 보이게 하기,
  *   claimSound(): 소리를 내기 시작했다고 다른 브라우저 창에 알려 그쪽 소리를 멈추게 하기,
- *   toast(text, ms), confirmAsk(title, message, options), menu(html, x, y, label, onPick), placeFile(file): 새 트랙에 놓기,
+ *   toast(text, ms), toastDone(text, ms): 결과가 화면에 보이는 일의 알림(폰에서는 띄우지 않는다),
+ *   confirmAsk(title, message, options), menu(html, x, y, label, onPick), placeFile(file): 새 트랙에 놓기,
  *   showShots(shots): 나고 있는 효과음을 트랙 화면에 클립 모양으로 보이기(arranger.js의 setShots),
  *   sampleFile(id): 받은 샘플을 File로, apply(next): 실행 취소 기록 없이 바꾸기,
  *   finishTake(base, next, info): 녹화 한 번을 실행 취소 한 번으로 남기기
@@ -145,6 +146,8 @@ export const createDj = (host) => {
     track: () => timeline.track(),
     record: (...args) => record(...args),
     toast: host.toast,
+    toastDone: host.toastDone,
+    onIdleTouch: () => timeline.nudgeHint(),
   });
 
   /* ---------- 녹화: 노브 움직임을 구간마다 점으로 모은다 ---------- */
@@ -571,7 +574,7 @@ export const createDj = (host) => {
       return;
     }
     await savePad(pad, { name: file.name, type: file.type, bytes });
-    host.toast(`${pads.indexOf(pad) + 1}번 패드를 '${baseName(file.name)}' 소리로 바꿨습니다. 이 브라우저에 기억해 둡니다.`);
+    host.toastDone(`${pads.indexOf(pad) + 1}번 패드를 '${baseName(file.name)}' 소리로 바꿨습니다. 이 브라우저에 기억해 둡니다.`);
   };
 
   let picking = null;   // 파일 고르기 창으로 바꿀 패드
@@ -602,7 +605,7 @@ export const createDj = (host) => {
         }
         if (act === 'reset') {
           savePad(pad, null);
-          host.toast(`${pads.indexOf(pad) + 1}번 패드를 기본 소리(${pad.kinds[0].name})로 되돌렸습니다.`);
+          host.toastDone(`${pads.indexOf(pad) + 1}번 패드를 기본 소리(${pad.kinds[0].name})로 되돌렸습니다.`);
         }
       },
     );

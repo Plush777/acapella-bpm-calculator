@@ -54,7 +54,7 @@
 - 소개, 다운로드, 개인정보처리방침 페이지의 CSS는 `src/css/landing.css` 하나에, `.ld` 안에만 쓰고 클래스에 `ld-`를 붙인다. 한국어 글(`index.html`, `download.html`)을 고치면 `src/js/landing/i18n`의 번역도 같은 커밋에서 고친다.
 - 플레이그라운드에서는 브라우저 기본 `confirm`/`alert`/`prompt`를 쓰지 않는다. Electron은 `prompt`를 지원하지 않고, 모양도 맞지 않는다.
   - 묻기: `ask.js`의 `confirmAsk(title, message, { ok, danger, items })`나 `ask({ buttons })`
-  - 알리기: `toast(text, ms)`
+  - 알리기: `toast(text, ms)`. 결과가 화면에 그대로 보이는 일은 `toastDone(text, ms)`(폰에서는 띄우지 않는다)
   - 이름 받기: 목록 안에서 바로 고치기(`saves.rename`)
 - 웹과 앱 구분은 `src/js/playground/platform.js`의 `isApp()`으로 한다. 안에서는 `window.Capacitor?.isNativePlatform?.() || !/^https?:$/.test(location.protocol)`를 본다. **User-Agent는 쓰지 않는다**(Orca 같은 Electron 브라우저가 앱으로 잘못 잡힌다).
 - 화면 모양은 `docs/design-system.md`를 따른다. 플레이그라운드 화면을 바꿀 때는 `.claude/skills/playground-ui`를 본다.

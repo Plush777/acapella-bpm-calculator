@@ -2029,6 +2029,17 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   pointer-events: none;
 }
 
+/* 멈춰 있을 때 패드를 누르면 안내가 두 번 밝아진다. */
+.djt-hint.nudge { animation: djt-hint 0.55s ease-out 2; }
+
+@keyframes djt-hint {
+  0%, 45% { color: #fff; background: #2a5796; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .djt-hint.nudge { animation-duration: 1.2s; animation-iteration-count: 1; }   /* 깜박이지 않고 한 번만 밝아진다 */
+}
+
 /*
  * 효과 노브: 칸 어디를 끌어도 노브가 돈다(touch-action: none을 보고 dj-deck.js가 정한다).
  * 노브는 40px이고, 자리가 낮으면 높이(cqh)에 맞춰 작아진다. 칸 전체를 끌 수 있어 노브를 더 키우지 않아도 된다. 62px은 이름, 화살표 줄(28px), 틈, 테두리의 몫이다.
@@ -5220,8 +5231,22 @@ select.np-input { width: 132px; }
 
   .strip .fader { touch-action: pan-x; }   /* 페이더 위에서도 옆으로 밀면 콘솔이 움직인다 */
 
-  /* 알림: 화면 바꾸기와 눈금자를 가리지 않게 그 아래에 띄운다 */
-  .pg .toast { top: calc(156px + env(safe-area-inset-top, 0px)); width: max-content; font-size: 13px; }
+  /* 알림: 보고 있는 화면의 맨 아래, 재생 줄이나 편집 줄 바로 위에 띄운다. 자리는 phone.js의 placeToast가 재어 넣는다. */
+  .pg .toast {
+    top: var(--toast-y, calc(100dvh - env(safe-area-inset-bottom, 0px)));
+    left: var(--toast-x, 50%);
+    width: max-content;
+    max-width: min(560px, var(--toast-w, 100vw) - 24px);
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: center;   /* 두 줄이 되면 줄 길이를 맞추므로(balance) 왼쪽에 붙이면 오른쪽이 비어 보인다 */
+    text-wrap: balance;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    transform: translate(-50%, calc(-100% - 2px));
+  }
+
+  .pg .toast.show { transform: translate(-50%, calc(-100% - 10px)); }
 
   /* 열린 프로젝트가 없거나 DJ 모드를 볼 때 */
   .no-tabs :is(.ph-views, .ph-save), .no-tabs .pg-app > :is(.ph-bar, .ph-tools), .dj-only .ph-views, .dj-playing .pg-app > .ph-bar { display: none; }
@@ -5345,8 +5370,6 @@ select.np-input { width: 132px; }
   .ph-seek-rail { height: 22px; }
 
   .ph-seek-rail::before { inset: 8px 0; }
-
-  .pg .toast { top: calc(146px + env(safe-area-inset-top, 0px)); }
 
   body[data-ph-view="dj"] .ph-clock { display: none; }
 }
@@ -5482,8 +5505,6 @@ select.np-input { width: 132px; }
   .strip > .strip-name { grid-area: 7 / 1 / 8 / 3; margin-top: 0; }
 
   .strip-btns .msr { height: 24px; font-size: 11px; }
-
-  .pg .toast { top: calc(92px + env(safe-area-inset-top, 0px)); }
 
   .pg .win-dialog { max-height: calc(100dvh - 16px); }
 }
