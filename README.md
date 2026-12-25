@@ -1,190 +1,102 @@
-# 아카펠라 박자 계산기
+<p align="center">
+  <img src="src/img/landing/logo.webp" alt=".wavmix" width="320">
+</p>
 
-반주 위에 아카펠라를 얹어 리믹스할 때, 아카펠라 길이를 몇 퍼센트로 조절해야 반주와 박자가 맞는지 계산하는 웹 도구입니다.
+<p align="center">
+  <b>한국어</b> |
+  <a href="README.en.md">English</a> |
+  <a href="README.zh-CN.md">简体中文</a> |
+  <a href="README.zh-TW.md">繁體中文</a> |
+  <a href="README.ja.md">日本語</a>
+</p>
 
-**배포 주소: https://acapella-bpm-calculator.onrender.com**
+<p align="center">
+  한 노래의 보컬을 다른 노래의 비트에 얹는, 아카펠라 리믹스를 위한 무료 웹 DAW
+</p>
 
-## 이런 때 사용합니다
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="라이선스: AGPL-3.0"></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D22.12-339933" alt="Node.js 22.12 이상">
+  <img src="https://img.shields.io/badge/platform-Web%20%7C%20Windows%20%7C%20Android-lightgrey" alt="플랫폼: 웹, Windows, Android">
+</p>
 
-반주는 67 BPM인데 아카펠라는 73 BPM이라면, 그대로 얹었을 때 아카펠라가 점점 앞서갑니다. 이 도구에 두 BPM을 입력하면 아카펠라를 108.96%로 늘려야 한다는 것과, 늘리지 않으면 8마디 뒤에 2.36초가 어긋난다는 것을 알 수 있습니다.
+<p align="center">
+  <a href="https://acapella-bpm-calculator.onrender.com"><b>웹에서 바로 쓰기</b></a> |
+  <a href="https://github.com/Plush777/acapella-bpm-calculator/releases/latest">앱 받기</a> |
+  <a href="https://github.com/Plush777/acapella-bpm-calculator/blob/prod/docs/playground.md">기능 문서</a>
+</p>
 
-## 기능
+![.wavmix DAW 화면](src/img/landing/flow-video.webp)
 
-| 기능 | 설명 |
-|---|---|
-| 길이 비율 계산 | 두 BPM으로 아카펠라를 얼마나 늘리거나 줄일지 계산하고, 결과를 복사할 수 있습니다. |
-| 박자와 BPM 변경 | 박자(2/4 ~ 7/4)를 고르고, 아카펠라 BPM을 입력한 값의 절반이나 2배로 바꿉니다. 폰에서는 설정 버튼 안에 있습니다. |
-| 조절 후 길이 | 아카펠라의 원본 길이를 입력하면 조절한 뒤의 길이를 보여 줍니다. |
-| 박자 비교 | 반주와 아카펠라의 박자 차이를 메트로놈 소리로 들려주고, 그래프와 표로 보여 줍니다. |
-| 플레이그라운드 | DAW를 설치하지 않고 웹에서 오디오 파일을 트랙에 얹어 들어 봅니다. 클립을 더블클릭해 고른 뒤 <kbd>Ctrl</kbd> <kbd>Shift</kbd>를 누른 채 오른쪽 끝을 끌면 음높이는 그대로 두고 길이만 바꿉니다(타임 스트레치). 녹음, 반복 구간, 메트로놈, 콘솔(EQ, 팬, 볼륨, 미터), WAV 내보내기를 지원합니다. |
+## 소개
 
-입력한 값은 사용 중인 브라우저에 저장되어 다음에 열어도 그대로 남아 있습니다.
+반주는 67 BPM인데 아카펠라가 73 BPM이면, 그대로 얹었을 때 박자가 점점 어긋납니다. .wavmix는 아카펠라 길이를 얼마나 조절해야 하는지 계산하고, 설치 없이 브라우저에서 바로 얹어 들어 보고 곡으로 내보낼 수 있게 해 줍니다.
 
-## 사용 방법
+## 주요 기능
 
-### 1. BPM 입력하기
+- **박자 계산기**: 두 곡의 BPM으로 아카펠라의 길이 비율을 계산하고, 메트로놈과 그래프로 차이를 비교합니다.
+- **DAW**: 오디오 파일을 트랙에 얹고 자르고 옮깁니다. 음높이를 지키는 타임 스트레치, 피치 조절, 페이드, 오토메이션을 지원합니다.
+- **콘솔과 플러그인**: 트랙마다 EQ, 팬, 볼륨, 미터가 있고 Bass 부스터와 디스토션을 걸 수 있습니다.
+- **DJ 모드**: 두 곡을 이어 섞어 녹음합니다. 필터, 에코, 리버브, 플랜저, 페이저와 효과음 패드가 있습니다.
+- **내보내기**: WAV와 MP3로 저장합니다.
+- **프로젝트 저장**: 브라우저에 저장하고, 웹에서는 Google 계정으로 로그인해 클라우드에도 저장할 수 있습니다.
 
-1. **반주 BPM**과 **아카펠라 BPM**을 입력합니다. 20부터 400까지 입력할 수 있습니다.
-2. 4/4박자가 아니라면 **박자**에서 곡에 맞는 박자(2/4 ~ 7/4)를 고릅니다. 폰에서는 BPM 입력 옆의 설정 버튼을 누르면 나옵니다.
+## 시작하기
 
-BPM 분석 프로그램은 70 BPM인 곡을 140 BPM으로 알려 주기도 합니다. 계산기가 이런 경우를 찾으면 결과 아래에 안내가 나옵니다. 그때는 **아카펠라 BPM**에서 **절반**이나 **2배**를 고릅니다. 여러 번 눌러도 입력한 값을 기준으로 한 번만 바뀌고, **그대로**를 고르면 원래 값으로 돌아옵니다.
-
-### 2. 아카펠라 길이 조절하기
-
-**아카펠라 길이 비율**에 나온 값을 사용하는 프로그램에 입력합니다. 값 아래 문장에서 늘려야 하는지 줄여야 하는지 바로 알 수 있습니다. 속도를 바꾸지 않은 원본에 적용해야 합니다.
-
-Cakewalk에서는 다음 순서로 적용합니다.
-
-1. 프로젝트 템포를 반주 BPM으로 맞춥니다.
-2. 아카펠라 클립을 선택하고 <kbd>Shift</kbd> <kbd>I</kbd> 키를 함께 누릅니다.
-3. AudioSnap 항목의 **Stretch Amount**에 길이 비율을 입력합니다.
-
-길이 대신 속도를 입력하는 프로그램이라면 **재생 속도** 값을 사용합니다.
-
-### 3. 박자 비교하기
-
-**박자 비교**에서 메트로놈으로 듣고, 바로 아래 그래프와 표로 확인합니다.
-
-1. **재생할 아카펠라**를 **길이 조절 후**와 **원본** 중에서 고르고, 확인할 **구간**을 고릅니다.
-2. **메트로놈 재생** 버튼을 누릅니다. 왼쪽에서 반주, 오른쪽에서 아카펠라의 박자가 들리고, 그래프에 지금 위치가 표시됩니다. 이어폰으로 들으면 구분하기 쉽습니다.
-3. 그래프에서 세 줄의 마디선을 비교합니다. 맨 위가 아카펠라 원본, 가운데가 반주, 맨 아래가 길이를 조절한 아카펠라입니다.
-4. 구간별로 어긋나는 시간과 박자는 아래 표에서 확인합니다.
-
-**길이 조절 후**를 고르면 두 소리가 끝까지 겹치고, **원본**을 고르면 점점 벌어집니다. 실제 음원이 아니라 입력한 BPM으로 만든 메트로놈 소리입니다.
-
-사이트 맨 아래 **사용 안내**에서도 기능별 설명을 볼 수 있습니다.
-
-## 알아 두면 좋은 점
-
-- 두 곡의 BPM이 처음부터 끝까지 일정하다고 보고 계산합니다.
-- 길이를 맞춰도 아카펠라가 들어오는 위치는 직접 들으면서 맞춰야 합니다.
-- 짧은 구간은 원본을 그대로 써도 괜찮지만, 긴 구간은 처음과 중간, 끝을 모두 들어 보는 것이 좋습니다.
-
-## 계산 방법
-
-```text
-길이 비율(%) = 아카펠라 BPM / 반주 BPM * 100
-재생 속도(배) = 반주 BPM / 아카펠라 BPM
-구간 시간(초) = 마디 수 * 한 마디의 박 수 * 60 / BPM
-```
-
-## 실행 방법
-
-[Vite](https://vite.dev)로 개발하고 빌드합니다. Node.js 22.12 이상이 필요합니다.
+[Node.js](https://nodejs.org) 22.12 이상이 필요합니다.
 
 ```bash
-npm install       # 처음 한 번만
-npm run dev       # 개발 서버 (http://localhost:5173)
-npm run build     # 배포용 파일을 dist 폴더에 만들기
-npm run preview   # 만든 배포용 파일 미리 보기
+git clone https://github.com/Plush777/acapella-bpm-calculator.git
+cd acapella-bpm-calculator
+npm install
+npm run dev
 ```
 
-## 배포 설정 (Render)
+브라우저에서 `http://localhost:5173`을 엽니다.
 
-| 항목 | 값 |
+| 명령 | 하는 일 |
 |---|---|
-| Build Command | `npm install && npm run build` |
-| Publish Directory | `dist` |
+| `npm run dev` | 개발 서버 실행 |
+| `npm run build` | 웹 빌드 (`dist`) |
+| `npm run preview` | 웹 빌드 미리 보기 |
+| `npm run desktop` | 데스크톱 앱 실행 (먼저 `npm install --prefix electron`) |
+| `npm run android:apk` | 안드로이드 테스트용 APK 빌드 |
 
-`main` 브랜치에 올리면 Render가 자동으로 빌드해서 배포합니다.
+- DJ 패드의 기본 효과음은 저작권 때문에 저장소에 없습니다. 없어도 실행되며, 패드의 기본 소리만 나지 않습니다.
+- 클라우드 저장은 선택 사항입니다. 쓰려면 `.env.example`을 `.env.local`로 복사해 본인의 Firebase 웹 앱 설정을 넣고, 보안 규칙(`firestore.rules`, `storage.rules`)도 본인 프로젝트에 배포합니다. 설정을 비워 두면 클라우드 기능만 숨겨집니다.
 
-## 앱으로 만들기
+앱 빌드에 필요한 것과 폴더 구조는 [개발 안내](https://github.com/Plush777/acapella-bpm-calculator/blob/prod/docs/development.md)에 있습니다.
 
-같은 웹 코드로 PC 앱, 안드로이드 앱, iOS 앱을 만듭니다. 앱은 화면 파일을 안에 담고 있어서 인터넷 없이도 동작합니다.
+## 기술 스택
 
-| 플랫폼 | 도구 | 필요한 것 |
-|---|---|---|
-| Windows, Mac | [Electron](https://www.electronjs.org) | Mac 앱은 Mac에서 빌드 |
-| 안드로이드 | [Capacitor](https://capacitorjs.com) | [Android Studio](https://developer.android.com/studio) |
-| iOS | [Capacitor](https://capacitorjs.com) | Mac과 Xcode, 아이폰에 설치하려면 Apple 개발자 계정 |
+프레임워크 없이 순수 JavaScript와 CSS로 만들었습니다.
 
-화면이나 계산 코드를 고친 뒤에는 앱마다 다시 빌드해야 반영됩니다.
+- 빌드: [Vite](https://vite.dev)
+- 오디오: Web Audio API, [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders)(MP3 변환)
+- 앱: [Electron](https://www.electronjs.org), [Capacitor](https://capacitorjs.com)
+- 클라우드: [Firebase](https://firebase.google.com)
 
-### PC 앱 (Electron)
+## 문서
 
-```bash
-npm install --prefix electron   # 처음 한 번만
-npm run desktop                 # 앱 실행해 보기
-npm run desktop:win             # Windows 설치 파일 만들기
-npm run desktop:mac             # Mac 설치 파일 만들기 (Mac에서)
-```
+- [플레이그라운드 기능](https://github.com/Plush777/acapella-bpm-calculator/blob/prod/docs/playground.md)
+- [프로젝트 파일(.abpm)과 다른 DAW로 옮기기](https://github.com/Plush777/acapella-bpm-calculator/blob/prod/docs/project-file.md)
+- [로그인과 클라우드 저장](https://github.com/Plush777/acapella-bpm-calculator/blob/prod/docs/cloud-login.md)
+- [디자인 시스템](https://github.com/Plush777/acapella-bpm-calculator/blob/prod/docs/design-system.md)
+- [개발 안내](https://github.com/Plush777/acapella-bpm-calculator/blob/prod/docs/development.md)
 
-설치 파일은 `electron/release` 폴더에 만들어집니다. Windows에서는 프로젝트 폴더 경로가 너무 길면 앱이 실행되지 않으니 `C:\dev\acapella-bpm-calculator`처럼 짧은 경로에 두세요.
+## 기여하기
 
-### 안드로이드 앱 (Capacitor)
-
-Android Studio와 **Java 21**이 필요합니다. Android Studio에 들어 있는 Java가 25 이상이면 빌드 도구가 지원하지 않으니, Java 21(예: [Eclipse Temurin 21](https://adoptium.net/temurin/releases/?version=21))을 설치하고 Android Studio의 **Settings > Build, Execution, Deployment > Build Tools > Gradle > Gradle JDK**를 21로 바꿉니다. 명령으로 빌드할 때는 `JAVA_HOME`을 Java 21 폴더로 지정합니다.
-
-```bash
-npm run android:apk      # 테스트용 APK 만들기
-npm run android          # Android Studio로 열기
-```
-
-테스트용 APK는 `android/app/build/outputs/apk/debug` 폴더에 만들어집니다.
-
-### 플레이스토어용 빌드 (AAB)
-
-플레이스토어에는 서명 키로 서명한 AAB 파일을 올립니다. 앱 버전은 `package.json`의 `version`을 따르며, 스토어에 새로 올릴 때마다 올려야 합니다.
-
-1. 서명 키를 만듭니다. Android Studio의 **Build > Generate Signed App Bundle or APK**에서 새로 만들거나, 아래 명령을 씁니다. 키 파일은 저장소 밖에 두고 따로 백업하세요. 잃어버리면 앱을 업데이트하기 어렵습니다.
-
-   ```bash
-   keytool -genkeypair -v -keystore ../acapella-upload-key.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
-   ```
-
-2. `android/keystore.properties.example`을 `android/keystore.properties`로 복사하고 키 파일 경로와 비밀번호를 채웁니다. 이 파일과 키 파일은 `.gitignore`에 들어 있어 저장소에 올라가지 않습니다.
-3. `npm run android:bundle`을 실행합니다. AAB는 `android/app/build/outputs/bundle/release` 폴더에 만들어집니다.
-
-스토어 설명 문구, 이미지, 정책 양식 답변은 [store/README.md](store/README.md)에 정리되어 있습니다.
-
-### iOS 앱 (Capacitor, Mac에서)
-
-1. Xcode를 설치합니다.
-2. `npm install` 다음 `npm run app:sync`를 실행합니다.
-3. `npm run ios`로 Xcode를 엽니다.
-4. **Signing & Capabilities**에서 Apple 계정(팀)을 고르고 아이폰을 연결해 실행합니다.
-
-### 앱 아이콘
-
-`npm run icons`를 실행하면 `scripts/icons.mjs`가 로고 이미지를 `assets` 폴더에 만들고, 그것으로 안드로이드, iOS, PC 앱 아이콘과 시작 화면을 만듭니다.
-
-## 폴더 구조
-
-| 위치 | 내용 |
-|---|---|
-| `index.html` | 화면 구조와 문구 |
-| `privacy.html`, `src/css/document.css` | 개인정보처리방침 페이지 |
-| `vite.config.js` | Vite 설정 |
-| `capacitor.config.json` | 앱 이름과 ID 등 모바일 앱 설정 |
-| `android`, `ios` | 모바일 앱 프로젝트 (Capacitor가 만든 것) |
-| `electron` | PC 앱 (Electron) |
-| `assets`, `scripts/icons.mjs` | 앱 아이콘과 시작 화면 원본, 만드는 스크립트 |
-| `store` | 플레이스토어 등록 자료 (설명 문구, 아이콘, 그래픽 이미지, 스크린샷) |
-| `scripts` | 아이콘, 스토어 이미지, 안드로이드 빌드용 스크립트 |
-| `src/css/fonts.css` | 프로젝트에 포함한 Pretendard 글꼴 |
-| `src/css/tokens.css` | 색상, 글자 크기, 둥글기, 어두운 화면 |
-| `src/css/base.css` | 기본 글자 |
-| `src/css/layout.css` | 배치 |
-| `src/css/components.css` | 카드, 버튼, 입력칸, 표, 그래프 |
-| `src/js/main.js` | 시작점 |
-| `src/js/core` | 계산과 상태 관리 |
-| `src/js/features` | 메트로놈, 설정 창, 복사, 저장 |
-| `src/js/views` | 화면 그리기 |
-| `public/img/icons.svg` | 아이콘 (빌드할 때 그대로 복사) |
-| `LICENSE`, `public/licenses.txt`, `scripts/licenses.mjs`, `scripts/licenses` | 라이선스 원문, 외부 라이브러리와 글꼴의 저작권 고지, 고지를 만드는 스크립트 (`npm run licenses`)와 표준 라이선스 원문 |
+버그 제보와 제안은 [Issues](https://github.com/Plush777/acapella-bpm-calculator/issues)에 남겨 주세요. 코드를 고칠 때는 [AGENTS.md](https://github.com/Plush777/acapella-bpm-calculator/blob/prod/AGENTS.md)의 규칙을 따라 주세요.
 
 ## 라이선스
 
 Copyright (C) 2026 Plush777
 
-코드와 문서는 [GNU Affero General Public License 3.0](LICENSE)(`AGPL-3.0-only`)으로 공개합니다. 누구나 쓰고, 고치고, 나눠 줄 수 있으며 상업적으로 써도 됩니다. 대신 프로그램을 나눠 주거나 고친 것을 웹 서비스로 운영하면, 받는 사람과 쓰는 사람에게 그 소스를 같은 라이선스로 공개해야 합니다.
-MIT License로 공개했던 예전 버전은 그때의 조건 그대로 쓸 수 있습니다.
+코드와 문서는 [GNU Affero General Public License 3.0](LICENSE)(`AGPL-3.0-only`)으로 공개합니다. 고친 것을 나눠 주거나 웹 서비스로 운영하면 그 소스도 같은 라이선스로 공개해야 합니다. MIT License로 공개했던 예전 버전은 그때의 조건 그대로 쓸 수 있습니다.
 
 다음은 AGPL-3.0에 들어가지 않습니다.
 
-| 대상 | 위치 | 조건 |
-|---|---|---|
-| 서비스 이름, 로고, 앱 아이콘, 시작 화면, 스토어 그림 | `assets`, `store`, `electron/build`, `android`와 `ios`의 아이콘과 시작 화면 | Plush777이 모든 권리를 갖습니다. 고친 버전을 배포할 때는 다른 이름과 로고로 바꿔 주세요 |
-| 외부 라이브러리와 글꼴 | [`public/licenses.txt`](public/licenses.txt) | 각자의 라이선스를 따릅니다 |
-
-`public/licenses.txt`는 웹과 앱에 함께 나가는 저작권 고지입니다. 앱에 담는 라이브러리나 글꼴을 더하거나 판을 올렸으면 `npm run licenses`로 다시 만듭니다.
+- **.wavmix 이름, 로고, 아이콘, 브랜드 그림**: Plush777이 모든 권리를 갖습니다. 고친 버전을 배포할 때는 다른 이름과 로고로 바꿔 주세요. 해당 파일은 [개발 안내](https://github.com/Plush777/acapella-bpm-calculator/blob/prod/docs/development.md#라이선스에서-빠지는-파일)에 있습니다.
+- **Splice, Sample Focus 로고**: 각 회사의 상표입니다.
+- **DJ 효과음**: 외부에서 받은 샘플이라 저장소에 없으며, 이 프로젝트가 다시 쓰도록 허락하지 않습니다.
+- **외부 라이브러리와 글꼴**: 각자의 라이선스를 따릅니다. 고지는 [`public/licenses.txt`](public/licenses.txt)에 있습니다.
