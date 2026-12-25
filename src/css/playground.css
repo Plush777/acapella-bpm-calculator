@@ -5376,12 +5376,46 @@ select.np-input { width: 132px; }
   #dj-timeline[data-phone] { flex: 0 0 clamp(320px, 46%, 420px); border-right: 1px solid #0d0d0e; border-bottom: 0; }
 
   /*
-   * 고른 보기의 높이는 판의 폭에 맞춘다. 7 : 3이면 효과음 패드가 두 보기에서 모두 정사각형에 가깝다. 남는 높이를 다 채우면 패드와 노브 칸이 위아래로만 길어진다.
-   * 화면이 낮으면 효과 노브가 들어가는 120px(안쪽 104px)까지 줄어든다.
+   * 고른 보기는 판의 남는 높이를 다 쓴다. 그대로 늘리면 패드와 노브 칸이 위아래로만 길어지므로, 높이에 따라 놓는 줄 수를 바꿔 정사각형에 가깝게 둔다.
+   * 109px은 위쪽 칸(보기 단추와 그 아래 줄, 93px)과 안쪽 여백(16px)이다.
    */
-  #dj-timeline[data-phone] .djt-main { flex: 0 1 auto; grid-template-rows: minmax(0, 1fr); min-height: 120px; aspect-ratio: 7 / 3; }
+  #dj-timeline[data-phone] .djt-panel { container: djt-panel / size; }
 
-  #dj-timeline[data-phone] .dj-knob { width: min(100%, clamp(26px, 100cqh - 62px, 50px)); }
+  #dj-timeline[data-phone] .djt-main { grid-template-rows: minmax(104px, 1fr); }
+
+  #dj-timeline[data-phone] .dj-knob { width: min(100%, clamp(26px, 100cqh - 62px, 56px)); }
+
+  /* 터치 패드 옆의 효과음 패드: 두 줄이 정사각형이 되게 칸의 폭을 높이에 맞춘다. 고른 패드가 둘 이하면 한 줄에 하나씩 놓는다. */
+  #dj-timeline[data-phone] .djt-panel[data-view="touch"] .djt-main:has(.quick) { grid-template-columns: minmax(0, 1fr) clamp(128px, 100cqh - 109px, 50%); }
+
+  #dj-timeline[data-phone] .djt-panel[data-view="touch"] .dj-pads:not(:has(.quick ~ .quick ~ .quick)) { grid-template-columns: minmax(0, 1fr); }
+
+  /* 효과음: 다섯 개씩 두 줄이면 길쭉해지는 높이부터 네 개씩 세 줄로 놓고, 마지막 두 개가 줄을 채운다 */
+  @container djt-panel (min-height: 310px) or ((max-width: 340px) and (min-height: 270px)) {
+    #dj-timeline[data-phone] .djt-panel[data-view="pads"] .dj-pads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    #dj-timeline[data-phone] .djt-panel[data-view="pads"] .dj-pad:nth-child(n + 9) { grid-column: span 2; }
+  }
+
+  @container djt-panel (min-height: 310px) {
+    /* 터치 패드를 정사각형에 가깝게 넓히고, 효과음 패드는 그 옆에 한 줄로 세운다 */
+    #dj-timeline[data-phone] .djt-panel[data-view="touch"] .djt-main:has(.quick) { grid-template-columns: minmax(0, 1fr) 140px; }
+
+    #dj-timeline[data-phone] .djt-panel[data-view="touch"] .djt-main:has(.quick ~ .quick ~ .quick) { grid-template-columns: minmax(0, 1fr) 88px; }
+
+    #dj-timeline[data-phone] .djt-panel[data-view="touch"] .dj-pads { grid-template-columns: minmax(0, 1fr); }
+
+    /* 효과 노브: 셋과 둘, 두 줄로 놓고 노브를 키운다. 62px은 칸마다 이름, 화살표 줄, 틈의 몫이다. */
+    #dj-timeline[data-phone] .deck-knobs { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr)); }
+
+    #dj-timeline[data-phone] .dj-knob-cell { grid-column: span 2; }
+
+    #dj-timeline[data-phone] .dj-knob-cell:nth-of-type(n + 4) { grid-column: span 3; border-top: 1px solid #141415; }
+
+    #dj-timeline[data-phone] .dj-knob-cell:nth-of-type(4) { border-left: 0; box-shadow: none; }
+
+    #dj-timeline[data-phone] .dj-knob { width: clamp(26px, 50cqh - 66px, 64px); }
+  }
 
   /* 편집 줄: 단추가 모두 한 번에 보이게 폭을 나눠 갖는다 */
   .ph-tools:not([hidden]) { height: 48px; padding: 0 4px; mask-image: none; }
