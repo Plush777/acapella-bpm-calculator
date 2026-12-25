@@ -4851,7 +4851,8 @@ select.np-input { width: 132px; }
   /* 클립을 여럿 골랐을 때(실행 취소 뒤나 모두 선택): 하나만 고칠 수 있는 도구를 빼고 합치기를 보인다. */
   .ph-tools.many :is([data-act="cut"], [data-act="fit"], [data-tool="stretch"], [data-tool="fade"], [data-tool="gain"]),
   .ph-tools:not(.many) [data-act="merge"],
-  .ph-tools.paste-only .ph-tool:not([data-act="paste"]) { display: none; }
+  .ph-tools:not(.paste-only) .ph-cancel,
+  .ph-tools.paste-only .ph-tool:not([data-act="paste"], .ph-cancel) { display: none; }
 
   .ph-tools.paste-only { padding-right: 4px; mask-image: none; }
 
@@ -5129,7 +5130,7 @@ select.np-input { width: 132px; }
   .inspector[data-ph-tool="pitch"] #ins-pitch-reset[hidden],
   .inspector[data-ph-tool="gain"] #ins-gain-reset[hidden] { display: block !important; visibility: hidden; }
 
-  .inspector .insp-key { min-height: 2.7em; }
+  .inspector .insp-key { display: grid; align-content: center; min-height: 2.7em; }   /* 한 줄이면 비워 둔 두 줄의 가운데에 온다 */
 
   .ph-step {
     display: grid;

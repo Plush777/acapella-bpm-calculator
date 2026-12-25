@@ -6,7 +6,7 @@
 //   시간 줄(.ph-clock)      시간, 템포, 박자를 크게 보인다(누르면 프로젝트 설정). 눕히면 눈금자 줄의 왼쪽 끝에 작게 둔다.
 //   눈금자 줄의 왼쪽 끝     스냅(눕히면 오른쪽 끝)
 //   클립 편집 줄(.ph-tools) 클립을 고르면 뜬다. 자르기(재생선 자리), BPM에 맞추기, 늘이기, 피치, 페이드, 게인, 복사, 붙여넣기, 지우기
-//                           복사한 다음에는 고른 클립이 없어도 붙여넣기만 남아, 붙여넣을 자리를 누르고 바로 넣을 수 있다.
+//                           복사한 다음에는 고른 클립이 없어도 붙여넣기와 취소가 남아, 붙여넣을 자리를 누르고 바로 넣거나 그만둘 수 있다.
 //   트랙 편집 줄            트랙 머리를 누르면 클립 편집 줄 자리에 뜬다. 뮤트, 솔로, 이름, 오토메이션, 읽기, 게인 그래프, 위아래로 옮기기, 지우기.
 //                           폰의 트랙 머리에는 아이콘과 이름, 미터만 있고 나머지는 모두 여기서 한다. 눕히면 머리가 조금 넓고 M, S가 거기 있다.
 //   편집 판                 늘이기, 피치, 페이드, 게인을 누르면 뜬다. 인스펙터의 칸을 그대로 쓰고, 고른 도구의 줄(data-tool)만 보인다.
@@ -159,8 +159,14 @@ export const createPhone = ({
 
   byId('ph-sheet-close').addEventListener('click', () => setTool(null));
 
+  // 붙여넣기 취소: 붙여넣기를 기다리던 줄만 거둔다. 복사한 것은 남아 있어 클립 편집 줄이나 메뉴에서 여전히 붙여넣을 수 있다.
+  byId('ph-paste-cancel').addEventListener('click', () => {
+    pasting = false;
+    render();
+  });
+
   tools.addEventListener('click', (event) => {
-    const button = event.target.closest('button');
+    const button = event.target.closest('[data-act], [data-tool]');
     if (!button) return;
     const { act: name, tool: picked } = button.dataset;
     if (name) act(name);
