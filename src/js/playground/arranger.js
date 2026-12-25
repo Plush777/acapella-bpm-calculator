@@ -39,7 +39,7 @@
 //
 // 폰 화면의 손가락 (phone.js의 isPhone)
 //   끌기                          화면을 민다. 고르지 않은 클립 위에서 끌어도 클립은 움직이지 않는다.
-//   톡 누르기                     클립이나 트랙 고르기, 빈 곳이면 재생선 옮기기. 트랙 이름을 누르면 트랙 편집 줄(phone.js)을 띄운다.
+//   톡 누르기                     클립이나 트랙 고르기, 빈 곳이면 재생선 옮기기. 트랙 머리를 누르면 트랙 편집 줄(phone.js)을 띄운다.
 //   고른 클립 끌기, 양 끝 끌기    옮기기, 앞뒤 자르기. 편집 판에서 늘이기를 열어 두었으면 오른쪽 끝은 타임 스트레치다.
 //   눈금자                        누르면 재생선, 끌면 반복 구간(마우스와 같다)
 //   두 손가락으로 벌리고 오므리기 확대, 축소
@@ -66,6 +66,7 @@ import {
 const WAVE_COLOR = 'rgba(12, 14, 18, 0.62)';
 const DRAG_START = 3;      // 이만큼 움직여야 끌기로 본다.
 const TAP_SLOP = 10;       // 손가락이 이보다 적게 움직였다 떨어지면(px) 톡 누른 것으로 본다.
+const REVEAL = 120;          // 가려진 클립을 보이게 할 때 앞에서부터 보일 폭(px)
 const PINCH_MIN = 24;      // 두 손가락 사이를 이보다 좁게는 보지 않는다(px). 아주 가까우면 조금만 움직여도 크게 확대된다.
 const TAIL = 60;           // 마지막 클립 뒤로 더 보여 줄 시간(초)
 const BEAT_MIN = 8;        // 한 박이 이보다 좁으면(px) 박 선은 빼고 마디 선만 그린다.
@@ -1485,6 +1486,15 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     else if (below > 0) root.scrollTop += Math.min(below, above);
   };
 
+  /** 클립이 화면 오른쪽 밖으로 가려졌으면 앞부분이 보이게 화면을 민다(눕힌 폰에서 편집 판이 오른쪽에 섰을 때). */
+  const revealClip = (id) => {
+    const el = sheet.querySelector(`.clip[data-clip="${id}"]`);
+    if (!el) return;
+    const { left, width } = el.getBoundingClientRect();
+    const hidden = left + Math.min(width, REVEAL) - root.getBoundingClientRect().right;
+    if (hidden > 0) root.scrollLeft += hidden;
+  };
+
   /* ---------- 가위: Alt를 누른 채 클립 자르기 ---------- */
 
   /** 클립 안에서 자를 시간. 스냅이 켜져 있으면 박에 붙이고, 클립 밖으로 나가지 않게 막는다. */
@@ -1986,6 +1996,6 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   const visibleEnd = () => (root.scrollLeft + root.clientWidth - head()) / view.pps;
 
   return {
-    render, pickTrack, deselectAll, movePlayhead, follow, extend, zoomAround, visibleEnd, drawMeters, drawLaneValues, setShots, fillShots, setStretchTool,
+    render, pickTrack, revealClip, deselectAll, movePlayhead, follow, extend, zoomAround, visibleEnd, drawMeters, drawLaneValues, setShots, fillShots, setStretchTool,
   };
 };
