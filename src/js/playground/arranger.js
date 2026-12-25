@@ -310,7 +310,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     <span class="tnum">${i + 1}</span>
     <span class="ticon">${icon('wave')}</span>
     <input class="tname" type="text" value="${escape(track.name)}" data-act="rename" aria-label="트랙 ${i + 1} 이름" spellcheck="false">
-    <svg class="icon ph-more" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
+    <button type="button" class="ph-more" aria-label="트랙 ${i + 1} 편집 줄">${icon('chevron')}</button>
     <div class="msr-row">
       <button type="button" class="msr m" data-act="mute" ${pressed(track.mute)} title="뮤트">M</button>
       <button type="button" class="msr s" data-act="solo" ${pressed(track.solo)} title="솔로">S</button>
@@ -1587,6 +1587,9 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
 
   const byFinger = (event) => isPhone() && event.pointerType === 'touch';
 
+  /** 제 할 일이 따로 있는 것. 폰의 트랙 머리를 덮는 단추(.ph-more)는 트랙 머리를 누른 것으로 본다. */
+  const CONTROLS = 'button:not(.ph-more), input, select';
+
   /** 손가락이 거의 움직이지 않고 떨어지면 run을 부른다. 화면을 밀기 시작했거나(pointercancel) 다른 손가락이 닿으면 부르지 않는다. */
   const onTap = ({ pointerId, clientX, clientY }, run) => {
     const types = ['pointerup', 'pointercancel', 'pointerdown'];
@@ -1604,7 +1607,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     const { target } = event;
     const again = view.track === target.closest('[data-track]')?.dataset.track;
     selectTrack(target.closest('[data-track]')?.dataset.track);
-    if (target.closest('button, input, select')) return;
+    if (target.closest(CONTROLS)) return;
     clearEnvSel();
     const el = target.closest('.clip');
     if (el) actions.select(el.dataset.clip);
@@ -1662,8 +1665,14 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       return;
     }
     // 트랙 헤더(버튼과 이름 칸 포함)나 트랙 줄, 클립을 누르면 그 트랙을 고른다.
+    const again = view.track === event.target.closest('[data-track]')?.dataset.track;
     selectTrack(event.target.closest('[data-track]')?.dataset.track);
-    if (event.target.closest('button, input, select')) return;
+    if (event.target.closest(CONTROLS)) return;
+    // 좁은 창에서 마우스로 트랙 헤더를 눌러도 편집 줄을 연다. 누른 채 끌면 아래에서 순서를 바꾼다.
+    if (isPhone()) {
+      const onHead = Boolean(event.target.closest('.thead[data-track]'));
+      onTap(event, () => actions.tapHead(onHead, again));
+    }
     const ruler = event.target.closest('.ruler');
     if (ruler) {
       // 눈금자로 재생선을 옮겨도 그래프에서 고른 구간은 그대로 둔다(복사한 뒤 붙일 자리를 정할 때).
@@ -1798,6 +1807,15 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   });
 
   sheet.addEventListener('click', (event) => {
+    // 키보드로 누른 폰의 트랙 머리(detail이 0). 손가락과 마우스는 위의 pointerdown에서 이미 했다.
+    const more = event.detail === 0 && event.target.closest('.ph-more');
+    if (more) {
+      const { track } = more.closest('[data-track]').dataset;
+      const again = view.track === track;
+      selectTrack(track);
+      actions.tapHead(true, again);
+      return;
+    }
     const button = event.target.closest('button[data-act]');
     if (!button) return;
     const trackId = button.closest('[data-track]')?.dataset.track;
