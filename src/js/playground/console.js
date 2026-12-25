@@ -119,9 +119,12 @@ export const knobSvg = (value, min, max, mark = null) => {
   </svg>`;
 };
 
-/** 값을 바꾸는 노브. DJ 모드의 EQ 노브(dj-deck.js)와 플러그인 창(plugin-window.js)도 함께 쓴다. reset은 더블클릭하면 돌아갈 값이다. */
-export const knobHtml = ({ key, min, max, step, value, label, size, reset = 0 }) =>
-  `<div class="knob ${size}" role="slider" tabindex="0" aria-label="${label}"
+/**
+ * 값을 바꾸는 노브. DJ 모드의 EQ 노브(dj-deck.js)와 플러그인 창(plugin-window.js)도 함께 쓴다. reset은 더블클릭하면 돌아갈 값이다.
+ * off면 모양만 보이는 꺼진 노브다. 포커스가 가지 않고, 누르거나 끌어도 CSS(.knob[aria-disabled])가 받지 않는다.
+ */
+export const knobHtml = ({ key, min, max, step, value, label, size, reset = 0, off = false }) =>
+  `<div class="knob ${size}" role="slider" ${off ? 'aria-disabled="true"' : 'tabindex="0"'} aria-label="${label}"
     aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${value}" aria-valuetext="${display(key, value)}"
     data-k="${key}" data-min="${min}" data-max="${max}" data-step="${step}" data-value="${value}" data-default="${reset}">${knobSvg(value, min, max)}</div>`;
 
@@ -218,11 +221,11 @@ const faderHtml = (name, volume) => `
     <output class="peak" title="${PEAK_TITLE}">-∞</output>
   </div>`;
 
-/** 트랙의 팬 노브. pan은 -1~1이다. */
-const panHtml = (name, pan = 0) => `
+/** 팬 노브. pan은 -1~1이다. 마스터와 메트로놈은 팬을 쓰지 않아 가운데에 둔 꺼진 노브(off)를 놓는다. */
+const panHtml = (name, pan = 0, off = false) => `
   <div class="slot-label">PAN</div>
-  <div class="pan-cell" title="소리의 좌우 위치 (L100–C–R100)">
-    ${knobHtml({ key: 'pan', min: -100, max: 100, step: 1, value: toUi('pan', pan), label: `${name} 팬`, size: 'md' })}
+  <div class="pan-cell" title="${off ? `${name}에는 팬을 쓰지 않습니다. 좌우 위치는 트랙마다 정합니다.` : '소리의 좌우 위치 (L100–C–R100)'}">
+    ${knobHtml({ key: 'pan', min: -100, max: 100, step: 1, value: toUi('pan', pan), label: `${name} 팬`, size: 'md', off })}
     <output class="pan-out" data-out="pan">${formatPan(pan)}</output>
   </div>`;
 
@@ -231,9 +234,9 @@ const button = (act, text, on, title) =>
 
 /**
  * 플러그인 칸. 플러그인 종류만큼 칸이 있고, 넣은 것부터 소리가 지나는 순서대로 채운다. 넣은 칸은 전원 불과 이름(누르면 창이 뜬다)이고,
- * 빈 칸 가운데 첫 칸은 넣을 플러그인을 고르는 단추다.
+ * 빈 칸 가운데 첫 칸은 넣을 플러그인을 고르는 단추다. 마스터와 메트로놈에는 플러그인을 넣지 않으므로 그 단추를 꺼 둔다(off).
  */
-const plugSlotsHtml = (name, plugins) => {
+const plugSlotsHtml = (name, plugins, off = false) => {
   const rows = plugins.map(({ type, on }) => {
     const { label } = PLUGINS[type];
     return `<div class="plug-slot" data-plug="${type}">
@@ -242,7 +245,7 @@ const plugSlotsHtml = (name, plugins) => {
     </div>`;
   });
   if (rows.length < PLUGIN_TYPES.length) {
-    rows.push(`<button type="button" class="plug-slot plug-add" data-plug-act="menu" title="이 트랙에 플러그인 넣기" aria-label="${name}에 플러그인 넣기" aria-haspopup="menu">+ 플러그인</button>`);
+    rows.push(`<button type="button" class="plug-slot plug-add" data-plug-act="menu" title="${off ? `${name}에는 플러그인을 넣지 않습니다.` : '이 트랙에 플러그인 넣기'}" aria-label="${name}에 플러그인 넣기" aria-haspopup="menu"${off ? ' disabled' : ''}>+ 플러그인</button>`);
   }
   while (rows.length < PLUGIN_TYPES.length) rows.push('<span class="plug-slot" aria-hidden="true"></span>');
   return `<div class="plug-slots">${rows.join('')}</div>`;
@@ -280,12 +283,15 @@ const stripHtml = (track, i) => {
 };
 
 /*
- * 마스터, 메트로놈 칸에는 플러그인, EQ, 팬이 없다. 그 자리(.bus-top)에 마스터는 VU 미터를, 메트로놈은 박자 램프를 놓아
- * 페이더 길이와 높이를 트랙 칸과 같게 한다.
+ * 마스터, 메트로놈 칸의 플러그인 칸과 팬은 트랙 칸과 모양을 맞추려고 놓은 것이고 꺼져 있다. EQ 자리에는 마스터는 VU 미터를,
+ * 메트로놈은 박자 램프를 놓아 페이더 길이와 높이를 트랙 칸과 같게 한다. 눕힌 폰에서는 꺼진 칸을 빼고 그 자리까지 미터와 램프가 쓴다(CSS).
  */
+const busTopHtml = (name, panel) => `${plugSlotsHtml(name, [], true)}
+    ${panHtml(name, 0, true)}
+    ${panel}`;
 
 const masterHtml = (master) => `<div class="strip master" data-id="master">
-    <div class="bus-top">${vuHtml()}</div>
+    ${busTopHtml('마스터', vuHtml())}
     ${faderHtml('마스터', master.volume)}
     <div class="strip-btns">
       ${button('mute', 'M', !!master.mute, '마스터 뮤트')}${button('solo', 'S', !!master.solo, '마스터 솔로 (메트로놈을 끕니다)')}
@@ -295,7 +301,7 @@ const masterHtml = (master) => `<div class="strip master" data-id="master">
 
 /** 메트로놈 칸. M은 메트로놈 끄기(컨트롤 바의 메트로놈 단추와 같은 값), S는 마스터를 끄고 메트로놈만 듣기다. */
 const metronomeHtml = (bus, on, beatsPerBar) => `<div class="strip master strip-metro" data-id="metronome">
-    <div class="bus-top">${beatLampsHtml(beatsPerBar)}</div>
+    ${busTopHtml('메트로놈', beatLampsHtml(beatsPerBar))}
     ${faderHtml('메트로놈', bus.volume)}
     <div class="strip-btns">
       ${button('mute', 'M', !on, '메트로놈 끄기')}${button('solo', 'S', !!bus.solo, '메트로놈 솔로 (마스터를 끕니다)')}
