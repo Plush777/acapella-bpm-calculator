@@ -76,6 +76,15 @@ npm run dev
 - 应用：[Electron](https://www.electronjs.org)、[Capacitor](https://capacitorjs.com)
 - 云端：[Firebase](https://firebase.google.com)
 
+## 参考
+
+以下是制作 .wavmix 时参考的服务和软件。
+
+- 设计系统：[Vercel](https://vercel.com/design)、Logic Pro
+- 主页布局：[Suno Studio](https://suno.com/studio-welcome)、[BandLab](https://www.bandlab.com/)、[NAVER Whale](https://whale.naver.com/ko/)
+- DAW：Cakewalk Sonar、Logic Pro、FL Studio、FL Studio Mobile、BandLab 移动应用
+- DJ 软件：rekordbox、VirtualDJ、YOU.DJ
+
 ## 文档
 
 以下文档均为韩语。

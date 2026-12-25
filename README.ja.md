@@ -76,6 +76,15 @@ npm run dev
 - アプリ: [Electron](https://www.electronjs.org)、[Capacitor](https://capacitorjs.com)
 - クラウド: [Firebase](https://firebase.google.com)
 
+## 参考
+
+.wavmixを作るときに参考にしたサービスとソフトウェアです。
+
+- デザインシステム: [Vercel](https://vercel.com/design)、Logic Pro
+- メインページのレイアウト: [Suno Studio](https://suno.com/studio-welcome)、[BandLab](https://www.bandlab.com/)、[NAVER Whale](https://whale.naver.com/ko/)
+- DAW: Cakewalk Sonar、Logic Pro、FL Studio、FL Studio Mobile、BandLabモバイルアプリ
+- DJソフトウェア: rekordbox、VirtualDJ、YOU.DJ
+
 ## ドキュメント
 
 ドキュメントは韓国語で書かれています。
