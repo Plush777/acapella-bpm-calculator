@@ -2031,13 +2031,13 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 /*
  * 효과 노브: 칸 어디를 끌어도 노브가 돈다(touch-action: none을 보고 dj-deck.js가 정한다).
- * 노브는 자리의 높이(cqh)에 맞춰 커지고 작아진다. 62px은 이름, 화살표 줄(28px), 틈, 테두리의 몫이다.
+ * 노브는 40px이고, 자리가 낮으면 높이(cqh)에 맞춰 작아진다. 칸 전체를 끌 수 있어 노브를 더 키우지 않아도 된다. 62px은 이름, 화살표 줄(28px), 틈, 테두리의 몫이다.
  */
 #dj-timeline[data-phone] .booth-fx { container: djt-area / size; }
 
 #dj-timeline[data-phone] .dj-knob-cell { align-content: center; gap: 4px; cursor: ns-resize; touch-action: none; }
 
-#dj-timeline[data-phone] .dj-knob { width: min(100%, clamp(26px, 100cqh - 62px, 56px)); }
+#dj-timeline[data-phone] .dj-knob { width: min(100%, clamp(26px, 100cqh - 62px, 40px)); }
 
 /*
  * 폰의 값과 화살표(DJ 타임라인, DJ 모드): 칸의 폭이 얼마든 늘 한 줄(< 0% >)이다. 가운데 값 칸은 가장 긴 'HP 100'이 들어가는 폭을 먼저 주고, 단추가 나머지를 26px까지 나눠 쓴다.
