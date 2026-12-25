@@ -21,9 +21,9 @@ import {
 } from './dj-deck.js';
 import { bindKeysTip, createKnobKeys } from './dj-knob-keys.js';
 import { DJ_PARAMS } from './envelope.js';
-import { isLying } from './phone.js';
+import { isLying, isPhone } from './phone.js';
 
-const PHONE = 560;     // DJ 타임라인의 폭이 이만큼(px)이거나 더 좁으면 세로로 든 폰의 배치로 둔다.
+const NARROW = 560;    // 넓은 화면이어도 옆의 패널에 밀려 DJ 타임라인의 폭이 이만큼(px)이거나 더 좁으면 세로로 든 폰의 배치로 둔다.
 
 
 /**
@@ -92,7 +92,8 @@ export const createTimeline = ({ host, root, fx }) => {
   const fitPhone = () => {
     const width = booth.offsetWidth;
     if (!width) return;   // 접혀 있어 잴 수 없다. 펼 때 다시 본다(main.js의 showTimeline).
-    const next = isLying() ? 'wide' : width <= PHONE ? 'tall' : null;
+    const tall = isPhone() || width <= NARROW;
+    const next = isLying() ? 'wide' : tall ? 'tall' : null;
     if (next === (booth.dataset.phone ?? null)) return;
     if (next) booth.dataset.phone = next;
     else delete booth.dataset.phone;

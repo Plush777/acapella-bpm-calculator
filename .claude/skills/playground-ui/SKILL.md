@@ -16,7 +16,7 @@ description: 플레이그라운드(playground.html) 화면에 대화상자, 단�
 | 계산기와 함께 쓰는 모양 | `src/css/studio.css` (색 변수, `.cbtn`, `.ibtn`, `.win-btn`, `.lcd`, `.win-dialog`, 확인 창 `.ask-*`, `.win-list`, `.np-input`, `.toast`). 고치면 `calculator.html`도 확인한다 |
 | 메뉴 명령 | `main.js`의 `bindMenubar` 안 `commands` 맵 + HTML의 `data-act` |
 | 메뉴 동작 | `menubar.js` (숨긴 항목 `[hidden]`과 꺼진 항목 `[disabled]`은 화살표로 건너뛴다) |
-| 폰 화면(폭 560px 이하) | `phone.js`와 `playground.css`의 '폰 화면' 구역. 메뉴 서랍은 메뉴 줄에서 옮겨 오므로 따로 고치지 않는다. 인스펙터에 클립 값을 더하면 그 줄에 `data-tool`을 적어야 폰의 편집 판에도 나온다 |
+| 폰 화면(폭 768px 이하) | `phone.js`와 `playground.css`의 '폰 화면' 구역. 메뉴 서랍은 메뉴 줄에서 옮겨 오므로 따로 고치지 않는다. 인스펙터에 클립 값을 더하면 그 줄에 `data-tool`을 적어야 폰의 편집 판에도 나온다 |
 | 확인 창 | `ask.js` (`confirmAsk`, `ask`). 계산기도 같은 파일과 마크업으로 DAW로 갈지 묻는다(`features/daw.js`) |
 | 저장한 프로젝트 창 | `saves.js` |
 | 아이콘 | `public/img/icons.svg`에 `<symbol id>` 추가 → `<svg class="icon"><use href="img/icons.svg#이름"/></svg>` |
@@ -45,7 +45,7 @@ description: 플레이그라운드(playground.html) 화면에 대화상자, 단�
 - [ ] 전역 단축키 처리(`main.js`의 `isTyping(…) || byId('help').open || saves.isOpen() || asker.isOpen()`)에 새 대화상자의 열림 여부를 더했다.
 - [ ] 목록이 둘 이상이면 고른 칸은 창 전체에 하나, 단추는 자기 목록에 고른 칸이 있을 때만 켜진다.
 - [ ] `.pg :focus-visible` 파란 테두리가 선택 색과 겹치면 `.win-dialog …:focus-visible { outline: none }`으로 끈다.
-- [ ] 560px 이하 좁은 화면에서 깨지지 않는다(`@media (max-width: 560px)` 구역).
+- [ ] 768px 이하 폰 화면에서 깨지지 않는다(`playground.css`의 '폰 화면' 구역. 320, 390, 600, 768px과 눕힌 폰). 폰 화면에는 단축키 글자를 두지 않는다.
 - [ ] 움직임은 `prefers-reduced-motion: reduce`에서 끈다.
 - [ ] 같은 것을 같은 이름으로 불렀다(이 브라우저 / 클라우드).
 - [ ] `npx vite build` 통과, 브라우저에서 열어 스크린샷으로 확인했다. 로그인이 필요한 화면은 DOM에 예시 값을 넣어 모양만 본다.

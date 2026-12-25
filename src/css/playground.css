@@ -1909,16 +1909,18 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   .booth-pads.two .dj-pad-tools .ibtn { height: 30px; }
 }
 
-/* 덱마다 효과 노브 다섯을 반쪽에 넣으면 이름과 화살표가 겹치는 폭: 효과 노브 줄을 덱 A, 덱 B 위아래로 쌓고, 덱 글자 칸은 왼쪽에 둔다. */
-@container booth (max-width: 720px) {
+/* DJ 타임라인의 오른쪽이 아주 좁을 때: 화살표를 누르기 좋게 높인다. */
+@container booth (max-width: 560px) {
+  .dj-arrow { height: 28px; }
+}
+
+/* 휴대폰 폭: 효과 노브 줄(덱 A, 덱 B), 덱, 믹서, 패드를 모두 위아래로 쌓고 스크롤한다. 덱 글자 칸은 둘 다 왼쪽에 둔다. */
+@container booth (max-width: 768px) {
+  #dj-booth .dj-arrow { height: 28px; }   /* 손가락으로 누르기 좋게 높인다 */
+
   .booth-fx { grid-auto-flow: row; }
 
   .booth-fx-deck[data-side="b"] { flex-direction: row; }
-}
-
-/* 휴대폰 폭: 덱과 믹서를 위아래로 쌓고 스크롤한다. */
-@container booth (max-width: 560px) {
-  .dj-arrow { height: 28px; }   /* 손가락으로 누르기 좋게 높인다 */
 
   .booth-eq { --arrow: 28px; gap: 6px; }
 
@@ -1956,7 +1958,8 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 }
 
 /*
- * 폰의 DJ 타임라인. dj-timeline.js의 fitPhone이 data-phone을 붙인다: 세로로 들면(폭 560px 이하) tall, 가로로 눕히면 wide.
+ * 폰의 DJ 타임라인. dj-timeline.js의 fitPhone이 data-phone을 붙인다: 세로로 들면(화면 폭 768px 이하) tall, 가로로 눕히면 wide.
+ * 넓은 화면이어도 옆의 패널에 밀려 폭이 560px 이하면 tall이다.
  * 다 펴면 판이 폰 화면의 절반을 차지해 트랙 화면이 좁으므로, 보기 단추(.djt-view)로 하나씩 본다. 고른 보기는 판의 data-view(touch, knobs, pads)에 있다.
  * 위의 좁은 폭 규칙(djt-main)이 섞이지 않게 .djt-main은 컨테이너에서 뺀다.
  */
@@ -2073,7 +2076,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 #dj-timeline[data-phone] .dj-pad { --glow: 13px; height: auto; min-height: 0; font-size: 12px; }
 
-/* 손가락으로 쓰는 화면에는 키보드가 없으므로 노브와 트랙의 단축키 글자, 단축키 설명 ⓘ를 뺀다. */
+/* 폰 크기에서는 단축키 글자를 늘 뺀다(아래 '폰 화면'). 그보다 넓은 태블릿에서 이 배치가 되었을 때도 키보드가 없으므로 뺀다. */
 @media (hover: none) and (pointer: coarse) {
   #dj-timeline[data-phone] :is(.dj-key, .dj-keys-btn) { display: none; }
 
@@ -2131,6 +2134,8 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 /* 가장 좁은 폰(320px쯤): 가장 긴 패드 이름이 쪼개지지 않게 줄인다. */
 @container booth (max-width: 340px) {
   #dj-timeline[data-phone] .dj-pad { font-size: 11px; }
+
+  #dj-booth .dj-pad { font-size: 10px; }   /* DJ 모드는 왼쪽에 덱 글자 칸이 있어 패드가 더 좁다 */
 }
 
 /*
@@ -4263,7 +4268,7 @@ select.np-input { width: 132px; }
 
 .fxk-msg { flex: 1; min-width: 0; margin: 0; color: #ff8a80; word-break: keep-all; }
 
-@media (max-width: 700px) {
+@media (max-width: 768px) {
   .win-dialog.fxk { --fxk-cols: 24px minmax(0, 1fr) 64px 40px 12px; }
 
   .fxk-head,
@@ -4299,7 +4304,7 @@ select.np-input { width: 132px; }
 
 .hlp-group dd b { font-weight: 600; color: var(--tx-1); }
 
-@media (max-width: 560px) {
+@media (max-width: 768px) {
   .hlp-group dl div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
 }
 
@@ -4325,8 +4330,8 @@ select.np-input { width: 132px; }
 
 .win-account b { font-weight: 600; color: var(--tx-1); }
 
-/* 좁은 화면: 단추를 목록 아래 가로로 */
-@media (max-width: 560px) {
+/* 폰 화면: 단추를 목록 아래 가로로. 눕힌 폰처럼 낮으면 목록이 한두 줄만 남으므로 옆에 그대로 둔다. */
+@media (max-width: 560px), (max-width: 768px) and (min-height: 501px) {
   .win-pane { flex-direction: column; }
 
   .win-side { flex-direction: row; flex-wrap: wrap; width: auto; }
@@ -4625,19 +4630,15 @@ select.np-input { width: 132px; }
   .master-view { display: none; }
 }
 
-/* 휴대폰 폭: 컨트롤 바가 다 들어가지 않으므로 옆으로 밀어 반복, 스냅, DJ 타임라인 단추까지 누를 수 있게 한다. */
-@media (max-width: 700px) {
-  .bar { overflow-x: auto; scrollbar-width: none; }
-}
 
 /* ---------- 폰 화면 (phone.js) ----------
-   세로로 든 폰(폭 560px 이하)과 가로로 눕힌 폰(손가락으로 쓰는 높이 500px 이하 화면). 메뉴 줄, 탭 줄, 컨트롤 바 대신 위에는 화면 바꾸기, 아래에는 재생 줄을 두고,
+   세로로 든 폰(폭 768px 이하)과 가로로 눕힌 폰(손가락으로 쓰는 높이 500px 이하 화면). 메뉴 줄, 탭 줄, 컨트롤 바 대신 위에는 화면 바꾸기, 아래에는 재생 줄을 두고,
    트랙, 콘솔, DJ 타임라인을 한 번에 하나씩 보인다. 조건은 phone.js의 PHONE, LYING과 같아야 한다.
    먼저 둘이 함께 쓰는 것을 세로 화면에 맞춰 적고, 눕혔을 때 달라지는 것만 아래 '눕힌 폰'에 적는다. */
 
 .ph-top, .ph-bar, .ph-tools, .ph-rename, .ph-clock, .ph-snap, .ph-sheet-head, .ph-step, .ph-more, .ph-help { display: none; }
 
-@media (max-width: 560px), (min-width: 561px) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 768px), (min-width: 561px) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse) {
   .pg { --ruler: 40px; --auto-row: 104px; }
 
   /* 넓은 화면에만 있는 것 */
@@ -4657,6 +4658,9 @@ select.np-input { width: 132px; }
   .ph-tools { grid-area: 5 / 1; }
 
   .ph-bar { grid-area: 6 / 1; }
+
+  /* 단축키 글자(노브, 트랙 고르기, 크로스페이더, 패드, 메뉴)와 단축키 설명 ⓘ: PC에서 창을 좁힌 것이어도 뺀다. 키보드가 있으면 단축키는 그대로 듣는다. */
+  .pg :is(.dj-key, .dj-keys-btn, .booth .dj-pad-key), .pg :is(.mb-menu, .ph-menu-list) kbd { display: none; }
 
   :is(.ph-top, .ph-bar, .ph-sheet-head, .ph-menu) button, .ph-clock, .ph-snap, .ph-step { touch-action: manipulation; }
 
@@ -4772,6 +4776,13 @@ select.np-input { width: 132px; }
     scrollbar-width: none;
     background: #1f1f21;
     border-top: 1px solid var(--line);
+  }
+
+  /* 폭이 넉넉하면(펼친 폴더블, 작은 태블릿, 좁힌 창) 단추가 한 번에 다 들어가므로 폭을 나눠 갖는다. */
+  @media (min-width: 640px) {
+    .ph-tools:not([hidden]) { padding: 0 4px; mask-image: none; }
+
+    .pg .ph-tool { flex: 1 0 auto; min-width: 58px; }
   }
 
   .ph-tools button { touch-action: pan-x; }
@@ -5254,7 +5265,6 @@ select.np-input { width: 132px; }
 
   .ph-menu-list [aria-checked="true"]::after { content: "켜짐"; margin-left: auto; font-size: 12px; font-weight: 600; color: #7fb6ff; }
 
-  .ph-menu-list kbd { display: none; }   /* 폰에는 키보드가 없다 */
 
   .ph-menu-list hr { margin: 4px 16px; border: 0; border-top: 1px solid rgb(255 255 255 / 0.1); }
 
@@ -5267,8 +5277,11 @@ select.np-input { width: 132px; }
   .ph-menu[open] { animation: none; }
 }
 
-/* 세로로 들었어도 화면이 낮으면(작은 폰, 브라우저의 주소 줄이 보일 때) 시간 줄을 낮추고, DJ 타임라인을 볼 때는 자리를 판에 내준다. */
-@media (max-width: 560px) and (max-height: 640px) {
+/*
+ * 세로로 들었어도 화면이 낮으면(작은 폰, 브라우저의 주소 줄이 보일 때, 낮게 줄인 창) 시간 줄을 낮추고, DJ 타임라인을 볼 때는 자리를 판에 내준다.
+ * 폭이 561px 이상이고 높이가 500px 이하면 마우스를 쓰는 창만 여기에 든다. 손가락으로 쓰면 눕힌 폰이라 아래 '눕힌 폰'에서 따로 정한다.
+ */
+@media (max-width: 560px) and (max-height: 640px), (max-width: 768px) and (min-height: 501px) and (max-height: 640px), (max-width: 768px) and (max-height: 500px) and (pointer: fine) {
   .ph-clock { height: 46px; }
 
   .ph-lcd { gap: 3px; }
