@@ -11,7 +11,7 @@
 // - 정사각형 터치 패드와 그 오른쪽의 효과음 패드는 한 판(.djt-deck)에 나란히 놓는다. 넓은 창에서도 터치 패드가 옆으로 길게 퍼지지 않는다.
 //   레코드판은 DJ 모드에만 둔다. 여기서는 재생선을 트랙 화면에서 바로 옮길 수 있다.
 // - 아래 경계를 끌면 높이가 바뀐다(main.js의 split-timeline). 터치 패드와 효과음 패드가 함께 늘고 준다.
-//   끝까지 줄이면(.low) 터치 패드를 숨기고 노브와 낮은 효과음 패드만 남긴다.
+//   끝까지 줄여도 터치 패드는 숨기지 않는다. 낮은 판(.low)에서는 노브 줄과 효과음 패드 줄의 왼쪽에 두 줄에 걸쳐 세운다.
 // - 폰에서는 효과음 패드를 늘 보이게 두고, 터치 패드와 효과 노브는 보기 단추(.djt-view)로 하나씩 본다(fitPhone).
 //   세로로 들면 위아래로(data-phone="tall"), 가로로 눕히면 트랙 화면을 숨기고 양옆으로(data-phone="wide") 놓는다.
 
@@ -21,7 +21,8 @@ import {
 import { bindKeysTip, createKnobKeys } from './dj-knob-keys.js';
 import { DJ_PARAMS } from './envelope.js';
 
-const DECK_MIN = 96;   // 판을 가장 낮게 줄인 높이(px). 이 절반보다 낮게 줄이면 터치 패드를 숨긴다. playground.css의 .djt-deck과 같다.
+const DECK_MIN = 70;   // 기억하는 높이에서 가장 낮은 값(px). 세로로 든 폰의 가장 낮은 터치 패드(playground.css의 --djt-min)와 같다. 넓은 화면은 CSS가 96px에서 막는다.
+const DECK_LOW = 48;   // 이보다(px) 낮게 줄이면 끝까지 줄인 모양(.low)으로 바꾼다.
 const GAP = 8;         // 판 사이 틈(px). playground.css의 .djt-main과 같다.
 const PHONE = 560;     // DJ 타임라인의 폭이 이만큼(px)이거나 더 좁으면 세로로 든 폰의 배치로 둔다.
 // 가로로 눕힌 폰. 손가락으로 쓰는 화면만 본다. PC에서 창을 낮게 줄였다고 트랙 화면이 사라지면 안 된다.
@@ -40,6 +41,7 @@ export const createTimeline = ({ host, root, fx }) => {
   );
   main.insertAdjacentHTML('afterbegin', `<div class="booth-fx">${fxRowHtml('a', '고른 트랙')}</div>`);
 
+  const fxBox = main.querySelector('.booth-fx');
   const deck = main.querySelector('.djt-deck');
   deck.querySelector('.deck-body').insertAdjacentHTML('beforeend', touchHtml('고른 트랙', ''));
   const pads = deck.querySelector('.dj-pads');
@@ -130,22 +132,23 @@ export const createTimeline = ({ host, root, fx }) => {
   const sizes = () => {
     fitPhone();   // 창 크기가 바뀐 바로 뒤에도 부르므로, 재기 전에 배치부터 맞춘다
     const topOf = (el) => el.getBoundingClientRect().top;
-    // 폰에서는 효과음 패드가 맨 아래에 온다. 창이 낮으면 터치 패드 자리가 기억하는 높이보다 낮게 줄어 있으므로 지금 높이를 재서 뺀다.
-    if (booth.dataset.phone) {
-      const area = Math.max(...[deck.querySelector('.deck-touch'), main.querySelector('.booth-fx')].map((el) => el.getBoundingClientRect().height));
-      const rest = Math.round(pads.getBoundingClientRect().bottom - topOf(root) + GAP - (area ? area + GAP : 0));
-      return { rest, min: rest };
-    }
-    // 오른쪽 폭에 따라 판에 더하는 높이(--djt-more)와 끝까지 줄였을 때의 판 높이(--djt-low)가 다르다. 값은 playground.css에만 둔다.
     const style = getComputedStyle(deck);
     const px = (name) => parseFloat(style.getPropertyValue(name));
-    const top = Math.round(topOf(deck) - topOf(main));
+    // 폰에서는 효과음 패드가 맨 아래에 온다. 창이 낮으면 터치 패드 자리가 기억하는 높이보다 낮게 줄어 있으므로 지금 높이를 재서 뺀다.
+    if (booth.dataset.phone) {
+      const area = Math.max(...[deck.querySelector('.deck-touch'), fxBox].map((el) => el.getBoundingClientRect().height));
+      const rest = Math.round(pads.getBoundingClientRect().bottom - topOf(root) - area);
+      return { rest, min: rest + px('--djt-min') + GAP };
+    }
+    // 오른쪽 폭에 따라 판에 더하는 높이(--djt-more)와 끝까지 줄였을 때 노브 줄 아래의 높이(--djt-low)가 다르다. 값은 playground.css에만 둔다.
+    // 끝까지 줄이면 판의 상자가 없어지므로(display: contents) 판의 위쪽은 노브 줄의 아래로 잰다.
+    const top = Math.round(fxBox.getBoundingClientRect().bottom - topOf(main)) + GAP;
     return { rest: top + px('--djt-more'), min: top + px('--djt-low') + GAP };
   };
 
-  /** 기억하는 높이(px)를 정한다. 아주 낮으면 터치 패드를 숨기고 0을 돌려준다. */
+  /** 기억하는 높이(px)를 정한다. 아주 낮으면 끝까지 줄인 모양으로 바꾸고 0을 돌려준다. */
   const setDeck = (height) => {
-    size = height < DECK_MIN / 2 ? 0 : Math.max(DECK_MIN, Math.round(height));
+    size = height < DECK_LOW ? 0 : Math.max(DECK_MIN, Math.round(height));
     root.classList.toggle('low', !size);
     root.style.setProperty('--djt-deck', `${size}px`);
     return size;
@@ -192,9 +195,9 @@ export const createTimeline = ({ host, root, fx }) => {
       hideTip();
     },
     setDeck,
-    /** 판 전체를 height(px)로 바꾼다. 기억할 높이를 돌려준다(터치 패드를 숨겼으면 0). */
+    /** 판 전체를 height(px)로 바꾼다. 기억할 높이를 돌려준다(끝까지 줄였으면 0). */
     resize: (height) => setDeck(height - sizes().rest - GAP),
-    /** 기억한 높이가 deckHeight(px)일 때 판 전체의 높이. 0이면 터치 패드를 숨긴 높이다. */
+    /** 기억한 높이가 deckHeight(px)일 때 판 전체의 높이. 0이면 끝까지 줄인 높이다. */
     heightFor: (deckHeight) => {
       const { rest, min } = sizes();
       return Math.max(min, deckHeight ? rest + deckHeight + GAP : 0);
