@@ -33,6 +33,7 @@ import { createDb } from './idb.js';
 import { computePeaks } from './library.js';
 import { padGain } from './loudness.js';
 import { loudnessOf } from './loudness-job.js';
+import { isLying, isPhone } from './phone.js';
 import { SAMPLE_TYPE } from './samples.js';
 import { createClip, createTrack, dbToGain, newId, PAD_TRACK_NAME } from './project.js';
 
@@ -47,6 +48,10 @@ const db = createDb('acapella-playground-dj', ['pads']);
 // 패드마다 고른 소리 { 패드 자리: 소리 id }. 사용자가 넣은 파일이면 OWN이고, 고르지 않은 패드는 적지 않는다.
 const PICKS_KEY = 'acapella-playground-dj-kinds';
 const OWN = 'own';
+
+// 세로로 든 폰의 터치 패드 옆에 둘 패드들의 자리(key). 문지르면서 다른 손가락으로 친다. 열 개를 다 두면 이름을 읽을 수 없을 만큼 좁아 네 개까지만 둔다.
+const QUICK_KEY = 'acapella-playground-dj-quick';
+const QUICK_MAX = 4;
 
 // 패드 단축키. 패드에 이 글자를 적는다. DJ 타임라인과 DJ 모드의 덱 A는 숫자 줄, 덱 B는 가운데(홈) 줄이다.
 // 덱 B에 홈 줄을 쓰는 것은 DJ 모드에서 쓰는 다른 단축키(Space, I, X, B, Esc)와 겹치지 않고 Shift 없이 칠 수 있어서다.
@@ -295,6 +300,32 @@ export const createDj = (host) => {
     padsEl.innerHTML = padsHtml(PAD_KEYS.a, ' 소리가 끝나야 다시 누를 수 있습니다.');
     Object.entries(deckPads).forEach(([side, el]) => { el.querySelector('.dj-pads').innerHTML = padsHtml(PAD_KEYS[side]); });
     renderShots();   // 다시 그려도 소리가 나는 패드의 불은 켜 둔다.
+    showQuick();
+  };
+
+  // 터치 패드 옆에 둘 패드의 번호(0부터). 고른 적이 없으면 앞의 네 개다. 모두 빼 두었으면 빈 채로 두고, 그때는 터치 패드가 폭을 다 쓴다.
+  const loadQuick = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(QUICK_KEY));
+      if (Array.isArray(saved)) return pads.map((_, i) => i).filter((i) => saved.includes(pads[i].key)).slice(0, QUICK_MAX);
+    } catch { /* 읽지 못하면 처음 네 개 */ }
+    return pads.map((_, i) => i).slice(0, QUICK_MAX);
+  };
+  let quick = loadQuick();
+
+  /** 터치 패드 옆에 둘 패드에 표시(.quick)를 붙인다. 같은 패드 열 개를 그대로 쓰고, 터치 패드를 볼 때 나머지를 CSS로 감춘다. */
+  const showQuick = () => [...padsEl.children].forEach((el, i) => el.classList.toggle('quick', quick.includes(i)));
+
+  /** 패드 i를 터치 패드 옆에 두거나 뺀다. 이미 네 개면 바꾸지 않고 false */
+  const toggleQuick = (i) => {
+    const on = quick.includes(i);
+    if (!on && quick.length >= QUICK_MAX) return false;
+    quick = on ? quick.filter((n) => n !== i) : [...quick, i].sort((a, b) => a - b);
+    try {
+      localStorage.setItem(QUICK_KEY, JSON.stringify(quick.map((n) => pads[n].key)));
+    } catch { /* 기억하지 못해도 이번에는 고른 패드가 보인다 */ }
+    showQuick();
+    return true;
   };
 
   /** 소리 파일의 내용. pick을 주면 그 소리, 주지 않으면 지금 고른 소리 */
@@ -637,6 +668,13 @@ export const createDj = (host) => {
       picked: isOwn(pad) ? OWN : kindOf(pad).id,
       choices: [...pad.kinds, ...(pad.custom ? [{ id: OWN, name: baseName(pad.custom.name), own: true }] : [])],
     })),
+    quick: () => ({
+      picked: quick,
+      max: QUICK_MAX,
+      // 터치 패드 옆에 패드를 두는 것은 세로로 든 폰의 DJ 타임라인뿐이다. 그 밖에서는 고르는 칸을 보이지 않는다.
+      shown: mode !== 'play' && ((isPhone() && !isLying()) || screens.timeline.dataset.phone === 'tall'),
+    }),
+    toggleQuick,
     measure: (i) => ownWave(pads[i]),
     choose: (i, id) => pickKind(pads[i], id),
     // 프로젝트의 마스터로 낸다. DJ 모드에서 믹스를 녹음하고 있어도 들어 보는 소리는 담기지 않는다.

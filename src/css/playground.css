@@ -2015,9 +2015,12 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   inset: 50% auto auto 50%;
   display: block;
   padding: 3px 8px;
-  font: 500 12px/1.3 var(--pg-font);
+  width: max-content;
+  max-width: calc(100% - 16px);   /* 옆에 효과음 패드가 있으면 두 줄이 된다 */
+  font: 500 12px/1.4 var(--pg-font);
   color: var(--tx-2);
-  white-space: nowrap;
+  text-align: center;
+  word-break: keep-all;
   background: #18181a;
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -2073,12 +2076,29 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 #dj-timeline[data-phone="tall"] .djt-panel:not([data-view="touch"]) .djt-fx,
 #dj-timeline[data-phone="tall"] .djt-panel[data-view="pads"] .djt-target,
-#dj-timeline[data-phone="tall"] .djt-panel:not([data-view="pads"]) :is(.dj-pad-tools, .booth-pads) { display: none; }
+#dj-timeline[data-phone="tall"] .djt-panel:not([data-view="pads"]) .dj-pad-tools,
+#dj-timeline[data-phone="tall"] .djt-panel[data-view="knobs"] .booth-pads,
+#dj-timeline[data-phone="tall"] .djt-panel[data-view="touch"] .booth-pads:not(:has(.quick)) { display: none; }
 
 /* 자리의 높이: 화면이 높으면 조금 높아지고, 창이 아주 낮으면 효과 노브가 들어가는 104px까지 줄어든다. */
 #dj-timeline[data-phone="tall"] .djt-main { flex: 1 1 auto; grid-template: minmax(104px, clamp(112px, 16dvh, 136px)) / minmax(0, 1fr); }
 
 #dj-timeline[data-phone="tall"] .booth-pads { grid-area: 1 / 1; }
+
+/*
+ * 터치 패드를 볼 때는 오른쪽에 고른 효과음 패드 네 개까지(.quick, dj.js)를 함께 둔다. 한 엄지로 문지르면서 다른 엄지로 친다.
+ * 가장 좁은 폰에서도 패드 이름이 쪼개지지 않게 패드 칸은 128px보다 좁히지 않는다. 고른 패드가 없으면 터치 패드가 폭을 다 쓴다.
+ */
+#dj-timeline[data-phone="tall"] .djt-panel[data-view="touch"] .djt-main:has(.quick) { grid-template-columns: minmax(0, 3fr) minmax(128px, 2fr); }
+
+#dj-timeline[data-phone="tall"] .djt-panel[data-view="touch"] .booth-pads { grid-area: 1 / 2; }
+
+#dj-timeline[data-phone="tall"] .djt-panel[data-view="touch"] .dj-pads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+#dj-timeline[data-phone="tall"] .djt-panel[data-view="touch"] .dj-pad:not(.quick) { display: none; }
+
+/* 고른 패드가 하나나 셋이면 마지막 패드가 빈칸까지 채운다. */
+#dj-timeline[data-phone="tall"] .djt-panel[data-view="touch"] .dj-pad:nth-child(odd of .quick):nth-last-child(1 of .quick) { grid-column: 1 / -1; }
 
 /* 가장 좁은 폰(320px쯤): 가장 긴 패드 이름이 쪼개지지 않게 줄인다. */
 @container booth (max-width: 340px) {
@@ -4098,6 +4118,21 @@ select.np-input { width: 132px; }
   border-radius: 4px;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc), transparent 40%);
 }
+
+/* 세로로 든 폰의 '터치 패드 옆에 둘 패드'. 패드와 같은 모양이고, 둔 것만 제 색과 고른 표시가 보인다. 오른쪽 끝에 둔 개수를 적는다. */
+.fxk-quick { margin: 8px 8px 0; overflow: hidden; background: #232326; border: 1px solid #111; border-radius: 6px; }
+
+.fxk-count { margin-left: auto; font: 600 11px var(--num); font-variant-numeric: tabular-nums; color: var(--tx-2); }
+
+.fxk-quicks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 8px; }
+
+.fxk-q { height: 48px; padding: 0 3px 4px; }
+
+.fxk-q[aria-pressed="false"] { --pc: #6d6d73; color: var(--tx-2); }
+
+.fxk .fxk-q .icon { position: absolute; top: 3px; right: 3px; width: 12px; height: 12px; color: #fff; }
+
+.fxk-q[aria-pressed="false"] .icon { display: none; }
 
 .fxk-kind { position: relative; min-height: 38px; cursor: pointer; }
 
