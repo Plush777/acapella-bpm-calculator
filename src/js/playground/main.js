@@ -2418,10 +2418,8 @@ const bindMenubar = () => {
 /* ---------- 패널 크기 ---------- */
 
 const LAYOUT_KEY = 'acapella-playground-layout';
-// djDeck: DJ 타임라인에서 늘고 주는 높이(0이면 끝까지 줄인 모양). 노브 줄 같은 나머지 높이는 폭에 따라 달라지므로 이것만 기억한다.
 // busShare: 콘솔에서 마스터 칸(마스터, 메트로놈)이 차지하는 폭의 비율. 창 크기가 달라도 같은 자리에 오도록 비율로 둔다.
-const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 497, busShare: 0.52, samples: 380, sampleList: 220, djDeck: 146 };
-const OLD_DJ_DECK = 142;               // 예전 DJ 타임라인의 처음 높이. 이 값으로 기억한 사람은 새 처음 높이로 연다.
+const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 497, busShare: 0.52, samples: 380, sampleList: 220 };
 const OLD_CONSOLE_FULL = [350, 450];   // 예전 콘솔의 가장 큰 높이들. 이 값으로 기억한 사람은 새 가장 큰 높이로 연다.
 const BAR_HEIGHT = 52 + 28 + 34;   // 컨트롤 바, 메뉴 줄, 탭 줄 높이를 더한 값
 const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
@@ -2451,7 +2449,6 @@ const loadLayout = () => {
 
 const layout = loadLayout();
 if (OLD_CONSOLE_FULL.includes(layout.console)) layout.console = LAYOUT_DEFAULT.console;
-if (layout.djDeck === OLD_DJ_DECK) layout.djDeck = LAYOUT_DEFAULT.djDeck;
 
 // DJ 타임라인을 펴느라 접어 둔 콘솔의 접기 전 높이. 접어 둔 것이 없으면 null.
 // 잠시 접은 것이라 접힌 높이 대신 이 높이를 기억한다. 그래서 새로고침하면 콘솔이 원래대로 열린다.
@@ -2613,12 +2610,12 @@ const bindLayout = () => {
     setPressed('djt-toggle', open);
     if (isDjMode()) return;
     await setDjMode(open ? 'timeline' : null);
-    fitTimeline();
     if (!open) {
       splitters[2].apply(consoleWas ?? layout.console);   // 겹쳐 뜬 동안 높이 올렸으면 트랙 화면을 남기는 높이로 줄어든다
       consoleWas = null;
       return;
     }
+    dj.timeline.fitPhone();   // 폰의 배치부터 맞춰야 트랙 화면의 높이를 바로 잰다
     const seen = byId('arranger').clientHeight - (layout.console - CONSOLE_BAR);   // 겹쳐 뜬 콘솔이 가리지 않는 트랙 화면의 높이
     if (!consolePanel.hidden && !isFolded() && seen < TIMELINE_ARRANGER) {
       consoleWas = layout.console;
@@ -2677,26 +2674,6 @@ const bindLayout = () => {
     const label = folded ? '콘솔 펼치기' : '콘솔 접기';
     fold.title = label;
     fold.setAttribute('aria-label', label);
-  };
-
-  // DJ 타임라인과 트랙 화면 사이의 경계. 콘솔 경계처럼 위아래로 끌어 DJ 타임라인을 늘리고 줄인다.
-  // 끝까지 줄여도 터치 패드, 노브, 효과음 패드가 모두 남는다. 터치 패드는 왼쪽에 세우고 효과음 패드는 낮게 둔다.
-  const splitTimeline = byId('split-timeline');
-  const timelineSplitter = attachSplitter(splitTimeline, {
-    axis: 'y',
-    label: 'DJ 타임라인 높이',
-    initial: () => dj.timeline.heightFor(LAYOUT_DEFAULT.djDeck),
-    get: () => byId('dj-timeline').offsetHeight,
-    set: (height) => { layout.djDeck = dj.timeline.resize(height); },
-    min: () => dj.timeline.heightFor(0),
-    max: () => Math.max(dj.timeline.heightFor(0), splitTimeline.parentElement.clientHeight - splitTimeline.offsetHeight - MIN_ARRANGER),
-    onEnd: () => saveLayout(),
-  });
-  /** 펴거나 창 크기가 바뀌었을 때 기억한 높이로 맞춘다. 창이 낮아 줄어든 것은 기억하지 않는다. */
-  const fitTimeline = () => {
-    const { djDeck } = layout;
-    if (dj.mode() === 'timeline') timelineSplitter.apply(dj.timeline.heightFor(djDeck));
-    layout.djDeck = dj.timeline.setDeck(djDeck);
   };
 
   const strips = byId('strips');
@@ -2881,7 +2858,6 @@ const bindLayout = () => {
       fitShelf();
     }
     splitters[1].apply(layout.head);
-    fitTimeline();
     splitters[2].apply(layout.console);
   };
   // 마스터 칸 폭은 비율(%)이라 창 크기가 바뀌어도 CSS가 맞춘다.
