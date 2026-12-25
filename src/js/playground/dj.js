@@ -33,7 +33,7 @@ import { createDb } from './idb.js';
 import { computePeaks } from './library.js';
 import { padGain } from './loudness.js';
 import { loudnessOf } from './loudness-job.js';
-import { isLying, isPhone } from './phone.js';
+import { isPhone } from './phone.js';
 import { SAMPLE_TYPE } from './samples.js';
 import { createClip, createTrack, dbToGain, newId, PAD_TRACK_NAME } from './project.js';
 
@@ -674,8 +674,8 @@ export const createDj = (host) => {
     quick: () => ({
       picked: quick,
       max: QUICK_MAX,
-      // 터치 패드 옆에 패드를 두는 것은 세로로 든 폰의 DJ 타임라인뿐이다. 그 밖에서는 고르는 칸을 보이지 않는다.
-      shown: mode !== 'play' && ((isPhone() && !isLying()) || screens.timeline.dataset.phone === 'tall'),
+      // 터치 패드 옆에 패드를 두는 것은 폰 배치의 DJ 타임라인뿐이다. 그 밖에서는 고르는 칸을 보이지 않는다.
+      shown: mode !== 'play' && (isPhone() || 'phone' in screens.timeline.dataset),
     }),
     toggleQuick,
     measure: (i) => ownWave(pads[i]),
