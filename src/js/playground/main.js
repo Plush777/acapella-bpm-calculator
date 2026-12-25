@@ -40,7 +40,7 @@ import {
 } from './cloud.js';
 import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
-import { createPhone, isPhone } from './phone.js';
+import { createPhone, isLying, isPhone } from './phone.js';
 import { createInspectorOrder } from './insp-order.js';
 import { encodeMp3, MP3_KBPS } from './mp3.js';
 import { encodeWav } from './wav.js';
@@ -1273,8 +1273,10 @@ const renderTempo = () => {
   if (document.activeElement !== input && input.value !== String(bpm)) input.value = String(bpm);
   const title = project.tempoChanges.length ? `재생선이 있는 구간(${bar + 1}마디부터)의 템포. 고치면 이 구간만 바뀝니다.` : '';
   if (input.title !== title) input.title = title;
-  const text = `${bpmText(bpm)} BPM  ${project.beatsPerBar}/4`;   // 폰 화면의 눈금자 줄
-  if (byId('ph-tempo').textContent !== text) byId('ph-tempo').textContent = text;
+  // 폰 화면의 시간 줄
+  [['ph-bpm', bpmText(bpm)], ['ph-meter', `${project.beatsPerBar}/4`]].forEach(([id, text]) => {
+    if (byId(id).textContent !== text) byId(id).textContent = text;
+  });
 };
 
 const renderBar = () => {
@@ -2412,6 +2414,8 @@ const bindMenubar = () => {
       toast('이 소리의 원본 템포를 모릅니다. 원본 칸에 BPM을 넣으면 맞출 수 있습니다.', 4000);
     },
     // 폰 화면의 트랙 편집 줄에만 있는 것. 넓은 화면에서는 트랙 머리의 단추와 고르기 칸이 한다.
+    'track-mute': () => actions.toggleTrack(view.track, 'mute'),
+    'track-solo': () => actions.toggleTrack(view.track, 'solo'),
     'track-lanes': () => actions.toggleLanes(view.track),
     'track-read': () => actions.toggleAllAutoRead(view.track),
     'track-gain': () => actions.setClipEdit(view.track, view.gainEdit.includes(view.track) ? 'clips' : 'gain'),
@@ -2503,6 +2507,8 @@ const bindMenubar = () => {
       ...base,
       checked: {
         ...base.checked,
+        'track-mute': Boolean(track?.mute),
+        'track-solo': Boolean(track?.solo),
         'track-lanes': Boolean(track) && view.lanes.includes(track.id),
         'track-read': track && { on: true, mixed: 'mixed', off: false }[readState(track)],
         'track-gain': Boolean(track) && view.gainEdit.includes(track.id),
@@ -2568,7 +2574,8 @@ const STRIPS_MIN = 120;      // 마스터 칸을 넓혀도 트랙 스트립 칸�
 const SAMPLES_MIN = 280;     // 샘플 브라우저의 가장 좁은 폭. 사이트 화면이 이보다 좁으면 쓰기 어렵다.
 const SAMPLES_MAX = 900;
 const ARRANGER_MIN = 320;    // 샘플 브라우저를 넓혀도 트랙 영역은 이만큼 남긴다.
-const PHONE_HEAD = 108;      // 폰 화면의 트랙 헤더 폭. 이름과 M, S 단추(30px), 헤더를 누를 자리가 들어간다.
+const PHONE_HEAD = 60;       // 세로로 든 폰의 트랙 헤더 폭. 아이콘과 작은 이름만 두어 클립이 넓게 보인다. M, S는 트랙 편집 줄에 있다.
+const PHONE_HEAD_WIDE = 108; // 눕힌 폰과 폰의 DJ 타임라인에서의 폭. 이름과 M, S 단추(30px), 헤더를 누를 자리가 들어간다. 디제잉 중에는 M, S를 바로 눌러야 한다.
 const SAMPLE_LIST_SNAP = 80; // 받은 샘플 목록을 이보다 낮게 줄이면 머리 줄만 남긴다. 0으로 기억한다.
 
 const loadLayout = () => {
@@ -2608,6 +2615,15 @@ const showHead = (width) => {
 const setHead = (width) => {
   layout.head = width;
   showHead(width);
+};
+
+/** 폰 화면의 트랙 헤더를 지금 보는 화면에 맞춘다. 좁은 헤더의 모양은 playground.css의 data-ph-head="slim"에 있다. */
+const fitPhoneHead = () => {
+  const slim = isPhone() && !isLying() && phoneView() !== 'dj';
+  if (slim) document.body.dataset.phHead = 'slim';
+  else delete document.body.dataset.phHead;
+  const width = slim ? PHONE_HEAD : PHONE_HEAD_WIDE;
+  if (isPhone() && view.head !== width) showHead(width);
 };
 
 const bindLayout = () => {
@@ -2781,6 +2797,7 @@ const bindLayout = () => {
     phoneConsole = next === 'console';
     if (phoneConsole) showConsole(true);
     else if ((next === 'dj') !== (dj.mode() === 'timeline')) await showTimeline(next === 'dj');
+    fitPhoneHead();
     renderPhone();
   };
 
@@ -3010,8 +3027,8 @@ const bindLayout = () => {
       sampleSplitter.apply(layout.samples);
       fitShelf();
     }
-    if (isPhone()) showHead(PHONE_HEAD);
-    else splitters[1].apply(layout.head);
+    fitPhoneHead();
+    if (!isPhone()) splitters[1].apply(layout.head);
     splitters[2].apply(layout.console);
   };
   // 마스터 칸 폭은 비율(%)이라 창 크기가 바뀌어도 CSS가 맞춘다.
