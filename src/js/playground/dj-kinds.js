@@ -4,6 +4,7 @@
 // - 패드마다 묶음을 하나 두고 묶음끼리 틈을 띄운다. 묶음의 머리 줄에 번호와 이름을 한 번만 적고 그 아래에 네 소리를 놓는다.
 // - 재생 단추는 들어 보기만 한다. 줄을 누르면 그 소리를 들려주며 바로 고른다(휴대폰의 벨 소리 고르기처럼).
 // - 사용자가 파일을 넣은 패드에는 '내 파일' 줄이 하나 더 있다. 다른 소리를 골라도 파일은 지우지 않는다.
+// - 세로로 든 폰에서는 맨 위에 '터치 패드 옆에 둘 패드' 칸이 하나 더 있다. 작은 패드 열 개를 눌러 네 개까지 켜고 끈다.
 
 // 길이는 DJ 모드의 곡 목록과 같은 분:초(0:02, 2:00)로 적는다(clockText).
 import { clockText, escapeHtml } from './dj-deck.js';
@@ -31,10 +32,12 @@ const waveHtml = (bars) => {
  * @param {object} host
  *   pads(): [{ name, picked, choices: [{ id, name, seconds, bars, own }] }] 패드마다 고를 수 있는 소리와 지금 고른 소리의 id.
  *     bars는 파형 막대 높이(0~1)이고, own(사용자가 넣은 파일)이면 seconds와 bars 없이 온다.
+ *   quick(): 터치 패드 옆에 둘 패드 { picked: [번호], max, shown }. shown은 창을 열 때 고르는 칸을 보일지,
+ *   toggleQuick(pad): 터치 패드 옆에 두거나 뺀다. 자리가 없으면 false,
  *   measure(pad): 사용자가 넣은 파일의 { seconds, bars }(Promise),
  *   choose(pad, id): 고르기, play(pad, id, onEnd): 소리를 내고 멈추는 함수를 돌려준다(Promise)
  */
-export const createKinds = (dialog, { pads, measure, choose, play }) => {
+export const createKinds = (dialog, { pads, quick, toggleQuick, measure, choose, play }) => {
   const list = dialog.querySelector('#fxk-list');
   const message = dialog.querySelector('#fxk-msg');
   let sounding = null;   // 들어 보는 소리 { cell, stop }. 한 번에 하나만 낸다.
@@ -97,16 +100,41 @@ export const createKinds = (dialog, { pads, measure, choose, play }) => {
     }, () => {});
   };
 
+  /** '터치 패드 옆에 둘 패드' 칸. DJ 타임라인의 패드와 같은 모양(.dj-pad)이고, 둔 것만 색이 들어온다. */
+  const quickHtml = () => {
+    if (!quick().shown) return '';
+    return `<section class="fxk-quick" role="group" aria-labelledby="fxk-quick-title">
+        <h3 class="fxk-pad" id="fxk-quick-title">터치 패드 옆에 둘 패드<span class="fxk-count"></span></h3>
+        <div class="fxk-quicks">${pads().map(({ name }, i) => `<button type="button" class="dj-pad fxk-q" data-quick="${i}">
+          <kbd class="dj-pad-key" aria-hidden="true">${i + 1}</kbd><span class="dj-pad-name">${escapeHtml(name)}</span>${iconOf('check')}</button>`).join('')}</div>
+      </section>`;
+  };
+
+  /** 그 칸의 켜짐과 개수를 지금 고른 것에 맞춘다. */
+  const showQuick = () => {
+    const { picked, max } = quick();
+    list.querySelectorAll('.fxk-q').forEach((el, i) => el.setAttribute('aria-pressed', String(picked.includes(i))));
+    list.querySelectorAll('.fxk-count').forEach((el) => { el.textContent = `${picked.length} / ${max}`; });
+  };
+
   const render = () => {
-    list.innerHTML = `<div class="fxk-head" aria-hidden="true"><span></span><span>소리</span><span></span><span>길이</span><span></span></div>
+    list.innerHTML = `${quickHtml()}<div class="fxk-head" aria-hidden="true"><span></span><span>소리</span><span></span><span>길이</span><span></span></div>
       <div class="fxk-rows">${pads().map(({ name, picked, choices }, i) => `<section class="fxk-row" role="radiogroup" aria-labelledby="fxk-pad-${i}">
         <h3 class="fxk-pad" id="fxk-pad-${i}"><kbd>${i + 1}</kbd>${escapeHtml(name)}</h3>
         ${choices.map(kindHtml(i, picked)).join('')}
       </section>`).join('')}</div>`;
+    showQuick();
     list.querySelectorAll('.fxk-kind[data-id="own"]').forEach(fillOwn);
   };
 
   list.addEventListener('click', (event) => {
+    const small = event.target.closest('.fxk-q');
+    if (small) {
+      const done = toggleQuick(Number(small.dataset.quick));
+      message.textContent = done ? '' : `${quick().max}개까지 둘 수 있습니다. 바꿀 패드를 먼저 눌러 빼 주세요.`;
+      showQuick();
+      return;
+    }
     const cell = event.target.closest('.fxk-kind');
     if (!cell) return;
     if (event.target.closest('.fxk-play')) {
