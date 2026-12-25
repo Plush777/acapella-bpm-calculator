@@ -438,7 +438,8 @@
       <div class="stage">
         <!-- DJ 타임라인(dj-timeline.js). 컨트롤 바의 DJ 타임라인 단추로 트랙 화면 위에 편다. 재생은 컨트롤 바, EQ와 볼륨은 콘솔의 것을 쓴다.
              왼쪽 칸(djt-side)은 아래 트랙 헤더와 폭이 같고, 맨 위 줄(djt-head)은 아래 '트랙 N' 줄과 같은 모양이다. 오른쪽(djt-main)은 효과 노브 줄과, 터치 패드와 효과음 패드를 놓은 판이다.
-             터치 패드와 효과 노브 줄은 스크립트가 그려 넣는다. -->
+             터치 패드와 효과 노브 줄은 스크립트가 그려 넣는다.
+             폰에서는 터치 패드와 효과 노브 가운데 하나만 보이고, 보기 단추(djt-view)로 바꾼다. 효과음 패드는 늘 보인다. -->
         <section class="booth dj" id="dj-timeline" aria-label="DJ 타임라인" hidden>
           <div class="djt-panel" id="djt-panel">
             <div class="djt-side" role="group" aria-label="녹화, 트랙, 효과">
@@ -453,10 +454,15 @@
                 <span>트랙</span><i aria-hidden="true"></i><select class="dj-track" aria-label="효과를 걸 트랙" aria-keyshortcuts="ArrowUp ArrowDown"></select>
                 <kbd class="dj-key">↑</kbd><kbd class="dj-key">↓</kbd>
               </label>
+              <!-- 폰에서만 보인다 -->
+              <div class="seg-group djt-view" role="group" aria-label="터치 패드와 효과 노브 바꿔 보기">
+                <button type="button" class="cbtn" data-view="touch" aria-pressed="true">터치 패드</button>
+                <button type="button" class="cbtn" data-view="knobs" aria-pressed="false">효과 노브</button>
+              </div>
               <div class="djt-fx"></div>
               <div class="dj-pad-tools">
                 <button type="button" class="ibtn" data-act="kinds" title="패드마다 네다섯 가지 소리를 들어 보고 하나를 고릅니다.">
-                  <svg class="icon" aria-hidden="true"><use href="img/icons.svg#gear"/></svg>DJ FX 종류 설정
+                  <svg class="icon" aria-hidden="true"><use href="img/icons.svg#gear"/></svg><span><span class="djt-long">DJ FX </span>종류 설정</span>
                 </button>
                 <button type="button" class="ibtn" data-act="hush" title="나고 있는 패드 소리를 모두 멈춥니다." disabled>
                   <svg class="icon" aria-hidden="true"><use href="img/icons.svg#stop"/></svg>소리 멈춤

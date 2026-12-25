@@ -12,14 +12,20 @@
 //   레코드판은 DJ 모드에만 둔다. 여기서는 재생선을 트랙 화면에서 바로 옮길 수 있다.
 // - 아래 경계를 끌면 높이가 바뀐다(main.js의 split-timeline). 터치 패드와 효과음 패드가 함께 늘고 준다.
 //   끝까지 줄이면(.low) 터치 패드를 숨기고 노브와 낮은 효과음 패드만 남긴다.
+// - 폰에서는 효과음 패드를 늘 보이게 두고, 터치 패드와 효과 노브는 보기 단추(.djt-view)로 하나씩 본다(fitPhone).
+//   세로로 들면 위아래로(data-phone="tall"), 가로로 눕히면 트랙 화면을 숨기고 양옆으로(data-phone="wide") 놓는다.
 
 import {
   bindTouch, createKnobs, escapeHtml, freeSelect, fxKeysOf, fxPickHtml, fxRowHtml, touchHtml,
 } from './dj-deck.js';
 import { bindKeysTip, createKnobKeys } from './dj-knob-keys.js';
+import { DJ_PARAMS } from './envelope.js';
 
 const DECK_MIN = 96;   // 판을 가장 낮게 줄인 높이(px). 이 절반보다 낮게 줄이면 터치 패드를 숨긴다. playground.css의 .djt-deck과 같다.
 const GAP = 8;         // 판 사이 틈(px). playground.css의 .djt-main과 같다.
+const PHONE = 560;     // DJ 타임라인의 폭이 이만큼(px)이거나 더 좁으면 세로로 든 폰의 배치로 둔다.
+// 가로로 눕힌 폰. 손가락으로 쓰는 화면만 본다. PC에서 창을 낮게 줄였다고 트랙 화면이 사라지면 안 된다.
+const LYING = matchMedia(`(pointer: coarse) and (max-height: 500px) and (min-width: ${PHONE + 1}px)`);
 
 /**
  * @param {object} deps host: createDj가 받은 것 그대로다. root: 판(#djt-panel), fx: 효과 노브와 터치 패드가 쓸 것(dj-settings.js의 fx)
@@ -79,19 +85,55 @@ export const createTimeline = ({ host, root, fx }) => {
   fxRow.append(document.getElementById('djt-keys-btn').content.cloneNode(true));
   const hideTip = bindKeysTip(fxRow.querySelector('.dj-keys-btn'), document.getElementById('djt-keys-tip'));
 
+  /* ---------- 폰의 배치 ---------- */
+
+  const booth = root.closest('.booth');
+
+  /** 폰의 배치인지 정해 data-phone에 적는다. 세로로 들었으면 tall, 가로로 눕혔으면 wide, 넓은 화면이면 없다. 모양은 모두 playground.css에 있다. */
+  const fitPhone = () => {
+    const width = booth.offsetWidth;
+    if (!width) return;   // 접혀 있어 잴 수 없다. 펼 때 다시 본다.
+    const next = LYING.matches ? 'wide' : width <= PHONE ? 'tall' : null;
+    if (next === (booth.dataset.phone ?? null)) return;
+    if (next) booth.dataset.phone = next;
+    else delete booth.dataset.phone;
+  };
+  new ResizeObserver(fitPhone).observe(booth);   // 창 크기는 그대로인데 인스펙터를 여닫아 폭이 바뀔 때
+
+  // 보기 단추: 터치 패드와 효과 노브 가운데 하나를 보인다. 넓은 화면에서는 둘 다 보이고 단추가 없다.
+  const views = [...side.querySelectorAll('.djt-view [data-view]')];
+  const knobsView = views.find(({ dataset }) => dataset.view === 'knobs');
+  side.querySelector('.djt-view').addEventListener('click', (event) => {
+    const picked = event.target.closest('[data-view]');
+    if (!picked) return;
+    views.forEach((el) => el.setAttribute('aria-pressed', String(el === picked)));
+    root.classList.toggle('view-knobs', picked === knobsView);
+  });
+
+  /** 걸린 효과가 있으면 효과 노브 단추에 불을 켠다. 터치 패드를 보는 동안에는 노브가 보이지 않아 효과를 켜 둔 것을 잊기 쉽다. */
+  const showLit = () => {
+    if (!booth.dataset.phone) return;
+    const lit = DJ_PARAMS.some(({ key }) => fx.heard(key) !== 0);
+    if (lit === knobsView.classList.contains('lit')) return;
+    knobsView.classList.toggle('lit', lit);
+    if (lit) knobsView.setAttribute('aria-label', '효과 노브 (걸린 효과 있음)');
+    else knobsView.removeAttribute('aria-label');
+  };
+
   /* ---------- 높이 ---------- */
 
-  // 기억하는 높이(--djt-deck)는 판에서 효과음 패드 한 줄의 몫을 뺀 것이다. 휴대폰 폭에서는 터치 패드의 높이가 된다.
+  // 기억하는 높이(--djt-deck)는 판에서 효과음 패드 한 줄의 몫을 뺀 것이다. 세로로 든 폰에서는 터치 패드(효과 노브) 자리의 높이가 된다.
   // 그래서 창 폭이 달라져도 같은 값을 쓸 수 있다.
   let size = 0;
 
   /** 기억하는 높이를 뺀 나머지 rest(px)와, 끝까지 줄인 높이 min(px). 글자 높이 때문에 나오는 소수는 정수로 맞춘다(경계를 옮길 때마다 1px씩 늘어나지 않게). */
   const sizes = () => {
-    const bottomOf = (el) => el.getBoundingClientRect().bottom;
+    fitPhone();   // 창 크기가 바뀐 바로 뒤에도 부르므로, 재기 전에 배치부터 맞춘다
     const topOf = (el) => el.getBoundingClientRect().top;
-    // 휴대폰 폭에서는 모두 위아래로 쌓고 효과음 패드가 맨 아래에 온다.
-    if (getComputedStyle(root).display === 'grid') {
-      const rest = Math.round(bottomOf(pads) - topOf(root) + GAP) - (size ? size + GAP : 0);
+    // 폰에서는 효과음 패드가 맨 아래에 온다. 창이 낮으면 터치 패드 자리가 기억하는 높이보다 낮게 줄어 있으므로 지금 높이를 재서 뺀다.
+    if (booth.dataset.phone) {
+      const area = Math.max(...[deck.querySelector('.deck-touch'), main.querySelector('.booth-fx')].map((el) => el.getBoundingClientRect().height));
+      const rest = Math.round(pads.getBoundingClientRect().bottom - topOf(root) + GAP - (area ? area + GAP : 0));
       return { rest, min: rest };
     }
     // 오른쪽 폭에 따라 판에 더하는 높이(--djt-more)와 끝까지 줄였을 때의 판 높이(--djt-low)가 다르다. 값은 playground.css에만 둔다.
@@ -161,11 +203,12 @@ export const createTimeline = ({ host, root, fx }) => {
       renderPicker();
       renderTarget();
     },
-    /** 매 화면마다: 꾹 누른 단축키, 노브, 터치 패드 */
+    /** 매 화면마다: 꾹 누른 단축키, 노브, 터치 패드, 폰의 효과 노브 단추에 켜는 불 */
     frame: () => {
       keys.frame();
       knobs.draw();
       touch.draw();
+      showLit();
     },
   };
 };

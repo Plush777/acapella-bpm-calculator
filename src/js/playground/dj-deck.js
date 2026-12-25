@@ -394,9 +394,16 @@ export const createKnobs = (el, { read, write, live, note = '', keys = {} }) => 
     knob.addEventListener('pointercancel', onUp);
   };
 
+  /** 누른 자리가 돌릴 노브. 폰에서는 노브가 손가락보다 작아 칸 어디를 끌어도 돈다(화살표 단추는 빼고). 그런 칸인지는 CSS의 touch-action이 정한다. */
+  const knobAtPoint = (target) => {
+    const cell = target.closest('.dj-knob-cell');
+    if (!cell || target.closest('.dj-arrow')) return null;
+    return target.closest('.dj-knob') ?? (getComputedStyle(cell).touchAction === 'none' ? cell.querySelector('.dj-knob') : null);
+  };
+
   el.addEventListener('pointerdown', (event) => {
-    const knob = event.target.closest('.dj-knob');
-    if (knob && event.button === 0) turnKnob(event, knob);
+    const knob = event.button === 0 && knobAtPoint(event.target);
+    if (knob) turnKnob(event, knob);
   });
   // 더블클릭하면 효과를 끈다(0).
   el.addEventListener('dblclick', (event) => {
