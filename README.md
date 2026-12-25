@@ -3,6 +3,14 @@
 </p>
 
 <p align="center">
+  <b>한국어</b> |
+  <a href="README.en.md">English</a> |
+  <a href="README.zh-CN.md">简体中文</a> |
+  <a href="README.zh-TW.md">繁體中文</a> |
+  <a href="README.ja.md">日本語</a>
+</p>
+
+<p align="center">
   한 노래의 보컬을 다른 노래의 비트에 얹는, 아카펠라 리믹스를 위한 무료 웹 DAW
 </p>
 
