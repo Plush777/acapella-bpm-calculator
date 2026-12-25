@@ -78,10 +78,10 @@ npm run dev
 
 ## 사용한 AI
 
-.wavmix를 만들 때 사용한 AI 도구입니다.
+코딩과 브랜딩 디자인(로고, 이미지, 내용 기획 등)에 AI 도구를 사용했습니다.
 
-- 코딩: Claude Code (Opus 5.5, Opus 5.6)
-- 브랜딩 디자인(로고, 이미지, 내용 기획 등): Gemini 4 (Hydrogen, Neon), Nano Banana 3
+- 코딩: [Claude Code](https://claude.com/product/claude-code)(Opus 5.5, Opus 5.6)
+- 브랜딩: [Gemini 4](https://deepmind.google/models/gemini/)(Hydrogen, Neon), [Nano Banana 3](https://deepmind.google/models/nano-banana/)
 
 ## 레퍼런스
 

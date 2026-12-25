@@ -78,10 +78,10 @@ npm run dev
 
 ## 使用的 AI
 
-以下是製作 .wavmix 時使用的 AI 工具。
+程式開發和品牌設計（標誌、圖片、內容企劃等）使用了 AI 工具。
 
-- 程式開發：Claude Code（Opus 5.5、Opus 5.6）
-- 品牌設計（標誌、圖片、內容企劃等）：Gemini 4（Hydrogen、Neon）、Nano Banana 3
+- 程式開發：[Claude Code](https://claude.com/product/claude-code)（Opus 5.5、Opus 5.6）
+- 品牌：[Gemini 4](https://deepmind.google/models/gemini/)（Hydrogen、Neon）、[Nano Banana 3](https://deepmind.google/models/nano-banana/)
 
 ## 參考
 

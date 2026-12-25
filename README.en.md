@@ -78,10 +78,10 @@ Built with plain JavaScript and CSS, without a framework.
 
 ## AI tools used
 
-These are the AI tools we used to make .wavmix.
+AI tools were used for coding and for branding design, including the logo, images, and content planning.
 
-- Coding: Claude Code (Opus 5.5, Opus 5.6)
-- Branding design (logo, images, content planning, and more): Gemini 4 (Hydrogen, Neon), Nano Banana 3
+- Coding: [Claude Code](https://claude.com/product/claude-code) (Opus 5.5, Opus 5.6)
+- Branding: [Gemini 4](https://deepmind.google/models/gemini/) (Hydrogen, Neon), [Nano Banana 3](https://deepmind.google/models/nano-banana/)
 
 ## References
 
