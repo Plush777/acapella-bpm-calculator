@@ -76,6 +76,13 @@ npm run dev
 - アプリ: [Electron](https://www.electronjs.org)、[Capacitor](https://capacitorjs.com)
 - クラウド: [Firebase](https://firebase.google.com)
 
+## 使用したAI
+
+.wavmixを作るときに使用したAIツールです。
+
+- コーディング: Claude Code(Opus 5.5、Opus 5.6)
+- ブランディングデザイン(ロゴ、画像、内容の企画など): Gemini 4(Hydrogen、Neon)、Nano Banana 3
+
 ## 参考
 
 .wavmixを作るときに参考にしたサービスとソフトウェアです。
