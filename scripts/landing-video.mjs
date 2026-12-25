@@ -3,7 +3,7 @@
 //   npm run landing:video -- hero  ->  첫 화면 영상만 (flow면 작동 방식 영상만, phone이면 강점 구역의 폰 영상만, dj면 강점 구역의 DJ 영상만)
 //   npm run landing:video -- --sheet  ->  확인용으로 0.5초마다 한 장씩 모은 그림(*-video-sheet.png)도 만든다.
 // 작동 방식 영상(flow)은 노트북 없이 플레이그라운드 화면만 찍는다: 늘인 아카펠라 클립을 고른 채 비트와 함께 재생하는 10초.
-// 폰 영상(phone)은 폰 크기 창에서 연 플레이그라운드가 재생되는 10초다. 폰 틀과 상태 표시줄은 소개 페이지의 CSS가 그린다.
+// 폰 영상(phone)은 폰 크기 창에서 연 플레이그라운드가 재생되는 10초다. 트랙 화면으로 시작해 콘솔 화면으로 바꾼다. 폰 틀과 상태 표시줄은 소개 페이지의 CSS가 그린다.
 // DJ 영상(dj)은 DJ 타임라인과 그 아래 트랙 화면을 잘라, 터치 패드와 효과음 패드와 노브를 만지는 10초다.
 // 계산기와 플레이그라운드를 화면 없는 Chrome으로 열어 실제로 조작하고, 그 화면을 개발자 도구의 화면 중계(screencast)로 받아 영상으로 굳힌다.
 // 흐름: 계산기에 두 BPM을 넣어 길이 비율(108.96%)을 얻고 -> 플레이그라운드에서 아카펠라 클립을 그 비율로 늘여 비트에 맞추고 -> 재생한다.
@@ -752,7 +752,8 @@ const flowVideo = async () => {
 };
 
 /**
- * 강점 구역의 폰 영상: 424 x 848 폰 창에서 연 플레이그라운드(트랙 위, 콘솔 아래)가 처음부터 10초 재생된다.
+ * 강점 구역의 폰 영상: 424 x 848 폰 창에서 연 플레이그라운드가 10초 재생된다. 트랙 화면을 보이다가 절반쯤에서 콘솔 화면으로 바꾼다.
+ * 카드에서 폰의 아래쪽은 잘리므로 트랙이 위쪽을 채우게 아카펠라의 볼륨 레인을 펴 둔다.
  * 소개 페이지에서는 폭 300px 안팎으로 작게 보이므로 600 x 1200으로 받는다. 상태 표시줄은 영상에 넣지 않는다(폰 틀이 그린다).
  */
 const phoneVideo = async () => {
@@ -772,13 +773,22 @@ const phoneVideo = async () => {
   const { result: input } = await send('Runtime.evaluate', { expression: `document.getElementById('file-project')` });
   await send('DOM.setFileInputFiles', { files: [flowFile], objectId: input.objectId });
   // 늘인 아카펠라를 계산하고 알림이 사라질 때까지 기다린다.
-  await wait(10000);
-  // 아카펠라 클립은 둘째 마디(3.6초쯤)에 들어온다. 폰 화면은 좁아 처음부터 찍으면 빈 보컬 트랙만 보이므로, 재생을 먼저 시작하고 클립이 화면에 들어온 뒤부터 찍는다.
-  await run(`document.querySelector('.mb-menu [data-act="play"]').click()`);
+  await wait(9000);
+  // 콘솔을 한 번 열었다 닫는다. 처음 그릴 때 걸리는 시간이 영상에서 끊김으로 보이지 않게.
+  await run(`document.querySelector('.ph-view[data-view="console"]').click()`);
+  await wait(500);
+  await run(`document.querySelector('.ph-view[data-view="tracks"]').click()`);
+  // 그래프가 있는 트랙의 레인은 프로젝트를 열 때 이미 펴져 있을 수 있다. 접혀 있을 때만 누른다.
+  await run(`document.querySelector('.thead [data-act="lanes"][aria-pressed="false"]')?.click()`);
+  await wait(500);
+  // 아카펠라 클립은 둘째 마디(3.6초쯤)에 들어온다. 재생을 먼저 시작하고 조금 뒤부터 찍어, 영상이 시작되면 곧 아카펠라가 나온다.
+  await run(`document.getElementById('ph-play').click()`);
   await wait(2800);
   await rec.start(600, 1200);
   await rec.resume();
-  await wait(10000);
+  await wait(5500);
+  await run(`document.querySelector('.ph-view[data-view="console"]').click()`);
+  await wait(4500);
   // 그림은 첫 장면이라 영상이 시작될 때 튀지 않는다.
   await encode(await rec.stop(), 'phone-video', 0);
 };

@@ -50,7 +50,7 @@ export default {
   'samples.terms.samplefocus': '查看 Sample Focus 條款',
   'light.any.title': '在哪裡\u200b都能輕鬆創作',
   'light.any.body': '網頁、Windows、Android 全部支援。在不方便安裝 DAW 的環境裡，也能馬上開始。',
-  'light.any.shot': '手機上的創作台，上方是軌道，下方是混音台。',
+  'light.any.shot': '手機上的創作台，播放時從軌道切換到混音台。',
   'light.free.title': '輕巧又免費',
   'light.free.body': '不用安裝或啟動笨重的 DAW。直接在網頁上開啟，輕鬆開始。',
   'features.title': '為人聲混音準備的\u200b核心功能',

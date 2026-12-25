@@ -39,7 +39,7 @@
 //
 // 폰 화면의 손가락 (phone.js의 isPhone)
 //   끌기                          화면을 민다. 고르지 않은 클립 위에서 끌어도 클립은 움직이지 않는다.
-//   톡 누르기                     클립이나 트랙 고르기, 빈 곳이면 재생선 옮기기
+//   톡 누르기                     클립이나 트랙 고르기, 빈 곳이면 재생선 옮기기. 트랙 이름을 누르면 트랙 편집 줄(phone.js)을 띄운다.
 //   고른 클립 끌기, 양 끝 끌기    옮기기, 앞뒤 자르기. 편집 판에서 늘이기를 열어 두었으면 오른쪽 끝은 타임 스트레치다.
 //   눈금자                        누르면 재생선, 끌면 반복 구간(마우스와 같다)
 //   두 손가락으로 벌리고 오므리기 확대, 축소
@@ -310,6 +310,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     <span class="tnum">${i + 1}</span>
     <span class="ticon">${icon('wave')}</span>
     <input class="tname" type="text" value="${escape(track.name)}" data-act="rename" aria-label="트랙 ${i + 1} 이름" spellcheck="false">
+    <svg class="icon ph-more" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
     <div class="msr-row">
       <button type="button" class="msr m" data-act="mute" ${pressed(track.mute)} title="뮤트">M</button>
       <button type="button" class="msr s" data-act="solo" ${pressed(track.solo)} title="솔로">S</button>
@@ -1601,12 +1602,14 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   /** 톡 누른 곳의 트랙과 클립을 고른다. 클립이 아니면 재생선을 옮긴다. */
   const tap = (event) => {
     const { target } = event;
+    const again = view.track === target.closest('[data-track]')?.dataset.track;
     selectTrack(target.closest('[data-track]')?.dataset.track);
     if (target.closest('button, input, select')) return;
     clearEnvSel();
     const el = target.closest('.clip');
     if (el) actions.select(el.dataset.clip);
     else pressEmpty(event);
+    actions.tapHead(Boolean(target.closest('.thead[data-track]')), again);
   };
 
   /** 두 손가락 사이가 벌어진 만큼 확대하고 좁아진 만큼 축소한다. 두 손가락의 가운데에 있던 시간이 제자리에 남는다. */
