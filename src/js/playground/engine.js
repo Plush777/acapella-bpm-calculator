@@ -1,5 +1,6 @@
 // 소리 엔진. 트랙마다 플러그인, EQ, 팬, 볼륨을 거쳐 마스터로 모으고, 재생, 반복 구간, 메트로놈, 내보내기를 맡는다.
 // 볼륨 오토메이션은 페이더 뒤의 게인에, 팬 오토메이션은 팬 노브에 더하는 값에, 클립 게인은 클립마다 붙인 게인에 그래프대로 예약한다(envelope.js).
+// 클립의 페이드 인, 페이드 아웃도 클립마다 붙인 게인에 예약한다(fade.js).
 // 메트로놈은 마스터를 거치지 않고 자기 채널(콘솔의 메트로놈 칸)로 바로 나간다. 그래서 내보내기에는 들어가지 않는다.
 // 디제잉 효과: 필터, 플랜저, 페이저는 트랙마다 볼륨 오토메이션 뒤에 끼우고, 에코와 리버브는 트랙마다 보내는 양만 정해
 // 모든 트랙이 함께 쓰는 에코, 리버브 장치(리턴)로 보낸다. 리턴은 마스터로 나가므로 내보내기에도 들어간다.
@@ -18,6 +19,7 @@ import { CLIP_GAIN, dbAt, DJ_PARAMS, isFlat, levelAt, PAN, paramOf, readPoints, 
 import {
   createEcho, createFlanger, createLimiter, createPhaser, createReverb, djFxReady, echoTail, limiterLatency, loadDjFx, reverbTail,
 } from './dj-fx.js';
+import { fadeCurve, scheduleFades } from './fade.js';
 import { createRack, latencyOf, loadPlugins, longestLatency } from './plugin-fx.js';
 import { startShot } from './one-shot.js';
 import { createRecord, RECORD } from './turntable.js';
@@ -309,6 +311,13 @@ const scheduleClip = (context, { clip, buffer, ready }, destination, pass) => {
     const gain = context.createGain();
     scheduleEnvelope(gain.gain, shiftPoints(clip.gain, clip.start - clip.offset), CLIP_GAIN, { at: when, from: s, to: e });
     out = envelope.connect(gain);
+  }
+
+  // 페이드 인, 페이드 아웃. 앞뒤의 짧은 페이드(envelope)와 따로 두어, 나던 소리를 새 예약으로 넘길 때(passOn) 서로 섞이지 않는다.
+  if (fadeCurve(clip)) {
+    const fades = context.createGain();
+    scheduleFades(fades.gain, clip, { at: when, from: s, to: e });
+    out = out.connect(fades);
   }
 
   source.connect(envelope);

@@ -6,6 +6,7 @@
 // DJ 모드의 덱(play-engine.js)은 곡 전체를 처리기에 넘겨 두고 돌려서 토막을 쓰지 않는다. 판이 서는 시간과 손을 따라가는 빠르기만 함께 쓴다.
 
 import { CLIP_GAIN, dbAt, isFlat } from './envelope.js';
+import { fadeCurve } from './fade.js';
 import { clipEnd, dbToGain } from './project.js';
 
 // YOUDJ에서 나가는 소리를 재서 맞춘 값이다(2026-12-17, 1000Hz 시험음).
@@ -19,7 +20,7 @@ const AHEAD = 8;        // 바늘 앞뒤로 미리 보내 두는 토막 수. 판
 const KEEP = 24;        // 바늘에서 이보다 먼 토막은 버린다. 곡 전체를 훑어도 메모리가 늘지 않게 한다.
 const PAUSE = 0.1;      // 손의 자리가 이보다 뜸하게 오면 멈췄다가 다시 돌린 것으로 본다(초).
 const EDGE = 0.004;     // 클립 앞뒤의 짧은 페이드(초). 보통 재생과 같다.
-const GAIN_STEP = 64;   // 클립 게인 그래프는 이만큼(샘플)마다 읽고 그 사이는 곧게 잇는다.
+const GAIN_STEP = 64;   // 클립 게인 그래프와 페이드는 이만큼(샘플)마다 읽고 그 사이는 곧게 잇는다.
 
 // 처리기가 샘플 사이를 네 점으로 이을 때 토막 바깥을 보지 않게, 토막 앞에 1개, 뒤에 2개를 겹쳐 둔다.
 const BEFORE = 1;
@@ -56,8 +57,13 @@ const mixChunk = (clips, library, rate, first, frames, channels) => {
     const { buffer, ready } = audio;
     const step = (ready ? 1 : 1 / clip.ratio) * (buffer.sampleRate / rate);   // 샘플 하나마다 원본에서 나아가는 칸
     const start = (clip.offset - clip.start) * step * rate;                   // 프로젝트 0초가 원본의 몇 번째 칸인지
-    const flat = isFlat(clip.gain);
-    const gainAt = (i) => (flat ? 1 : dbToGain(dbAt(clip.gain, clip.offset + (first + i) / rate - clip.start, CLIP_GAIN)));
+    const fade = fadeCurve(clip);
+    const level = isFlat(clip.gain) ? null : (t) => dbToGain(dbAt(clip.gain, clip.offset + t, CLIP_GAIN));
+    const flat = !fade && !level;
+    const gainAt = (i) => {
+      const t = (first + i) / rate - clip.start;   // 클립 처음에서 잰 시간
+      return (level ? level(t) : 1) * (fade ? fade(t) : 1);
+    };
     const edge = EDGE * rate;
     const head = clip.start * rate - first;
     const tail = clipEnd(clip) * rate - first;

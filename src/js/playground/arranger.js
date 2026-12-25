@@ -6,10 +6,12 @@
 //   Ctrl이나 Shift + 누르기      여러 클립 고르기. 고른 클립을 다시 누르면 뺀다.
 //   끌기                         위치 옮기기 (위아래로 끌면 다른 트랙으로). 여러 개를 골랐으면 함께 옮긴다.
 //   양쪽 끝 끌기                 앞뒤 자르기
+//   위쪽 모서리의 손잡이 끌기    페이드 인(왼쪽), 페이드 아웃(오른쪽). 여러 개를 골랐으면 모두 같은 길이가 된다.
+//                                더블클릭하면 지우고, 손잡이나 페이드 선을 오른쪽 클릭하면 곡선을 고른다.
 //   Ctrl+Shift + 오른쪽 끝 끌기  고른 클립을 타임 스트레치
 //   Alt를 누른 채 클립 누르기    그 자리에서 클립을 둘로 자른다 (커서가 가위로 바뀐다).
 //
-// 스냅이 켜져 있으면 옮기기, 끝 자르기, 가위로 자르기, 재생 위치, 반복 구간이 모두 박에 붙는다.
+// 스냅이 켜져 있으면 옮기기, 끝 자르기, 페이드, 가위로 자르기, 재생 위치, 반복 구간이 모두 박에 붙는다.
 // 끄면 박과 상관없이 마우스가 가리킨 자리 그대로 쓴다. 켜져 있어도 Alt를 누른 채 끌면 잠시 끈다.
 //
 // 트랙 헤더나 트랙 줄을 누르면 그 트랙을 고른다. 붙여넣기는 고른 트랙에 한다.
@@ -38,9 +40,10 @@
 // DJ 타임라인에서 누른 효과음은 소리가 나는 동안 'DJ 효과음' 트랙 자리에 클립 모양으로 보인다(아래 '나고 있는 효과음').
 
 import {
-  clamp, clipEnd, clipOf, formatDb, formatPan, isAudible, MIN_CLIP, MIN_DB, PAD_TRACK_NAME, pitchOf, pitchText, projectEnd,
-  snapTime, stretchClip, TRACK_COLORS, trimEnd, trimStart,
+  clamp, clipEnd, clipOf, FADE_SHAPES, FADES, fadesOf, formatDb, formatPan, isAudible, MIN_CLIP, MIN_DB, PAD_TRACK_NAME, pitchOf,
+  pitchText, projectEnd, snapTime, stretchClip, TRACK_COLORS, trimEnd, trimStart, withFade,
 } from './project.js';
+import { fadeCurve, fadeSvg } from './fade.js';
 import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
 import { nearestBar, tempoSections } from './tempo-map.js';
 import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
@@ -61,6 +64,9 @@ const AUTO_PAD = 6;        // 오토메이션 레인 그래프의 위아래 여�
 const GAIN_PAD = 3;        // 클립 게인 그래프의 위아래 여백(px)
 const NODE_HIT = 7;        // 그래프 점을 누른 것으로 보는 거리(px)
 const LINE_HIT = 4;        // 클립 게인 선을 누른 것으로 보는 거리(px)
+const FADE_HIT = 5;        // 페이드 선을 오른쪽 클릭한 것으로 보는 거리(px)
+const FADE_GRIP = 14;      // 페이드 손잡이의 폭(px). playground.css의 .fade-grip과 맞춘다.
+const FADE_ROOM = 44;      // 클립이 이보다 좁으면(px) 페이드 손잡이를 숨긴다. 옮기고 자를 자리가 남아야 한다.
 const TIP_HIT = 6;         // 오토메이션 선 값을 툴팁으로 보이는 거리(px)
 const SHOT_LINGER = 900;   // 효과음이 끝난 뒤 그 모양을 더 두는 시간(ms). 0.2초짜리 Clap도 길이를 읽을 수 있게 한다. playground.css의 .shot-clip.done과 맞춘다.
 
@@ -126,6 +132,11 @@ const escape = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCo
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/icons.svg#${name}"/></svg>`;
 
 export const percentText = (ratio) => `${(ratio * 100).toFixed(2)}%`;
+
+/** 클립 위쪽 모서리의 페이드 손잡이. 자리는 drawFades가 정한다. */
+const gripHtml = (side) => `<span class="fade-grip" data-fade="${side}" title="${FADES[side]}
+${side === 'fadeIn' ? '오른쪽' : '왼쪽'}으로 끌면 소리가 서서히 ${side === 'fadeIn' ? '커집니다' : '작아집니다'}.
+오른쪽 클릭하면 곡선을 고르고, 더블클릭하면 지웁니다."></span>`;
 
 /** levelOf(트랙 id): 콘솔이 모은 그 트랙의 지금 소리 크기와 미터 피크. 아직 잰 것이 없으면 undefined */
 export const createArranger = ({ root, sheet, getProject, view, library, levelOf, actions }) => {
@@ -260,11 +271,13 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     if (library.isPending(clip)) classes.push('pending');
     return `<div class="${classes.join(' ')}" data-clip="${clip.id}" style="left:${px(clip.start)}px;width:${px(clip.length)}px">
       <canvas aria-hidden="true"></canvas>
-      <svg class="gain-env" aria-hidden="true"></svg>
       <span class="clip-name">${escape(clip.name)}</span>
+      <svg class="fade-env" aria-hidden="true"></svg>
+      <svg class="gain-env" aria-hidden="true"></svg>
       <span class="clip-tags"><span class="clip-ratio" hidden></span><span class="clip-bpm" hidden></span><span class="clip-key" hidden></span></span>
       <span class="clip-busy">${Math.abs(clip.ratio - 1) < 1e-6 ? '피치 조절하는 중…' : '늘이는 중…'}</span>
       <span class="edge l" data-edge="l"></span><span class="edge r" data-edge="r"></span>
+      ${gripHtml('fadeIn')}${gripHtml('fadeOut')}
     </div>`;
   };
 
@@ -461,10 +474,26 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   const drawClip = (el, draft) => {
     const project = getProject();
     const clip = draft || clipOf(project, el.dataset.clip);
-    // 색을 채운 클립 위에 어두운 파형을 그린다. 클립 게인만큼 파형 높이도 바뀐다.
-    const gainAt = isFlat(clip.gain) ? null : (t) => CLIP_GAIN.toParam(levelAt(clip.gain, t, CLIP_GAIN));
+    // 색을 채운 클립 위에 어두운 파형을 그린다. 클립 게인과 페이드만큼 파형 높이도 바뀐다.
+    const level = isFlat(clip.gain) ? null : (t) => CLIP_GAIN.toParam(levelAt(clip.gain, t, CLIP_GAIN));
+    const fade = fadeCurve(clip);
+    const gainAt = fade ? (t) => (level ? level(t) : 1) * fade(t - clip.offset) : level;
     drawWaveform(el.querySelector('canvas'), clip, library.get(clip.sourceId), WAVE_COLOR, gainAt);
+    drawFades(el, clip);
     drawGain(el, clip);
+  };
+
+  /** 클립의 페이드 선을 그리고, 손잡이를 페이드가 끝나는(시작하는) 자리에 놓는다. 페이드가 없으면 손잡이는 모서리에 있다. */
+  const drawFades = (el, clip) => {
+    const { clientWidth: width, clientHeight: height } = el;
+    el.querySelector('.fade-env').innerHTML = fadeSvg(clip, width, height);
+    el.classList.toggle('fade-tight', width < FADE_ROOM);
+    const fades = fadesOf(clip);
+    el.querySelectorAll('.fade-grip').forEach((grip) => {
+      const side = grip.dataset.fade;
+      const reach = (fades[side].length / clip.length) * width;   // 클립 끝에서 페이드가 닿는 데까지(px)
+      grip.style[side === 'fadeIn' ? 'left' : 'right'] = `${Math.max(0, reach - FADE_GRIP)}px`;
+    });
   };
 
   /* ---------- 그래프: 트랙 오토메이션(볼륨, 팬, DJ 효과)과 클립 게인 ---------- */
@@ -572,17 +601,16 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     return Math.abs(rect.top + yOfLevel(level, rect.height, GAIN_PAD) - clientY) <= LINE_HIT ? { index: null } : null;
   };
 
-  // 그래프 위에 있거나 점을 끄는 동안 그 값을 보여 주는 작은 표. 클립 게인은 빨강(gain), 트랙 오토메이션은 노랑
+  // 그래프 위에 있거나 점, 페이드를 끄는 동안 그 값을 보여 주는 작은 표. 클립 게인은 빨강(gain), 페이드는 흰색(fade), 트랙 오토메이션은 노랑
   let tip = null;
-  const showTip = (clientX, clientY, text, gain = false) => {
+  const showTip = (clientX, clientY, text, look = '') => {
     if (!tip) {
       tip = document.createElement('div');
-      tip.className = 'env-tip';
       tip.setAttribute('role', 'tooltip');
       document.body.append(tip);
     }
     tip.hidden = false;
-    tip.classList.toggle('gain', gain);
+    tip.className = `env-tip ${look}`;
     tip.textContent = text;
     tip.style.left = `${clientX + 12}px`;
     tip.style.top = `${clientY - 26}px`;
@@ -628,15 +656,15 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
 
     holder.setPointerCapture(event.pointerId);
     dragging = true;
-    const gain = scale === CLIP_GAIN;
-    showTip(event.clientX, event.clientY, scale.text(points[i].db), gain);
+    const look = scale === CLIP_GAIN ? 'gain' : '';
+    showTip(event.clientX, event.clientY, scale.text(points[i].db), look);
 
     const onMove = (ev) => {
       if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_START) return;
       moved = true;
       place(ev);
       spec.draw(points);
-      showTip(ev.clientX, ev.clientY, scale.text(points[i].db), gain);
+      showTip(ev.clientX, ev.clientY, scale.text(points[i].db), look);
     };
 
     const onUp = () => {
@@ -1040,6 +1068,42 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     });
   };
 
+  /**
+   * (clientX, clientY)에 있는 클립의 페이드 { id, side }. 손잡이나 페이드 선 위일 때만이고, 없으면 null.
+   * 게인 그래프를 켠 클립의 파형 칸은 그래프 메뉴가 맡으므로 손잡이만 본다.
+   */
+  const fadeTarget = (target, clientX, clientY) => {
+    const el = target.closest('.clip');
+    const clip = el && clipOf(getProject(), el.dataset.clip);
+    if (!clip) return null;
+    const grip = target.closest('.fade-grip');
+    if (grip) return { id: clip.id, side: grip.dataset.fade };
+    const curve = fadeCurve(clip);
+    if (!curve || onGainBody(el, clientY)) return null;
+    const rect = el.getBoundingClientRect();
+    const t = ((clientX - rect.left) / rect.width) * clip.length;
+    const { fadeIn, fadeOut } = fadesOf(clip);
+    const side = (t < fadeIn.length && 'fadeIn') || (t > clip.length - fadeOut.length && 'fadeOut');
+    if (!side) return null;
+    // 선이 가파를수록 위아래로 재면 멀어 보이므로, 좌우로 조금 옮긴 자리의 높이까지 함께 본다.
+    const slack = (FADE_HIT / rect.width) * clip.length;
+    const ys = [t - slack, t, t + slack].map((time) => rect.top + (1 - curve(clamp(time, 0, clip.length))) * rect.height);
+    return clientY >= Math.min(...ys) - FADE_HIT && clientY <= Math.max(...ys) + FADE_HIT ? { id: clip.id, side } : null;
+  };
+
+  /** 페이드 손잡이나 선을 오른쪽 클릭했을 때 띄우는 메뉴: 곡선 고르기, 지우기 */
+  const openFadeMenu = ({ id, side }, x, y) => {
+    const fade = fadesOf(clipOf(getProject(), id))[side];
+    const html = [
+      ...Object.entries(FADE_SHAPES).map(([key, name]) => menuItem(`shape-${key}`, name, { checked: fade.shape === key })),
+      '<hr role="separator">',
+      menuItem('remove', `${FADES[side]} 지우기`, { disabled: !fade.length }),
+    ].join('');
+    actions.customMenu(html, x, y, `${FADES[side]} 메뉴`, (act) => {
+      actions.setFade(id, side, act === 'remove' ? { length: 0 } : { shape: act.slice(6) });
+    });
+  };
+
   // 점 값을 글로 넣는 작은 입력칸. 점 옆에 띄우고 Enter나 다른 곳을 누르면 넣고, Esc는 그만둔다.
   let valueInput = null;
   const editValue = (env) => {
@@ -1242,14 +1306,28 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     });
   };
 
+  /**
+   * 고른 클립들의 페이드(side)를 함께 바꾼다. 누른 클립의 페이드 끝을 dx초 옮기고, 나머지도 같은 길이로 맞춘다(Cakewalk처럼).
+   * 스냅은 페이드 끝을 박에 붙인다. 박보다 클립 끝이 가까우면 클립 끝에 붙어, 끝까지 되돌리면 페이드가 없어진다.
+   */
+  const fadeGroup = (group, clip, side, dx, snap) => {
+    const edge = side === 'fadeIn' ? clip.start : clipEnd(clip);
+    const way = side === 'fadeIn' ? 1 : -1;
+    const time = edge + way * fadesOf(clip)[side].length + dx;
+    const beat = snap(time);
+    const length = Math.abs(time - edge) < Math.abs(time - beat) ? 0 : Math.max(0, way * (beat - edge));
+    return group.map((c) => ({ clip: withFade(c, side, { length }) }));
+  };
+
   const dragClip = (event, el, mode) => {
     const project = getProject();
     const clip = clipOf(project, el.dataset.clip);
     const source = library.get(clip.sourceId);
     const startX = event.clientX;
     const startY = event.clientY;
-    // 함께 옮길 클립들과 그 화면 요소. 옮기기가 아니면 누른 클립만 바꾼다.
-    const group = mode === 'move' ? actions.dragGroup(clip.id) : [clip];
+    // 함께 바꿀 클립들과 그 화면 요소. 옮기기와 페이드는 고른 클립 모두, 끝 자르기와 스트레치는 누른 클립만 바꾼다.
+    const fade = Boolean(FADES[mode]);
+    const group = mode === 'move' || fade ? actions.dragGroup(clip.id) : [clip];
     const els = new Map(group.map((c) => [c.id, sheet.querySelector(`.clip[data-clip="${c.id}"]`)]));
     let draft = clip;
     let drafts = null;
@@ -1275,6 +1353,13 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
         });
         return;
       }
+      if (fade) {
+        drafts = fadeGroup(group, clip, mode, dx, snap);
+        drafts.forEach(({ clip: next }) => place(els.get(next.id), next));
+        const mine = drafts.find((d) => d.clip.id === clip.id).clip;
+        showTip(ev.clientX, ev.clientY, `${FADES[mode]} ${fadesOf(mine)[mode].length.toFixed(2)}초`, 'fade');
+        return;
+      }
       if (mode === 'trim-end') {
         draft = trimEnd(clip, snap(clipEnd(clip) + dx) - clip.start, source.duration);
       } else if (mode === 'trim-start') {
@@ -1296,6 +1381,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       });
       root.classList.remove('stretching');
       dragging = false;
+      hideTip();
       // 누르는 순간 고르면 다시 그리면서 끌고 있는 클립이 사라지므로, 손을 뗀 뒤에 고른다.
       // 여러 개를 고른 채 끌거나 끝을 잘랐으면 고른 것을 그대로 두고, 그냥 눌렀다 떼면 그 클립 하나만 고른다.
       const keep = moved && actions.isSelected(clip.id);
@@ -1444,7 +1530,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     const holder = env.gain ? event.target.closest('.clip') : event.target.closest('.auto-lane');
     if (onNode) holder.classList.add('node-hot');
     else if (env.gain) holder.classList.add('gain-hot');
-    showTip(event.clientX, event.clientY, scale.text(onNode ? points[index].db : dbAt(points, env.t, scale)), env.gain);
+    showTip(event.clientX, event.clientY, scale.text(onNode ? points[index].db : dbAt(points, env.t, scale)), env.gain ? 'gain' : '');
   };
 
   sheet.addEventListener('pointerleave', () => {
@@ -1496,6 +1582,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     if (el) {
       event.preventDefault();
       const edge = event.target.closest('.edge')?.dataset.edge;
+      const fade = event.target.closest('.fade-grip')?.dataset.fade;
       const selected = actions.isSelected(el.dataset.clip);
       if (cutKey(event)) {
         actions.splitClip(el.dataset.clip, cutTimeAt(el, event.clientX));
@@ -1506,6 +1593,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       if (node && node.index !== null) editGain(event, el, node.index);
       else if (edge === 'r' && stretchKeys(event) && selected) dragClip(event, el, 'stretch');
       else if (multiKey(event)) actions.toggleSelect(el.dataset.clip);
+      else if (fade) dragClip(event, el, fade);
       else if (edge) dragClip(event, el, edge === 'l' ? 'trim-start' : 'trim-end');
       else {
         // 게인 그래프를 켠 클립: 선이나 점을 누르면 그래프를 고치고, 파형 칸의 빈 곳은 구간 고르기,
@@ -1573,9 +1661,12 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       openEnvMenu(env, x, y);
       return;
     }
+    const fade = !trackSide && fadeTarget(target, x, y);
     const clip = target.closest('.clip');
     if (clip && !actions.isSelected(clip.dataset.clip)) actions.select(clip.dataset.clip);
-    actions.contextMenu(trackSide ? 'track' : 'edit', x, y);
+    // 페이드 손잡이나 선 위면 곡선을 고르는 메뉴, 클립의 그 밖의 곳이면 편집 메뉴
+    if (fade) openFadeMenu(fade, x, y);
+    else actions.contextMenu(trackSide ? 'track' : 'edit', x, y);
   });
 
   sheet.addEventListener('dblclick', (event) => {
@@ -1584,6 +1675,14 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     if (event.altKey || multiKey(event)) return;
     // 그래프 점은 지운다. 오토메이션 레인의 빈 곳을 더블클릭한 것도 여기서 끝낸다.
     if (deletePoint(event)) return;
+    // 페이드 손잡이를 더블클릭하면 그 페이드를 지운다. 페이드가 없으면 클립을 더블클릭한 것과 같다.
+    // 누르는 동안 클립이 마우스를 붙잡아(setPointerCapture) 이벤트가 클립으로 들어오므로, 마우스 자리에 있는 것을 다시 찾는다.
+    const under = document.elementFromPoint(event.clientX, event.clientY);
+    const fade = under?.closest('.fade-grip') && fadeTarget(under, event.clientX, event.clientY);
+    if (fade && fadesOf(clipOf(getProject(), fade.id))[fade.side].length) {
+      actions.setFade(fade.id, fade.side, { length: 0 });
+      return;
+    }
     const el = event.target.closest('.clip');
     if (el) {
       // 클립 하나만 고르고, 인스펙터를 열어 그 클립의 위치, 길이, 늘이기를 보인다.

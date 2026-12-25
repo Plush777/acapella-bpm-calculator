@@ -147,6 +147,8 @@ export const clipEnd = (clip) => clip.start + clip.length;
 
 export const projectEnd = (project) => project.clips.reduce((end, clip) => Math.max(end, clipEnd(clip)), 0);
 
+const NO_FADE = { length: 0, shape: 'linear' };
+
 /** 원본 길이가 duration인 소스로 만든 새 클립 */
 export const createClip = ({ trackId, sourceId, name, start, duration }) => ({
   id: newId('c'),
@@ -159,14 +161,60 @@ export const createClip = ({ trackId, sourceId, name, start, duration }) => ({
   ratio: 1,             // 늘인 비율. 1.1이면 원본보다 10% 길다.
   pitch: 0,             // 피치(반음). 길이는 그대로 두고 음높이만 바꾼다. 이 값이 없는 예전 파일은 0이다.
   gain: [],             // 클립 게인 그래프 [{ t: 늘인 소리 안의 시간(offset과 같은 기준), db }]. 비면 0dB
+  fadeIn: { ...NO_FADE },    // 페이드 인. 클립 처음부터 잰 길이(초)와 곡선. 이 값이 없는 예전 파일은 페이드가 없다.
+  fadeOut: { ...NO_FADE },   // 페이드 아웃. 클립 끝에서부터 잰 길이(초)와 곡선
 });
 
-/** 클립을 늘이거나 줄인다. 잘라 낸 위치와 길이, 클립 게인 그래프의 점도 같은 비율로 바뀐다. */
+/** 페이드 곡선과 메뉴에 보일 이름. 뜻은 그래프의 구간 모양과 같다(fade.js). */
+export const FADE_SHAPES = { linear: '직선', slow: '느린 곡선', fast: '빠른 곡선' };
+
+/** 페이드 두 가지의 이름 */
+export const FADES = { fadeIn: '페이드 인', fadeOut: '페이드 아웃' };
+
+/** 빠진 값이나 모르는 곡선이 있어도 쓸 수 있게 채운다. */
+const readFade = (fade) => ({
+  length: Math.max(0, Number(fade?.length) || 0),
+  shape: Object.hasOwn(FADE_SHAPES, fade?.shape ?? '') ? fade.shape : 'linear',
+});
+
+/**
+ * 클립에 실제로 걸리는 페이드 { fadeIn, fadeOut }. 둘은 겹치지 않는다.
+ * 클립 끝을 잘라 두 페이드의 합이 클립보다 길어졌으면 같은 비율로 줄여 맞춘다. 저장한 길이는 그대로라 다시 늘이면 되돌아온다.
+ */
+export const fadesOf = (clip) => {
+  const fadeIn = readFade(clip.fadeIn);
+  const fadeOut = readFade(clip.fadeOut);
+  const total = fadeIn.length + fadeOut.length;
+  if (total <= clip.length) return { fadeIn, fadeOut };
+  const fit = clip.length / total;
+  return { fadeIn: { ...fadeIn, length: fadeIn.length * fit }, fadeOut: { ...fadeOut, length: fadeOut.length * fit } };
+};
+
+/** 한쪽 페이드(side: 'fadeIn', 'fadeOut')를 늘일 수 있는 가장 긴 길이. 반대쪽 페이드 앞에서 멈춘다. */
+export const maxFade = (clip, side) => clip.length - fadesOf(clip)[side === 'fadeIn' ? 'fadeOut' : 'fadeIn'].length;
+
+/** 한쪽 페이드의 길이나 곡선(change: { length?, shape? })을 바꾼다. */
+export const withFade = (clip, side, change) => {
+  const fades = fadesOf(clip);
+  const next = { ...fades[side], ...change };
+  return { ...clip, ...fades, [side]: { ...next, length: clamp(next.length, 0, maxFade(clip, side)) } };
+};
+
+/** 클립을 늘이거나 줄인다. 잘라 낸 위치와 길이, 클립 게인 그래프의 점, 페이드 길이도 같은 비율로 바뀐다. */
 export const stretchClip = (clip, ratio) => {
   const next = clamp(ratio, MIN_RATIO, MAX_RATIO);
   const scale = next / clip.ratio;
   const gain = clip.gain?.map((p) => ({ ...p, t: p.t * scale }));
-  return { ...clip, ratio: next, offset: clip.offset * scale, length: clip.length * scale, ...(gain && { gain }) };
+  const { fadeIn, fadeOut } = fadesOf(clip);
+  return {
+    ...clip,
+    ratio: next,
+    offset: clip.offset * scale,
+    length: clip.length * scale,
+    fadeIn: { ...fadeIn, length: fadeIn.length * scale },
+    fadeOut: { ...fadeOut, length: fadeOut.length * scale },
+    ...(gain && { gain }),
+  };
 };
 
 /** 클립의 피치(반음). 예전 파일처럼 값이 없으면 0이고, 범위 밖 값은 끝 값으로 맞춘다. */
@@ -197,13 +245,24 @@ export const trimStart = (clip, start) => {
 /**
  * time 위치에서 클립을 둘로 나눈다. 앞 조각은 원래 id를 그대로 쓰고, 뒤 조각은 새 id를 받는다.
  * 클립 게인 그래프는 두 조각이 같은 것을 나눠 가진다(점의 시간이 소리 기준이라 자른 자리에서 이어진다).
+ * 페이드 인은 앞 조각에, 페이드 아웃은 뒤 조각에 남는다. 페이드 도중을 자르면 그 조각의 길이까지로 짧아진다.
  * 어느 한쪽이 너무 짧아지면 나누지 않고 null을 돌려준다.
  */
 export const splitClip = (clip, time) => {
   const cut = time - clip.start;
   if (cut < MIN_CLIP || clip.length - cut < MIN_CLIP) return null;
+  const rest = clip.length - cut;
+  const { fadeIn, fadeOut } = fadesOf(clip);
   return [
-    { ...clip, length: cut },
-    { ...clip, id: newId('c'), start: time, offset: clip.offset + cut, length: clip.length - cut },
+    { ...clip, length: cut, fadeIn: { ...fadeIn, length: Math.min(fadeIn.length, cut) }, fadeOut: { ...NO_FADE } },
+    {
+      ...clip,
+      id: newId('c'),
+      start: time,
+      offset: clip.offset + cut,
+      length: rest,
+      fadeIn: { ...NO_FADE },
+      fadeOut: { ...fadeOut, length: Math.min(fadeOut.length, rest) },
+    },
   ];
 };

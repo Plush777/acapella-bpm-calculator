@@ -156,8 +156,8 @@ export const SAME_TIME = 0.001;   // 두 점이 이보다 가까우면 같은 �
 /** 구간 모양과 메뉴에 보일 이름 */
 export const SHAPES = { jump: '점프', linear: '직선', fast: '빠른 곡선', slow: '느린 곡선' };
 
-/** 구간 안의 진행(0~1)을 모양에 따라 바꾼다. */
-const ease = (shape, u) => {
+/** 구간 안의 진행(0~1)을 모양에 따라 바꾼다. 클립 페이드(fade.js)도 같은 곡선을 쓴다. */
+export const ease = (shape, u) => {
   if (shape === 'jump') return 0;
   if (shape === 'fast') return 1 - (1 - u) ** 2;
   if (shape === 'slow') return u * u;

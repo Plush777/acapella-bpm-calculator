@@ -8,8 +8,9 @@ import { createConsole, drawLevelBar } from './console.js';
 import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
 import {
-  barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, formatDb, formatText, MAX_PITCH, MAX_RATIO,
-  MIN_PITCH, MIN_RATIO, newId, pitchOf, pitchText, projectEnd, splitClip, stretchClip, trackOf, transposeClip,
+  barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, FADES, fadesOf, formatDb, formatText, maxFade,
+  MAX_PITCH, MAX_RATIO, MIN_PITCH, MIN_RATIO, newId, pitchOf, pitchText, projectEnd, splitClip, stretchClip, trackOf, transposeClip,
+  withFade,
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
 import { nearestBar, sectionAt, tempoSections, withoutTempo, withTempo } from './tempo-map.js';
@@ -443,6 +444,11 @@ const actions = {
   setClipGain: (clipId, points) => {
     const clip = clipOf(project, clipId);
     if (clip) commit(replaceClip({ ...clip, gain: points }), { clips: true });
+  },
+  /** 클립의 한쪽 페이드(side: 'fadeIn', 'fadeOut')의 길이나 곡선을 바꾼다. 고른 클립 가운데 하나면 고른 클립 모두를 바꾼다. */
+  setFade: (clipId, side, change) => {
+    const clips = actions.dragGroup(clipId).map((clip) => withFade(clip, side, change));
+    commit(replaceClips(clips), { clips: true });
   },
   /**
    * 트랙 아래의 오토메이션 레인들을 펼치거나 접는다. 펼친 상태는 화면 상태라 실행 취소 기록에 남기지 않는다.
@@ -1038,7 +1044,11 @@ const mergePlan = (clips) => {
   });
   // 클립 게인 그래프는 조각마다 가진 점을 모은다. 시간 기준이 같아서(자른 자리 관계를 지켰으므로) 그대로 합쳐진다.
   const gain = mergePoints(clips.map((clip) => clip.gain || []));
-  return { merged: { ...first, length: end - first.start, gain }, gap };
+  // 페이드는 합친 클립의 양 끝에 오는 것만 남는다: 맨 앞 조각의 페이드 인과 맨 뒤 조각의 페이드 아웃
+  const last = clips.reduce((a, b) => (clipEnd(b) > clipEnd(a) ? b : a));
+  const { fadeIn } = fadesOf(first);
+  const { fadeOut } = fadesOf(last);
+  return { merged: { ...first, length: end - first.start, gain, fadeIn, fadeOut }, gap };
 };
 
 /** 고른 클립들을 하나로 합친다(Ctrl+J). 맨 앞 클립의 이름과 id를 이어 쓴다. */
@@ -1143,6 +1153,9 @@ const renderMultiInspector = (clips) => {
   byId('ins-multi-delete-label').textContent = `클립 ${clips.length}개 지우기`;
 };
 
+/** 인스펙터의 페이드 길이 칸. 곡선 셀렉트의 id는 뒤에 -shape가 붙는다. */
+const FADE_INPUTS = { fadeIn: 'ins-fade-in', fadeOut: 'ins-fade-out' };
+
 const renderInspector = () => {
   const clip = selectedClip();
   const many = view.selection.length > 1 ? selectedClips() : [];
@@ -1165,6 +1178,13 @@ const renderInspector = () => {
   gainEl.textContent = low === high ? low : `${low.replace(/ dB$/, '')} ~ ${high}`;
   gainEl.title = `${gain.length > 1 ? `게인 그래프 점 ${gain.length}개. ` : ''}트랙 헤더의 클립 편집 대상을 'Gain'으로 고르면 클립 위 빨간 선으로 게인을 그립니다.`;
   byId('ins-gain-reset').hidden = isDefault(gain);
+  // 페이드: 길이(초)와 곡선. 클립 위쪽 모서리를 끌어 만든 것과 같은 값이다.
+  const fades = fadesOf(clip);
+  Object.entries(FADE_INPUTS).forEach(([side, id]) => {
+    const lengthInput = byId(id);
+    if (document.activeElement !== lengthInput) lengthInput.value = fades[side].length.toFixed(2);
+    byId(`${id}-shape`).value = fades[side].shape;
+  });
   const input = byId('ins-ratio');
   if (document.activeElement !== input) input.value = (clip.ratio * 100).toFixed(2);
   // 피치: 원래 음에서 모두 몇 반음 옮겼는지. 피치 조절 창에서 더한 만큼이 쌓여 보인다.
@@ -2913,6 +2933,28 @@ const bindInspector = () => {
   });
   on('ins-pitch', 'keydown', (event) => {
     if (event.key === 'Enter') event.target.blur();
+  });
+  // 페이드 인, 페이드 아웃. 반대쪽 페이드를 넘는 길이를 넣으면 넣을 수 있는 데까지만 넣고 알린다.
+  Object.entries(FADE_INPUTS).forEach(([side, id]) => {
+    on(id, 'change', ({ target }) => {
+      const clip = selectedClip();
+      const value = Number(target.value);
+      if (!clip) return;
+      if (target.value.trim() === '' || !(value >= 0)) toast(`${FADES[side]} 길이는 0초부터 넣을 수 있습니다.`);
+      else {
+        const max = maxFade(clip, side);
+        if (value > max + 0.005) toast(`이 클립의 ${FADES[side]}은 ${max.toFixed(2)}초까지 넣을 수 있습니다.`);
+        actions.setFade(clip.id, side, { length: value });
+      }
+      renderInspector();
+    });
+    on(id, 'keydown', (event) => {
+      if (event.key === 'Enter') event.target.blur();
+    });
+    on(`${id}-shape`, 'change', ({ target }) => {
+      const clip = selectedClip();
+      if (clip) actions.setFade(clip.id, side, { shape: target.value });
+    });
   });
   on('ins-pitch-reset', 'click', () => setPitch(0));
   on('ins-multi-transpose', 'click', transposeSelected);
