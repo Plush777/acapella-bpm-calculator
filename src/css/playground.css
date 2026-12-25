@@ -1299,15 +1299,9 @@ select.lcd-input option { color: #000; }
  * 왼쪽 칸은 아래 트랙 헤더와 폭이 같아 두 화면의 세로 경계가 이어진다. 창이 좁은데 헤더를 넓혀 두었으면 절반을 넘지 않는다.
  * 재생, 반복, EQ, 볼륨은 컨트롤 바와 콘솔에 있어 두지 않는다.
  * 높이는 아래 경계(#split-timeline)를 끌어 바꾼다. 판이 --djt-deck만큼 늘고 줄고, 두 패드도 따라 커지고 작아진다. 창이 낮으면 그만큼 저절로 줄어든다.
- * 끝까지 줄이면(.low) 터치 패드를 숨기고 효과음 패드를 낮게 둔다. 휴대폰 폭의 배치는 아래 컨테이너 쿼리에 있다.
+ * 끝까지 줄이면(.low) 터치 패드를 숨기고 효과음 패드를 낮게 둔다. 폰의 배치는 아래 [data-phone] 규칙에 있다.
  */
 #dj-timeline:not([hidden]) { display: flex; flex-direction: column; border-bottom: 0; }
-
-/*
- * DJ 타임라인만의 폭 규칙은 이름을 따로 쓴다. 두 상자의 이름이 booth뿐이면 오른쪽 칸이 좁을 때 휴대폰 폭의 규칙까지 걸린다.
- * djt: DJ 타임라인 전체, djt-main: 왼쪽 칸을 뺀 오른쪽
- */
-#dj-timeline { container-name: booth djt; }
 
 .djt-panel { display: flex; flex: 1 1 auto; min-height: 0; }
 
@@ -1340,6 +1334,7 @@ select.lcd-input option { color: #000; }
 
 .djt-head .dj-rec { justify-content: center; width: 56px; height: 20px; padding: 0; }
 
+/* 오른쪽. 노브는 다른 화면처럼 booth의 폭을 따르고, DJ 타임라인에만 쓰는 폭 규칙은 djt-main이라는 이름으로 따로 잰다. */
 .djt-main { display: flex; flex: 1 1 0; flex-direction: column; gap: 8px; min-width: 0; padding-top: 8px; container: booth djt-main / inline-size; }
 
 .djt-main > * { flex: none; }
@@ -2015,51 +2010,165 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 }
 
 /*
- * DJ 타임라인의 휴대폰 폭: 칸과 판의 상자를 풀고(display: contents) 부품을 한 격자에 위에서부터 쌓는다.
- * 이름과 REC, 트랙과 FX, 패드의 두 단추, 효과 노브 줄, 터치 패드, 효과음 패드 순서다.
- * 터치 패드는 아래 트랙 화면을 남기려고 정사각형 대신 폭을 다 쓰고 낮게 둔다. 그 높이가 --djt-deck이다.
- * 상자를 푼 .djt-main은 폭을 잴 수 없어 컨테이너에서도 뺀다. 그러면 위의 djt-main 규칙은 걸리지 않고, booth 규칙은 전체 폭을 본다.
+ * 폰의 DJ 타임라인. dj-timeline.js의 fitPhone이 data-phone을 붙인다: 세로로 들면(폭 560px 이하) tall, 가로로 눕히면 wide.
+ * 효과음 패드는 늘 보이게 두고, 터치 패드와 효과 노브는 같은 자리에 하나씩 보인다(.djt-view의 보기 단추, .view-knobs).
+ * 다 쌓으면 폰 화면의 절반이 넘어, 작은 폰에서는 맨 아래의 효과음 패드가 화면 밖으로 밀려난다.
+ * 판의 상자를 풀고(display: contents) 부품을 .djt-side와 .djt-main의 격자에 바로 놓는다. 푼 상자는 폭을 잴 수 없어 컨테이너에서도 뺀다.
  */
-@container djt (max-width: 560px) {
-  .djt-panel {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-content: start;
-    column-gap: 6px;
-    padding: 0 8px 8px;
-    isolation: isolate;
-  }
+.djt-view { display: none; }
 
-  .djt-panel :is(.djt-side, .djt-main, .djt-deck, .deck-body, .booth-pads) { display: contents; }
+#dj-timeline[data-phone] .djt-panel { flex-direction: column; }
 
-  .djt-main, .djt-main .djt-deck { container: none; }
+#dj-timeline[data-phone] :is(.djt-head, .djt-deck, .deck-body, .booth-pads) { display: contents; }
 
-  /* 풀어 놓은 왼쪽 칸의 바탕을 다시 그린다. */
-  .djt-panel::before {
-    content: "";
-    z-index: -1;
-    grid-area: 1 / 1 / 4 / -1;
-    margin: 0 -8px -9px;
-    background: linear-gradient(#3a3a3d, #2c2c2f);
-    border-bottom: 1px solid var(--line);
-  }
+#dj-timeline[data-phone] :is(.djt-main, .djt-deck) { container: none; }
 
-  .djt-panel .djt-head { grid-area: 1 / 1 / 2 / -1; margin-bottom: 8px; }
+/* 위쪽 칸: 트랙 고르기, 두 단추, REC / 보기 단추, FX. 손가락으로 누르기 좋게 모두 36px 높이다. 이름과 아이콘은 빼서 자리를 아낀다. */
+#dj-timeline[data-phone] .djt-side { flex: none; gap: 6px; padding: 6px 8px; border-right: 0; border-bottom: 1px solid var(--line); }
 
-  .djt-panel .djt-target { grid-area: 2 / 1; }
+#dj-timeline[data-phone] :is(.djt-title, .djt-long, .djt-target span, .djt-fx label span, .dj-pad-tools .icon) { display: none; }
 
-  .djt-panel .djt-fx { grid-area: 2 / 2; }
+#dj-timeline[data-phone] :is(.dj-track, .dj-rec, .deck-fx-on, .djt-view .cbtn, .dj-pad-tools .ibtn, .djt-target i) { height: 36px; touch-action: manipulation; }
 
-  .djt-panel .dj-pad-tools { grid-area: 3 / 1 / 4 / -1; margin-top: 6px; }
+#dj-timeline[data-phone] .dj-track { font-size: 13px; }
 
-  .djt-panel .booth-fx { grid-area: 4 / 1 / 5 / -1; margin: 17px 0 0; }
+#dj-timeline[data-phone] .deck-fx-on { width: 44px; font-size: 11px; }
 
-  .djt-panel .deck-touch { grid-area: 5 / 1 / 6 / -1; height: var(--djt-deck, 146px); max-height: none; margin-top: 8px; aspect-ratio: auto; }
+#dj-timeline[data-phone] .dj-pad-tools { flex-wrap: nowrap; }
 
-  .djt-panel .dj-pads { grid-area: 6 / 1 / 7 / -1; margin-top: 8px; }
+#dj-timeline[data-phone] .dj-pad-tools .ibtn { flex: none; width: 64px; padding: 0; }
 
-  .djt-panel .dj-pad { height: 44px; }
+#dj-timeline[data-phone] .djt-view { display: flex; min-width: 0; }
+
+#dj-timeline[data-phone] .djt-view .cbtn { position: relative; flex: 1 1 0; width: auto; min-width: 0; font: 600 12px/1 var(--pg-font); white-space: nowrap; }
+
+/* 고른 보기는 눌린 면에 파란 글자다. */
+#dj-timeline[data-phone] .djt-view .cbtn[aria-pressed="true"] { background: linear-gradient(#2b2b2e, #353538); box-shadow: var(--key-down); }
+
+/* 걸린 효과가 있으면 효과 노브 단추에 켜는 노란 불. 걸린 노브의 둘레와 같은 색이다. */
+.djt-view .cbtn.lit::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  background: radial-gradient(circle at 40% 35%, #fff3c4, var(--env) 60%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 0 5px var(--env);
 }
+
+/* 아래쪽: 터치 패드나 효과 노브가 들어가는 자리와 효과음 패드 */
+#dj-timeline[data-phone] .djt-main { display: grid; gap: 8px; min-height: 0; padding: 8px; }
+
+#dj-timeline[data-phone] :is(.booth-fx, .deck-touch) { grid-area: 1 / 1; margin: 0; }
+
+#dj-timeline[data-phone] .deck-touch { display: grid; height: auto; max-height: none; aspect-ratio: auto; }
+
+#dj-timeline[data-phone] .djt-panel:not(.view-knobs) .booth-fx,
+#dj-timeline[data-phone] .djt-panel.view-knobs .deck-touch { display: none; }
+
+/*
+ * 효과 노브: 칸 어디를 끌어도 노브가 돈다(touch-action: none을 보고 dj-deck.js가 정한다).
+ * 자리의 높이(cqh)에 맞춰 화살표 단추와 노브가 함께 커지고 작아진다. 46px은 이름, 값, 틈, 테두리의 몫이다.
+ */
+#dj-timeline[data-phone] .booth-fx { container: djt-area / size; }
+
+#dj-timeline[data-phone] .dj-knob-cell { align-content: center; cursor: ns-resize; touch-action: none; }
+
+#dj-timeline[data-phone] .dj-arrow { height: clamp(28px, 30cqh, 40px); }
+
+#dj-timeline[data-phone] .dj-arrows { grid-template-columns: repeat(2, minmax(0, 36px)); }
+
+#dj-timeline[data-phone] .dj-knob { width: min(100%, clamp(26px, 100cqh - clamp(28px, 30cqh, 40px) - 46px, 56px)); }
+
+/* 효과음 패드: 한 손가락으로 치기 좋게 키운다. */
+#dj-timeline[data-phone] .dj-pads { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+#dj-timeline[data-phone] .dj-pad { --glow: 13px; font-size: 12px; }
+
+/* 손가락으로 쓰는 화면에는 키보드가 없으므로 노브와 트랙의 단축키 글자, 단축키 설명 ⓘ를 뺀다. */
+@media (hover: none) and (pointer: coarse) {
+  #dj-timeline[data-phone] :is(.dj-key, .dj-keys-btn) { display: none; }
+
+  #dj-timeline[data-phone] .dj-track { font-size: 16px; }   /* 이보다 작으면 아이폰이 고르기를 누를 때 화면을 키운다 */
+}
+
+/*
+ * 세로: 위에서부터 위쪽 칸 두 줄, 터치 패드(효과 노브) 자리, 효과음 패드 두 줄.
+ * 자리의 높이가 --djt-deck이다. 창이 낮으면 이 자리만 줄어(터치 패드 70px, 효과 노브 104px까지) 효과음 패드가 밀려나지 않는다.
+ */
+#dj-timeline[data-phone="tall"] .djt-side { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
+
+#dj-timeline[data-phone="tall"] .djt-target { grid-area: 1 / 1; }
+
+#dj-timeline[data-phone="tall"] .dj-pad-tools { grid-area: 1 / 2; }
+
+#dj-timeline[data-phone="tall"] .dj-rec { grid-area: 1 / 3; }
+
+#dj-timeline[data-phone="tall"] .djt-view { grid-area: 2 / 1; }
+
+#dj-timeline[data-phone="tall"] .djt-fx { grid-area: 2 / 2 / 3 / 4; }
+
+#dj-timeline[data-phone="tall"] .djt-main { flex: 1 1 auto; grid-template: minmax(70px, var(--djt-deck, 146px)) auto / minmax(0, 1fr); }
+
+#dj-timeline[data-phone="tall"] .djt-panel.view-knobs .djt-main { grid-template-rows: minmax(104px, var(--djt-deck, 146px)) auto; }
+
+#dj-timeline[data-phone="tall"] .dj-pads { grid-row: 2; grid-auto-rows: 52px; }
+
+/* 경계를 끝까지 올렸을 때: 터치 패드(효과 노브) 자리를 접고 효과음 패드만 남긴다. 고를 것이 없으므로 보기 단추도 뺀다. */
+#dj-timeline[data-phone="tall"] .djt-panel.low .djt-main { grid-template-rows: auto; }
+
+#dj-timeline[data-phone="tall"] .djt-panel.low :is(.booth-fx, .deck-touch, .djt-view) { display: none; }
+
+#dj-timeline[data-phone="tall"] .djt-panel.low .dj-pads { grid-row: 1; }
+
+#dj-timeline[data-phone="tall"] .djt-panel.low .djt-fx { grid-column: 1 / -1; }
+
+#dj-timeline[data-phone="tall"] .djt-panel.low .djt-fx label span { display: block; }   /* 보기 단추가 없으면 무엇을 고르는 칸인지 알기 어려워 이름을 보인다 */
+
+/* 가장 좁은 폰(320px쯤): 위쪽 칸의 단추를 좁혀 보기 단추의 글자가 들어갈 자리를 내고, 패드 이름도 쪼개지지 않게 줄인다. */
+@container booth (max-width: 340px) {
+  #dj-timeline[data-phone] .dj-pad-tools .ibtn { width: 54px; font-size: 11px; }
+
+  #dj-timeline[data-phone] .dj-rec { width: 50px; }
+
+  #dj-timeline[data-phone] .djt-view .cbtn, #dj-timeline[data-phone] .dj-pad { font-size: 11px; }
+}
+
+/* 아주 낮은 창에서는 판이 가장 낮아질 자리(336px)와 경계(9px)를 먼저 주고, 트랙 화면을 150px보다 낮게(눈금자와 트랙 한 줄이 보이는 106px까지) 줄인다. */
+#dj-timeline[data-phone="tall"]:not([hidden]) ~ .arranger-wrap { min-height: clamp(106px, 100% - 345px, 150px); }
+
+/*
+ * 가로: 위쪽 칸을 한 줄로 눕히고, 그 아래 왼쪽에 터치 패드(효과 노브), 오른쪽에 효과음 패드를 두어 두 엄지로 친다.
+ * 높이가 모자라므로 펴 둔 동안 트랙 화면, 콘솔, 인스펙터를 숨기고 자리를 다 쓴다. 판을 접거나 세로로 들면 돌아온다.
+ */
+#dj-timeline[data-phone="wide"]:not([hidden]) { flex: 1 1 0; }
+
+#dj-timeline[data-phone="wide"] .djt-side { flex-direction: row; }
+
+#dj-timeline[data-phone="wide"] .djt-target { flex: 1 1 0; }
+
+#dj-timeline[data-phone="wide"] .djt-view { flex: 0 0 160px; }
+
+#dj-timeline[data-phone="wide"] .djt-fx { flex: 0 0 150px; }
+
+#dj-timeline[data-phone="wide"] .dj-rec { order: 1; }   /* 세로 배치처럼 오른쪽 끝에 둔다 */
+
+#dj-timeline[data-phone="wide"] .djt-main { flex: 1 1 0; grid-template: minmax(0, 1fr) / minmax(0, 3fr) minmax(0, 4fr); }
+
+#dj-timeline[data-phone="wide"] .dj-pads { grid-area: 1 / 2; }
+
+/* 트랙 화면은 크기를 그대로 두고 보이지만 않게 한다. 없애면(display: none) 스크롤한 자리와 재생선 따라가기가 처음으로 돌아간다. */
+.stage:has(> #dj-timeline[data-phone="wide"]:not([hidden])) { position: relative; }
+
+#dj-timeline[data-phone="wide"]:not([hidden]) ~ .arranger-wrap { position: absolute; inset: 0; visibility: hidden; }
+
+#dj-timeline[data-phone="wide"] ~ #split-timeline { display: none; }
+
+.dj-timeline-on .pg-app:has(#dj-timeline[data-phone="wide"]) :is(.console, #split-console, .inspector, #split-inspector, .insp-bar, .sb-panel, #split-sample) { display: none; }
+
+.dj-timeline-on .pg-app:has(> .console:not([hidden])):has(#dj-timeline[data-phone="wide"]) > .workspace { margin-bottom: 0; }
 
 /* 작은 휴대폰(360px쯤): 패드가 다섯 개씩이라 좁아 가장 긴 이름(Backspin)이 쪼개지므로 패드 사이 틈과 안쪽 여백을 줄인다. */
 @container booth (max-width: 400px) {
