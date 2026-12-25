@@ -9,8 +9,8 @@ import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
 import {
   barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, FADES, fadesOf, formatDb, formatText, maxFade,
-  MAX_PITCH, MAX_RATIO, MIN_PITCH, MIN_RATIO, newId, pitchOf, pitchText, projectEnd, splitClip, stretchClip, trackOf, transposeClip,
-  withFade,
+  MAX_PITCH, MAX_RATIO, MIN_PITCH, MIN_RATIO, newId, pitchOf, pitchText, projectEnd, snapTime, splitClip, stretchClip, trackOf,
+  transposeClip, withFade,
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
 import { nearestBar, sectionAt, tempoSections, withoutTempo, withTempo } from './tempo-map.js';
@@ -41,6 +41,7 @@ import {
 import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
 import { createPhone, isLying, isPhone } from './phone.js';
+import { createPhoneSeek } from './phone-seek.js';
 import { createInspectorOrder } from './insp-order.js';
 import { encodeMp3, MP3_KBPS } from './mp3.js';
 import { encodeWav } from './wav.js';
@@ -403,6 +404,13 @@ const seekInView = (time) => {
 
 /** 재생선을 seconds초만큼 앞뒤로 옮긴다(컨트롤 바의 1초 이전, 1초 다음). */
 const nudge = (seconds) => seekInView(view.playhead + seconds);
+
+// 폰의 콘솔에서 재생선을 옮기는 위치 막대. 눈금자를 누를 때처럼 스냅을 켰으면 박자에 맞춘다.
+const phoneSeek = createPhoneSeek({
+  getEnd: () => projectEnd(project),
+  snap: (time) => snapTime(project, time),
+  onSeek: seekInView,
+});
 
 /* ---------- 트랙 화면과 콘솔에서 오는 조작 ---------- */
 
@@ -3287,7 +3295,9 @@ const frame = () => {
     arranger.movePlayhead(position);
     arranger.follow(position);
   }
-  renderLcd(view.playhead);
+  const shown = phoneSeek.held() ?? view.playhead;   // 위치 막대를 끄는 동안에는 손가락이 가리키는 시간을 보인다
+  renderLcd(shown);
+  if (phoneConsole && isPhone()) phoneSeek.draw(shown);
   mixer.drawMeters(engine.levels());
   mixer.drawBeat(position);
   drawMasterBar();
