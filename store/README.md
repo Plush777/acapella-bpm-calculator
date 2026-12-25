@@ -87,6 +87,6 @@ npm run store:screenshots   # 스크린샷 (electron 폴더에 npm install 이 �
 ## 5. 출시 순서
 
 1. Play Console에서 앱을 만들고 위 자료를 채웁니다.
-2. 서명 키를 만들고 `android/keystore.properties`를 채운 뒤 `npm run android:bundle`로 AAB를 만듭니다. 자세한 방법은 프로젝트 README의 "플레이스토어용 빌드"를 보세요.
+2. Android Studio의 **Build > Generate Signed App Bundle or APK**에서 서명 키를 만들고, `android/keystore.properties.example`을 `android/keystore.properties`로 복사해 채운 뒤 `npm run android:bundle`로 AAB를 만듭니다. 앱 버전은 `package.json`의 `version`을 따르며, 새로 올릴 때마다 올려야 합니다.
 3. **테스트 > 비공개 테스트**에 AAB를 올리고 테스터를 초대합니다. 최근에 만든 개인 개발자 계정은 정식 출시 전에 테스터 12명 이상이 14일 동안 참여해야 합니다. 최신 기준은 Play Console 안내를 확인하세요.
 4. 테스트 기간을 채우면 **프로덕션** 출시를 신청하고 심사를 기다립니다.

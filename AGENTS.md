@@ -21,7 +21,7 @@
 | `npm run landing:video` | 소개 페이지의 사용 영상(첫 화면, 작동 방식, 폰 화면, DJ 타임라인) 다시 찍기. 계산기나 플레이그라운드 모양을 바꿨을 때 |
 | `npm run landing:wave` | 소개 페이지 첫 화면의 물결 그림(SVG와 그것을 구운 AVIF, WebP) 다시 만들기. 원본 그림(`assets/landing/hero-wave.png`)을 바꿨을 때 |
 | `npm run licenses` | 외부 라이브러리와 글꼴의 저작권 고지(`public/licenses.txt`) 다시 만들기. 앱에 담는 라이브러리나 글꼴을 더하거나 판을 올렸을 때 |
-| `npm run desktop`, `npm run android:apk` 등 | 앱 빌드 (README "앱으로 만들기") |
+| `npm run desktop`, `npm run android:apk` 등 | 앱 빌드 (`docs/development.md` "앱으로 만들기") |
 
 ## 문서
 
@@ -32,7 +32,8 @@
 | `docs/project-file.md` | `.abpm` 프로젝트 파일의 쓰임새, 다른 DAW로 옮기는 법 |
 | `docs/design-system.md` | 색, 글자, 질감, 부품 규칙 |
 | `brand.html` | .wavmix 브랜드 가이드(로고, 색, 글자). 만드는 법과 점검표는 `.claude/skills/brand` |
-| `README.md` | 사용법, 실행, 배포, Firebase 설정, 폴더 구조 |
+| `docs/development.md` | 앱 빌드, 로고와 아이콘, 소개 페이지의 그림과 영상, 폴더 구조 |
+| `README.md` | 처음 보는 사람을 위한 짧은 소개, 주요 기능, 실행, 라이선스. 자세한 설명과 운영 정보(배포, 토큰, 콘솔 설정)는 넣지 않는다 |
 
 **기능이나 모양을 바꾸면 해당 문서도 같은 커밋에서 고친다.** 단추 이름을 바꿨으면 `grep`으로 문서와 README에 옛 이름이 남았는지 확인한다.
 

@@ -9,7 +9,7 @@ android/keystore.properties
 *.jks
 *.keystore
 
-# DJ 패드의 효과음. 받은 샘플이라 공개 저장소에 올리지 않는다 (README "DJ 효과음 파일")
+# DJ 패드의 효과음. 받은 샘플이라 공개 저장소에 올리지 않는다 (scripts/dj-fetch.mjs)
 /src/audio/dj/
 
 # Firebase 설정값 (.env.example 참고)
