@@ -4530,8 +4530,457 @@ select.np-input { width: 132px; }
   .bar { overflow-x: auto; scrollbar-width: none; }
 }
 
-/* 휴대폰을 세로로 든 폭: 메뉴 이름 사이를 좁혀 오른쪽 끝 계정 메뉴가 들어갈 자리를 남긴다. */
-@media (max-width: 440px) {
-  .mb-item .mb-top { padding: 0 6px; }
-  .mb-account .mb-top { gap: 4px; }
+/* ---------- 폰 화면 (phone.js) ----------
+   세로로 든 폰(폭 560px 이하). 메뉴 줄, 탭 줄, 컨트롤 바 대신 위에는 화면 바꾸기, 아래에는 재생 줄을 두고, 트랙, 콘솔, DJ 타임라인을 한 번에 하나씩 보인다.
+   폭은 phone.js의 PHONE과 같아야 한다. 눕히면 넓은 화면의 배치로 돌아간다. */
+
+.ph-top, .ph-bar, .ph-tools, .ph-clock, .ph-snap, .ph-sheet-head, .ph-step, .ph-help { display: none; }
+
+@media (max-width: 560px) {
+  .pg { --ruler: 40px; }
+
+  /* 넓은 화면에만 있는 것 */
+  .pg-app > :is(.menubar, .tabstrip, .bar, #split-console), .console-bar, #split-head, #split-bus { display: none; }
+
+  .pg-app { display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); }
+
+  .ph-top { grid-area: 1 / 1; }
+
+  .pg-app > :is(.workspace, .pg-none, .console) { grid-area: 2 / 1; min-height: 0; }
+
+  .ph-tools { grid-area: 3 / 1; }
+
+  .ph-bar { grid-area: 4 / 1; }
+
+  :is(.ph-top, .ph-bar, .ph-sheet-head, .ph-menu) button, .ph-clock, .ph-snap, .ph-step { touch-action: manipulation; }
+
+  /* 단추: 손가락으로 누르기 좋게 44px. 테두리 없이 그림만 두고, 켜지면 불이 들어온다. */
+  .ph-btn {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--tx-1);
+    background: none;
+    border: 0;
+    border-radius: 8px;
+  }
+
+  .ph-btn .icon { width: 22px; height: 22px; }
+
+  :is(.ph-btn, .ph-tool, .ph-play):active { background-color: rgb(255 255 255 / 0.12); }
+
+  :is(.ph-btn, .ph-tool, .ph-play, .ph-snap):disabled { opacity: 0.35; }
+
+  :is(.ph-btn, .ph-tool, .ph-snap)[aria-pressed="true"] { color: #7fb6ff; }
+
+  .ph-btn[data-act="loop"][aria-pressed="true"] { color: var(--cycle); }
+
+  /* 맨 위 줄 */
+  .ph-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    height: 52px;
+    padding: 0 4px;
+    background: linear-gradient(#444447, #333336);
+    border-bottom: 1px solid var(--line);
+    box-shadow: inset 0 1px 0 var(--edge-hi);
+  }
+
+  .ph-views {
+    display: flex;
+    flex: 0 1 270px;
+    gap: 2px;
+    padding: 2px;
+    background: #1f1f21;
+    border-radius: 8px;
+    box-shadow: var(--key-down);
+  }
+
+  .ph-view {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 4px;
+    font: 600 13px/1 var(--pg-font);
+    color: var(--tx-2);
+    white-space: nowrap;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+  }
+
+  .ph-view[aria-pressed="true"] { color: #fff; background: var(--pick); box-shadow: var(--key-up); }
+
+  .ph-save { position: relative; }
+
+  /* 저장하지 않은 내용이 있음: 탭의 점과 같은 뜻 */
+  .ph-save.dirty::after, .ph-dot { width: 8px; height: 8px; background: #f0a640; border-radius: 50%; }
+
+  .ph-save.dirty::after { content: ""; position: absolute; top: 8px; right: 7px; box-shadow: 0 0 0 2px #3b3b3e; }
+
+  /* 재생 줄 */
+  .ph-bar {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    align-items: center;
+    justify-items: center;
+    height: 64px;
+    padding: 0 6px;
+    background: linear-gradient(#3a3a3d, #2b2b2e);
+    border-top: 1px solid var(--line);
+    box-shadow: inset 0 1px 0 var(--edge-hi);
+  }
+
+  .ph-play {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    color: var(--solo);
+    background: var(--key);
+    border: 1px solid #141415;
+    border-radius: 50%;
+    box-shadow: var(--key-up);
+  }
+
+  .ph-play .icon { width: 24px; height: 24px; }
+
+  .ph-play:active { background: linear-gradient(#414145, #515155); box-shadow: var(--key-down); }
+
+  /* 클립 편집 줄: 넘치면 옆으로 민다. 여섯 번째 단추가 반쯤 걸치는 폭으로 두고 오른쪽 끝을 흐려, 뒤에 더 있는 것이 보이게 한다. */
+  .ph-tools:not([hidden]) {
+    display: flex;
+    height: 60px;
+    padding: 0 22px 0 4px;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
+    overflow-x: auto;
+    scrollbar-width: none;
+    background: #1f1f21;
+    border-top: 1px solid var(--line);
+  }
+
+  .ph-tools button { touch-action: pan-x; }
+
+  .ph-tool {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: max(62px, (100vw - 8px) / 5.5);
+    padding: 0 7px;
+    font: 500 11px/1 var(--pg-font);
+    color: var(--tx-1);
+    white-space: nowrap;
+    background: none;
+    border: 0;
+    border-radius: 8px;
+  }
+
+  .ph-tool .icon { width: 20px; height: 20px; }
+
+  .ph-tool[aria-pressed="true"] { background: rgb(63 140 240 / 0.18); }
+
+  .ph-tool[data-act="delete"] { color: #ff8a80; }
+
+  /* 클립을 여럿 골랐을 때(실행 취소 뒤나 모두 선택): 하나만 고칠 수 있는 도구를 빼고 합치기를 보인다. */
+  .ph-tools.many :is([data-act="cut"], [data-act="fit"], [data-tool="stretch"], [data-tool="fade"], [data-tool="gain"]),
+  .ph-tools:not(.many) [data-act="merge"],
+  .ph-tools.paste-only .ph-tool:not([data-act="paste"]) { display: none; }
+
+  .ph-tools.paste-only { padding-right: 4px; mask-image: none; }
+
+  .ph-tools.paste-only .ph-tool { flex: 1; }
+
+  /* 눈금자 줄의 양 끝: 시간과 템포, 스냅. 스크롤되지 않게 트랙 화면 위에 띄운다. */
+  .ph-clock, .ph-snap {
+    position: absolute;
+    top: 0;
+    z-index: 8;
+    height: var(--ruler);
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ph-clock {
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    width: var(--head);
+    padding-left: 12px;
+    font-family: var(--num);
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    background: linear-gradient(#26282c, #1a1c1f);
+    border-right: 1px solid var(--line);
+  }
+
+  .ph-time { font-size: 15px; font-weight: 600; line-height: 1; color: var(--lcd); }
+
+  .ph-tempo { font-size: 10.5px; line-height: 1; color: var(--tx-2); white-space: pre; }
+
+  .corner > * { visibility: hidden; }   /* 시간 칸에 가려진다. 트랙 더하기와 지우기는 메뉴의 트랙에 있다. */
+
+  .ph-snap {
+    right: 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    color: var(--tx-3);
+    background: linear-gradient(#4f4f53, #424245);
+    border-left: 1px solid var(--line);
+    box-shadow: -6px 0 10px rgb(0 0 0 / 0.25);
+  }
+
+  .ph-snap .icon { width: 19px; height: 19px; }
+
+  /* 손가락 조작: 화면은 아무 데나 밀어 옮기고, 고른 클립과 눈금자만 끈다(arranger.js의 byFinger와 맞춘다). */
+  .arranger, .clip { touch-action: pan-x pan-y; }
+
+  .clip.sel, .ruler { touch-action: none; }
+
+  .clip.sel .edge, .stretch-mode .clip.sel .edge.r { width: min(22px, 28%); }
+
+  .clip.sel .edge::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 4px;
+    height: 24px;
+    max-height: 60%;
+    background: #fff;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45);
+    translate: 0 -50%;
+  }
+
+  .clip.sel .edge.l::after { left: 4px; }
+
+  .clip.sel .edge.r::after { right: 4px; }
+
+  .clip .fade-grip { display: none; }   /* 끝 자르기와 겹친다. 페이드는 편집 판에서 정한다. */
+
+  /* 편집 판: 인스펙터를 트랙 화면 아래로 내리고, 고른 도구의 줄만 남긴다. 닫혀 있거나 다른 내용을 보던 인스펙터여도 연다. */
+  .workspace { flex-direction: column; }
+
+  .stage { min-height: 0; }
+
+  .inspector[data-ph-tool] {
+    display: block !important;
+    order: 2;
+    width: auto !important;
+    max-height: 55%;
+    border-top: 1px solid var(--line);
+    border-right: 0;
+    box-shadow: inset 0 1px 0 var(--edge-hi);
+  }
+
+  .inspector[data-ph-tool] #insp-clip { display: block !important; }
+
+  .inspector[data-ph-tool] .insp-pane:not(#insp-clip),
+  .inspector[data-ph-tool] :is(.insp-head, .insp-rows > :not([data-tool]), #ins-delete),
+  .inspector[data-ph-tool="stretch"] [data-tool]:not([data-tool="stretch"]),
+  .inspector[data-ph-tool="pitch"] [data-tool]:not([data-tool="pitch"]),
+  .inspector[data-ph-tool="fade"] [data-tool]:not([data-tool="fade"]),
+  .inspector[data-ph-tool="gain"] [data-tool]:not([data-tool="gain"]) { display: none; }
+
+  .ph-sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 44px;
+    padding-left: 14px;
+    font-size: 14px;
+    background: linear-gradient(#3a3a3d, #313134);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .inspector .ins-body { padding: 12px 14px 14px; }
+
+  .inspector #ins-name { display: none; }   /* 고른 클립은 바로 위에 밝게 보인다. 그만큼 트랙 화면을 넓게 쓴다. */
+
+  .inspector .insp-rows { gap: 10px; }
+
+  .inspector .insp-rows div { grid-template-columns: 66px minmax(0, 1fr); align-items: center; }
+
+  .inspector .insp-rows dt { margin-left: 0; font-size: 13px; color: var(--tx-2); text-align: left; }
+
+  .inspector .insp-rows dd { font-size: 13px; }
+
+  .inspector .insp-ratio { flex-wrap: wrap; gap: 6px; }
+
+  .inspector .insp-rows div[data-tool="gain"] { grid-template-columns: 66px 44px minmax(0, auto) 44px; justify-content: start; }
+
+  /* 16px보다 작으면 아이폰이 칸을 누를 때 화면을 키운다. */
+  .inspector .insp-ratio input { width: 76px; height: 40px; font-size: 16px; text-align: center; }
+
+  .inspector .insp-fade input { width: 62px; }   /* 곡선까지 한 줄에 들어가게 */
+
+  .inspector .insp-ratio select { height: 40px; font-size: 16px; }
+
+  .inspector .insp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .inspector .insp-actions .ibtn { flex: 1 1 0; height: 40px; font-size: 13px; white-space: nowrap; }
+
+  .ph-step {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 40px;
+    padding: 0;
+    color: var(--tx-1);
+    background: var(--key);
+    border: 1px solid #141415;
+    border-radius: 6px;
+    box-shadow: var(--key-up);
+  }
+
+  .ph-step:active { background: linear-gradient(#414145, #515155); box-shadow: var(--key-down); }
+
+  /* 콘솔: 트랙 화면과 겹쳐 띄우지 않고 한 화면을 다 쓴다. 트랙 화면은 없애지 않고 가려 두어야 스크롤한 자리가 남는다. */
+  .pg-app > .console { display: none; }
+
+  body[data-ph-view="console"] .pg-app > .workspace { visibility: hidden; }
+
+  body[data-ph-view="console"] .pg-app > .console {
+    position: static !important;   /* DJ 타임라인을 켜 두었으면 화면 아래에 겹쳐 띄우는 규칙이 걸려 있다 */
+    display: flex;
+    height: auto !important;
+    border-top: 0;
+    box-shadow: none;
+  }
+
+  .dj-timeline-on .pg-app > .workspace { margin-bottom: 0 !important; }
+
+  .strips { flex: 1 1 0; height: auto; min-height: 0; overflow: auto hidden; }
+
+  .strip-list, .bus-pane { flex: none; width: auto; min-width: 0; overflow: visible; }
+
+  .strip .fader { touch-action: pan-x; }   /* 페이더 위에서도 옆으로 밀면 콘솔이 움직인다 */
+
+  /* 알림: 화면 바꾸기와 눈금자를 가리지 않게 그 아래에 띄운다 */
+  .pg .toast { top: calc(100px + env(safe-area-inset-top, 0px)); width: max-content; font-size: 13px; }
+
+  /* 열린 프로젝트가 없거나 DJ 모드를 볼 때 */
+  .no-tabs :is(.ph-views, .ph-save), .no-tabs .pg-app > :is(.ph-bar, .ph-tools), .dj-only .ph-views, .dj-playing .pg-app > .ph-bar { display: none; }
+
+  .pg-none-actions .win-btn { height: 44px; padding: 0 18px; font-size: 14px; }
+
+  /* 도움말: 폰에서 쓰는 법을 맨 위에 */
+  .hlp-group.ph-help { display: block; }
+
+  /* ---------- 메뉴 서랍 ---------- */
+
+  .ph-menu {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(320px, 86vw);
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    overflow: hidden;
+    font: 400 14px/1.35 var(--pg-font);
+    color: var(--tx-1);
+    background: #2c2c2f;
+    border: 0;
+    border-right: 1px solid #111;
+    box-shadow: 0 0 40px rgb(0 0 0 / 0.6);
+  }
+
+  .ph-menu[open] { display: flex; flex-direction: column; animation: ph-menu-in 0.16s ease-out; }
+
+  .ph-menu::backdrop { background: rgb(0 0 0 / 0.5); }
+
+  .ph-menu-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    height: 52px;
+    padding: 0 4px 0 16px;
+    font-size: 13px;
+    color: var(--tx-2);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ph-menu-body { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; }
+
+  .ph-project { display: flex; align-items: center; padding-right: 4px; }
+
+  .ph-project.active { background: rgb(63 140 240 / 0.18); }
+
+  .ph-project-main, .ph-new, .ph-menu summary, .ph-menu-list button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 46px;
+    padding: 6px 16px;
+    font: 500 14px/1.3 var(--pg-font);
+    color: var(--tx-1);
+    text-align: left;
+    text-decoration: none;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .ph-project-main { flex: 1; min-width: 0; padding-right: 4px; }
+
+  .ph-project-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .ph-project .ph-btn { color: var(--tx-3); }
+
+  .ph-project .ph-btn .icon { width: 16px; height: 16px; }
+
+  .ph-dot { flex: none; }
+
+  .ph-new { color: #7fb6ff; border-bottom: 1px solid var(--line); }
+
+  .ph-menu summary { justify-content: space-between; font-weight: 600; list-style: none; border-top: 1px solid rgb(255 255 255 / 0.06); cursor: default; }
+
+  .ph-menu summary::-webkit-details-marker { display: none; }
+
+  .ph-menu summary .icon { width: 14px; height: 14px; color: var(--tx-3); }
+
+  .ph-menu details[open] > summary .icon { rotate: 180deg; }
+
+  .ph-menu-list { padding-bottom: 6px; background: rgb(0 0 0 / 0.18); }
+
+  .ph-menu-list button { min-height: 44px; padding-left: 28px; font-weight: 400; }
+
+  .ph-menu-list button:disabled { color: var(--tx-3); opacity: 0.6; }
+
+  .ph-menu-list [aria-checked="true"]::after { content: "켜짐"; margin-left: auto; font-size: 12px; font-weight: 600; color: #7fb6ff; }
+
+  .ph-menu-list kbd { display: none; }   /* 폰에는 키보드가 없다 */
+
+  .ph-menu-list hr { margin: 4px 16px; border: 0; border-top: 1px solid rgb(255 255 255 / 0.1); }
+
+  .ph-menu :is(button, summary):active { background: rgb(255 255 255 / 0.08); }
+}
+
+@keyframes ph-menu-in { from { translate: -100% 0; } }
+
+@media (max-width: 560px) and (prefers-reduced-motion: reduce) {
+  .ph-menu[open] { animation: none; }
 }

@@ -235,6 +235,28 @@
     </symbol>
 
     <!-- 오토메이션(점을 이은 그래프) -->
+    <symbol id="undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 4.5 3.5 9 8 13.5M4 9h10.5a5.25 5.25 0 0 1 0 10.5H9"/>
+    </symbol>
+    <symbol id="redo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M16 4.5 20.5 9 16 13.5M20 9H9.5a5.25 5.25 0 0 0 0 10.5H15"/>
+    </symbol>
+    <symbol id="scissors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="6" cy="6.5" r="2.8"/>
+      <circle cx="6" cy="17.5" r="2.8"/>
+      <path d="M20 5 8.2 15.8M14.4 13.7 20 19M8.2 8.2l3.6 3.3"/>
+    </symbol>
+    <symbol id="fade" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 19.5 9 5.5h6l6 14z"/>
+    </symbol>
+    <symbol id="paste" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8.5 5H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18 5h-2.5"/>
+      <rect x="8.5" y="3" width="7" height="4" rx="1"/>
+      <path d="M12 10.5v6.5M9 14l3 3 3-3"/>
+    </symbol>
+    <symbol id="merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3.5 5v14M20.5 5v14M3.5 12H10M20.5 12H14M7.5 9.5 10 12l-2.5 2.5M16.5 9.5 14 12l2.5 2.5"/>
+    </symbol>
     <symbol id="envelope" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M2.5 17.5h4l5-10 5 7h5"/>
       <circle cx="11.5" cy="7.5" r="1.4" fill="currentColor"/>

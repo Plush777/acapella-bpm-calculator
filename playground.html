@@ -161,6 +161,21 @@
     <!-- 탭 줄: 브라우저 탭처럼 여러 프로젝트를 열어 두고 오간다. DJ 모드를 열면 그 탭도 하나 생긴다 -->
     <div class="tabstrip" id="tabstrip"></div>
 
+    <!-- 폰 화면의 맨 위 줄(phone.js). 폭이 560px 이하면 메뉴 줄과 탭 줄 대신 보인다: 메뉴, 화면 바꾸기(트랙, 콘솔, DJ), 저장 -->
+    <header class="ph-top" id="ph-top">
+      <button type="button" class="ph-btn" id="ph-menu-open" aria-label="메뉴와 열린 프로젝트" aria-haspopup="dialog">
+        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#menu"/></svg>
+      </button>
+      <div class="ph-views" id="ph-views" role="group" aria-label="화면 바꾸기">
+        <button type="button" class="ph-view" data-view="tracks" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#wave"/></svg>트랙</button>
+        <button type="button" class="ph-view" data-view="console" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#sliders"/></svg>콘솔</button>
+        <button type="button" class="ph-view" data-view="dj" aria-label="DJ 타임라인" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#dj"/></svg>DJ</button>
+      </div>
+      <button type="button" class="ph-btn ph-save" id="ph-save" data-act="save" aria-label="저장">
+        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#save"/></svg>
+      </button>
+    </header>
+
     <!-- 빈 화면: 프로젝트 탭을 모두 닫으면 컨트롤 바, 작업 영역, 콘솔 대신 보인다 -->
     <section class="pg-none" id="no-project" aria-labelledby="no-project-title" hidden>
       <svg class="pg-none-icon" aria-hidden="true"><use href="img/icons.svg#wave"/></svg>
@@ -269,6 +284,13 @@
         </div>
       </nav>
       <aside class="inspector" id="inspector" aria-label="인스펙터">
+        <!-- 폰에서는 인스펙터가 클립 편집 줄 위에 뜨는 판이 되고, 고른 도구의 줄(data-tool)만 보인다(phone.js). 이 머리 줄은 폰에서만 보인다. -->
+        <div class="ph-sheet-head">
+          <strong id="ph-sheet-name"></strong>
+          <button type="button" class="ph-btn" id="ph-sheet-close" aria-label="편집 판 닫기">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+          </button>
+        </div>
         <!-- 클립: 고른 클립의 위치, 길이, 늘이기 -->
         <section class="insp-pane" id="insp-clip" role="tabpanel" aria-labelledby="insp-tab-clip">
         <h2 class="insp-head">어레인지 모드</h2>
@@ -278,37 +300,37 @@
           <dl class="insp-rows">
             <div><dt>위치</dt><dd id="ins-start"></dd></div>
             <div><dt>길이</dt><dd id="ins-length"></dd></div>
-            <div><dt>게인</dt><dd id="ins-gain" title="트랙 헤더의 클립 편집 대상을 'Gain'으로 고르면 클립 위 빨간 선으로 게인을 그립니다."></dd></div>
-            <div>
+            <div data-tool="gain"><dt>게인</dt><dd id="ins-gain" title="트랙 헤더의 클립 편집 대상을 'Gain'으로 고르면 클립 위 빨간 선으로 게인을 그립니다."></dd></div>
+            <div data-tool="fade">
               <dt><label for="ins-fade-in">페이드 인</label></dt>
               <dd class="insp-ratio insp-fade"><input id="ins-fade-in" type="number" inputmode="decimal" min="0" step="0.1" title="클립 처음에서 소리가 서서히 커지는 시간입니다. 클립 왼쪽 위 모서리의 손잡이를 끌어도 됩니다."><span>초</span>
                 <select id="ins-fade-in-shape" aria-label="페이드 인 곡선" title="소리가 커지는 모양입니다. 느린 곡선은 천천히 시작하고, 빠른 곡선은 처음에 많이 커집니다."><option value="linear">직선</option><option value="slow">느린 곡선</option><option value="fast">빠른 곡선</option></select></dd>
             </div>
-            <div>
+            <div data-tool="fade">
               <dt><label for="ins-fade-out">페이드 아웃</label></dt>
               <dd class="insp-ratio insp-fade"><input id="ins-fade-out" type="number" inputmode="decimal" min="0" step="0.1" title="클립 끝에서 소리가 서서히 작아지는 시간입니다. 클립 오른쪽 위 모서리의 손잡이를 끌어도 됩니다."><span>초</span>
                 <select id="ins-fade-out-shape" aria-label="페이드 아웃 곡선" title="소리가 작아지는 모양입니다. 느린 곡선은 천천히 시작하고, 빠른 곡선은 처음에 많이 작아집니다."><option value="linear">직선</option><option value="slow">느린 곡선</option><option value="fast">빠른 곡선</option></select></dd>
             </div>
-            <div>
+            <div data-tool="stretch">
               <dt><label for="ins-ratio">늘이기</label></dt>
               <dd class="insp-ratio"><input id="ins-ratio" type="number" inputmode="decimal" min="25" max="400" step="0.01"><span>%</span></dd>
             </div>
-            <div>
+            <div data-tool="stretch">
               <dt><label for="ins-bpm">원본</label></dt>
               <dd class="insp-ratio"><input id="ins-bpm" type="number" inputmode="decimal" min="20" max="400" step="0.01" placeholder="BPM"><span>BPM</span></dd>
             </div>
-            <div><dt>템포</dt><dd class="insp-tempo" id="ins-tempo"></dd></div>
-            <div>
+            <div data-tool="stretch"><dt>템포</dt><dd class="insp-tempo" id="ins-tempo"></dd></div>
+            <div data-tool="pitch">
               <dt><label for="ins-pitch">피치</label></dt>
               <dd class="insp-ratio"><input id="ins-pitch" type="number" min="-12" max="12" step="1" title="원래 음에서 몇 반음 옮겼는지입니다. 숫자를 넣으면 그만큼 음이 오르내리고 길이는 그대로입니다(-12 ~ +12)."><span>반음</span></dd>
             </div>
-            <div><dt>키</dt><dd class="insp-key" id="ins-key"></dd></div>
+            <div data-tool="pitch"><dt>키</dt><dd class="insp-key" id="ins-key"></dd></div>
           </dl>
           <div class="insp-actions">
-            <button type="button" class="ibtn accent" id="ins-fit" hidden></button>
-            <button type="button" class="ibtn" id="ins-reset">100%로 되돌리기</button>
-            <button type="button" class="ibtn" id="ins-pitch-reset" hidden>피치 되돌리기 (0반음)</button>
-            <button type="button" class="ibtn" id="ins-gain-reset" hidden>게인 초기화 (0dB)</button>
+            <button type="button" class="ibtn accent" id="ins-fit" data-tool="stretch" hidden></button>
+            <button type="button" class="ibtn" id="ins-reset" data-tool="stretch">100%로 되돌리기</button>
+            <button type="button" class="ibtn" id="ins-pitch-reset" data-tool="pitch" hidden>피치 되돌리기 (0반음)</button>
+            <button type="button" class="ibtn" id="ins-gain-reset" data-tool="gain" hidden>게인 초기화 (0dB)</button>
             <button type="button" class="ibtn danger" id="ins-delete">
               <svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg>클립 지우기
             </button>
@@ -555,6 +577,13 @@
             <div class="sheet" id="sheet"></div>
           </main>
           <div class="splitter v" id="split-head"></div>
+          <!-- 폰 화면: 눈금자 줄의 왼쪽 끝에 시간과 템포(누르면 프로젝트 설정), 오른쪽 끝에 스냅 -->
+          <button type="button" class="ph-clock" id="ph-clock" data-act="project-settings" aria-label="프로젝트 설정(템포, 박자)">
+            <span class="ph-time" id="ph-time">00:00.0</span><span class="ph-tempo" id="ph-tempo"></span>
+          </button>
+          <button type="button" class="ph-snap" id="ph-snap" data-act="snap" aria-label="스냅" aria-pressed="true">
+            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#magnet"/></svg>
+          </button>
         </div>
       </div>
     </div>
@@ -579,6 +608,31 @@
         <div class="bus-pane" id="bus-pane"></div>
       </div>
     </section>
+
+    <!-- 폰 화면의 클립 편집 줄(phone.js): 클립을 고르면 재생 줄 위에 뜬다. 넘치면 옆으로 밀어 본다. -->
+    <div class="ph-tools" id="ph-tools" role="group" aria-label="클립 편집" hidden>
+      <button type="button" class="ph-tool" data-act="cut"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#scissors"/></svg><span>자르기</span></button>
+      <button type="button" class="ph-tool" data-act="fit"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#metronome"/></svg><span id="ph-fit">BPM에 맞추기</span></button>
+      <button type="button" class="ph-tool" data-tool="stretch" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#stretch"/></svg><span>늘이기</span></button>
+      <button type="button" class="ph-tool" data-tool="pitch" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#music"/></svg><span>피치</span></button>
+      <button type="button" class="ph-tool" data-tool="fade" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#fade"/></svg><span>페이드</span></button>
+      <button type="button" class="ph-tool" data-tool="gain" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#chart"/></svg><span>게인</span></button>
+      <button type="button" class="ph-tool" data-act="merge"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#merge"/></svg><span>합치기</span></button>
+      <button type="button" class="ph-tool" data-act="copy"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#copy"/></svg><span>복사</span></button>
+      <button type="button" class="ph-tool" data-act="paste"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#paste"/></svg><span>붙여넣기</span></button>
+      <button type="button" class="ph-tool" data-act="delete"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg><span>지우기</span></button>
+    </div>
+
+    <!-- 폰 화면의 재생 줄(phone.js): 컨트롤 바 대신 맨 아래에 둔다 -->
+    <div class="ph-bar" id="ph-bar" role="group" aria-label="재생과 실행 취소">
+      <button type="button" class="ph-btn" data-act="import" aria-label="오디오 파일 가져오기"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#plus"/></svg></button>
+      <button type="button" class="ph-btn" data-act="undo" aria-label="실행 취소"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#undo"/></svg></button>
+      <button type="button" class="ph-btn" data-act="rewind" aria-label="처음으로"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#rewind"/></svg></button>
+      <button type="button" class="ph-play" id="ph-play" data-act="play" aria-label="재생"><svg class="icon" aria-hidden="true"><use id="ph-playicon" href="img/icons.svg#play"/></svg></button>
+      <button type="button" class="ph-btn" data-act="loop" aria-label="반복 구간" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#loop"/></svg></button>
+      <button type="button" class="ph-btn" data-act="redo" aria-label="다시 실행"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#redo"/></svg></button>
+      <button type="button" class="ph-btn" data-act="metronome" aria-label="메트로놈" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#metronome"/></svg></button>
+    </div>
   </div>
 
   <input type="file" id="file-audio" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.aac,.webm" multiple hidden>
@@ -613,6 +667,17 @@
     </dl>
     <span class="win-tip-p">효과는 곡을 올린 덱에서만 움직입니다. 노브 키를 누르고 있지 않을 때 <kbd>←</kbd> <kbd>→</kbd>는 크로스페이더를 한 단계씩 옮깁니다.</span>
   </div>
+
+  <!-- 폰 화면의 메뉴(phone.js): 열린 프로젝트와 메뉴 줄의 메뉴들을 왼쪽 서랍 하나에 모은다. 내용은 열 때마다 채운다. -->
+  <dialog class="ph-menu" id="ph-menu" aria-label="메뉴">
+    <div class="ph-menu-head">
+      <strong>열린 프로젝트</strong>
+      <button type="button" class="ph-btn" id="ph-menu-close" aria-label="메뉴 닫기">
+        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+      </button>
+    </div>
+    <div class="ph-menu-body" id="ph-menu-body"></div>
+  </dialog>
 
   <!-- 플러그인 창 (plugin-window.js). 콘솔의 플러그인 칸을 누르면 뜬다. 뒤쪽을 막지 않아 재생하면서 노브를 돌릴 수 있고, 제목 줄을 끌어 옮긴다. -->
   <dialog class="win-dialog plug" id="plugin" aria-labelledby="plug-title">
@@ -936,6 +1001,19 @@
     </div>
     <div class="hlp-list" id="help-list" tabindex="0" role="region" aria-labelledby="help-title">
       <div class="hlp-rows">
+        <!-- 폰 화면에서만 보인다. 아래 묶음들은 키보드와 마우스로 쓰는 법이다. -->
+        <section class="hlp-group ph-help" aria-labelledby="hlp-0">
+          <h3 class="hlp-head" id="hlp-0">폰에서</h3>
+          <dl>
+            <div><dt>트랙 화면 끌기</dt><dd>화면을 옮깁니다. 두 손가락을 벌리면 확대, 오므리면 축소합니다.</dd></div>
+            <div><dt>클립 톡 누르기</dt><dd>클립을 고르고, 아래에 클립 편집 줄을 띄웁니다. 빈 곳을 톡 누르면 고른 것을 풀고 재생선을 옮깁니다.</dd></div>
+            <div><dt>고른 클립 끌기</dt><dd>위치 옮기기. 양 끝을 끌면 앞뒤를 자릅니다.</dd></div>
+            <div><dt>자르기 단추</dt><dd>재생선 자리에서 클립을 둘로 자릅니다. 위쪽 눈금자를 눌러 재생선을 먼저 옮기세요.</dd></div>
+            <div><dt>BPM에 맞추기 단추</dt><dd>클립을 프로젝트 템포에 맞게 늘이거나 줄입니다. 음높이는 그대로입니다.</dd></div>
+            <div><dt>늘이기 단추</dt><dd>늘이기 비율과 원본 템포를 고칩니다. 열어 둔 동안 고른 클립의 오른쪽 끝을 끌면 자르는 대신 늘입니다.</dd></div>
+            <div><dt>눈금자 끌기</dt><dd>반복 구간을 정합니다.</dd></div>
+          </dl>
+        </section>
         <section class="hlp-group" aria-labelledby="hlp-1">
           <h3 class="hlp-head" id="hlp-1">재생과 화면</h3>
           <dl>
