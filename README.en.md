@@ -76,6 +76,13 @@ Built with plain JavaScript and CSS, without a framework.
 - Apps: [Electron](https://www.electronjs.org), [Capacitor](https://capacitorjs.com)
 - Cloud: [Firebase](https://firebase.google.com)
 
+## AI tools used
+
+These are the AI tools we used to make .wavmix.
+
+- Coding: Claude Code (Opus 5.5, Opus 5.6)
+- Branding design (logo, images, content planning, and more): Gemini 4 (Hydrogen, Neon), Nano Banana 3
+
 ## References
 
 These are the services and software we referred to while making .wavmix.
