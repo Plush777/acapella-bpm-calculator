@@ -1,5 +1,5 @@
 // DJ 모드. 덱 두 개에 곡을 하나씩 올려 따로 재생하며 이어 섞는다. 프로젝트의 재생선과는 상관없다.
-// 맨 위에 덱 A와 덱 B의 효과 노브 줄을 반씩 나란히 두고, 그 아래 두 덱의 파형을 위아래로 놓은 박 맞춤 칸(dj-lanes.js),
+// 맨 위에 덱 A와 덱 B의 효과 노브 줄을 반씩 나란히 두고(콘솔처럼 바만 남기고 접을 수 있다), 그 아래 두 덱의 파형을 위아래로 놓은 박 맞춤 칸(dj-lanes.js),
 // 그 아래 왼쪽부터 덱 A, 믹서, 덱 B,
 // 그 아래에 효과음 패드와 곡 목록이 있다. 소리는 play-engine.js가 낸다.
 //
@@ -32,6 +32,7 @@ export const COLORS = { a: '#4a90e2', b: '#e5743c' };   // 덱 A, B의 색. 덱 
 const EQ_CUT = 24;           // DJ 모드의 EQ는 왼쪽으로 끝까지 돌리면 이만큼(dB) 깎는다. 곡을 넘길 때 저음을 바꿔치기할 수 있게 콘솔보다 깊다.
 const RATE_STEPS = 1000;     // 템포 슬라이더 한쪽의 칸 수
 const RATE_MAX = 50;         // 템포 슬라이더 끝의 값(%)
+const FX_FOLD_KEY = 'acapella-playground-dj-fx-folded';   // 효과 노브 줄을 접어 두었는지. 접었을 때만 '1'을 둔다.
 
 const nameOf = (side) => `덱 ${side.toUpperCase()}`;
 
@@ -89,8 +90,14 @@ const deckHtml = (side) => {
   </section>`;
 };
 
-/** 맨 위의 효과 노브 줄: 덱 A와 덱 B의 줄을 반씩 나란히 */
-const fxHtml = () => `<div class="booth-fx">${SIDES.map((side) => fxRowHtml(side, nameOf(side), side.toUpperCase())).join('')}</div>`;
+/** 맨 위의 효과 노브 줄: 덱 A와 덱 B의 줄을 반씩 나란히. 위의 바는 콘솔의 바처럼 접고 펴는 데 쓰고, 접으면 바만 남는다. */
+const fxHtml = () => `<section class="booth-fx-panel" aria-label="효과 노브">
+    <div class="booth-fx-bar">
+      <span class="booth-fx-title">${icon('sliders')}효과 노브</span>
+      <button type="button" class="cbtn small booth-fx-fold" aria-controls="booth-fx">${icon('chevron')}</button>
+    </div>
+    <div class="booth-fx" id="booth-fx">${SIDES.map((side) => fxRowHtml(side, nameOf(side), side.toUpperCase())).join('')}</div>
+  </section>`;
 
 /** EQ 노브 값을 dB로. 왼쪽은 EQ_CUT까지 깎고, 키우는 쪽은 절반(12dB)까지만 */
 const eqDb = (value) => (value > 0 ? value / 2 : value);
@@ -382,11 +389,59 @@ export const createPlay = ({ host, root, onChange }) => {
     });
   };
 
+  /* ---------- 효과 노브 줄 접기 ---------- */
+
+  let fxFolded = false;   // 효과 노브 줄을 접어 두었는지
+  const foldTip = () => `효과 노브 ${fxFolded ? '펼치기' : '접기'}`;
+
+  /** 접은 동안 걸려 있는 효과가 있으면 바에 노란 불을 켠다. 노브가 보이지 않아 효과를 켜 둔 것을 잊기 쉽다. */
+  const showFxLamp = () => {
+    const { panel, fold } = views.fx;
+    const lit = fxFolded && SIDES.some((side) => deckOf(side).song && Object.values(deckOf(side).fx).some(Boolean));
+    const label = `${foldTip()}${lit ? ' (걸린 효과 있음)' : ''}`;
+    if (fold.getAttribute('aria-label') === label) return;
+    fold.setAttribute('aria-label', label);
+    panel.classList.toggle('lit', lit);
+  };
+
+  /** 효과 노브 줄을 접거나 편다. 접어도 걸어 둔 효과는 그대로 걸려 있고 단축키도 듣는다. */
+  const foldFx = (folded) => {
+    const { panel, fold } = views.fx;
+    fxFolded = folded;
+    panel.classList.toggle('folded', folded);
+    fold.setAttribute('aria-expanded', String(!folded));
+    fold.title = foldTip();
+    showFxLamp();
+  };
+
+  const toggleFx = () => {
+    foldFx(!fxFolded);
+    try {
+      if (fxFolded) localStorage.setItem(FX_FOLD_KEY, '1');
+      else localStorage.removeItem(FX_FOLD_KEY);
+    } catch { /* 기억하지 못해도 괜찮다 */ }
+  };
+
+  /** 콘솔처럼 바의 단추를 누르거나 바를 더블클릭하면 접고 편다. 지난번에 접어 두었으면 접힌 채로 연다. */
+  const bindFold = () => {
+    const panel = root.querySelector('.booth-fx-panel');
+    const fold = panel.querySelector('.booth-fx-fold');
+    views.fx = { panel, fold };
+    fold.addEventListener('click', toggleFx);
+    panel.querySelector('.booth-fx-bar').addEventListener('dblclick', (event) => {
+      if (!event.target.closest('button')) toggleFx();
+    });
+    let folded = false;
+    try { folded = localStorage.getItem(FX_FOLD_KEY) === '1'; } catch { /* 읽지 못하면 편 채로 둔다 */ }
+    foldFx(folded);
+  };
+
   /* ---------- 화면 만들기 ---------- */
 
   const build = () => {
     built = true;
     root.innerHTML = fxHtml() + lanesHtml() + deckHtml('a') + mixerHtml() + deckHtml('b');
+    bindFold();
     views.lanes = createLanes(root.querySelector('.booth-lanes'), sound.decks, COLORS);
     const mixer = root.querySelector('.booth-mixer');
 
@@ -562,7 +617,7 @@ export const createPlay = ({ host, root, onChange }) => {
     onChange();
   }
 
-  /** 매 화면마다: 꾹 누른 단축키, 판, 바늘, 재생선, 박 맞춤 칸, 노브, 미터, 녹음 줄 */
+  /** 매 화면마다: 꾹 누른 단축키, 판, 바늘, 재생선, 박 맞춤 칸, 노브, 접은 효과 노브 줄의 불, 미터, 녹음 줄 */
   const frame = () => {
     keys.frame();
     const places = {};   // 덱마다 지금 자리(곡의 초)
@@ -579,6 +634,7 @@ export const createPlay = ({ host, root, onChange }) => {
       view.touch.draw();
       drawVertical(view.meter, levels.hold(side, deck.levels()));
     });
+    showFxLamp();
     views.lanes.draw(places);
     drawLevelBar(views.out, levels.hold('out', sound.masterLevels()));
     takes.frame();
