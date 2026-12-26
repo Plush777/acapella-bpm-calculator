@@ -15,8 +15,9 @@ const EDGE = 1e-6;   // 구간의 첫 박에서 이만큼(초) 앞이면 그 구
 /** 읽은 값을 쓸 수 있는 것만 남겨 마디 순서로 둔다. 같은 마디가 둘이면 뒤의 것을 쓴다. */
 export const normalizeTempoChanges = (changes) => {
   const bars = new Map();
-  (Array.isArray(changes) ? changes : []).forEach(({ bar, bpm } = {}) => {
-    if (Number.isInteger(bar) && bar > 0 && bpm >= MIN_BPM && bpm <= MAX_BPM) bars.set(bar, { bar, bpm });
+  (Array.isArray(changes) ? changes : []).forEach((change) => {
+    const { bar, bpm } = change ?? {};
+    if (Number.isInteger(bar) && bar > 0 && Number.isFinite(bpm) && bpm >= MIN_BPM && bpm <= MAX_BPM) bars.set(bar, { bar, bpm });
   });
   return [...bars.values()].sort((a, b) => a.bar - b.bar);
 };

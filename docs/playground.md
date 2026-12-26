@@ -1149,6 +1149,7 @@ Bass 부스터는 키운 만큼 소리가 커진다. 그 트랙의 미터 피크
 - `.abpm` 파일은 머리글(`ABPMPRJ1`) + 프로젝트 설명(JSON) + 소리 파일들을 이어 붙인 것이다(`project-file.js`).
   저장 목록에도 같은 모양으로 넣는다. DJ 패드 효과음은 암호화해 넣는다(위 '효과음 암호화').
   플레이그라운드에서만 열린다. 다른 DAW로 옮기는 법은 [project-file.md](project-file.md)에 적었다.
+- 파일을 열 때 값을 다듬는다(`project-check.js`). 망가졌거나 코드를 숨겨 둔 파일을 열어도 화면이 멈추거나 그 코드가 실행되지 않는다. [project-file.md](project-file.md)의 '받은 파일을 열 때'에 적었다.
 
 ### 저장한 프로젝트 창
 
@@ -1295,6 +1296,7 @@ Google 계정으로 로그인하면 저장할 때 클라우드(Firebase)에도 �
 | `tempo-change.js` | 템포 바꾸기 창 |
 | `stretch.js`, `stretch-worker.js` | 타임 스트레치와 피치 조절 |
 | `project-file.js` | `.abpm` 파일과 저장 목록(IndexedDB) |
+| `project-check.js` | 파일에서 읽은 프로젝트의 값 다듬기: 빠진 값 채우기, 범위 맞추기, 쓸 수 없는 값 빼기 |
 | `saves.js` | 저장한 프로젝트 창 |
 | `cloud.js` **[feat2]** | Firebase 로그인과 클라우드 저장 |
 | `ask.js` **[feat2]** | 확인 창 |

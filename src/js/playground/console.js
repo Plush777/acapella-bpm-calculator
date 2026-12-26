@@ -269,7 +269,7 @@ const drawStripMeter = (strip, state) => {
 const stripHtml = (track, i) => {
   const name = escape(track.name);
 
-  return `<div class="strip" data-id="${track.id}" style="--c:${track.color}">
+  return `<div class="strip" data-id="${escape(track.id)}" style="--c:${escape(track.color)}">
     ${plugSlotsHtml(name, track.plugins)}
     ${eqRowHtml(name, track.eq)}
     ${panHtml(name, track.pan)}

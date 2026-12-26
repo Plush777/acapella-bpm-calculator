@@ -114,7 +114,7 @@ npm run android          # Android Studio로 열기
 | `electron` | PC 앱. 샘플 브라우저의 사이트 창은 `samples.cjs`, `preload.cjs`, 브라우저 창으로 열기는 `external-browser.cjs` |
 | `android`, `ios`, `capacitor.config.json` | 모바일 앱 프로젝트와 설정 |
 | `store` | 플레이스토어 등록 자료 |
-| `vite.config.js` | 웹용과 앱용(`--mode app`)에 담을 화면을 나눈다 |
+| `vite.config.js` | 웹용과 앱용(`--mode app`)에 담을 화면을 나눈다. DAW 페이지에는 실행할 수 있는 스크립트를 정한 규칙(CSP)을 적어 넣는다(`scripts/daw-csp-plugin.mjs`). 다른 사이트의 스크립트를 새로 쓰려면 그 파일에 주소를 더한다 |
 | `AGENTS.md`, `CLAUDE.md`, `.claude/skills` | 작업 규칙과 스킬 |
 
 ## 라이선스에서 빠지는 파일
