@@ -162,7 +162,8 @@ export const clearSaves = async () => {
 const replaceSave = async (id, name, write) => {
   const entry = await getSave(id);
   if (!entry) return;
-  const next = { ...entry, name, blob: await renameBlob(entry.blob, name) };
+  const blob = await renameBlob(entry.blob, name);
+  const next = { ...entry, name, size: blob.size, blob };
   const before = await update(id, (store, stored) => {
     if (stored?.savedAt === entry.savedAt) write(store, next);
   });
