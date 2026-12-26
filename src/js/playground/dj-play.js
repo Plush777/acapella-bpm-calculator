@@ -112,8 +112,8 @@ const deckHtml = (side) => {
 };
 
 /**
- * 맨 위의 효과 노브 줄: 덱 A와 덱 B의 줄을 반씩 나란히. 접고 펴는 바(#booth-fx-bar)는 REC와 함께 playground.html에 있고, 접으면 바만 남는다.
- * 덱을 쌓으면 줄이 덱 안의 칸(.deck-part)으로 옮겨 가고 이 칸은 감춘다. 바는 REC가 있으므로 그대로 남는다.
+ * 맨 위의 효과 노브 줄: 덱 A와 덱 B의 줄을 반씩 나란히. 접고 펴는 바(#booth-fx-bar)는 playground.html에 있고, 접으면 바만 남는다.
+ * 덱을 쌓으면 줄이 덱 안의 칸(.deck-part)으로 옮겨 가고 이 칸과 바는 감춘다.
  */
 const fxHtml = () => `<section class="booth-fx-panel" aria-label="효과 노브">
     <div class="booth-fx" id="booth-fx">${SIDES.map((side) => fxRowHtml(side, nameOf(side), side.toUpperCase())).join('')}</div>
@@ -462,8 +462,7 @@ export const createPlay = ({ host, root, onChange }) => {
     foldBars.forEach((bar) => {
       bar.fold.addEventListener('click', () => toggleFx(bar));
       bar.el.addEventListener('dblclick', (event) => {
-        // 덱을 쌓으면 맨 위의 바는 REC만 두는 자리라 접지 않는다(단추도 감춘다).
-        if (bar.fold.offsetWidth && !event.target.closest('button')) toggleFx(bar);
+        if (!event.target.closest('button')) toggleFx(bar);
       });
     });
     let saved = null;
