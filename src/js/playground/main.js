@@ -52,6 +52,7 @@ import { playControlOf } from './dj-play.js';
 import { knobKeyOf } from './dj-deck.js';
 import { isApp, SITE } from './platform.js';
 import { createSoloPlay } from '../features/solo-play.js';
+import { createHiddenClock } from './hidden-clock.js';
 
 const AUDIO_FILE = /\.(mp3|wav|wave|ogg|oga|opus|m4a|aac|flac|webm|aif|aiff)$/i;
 const HISTORY_LIMIT = 100;
@@ -3522,8 +3523,14 @@ const bindKeys = () => {
 
 /* ---------- 매 화면마다 ---------- */
 
-const frame = () => {
+/** 소리를 잇는 일. 화면이 가려져 있는 동안에도 한다(hidden-clock.js). */
+const keepSound = () => {
   engine.tick();
+  dj.keep();
+};
+
+const frame = () => {
+  keepSound();
   const position = engine.position();
   if (position !== null) {
     view.playhead = position;
@@ -3538,7 +3545,7 @@ const frame = () => {
   drawMasterBar();
   arranger.drawMeters();
   arranger.drawLaneValues(view.playhead);   // 레인 값 상자: 재생선 자리의 실제 값(재생하면 그래프를 따라간다)
-  dj.frame();   // 퍼포먼스와 믹스: 레코드판, 녹화 기록, 효과 노브 표시
+  dj.frame();   // 퍼포먼스와 믹스: 레코드판, 효과 노브 표시
   arranger.fillShots();   // 나고 있는 효과음이 얼마나 났는지
   requestAnimationFrame(frame);
 };
@@ -3563,6 +3570,7 @@ bindDeselect();
 renderAll();
 byId('boot').remove();
 requestAnimationFrame(frame);
+createHiddenClock({ run: keepSound, playing: engine.isPlaying });
 
 // 지난번에 열어 둔 탭들을 다시 연다(저장해 둔 프로젝트만). 예전 방식으로 하나만 저장해 둔 것이 있으면 먼저 목록으로 옮긴다.
 // 다 열 때까지 화면은 숨겨 둔다(html.loading). 먼저 보이면 빈 화면이나 빈 새 프로젝트가 잠깐 나왔다가 바뀐다.

@@ -26,6 +26,7 @@ import { createRecord, RECORD } from './turntable.js';
 
 const START_DELAY = 0.06;   // 재생 버튼을 누르고 실제로 소리가 나기까지 둘 여유
 const LOOKAHEAD = 0.3;      // 메트로놈은 이만큼 앞까지 미리 예약한다.
+const AHEAD = 0.5;          // 다음 반복은 지금 반복이 끝나기 이만큼 전에 미리 예약한다.
 const FADE = 0.004;         // 클립 앞뒤의 '틱' 소리를 막는 아주 짧은 페이드
 const HANDOFF = 0.03;       // 재생하던 소리를 레코드판에 넘기기까지 둘 여유(초). 그동안 판이 첫 토막을 받는다.
 const RESUME = 0.07;        // 판에서 손을 떼고 보통 재생이 이어받기까지(초). 그동안 판이 손 빠르기에서 제 빠르기로 돌아온다.
@@ -623,7 +624,21 @@ export const createEngine = ({ getProject, library }) => {
     return { from, to };
   };
 
-  /** 화면을 그릴 때마다 부른다. 다음 반복을 이어 붙이고 메트로놈을 예약한다. */
+  /**
+   * 마지막 구간 last에 이어질 재생 구간. 반복 중이면 반복 구간의 처음, 아니면 그 자리부터다.
+   * 제때 불리지 못해 last가 벌써 끝났으면(컴퓨터가 멈췄다 깨어났을 때 등) 지나간 만큼 건너뛰고, 지금 나고 있어야 할 자리부터 잇는다.
+   */
+  const passAfter = (last) => {
+    const end = last.at + (last.to - last.from);
+    const at = context.currentTime > end ? context.currentTime + START_DELAY : end;
+    const skipped = at - end;
+    const loop = loopNow();
+    return loop
+      ? { at, from: loop.start + (skipped % (loop.end - loop.start)), to: loop.end }
+      : { at, from: last.to + skipped, to: Infinity };
+  };
+
+  /** 화면을 그릴 때마다, 가려져 있는 동안에는 hidden-clock.js의 시계에 맞춰 부른다. 다음 반복을 이어 붙이고 메트로놈을 예약한다. */
   const tick = () => {
     if (held) {
       held.record?.feed(held.at);
@@ -638,14 +653,10 @@ export const createEngine = ({ getProject, library }) => {
     if (!transport) return;
     const time = context.currentTime;
     const { passes } = transport;
-    const last = passes[passes.length - 1];
-    const lastEnd = last.at + (last.to - last.from);
-
-    if (Number.isFinite(last.to) && time > lastEnd - 0.5) {
-      const loop = loopNow();
-      const next = loop
-        ? { at: lastEnd, from: loop.start, to: loop.end }
-        : { at: lastEnd, from: last.to, to: Infinity };
+    for (;;) {   // 아주 짧은 반복은 한 번에 여러 바퀴를 예약한다
+      const last = passes[passes.length - 1];
+      if (time <= last.at + (last.to - last.from) - AHEAD) break;
+      const next = passAfter(last);
       schedulePass(next);
       passes.push(next);
     }
