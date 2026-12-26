@@ -69,7 +69,7 @@ const view = {
   selection: [],        // 고른 클립들의 id. Ctrl이나 Shift를 누른 채 누르면 여러 개를 고른다.
   selected: null,       // 그중 마지막에 고른 클립. 하나만 골랐을 때 인스펙터에 보인다.
   track: null,          // 고른 트랙. 붙여넣기는 이 트랙에 한다.
-  djTrack: null,        // DJ 타임라인이 효과를 걸 트랙. 위의 고른 트랙과 따로다(dj-timeline.js의 track).
+  djTrack: null,        // 퍼포먼스가 효과를 걸 트랙. 위의 고른 트랙과 따로다(dj-timeline.js의 track).
   lanes: [],            // 오토메이션 레인을 펼친 트랙 id들(트랙 헤더의 오토메이션 단추)
   gainEdit: [],         // 클립 편집 대상을 '게인'으로 고른 트랙 id들. 이 트랙의 클립에만 게인 그래프가 보인다.
   clipboard: null,      // 복사한 클립들(배열)
@@ -364,7 +364,7 @@ const warnNotDownloaded = () => {
 
 /* ---------- 재생 ---------- */
 //
-// 프로젝트 전체를 낸다. DJ 타임라인의 효과와 녹화도 이 재생에 맞물려 돈다(dj.js). 믹스의 두 덱은 따로 재생한다.
+// 프로젝트 전체를 낸다. 퍼포먼스의 효과와 녹화도 이 재생에 맞물려 돈다(dj.js). 믹스의 두 덱은 따로 재생한다.
 
 const renderTransport = () => {
   const playing = engine.isPlaying();
@@ -769,10 +769,10 @@ const mixer = createConsole({ root: byId('strips'), getProject, actions });
 
 const pluginWindow = createPluginWindow(byId('plugin'), { getProject, actions, slotOf: mixer.slotOf, menubar: byId('menubar') });
 
-/* ---------- DJ 타임라인과 믹스 (dj.js) ---------- */
+/* ---------- 퍼포먼스와 믹스 (dj.js) ---------- */
 
 /**
- * DJ 타임라인의 녹화 한 번을 마친다. 녹화를 시작하기 전 상태(base)를 실행 취소 기록에 하나만 남겨 한 번에 되돌린다.
+ * 퍼포먼스의 녹화 한 번을 마친다. 녹화를 시작하기 전 상태(base)를 실행 취소 기록에 하나만 남겨 한 번에 되돌린다.
  * 녹화 중에 놓은 효과음 클립은 기록 없이 이미 들어가 있고, 노브 움직임(next)은 여기서 넣는다.
  * written은 그래프를 남긴 트랙마다 { trackId, keys(남긴 항목들) }다.
  */
@@ -799,7 +799,7 @@ const dj = createDj({
   view,
   engine,
   library,
-  // DJ 타임라인을 펴 두면 콘솔이 트랙 화면 위에 겹쳐 뜨므로, 콘솔에 가려진 트랙도 보이는 데까지 옮긴다.
+  // 퍼포먼스를 펴 두면 콘솔이 트랙 화면 위에 겹쳐 뜨므로, 콘솔에 가려진 트랙도 보이는 데까지 옮긴다.
   // 폰 화면에서는 콘솔이 트랙 화면에 겹쳐 뜨지 않는다.
   pickTrack: (id) => arranger.pickTrack(id, byId('console').hidden || isPhone() ? Infinity : byId('console').getBoundingClientRect().top),
   claimSound: () => solo.claim(),   // 덱에서 소리를 낼 때 다른 창의 소리를 멈추게 한다
@@ -1834,7 +1834,7 @@ const renderTabs = () => {
   byId('no-project').hidden = !empty || inDj;
   document.body.classList.toggle('no-tabs', empty && !inDj);
   document.body.classList.toggle('dj-only', empty && inDj);
-  // DJ 타임라인도 접어, 다음에 연 프로젝트가 느닷없이 그 화면으로 열리지 않게 한다.
+  // 퍼포먼스도 접어, 다음에 연 프로젝트가 느닷없이 그 화면으로 열리지 않게 한다.
   if (empty) closeTimeline();
   renderPhone();
 };
@@ -2343,14 +2343,14 @@ let showDj = async () => true;
 /** 믹스를 보고 있으면 프로젝트 탭으로 간다. 열린 프로젝트가 없어 갈 곳이 없거나 나가지 않기로 했으면 false */
 const toProject = async () => tabs.length > 0 && showDj(false);
 
-// DJ 타임라인을 펴고 접는다(컨트롤 바의 단추, 보기 메뉴). 실제 내용은 bindLayout에서 채운다.
+// 퍼포먼스를 펴고 접는다(컨트롤 바의 단추, 보기 메뉴). 실제 내용은 bindLayout에서 채운다.
 let toggleTimeline = async () => {};
 
 // 폰 화면은 어레인지, 콘솔, 믹스를 한 번에 하나씩 보인다. 실제 내용은 bindLayout에서 채운다.
 let showPhoneView = async () => {};
 let phoneConsole = false;   // 폰 화면에서 콘솔을 보고 있는지
 
-/** 폰 화면에 지금 보이는 것: 'tracks'(어레인지), 'dj'(DJ 타임라인을 편 어레인지), 'console', 'decks'(믹스) */
+/** 폰 화면에 지금 보이는 것: 'tracks'(어레인지), 'dj'(퍼포먼스를 편 어레인지), 'console', 'decks'(믹스) */
 const phoneView = () => {
   if (isDjMode()) return 'decks';
   if (phoneConsole) return 'console';
@@ -2360,7 +2360,7 @@ const phoneView = () => {
 // 믹스 탭을 닫는다. 실제 내용은 bindLayout에서 채운다.
 let closeDj = async () => {};
 
-// DJ 타임라인을 접는다(프로젝트 탭을 모두 닫았을 때). 실제 내용은 bindLayout에서 채운다.
+// 퍼포먼스를 접는다(프로젝트 탭을 모두 닫았을 때). 실제 내용은 bindLayout에서 채운다.
 let closeTimeline = async () => {};
 
 const samples = createSamples({
@@ -2592,9 +2592,9 @@ const LAYOUT_DEFAULT = { inspector: 228, head: 232, console: 497, busShare: 0.52
 const OLD_CONSOLE_FULL = [350, 450];   // 예전 콘솔의 가장 큰 높이들. 이 값으로 기억한 사람은 새 가장 큰 높이로 연다.
 const BAR_HEIGHT = 52 + 28 + 34;   // 컨트롤 바, 메뉴 줄, 탭 줄 높이를 더한 값
 const MIN_ARRANGER = 160;   // 콘솔을 키워도 트랙 영역은 이만큼 남긴다.
-const TIMELINE_ARRANGER = 260;   // DJ 타임라인을 펼 때 트랙 화면이 이보다 낮아지면 콘솔을 접는다.
+const TIMELINE_ARRANGER = 260;   // 퍼포먼스를 펼 때 트랙 화면이 이보다 낮아지면 콘솔을 접는다.
 const CONSOLE_BAR = 28;     // 콘솔을 끝까지 줄였을 때 남는 바 높이. playground.css의 --console-bar와 같다.
-const CONSOLE_OPEN = 260;   // DJ 타임라인을 펴 둔 채 접힌 콘솔을 펼칠 때 적어도 이만큼은 연다. 노브와 페이더가 보이는 높이다.
+const CONSOLE_OPEN = 260;   // 퍼포먼스를 펴 둔 채 접힌 콘솔을 펼칠 때 적어도 이만큼은 연다. 노브와 페이더가 보이는 높이다.
 const CONSOLE_SNAP = 120;   // 이보다 낮게 줄이면 바만 남긴다.
 const INSPECTOR_MIN = 170;   // 인스펙터를 펼쳐 둘 때 가장 좁은 폭
 const INSPECTOR_SNAP = 120;  // 이보다 좁게 줄이고 손을 떼면 인스펙터를 닫는다.
@@ -2620,7 +2620,7 @@ const loadLayout = () => {
 const layout = loadLayout();
 if (OLD_CONSOLE_FULL.includes(layout.console)) layout.console = LAYOUT_DEFAULT.console;
 
-// DJ 타임라인을 펴느라 접어 둔 콘솔의 접기 전 높이. 접어 둔 것이 없으면 null.
+// 퍼포먼스를 펴느라 접어 둔 콘솔의 접기 전 높이. 접어 둔 것이 없으면 null.
 // 잠시 접은 것이라 접힌 높이 대신 이 높이를 기억한다. 그래서 새로고침하면 콘솔이 원래대로 열린다.
 let consoleWas = null;
 
@@ -2726,9 +2726,9 @@ const bindLayout = () => {
   // 그 탭을 보는 동안 인스펙터와 콘솔을 접고 트랙 화면 자리에 편다. 접은 것은 프로젝트 탭으로 돌아올 때 그대로 되돌린다.
   // 새로고침한 뒤에는 이어서 열지 않는다. 화면이 크게 바뀌는 일은 늘 사용자가 눌렀을 때만 일어나게 한다.
   let before = null;        // 믹스로 가기 전 배치 { inspector, console }
-  let timelineOn = false;   // DJ 타임라인을 켜 두었는지. 믹스에 다녀와도 켜 둔 대로 다시 보인다.
+  let timelineOn = false;   // 퍼포먼스를 켜 두었는지. 믹스에 다녀와도 켜 둔 대로 다시 보인다.
 
-  /** DJ 화면을 바꾸고 그에 맞춰 배치를 바꾼다. dj-playing은 믹스, dj-timeline-on은 DJ 타임라인(콘솔이 화면 아래에 겹쳐 뜬다)이다. */
+  /** DJ 화면을 바꾸고 그에 맞춰 배치를 바꾼다. dj-playing은 믹스, dj-timeline-on은 퍼포먼스(콘솔이 화면 아래에 겹쳐 뜬다)다. */
   const setDjMode = async (mode) => {
     const done = await dj.setMode(mode);
     document.body.classList.toggle('dj-playing', isDjMode());
@@ -2782,7 +2782,7 @@ const bindLayout = () => {
   };
   on('dj-close', 'click', () => closeDj());
 
-  // DJ 타임라인. 트랙 화면 위에 펴고 접는다. 프로젝트 재생, 인스펙터, 콘솔은 그대로 쓴다.
+  // 퍼포먼스. 트랙 화면 위에 펴고 접는다. 프로젝트 재생, 인스펙터, 콘솔은 그대로 쓴다.
   // 펴 둔 동안 콘솔은 화면 아래에 겹쳐 뜬다(playground.css의 .dj-timeline-on). 콘솔을 끌어 올려도 판과 트랙 화면의 크기가 바뀌지 않는다.
   // 창이 낮아 트랙 화면이 너무 작아지면 콘솔을 바만 남기고 접어 두고, 닫을 때 그 높이로 되돌린다. 그사이 콘솔 높이를 직접 바꿨으면 건드리지 않는다.
   const showTimeline = async (open) => {
@@ -2816,7 +2816,7 @@ const bindLayout = () => {
 
   closeTimeline = () => showTimeline(false);
 
-  // 폰 화면의 화면 바꾸기. DJ 타임라인은 넓은 화면처럼 어레인지 안에서 펴고 접는다(toggleTimeline).
+  // 폰 화면의 화면 바꾸기. 퍼포먼스는 넓은 화면처럼 어레인지 안에서 펴고 접는다(toggleTimeline).
   // 콘솔을 보는 동안에는 편 채 가려져서, 걸어 둔 효과를 들으며 볼륨을 맞출 수 있다. 어레인지로 돌아오면 편 그대로다.
   // 믹스는 넓은 화면처럼 제 탭에 열고, 다른 화면을 누르면 프로젝트 탭으로 돌아온다.
   showPhoneView = async (next) => {
@@ -2861,7 +2861,7 @@ const bindLayout = () => {
   let lastOpen = layout.console >= CONSOLE_SNAP ? layout.console : LAYOUT_DEFAULT.console;
   // 지금 보이는 높이. 창이 낮으면 기억한 높이(layout.console)보다 작다. 기억한 높이는 직접 끌거나 접고 펼 때만 바꿔, 창을 다시 키우면 돌아온다.
   let consoleNow = layout.console;
-  let raised = null;   // DJ 타임라인을 펴 둔 채 직접 정한 콘솔 높이. 아직 정하지 않았으면 null
+  let raised = null;   // 퍼포먼스를 펴 둔 채 직접 정한 콘솔 높이. 아직 정하지 않았으면 null
   const isFolded = () => consolePanel.classList.contains('folded');
 
   /**
@@ -2895,7 +2895,7 @@ const bindLayout = () => {
 
   /**
    * 콘솔의 가장 큰 높이. 처음 높이보다 크게는 늘리지 않고, 트랙 영역을 남긴다.
-   * DJ 타임라인을 펴 두었으면 겹쳐 떠서 다른 화면의 자리를 빼앗지 않으므로, 컨트롤 바 바로 아래까지 올릴 수 있다.
+   * 퍼포먼스를 펴 두었으면 겹쳐 떠서 다른 화면의 자리를 빼앗지 않으므로, 컨트롤 바 바로 아래까지 올릴 수 있다.
    */
   const consoleMax = () => {
     const room = dj.mode() === 'timeline'
@@ -2904,7 +2904,7 @@ const bindLayout = () => {
     return Math.max(CONSOLE_BAR, Math.min(LAYOUT_DEFAULT.console, room));
   };
 
-  /** 접힌 콘솔을 펼칠 높이. DJ 타임라인을 펴 두었으면 직접 정한 높이로, 정한 적이 없으면 판을 가리지 않고 트랙 화면도 조금 보이는 높이로 연다. */
+  /** 접힌 콘솔을 펼칠 높이. 퍼포먼스를 펴 두었으면 직접 정한 높이로, 정한 적이 없으면 판을 가리지 않고 트랙 화면도 조금 보이는 높이로 연다. */
   const openHeight = () => {
     if (dj.mode() !== 'timeline') return lastOpen;
     const clear = byId('arranger').offsetHeight + CONSOLE_BAR - MIN_ARRANGER;
@@ -3186,7 +3186,7 @@ const playKeys = (event) => {
 };
 
 // 트랙 화면 밖에서 아무것도 하지 않는 빈 바탕. 단추, 입력칸, 노브처럼 쓰는 것과 고른 클립을 다루는 인스펙터,
-// 치느라 자꾸 누르는 DJ 타임라인은 넣지 않는다. 그것을 쓰려고 누를 때 고른 것이 풀리면 안 된다.
+// 치느라 자꾸 누르는 퍼포먼스는 넣지 않는다. 그것을 쓰려고 누를 때 고른 것이 풀리면 안 된다.
 const BLANKS = '.menubar, .tabstrip, .bar, .bar-side, .bar-center, .insp-bar, .console-bar, .console-title, .strip-list, .bus-pane';
 
 /** 빈 바탕을 누르면 트랙 화면의 빈 곳을 누른 것처럼 고른 트랙과 클립을 푼다. */
@@ -3252,7 +3252,7 @@ const bindKeys = () => {
     }
     if (mod || event.altKey) return;
 
-    // DJ 타임라인을 펴 두었으면 숫자 키 1~0이 효과음 패드다(믹스의 덱 A와 같은 키). 누르고 있어 되풀이되는 입력은 받지 않는다.
+    // 퍼포먼스를 펴 두었으면 숫자 키 1~0이 효과음 패드다(믹스의 덱 A와 같은 키). 누르고 있어 되풀이되는 입력은 받지 않는다.
     const timeline = dj.mode() === 'timeline';
     const padKey = timeline ? playPadOf(event.code) : null;
     if (padKey?.side === 'a') {
@@ -3261,7 +3261,7 @@ const bindKeys = () => {
       return;
     }
 
-    // DJ 타임라인의 효과 노브는 믹스의 덱 A처럼 Q W E R T로 돌린다. 톡 누르면 한 단계, 꾹 누르면 1%씩이고, 누른 채 ← →로 줄이고 키운다(dj-knob-keys.js).
+    // 퍼포먼스의 효과 노브는 믹스의 덱 A처럼 Q W E R T로 돌린다. 톡 누르면 한 단계, 꾹 누르면 1%씩이고, 누른 채 ← →로 줄이고 키운다(dj-knob-keys.js).
     // 멈춰 있을 때는 세팅값을 맞춘다. Shift와 함께 누르면 반대쪽으로 돌린다. EQ는 콘솔에 있어 단축키가 없다.
     const knob = timeline ? knobKeyOf(event.code) : null;
     if (knob?.side === 'a' && knob.fx) {
@@ -3270,7 +3270,7 @@ const bindKeys = () => {
       return;
     }
 
-    // DJ 타임라인을 펴 두었으면 ↑ ↓로 효과를 걸 트랙을 바꾼다. 한 손은 효과, 한 손은 트랙을 맡는다. 누르고 있으면 이어서 옮긴다.
+    // 퍼포먼스를 펴 두었으면 ↑ ↓로 효과를 걸 트랙을 바꾼다. 한 손은 효과, 한 손은 트랙을 맡는다. 누르고 있으면 이어서 옮긴다.
     const trackDir = timeline ? { ArrowUp: -1, ArrowDown: 1 }[event.code] : null;
     if (trackDir && !arrowTaken(event)) {
       event.preventDefault();
@@ -3335,7 +3335,7 @@ const frame = () => {
   drawMasterBar();
   arranger.drawMeters();
   arranger.drawLaneValues(view.playhead);   // 레인 값 상자: 재생선 자리의 실제 값(재생하면 그래프를 따라간다)
-  dj.frame();   // DJ 타임라인과 믹스: 레코드판, 녹화 기록, 효과 노브 표시
+  dj.frame();   // 퍼포먼스와 믹스: 레코드판, 녹화 기록, 효과 노브 표시
   arranger.fillShots();   // 나고 있는 효과음이 얼마나 났는지
   requestAnimationFrame(frame);
 };

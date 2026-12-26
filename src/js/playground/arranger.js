@@ -44,7 +44,7 @@
 //   눈금자                        누르면 재생선, 끌면 반복 구간(마우스와 같다)
 //   두 손가락으로 벌리고 오므리기 확대, 축소
 //
-// DJ 타임라인에서 누른 효과음은 소리가 나는 동안 'DJ 효과음' 트랙 자리에 클립 모양으로 보인다(아래 '나고 있는 효과음').
+// 퍼포먼스에서 누른 효과음은 소리가 나는 동안 'DJ 효과음' 트랙 자리에 클립 모양으로 보인다(아래 '나고 있는 효과음').
 
 import {
   clamp, clipEnd, clipOf, FADE_SHAPES, FADES, fadesOf, formatDb, formatPan, isAudible, MIN_CLIP, MIN_DB, PAD_TRACK_NAME, pitchOf,
@@ -125,7 +125,7 @@ const CENTERED = new Set(['pan', 'filter']);
 const valueTitle = (key) => {
   if (key === 'pan') return '재생선 자리의 실제 팬: 콘솔 팬 노브 값에 팬 그래프를 더한 값입니다.';
   if (key === 'volume') return '재생선 자리의 실제 볼륨: 콘솔 페이더 값에 볼륨 그래프를 곱한 값(dB로는 더한 값)입니다.';
-  return `재생선 자리의 ${paramOf(key).name} 값입니다. DJ 타임라인에서 녹화하거나 그래프를 고쳐 바꿉니다.`;
+  return `재생선 자리의 ${paramOf(key).name} 값입니다. 퍼포먼스에서 녹화하거나 그래프를 고쳐 바꿉니다.`;
 };
 
 /** 레인의 R을 끄면 어떻게 되는지 */
@@ -1183,7 +1183,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     if (x < root.scrollLeft || x > root.scrollLeft + visible - 40) root.scrollLeft = Math.max(0, x - 40);
   };
 
-  /* ---------- 나고 있는 효과음 (DJ 타임라인의 패드) ---------- */
+  /* ---------- 나고 있는 효과음 (퍼포먼스의 패드) ---------- */
 
   // 누른 효과음이 어디서부터 얼마나 길게 나는지, 소리가 나는 동안만 클립 모양으로 보인다.
   // 보여 주기만 하는 것이라 프로젝트에 넣지 않는다. 고르거나 끌 수 없고, 저장, 실행 취소, 내보내기에도 들어가지 않는다.
@@ -1470,7 +1470,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   const selectTrack = (id) => { if (id) setTrack(id); };
 
   /**
-   * 트랙 화면 밖(DJ 타임라인의 트랙 고르기)에서 트랙을 고른다. 스크롤에 가려져 있으면 보이는 데까지만 위아래로 옮긴다.
+   * 트랙 화면 밖(퍼포먼스의 트랙 고르기)에서 트랙을 고른다. 스크롤에 가려져 있으면 보이는 데까지만 위아래로 옮긴다.
    * floor는 트랙 화면 위에 겹쳐 뜬 콘솔의 윗변이다(화면 위에서부터 px). 그 아래는 가려진 것으로 본다.
    */
   const pickTrack = (id, floor = Infinity) => {

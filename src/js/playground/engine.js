@@ -5,8 +5,8 @@
 // 디제잉 효과: 필터, 플랜저, 페이저는 트랙마다 볼륨 오토메이션 뒤에 끼우고, 에코와 리버브는 트랙마다 보내는 양만 정해
 // 모든 트랙이 함께 쓰는 에코, 리버브 장치(리턴)로 보낸다. 리턴은 마스터로 나가므로 내보내기에도 들어간다.
 // 플랜저, 페이저, 에코, 리버브의 소리는 AudioWorklet 처리기가 만든다(dj-fx.js, dj-worklet.js).
-// 효과 값은 오토메이션 그래프대로 예약하고, DJ 타임라인에서 재생 중에 돌리면 정지할 때까지 그 값으로 붙잡는다(래치).
-// 레코드판을 잡으면(grab. DJ 타임라인에서 레코드판을 뺀 뒤로 지금은 부르는 화면이 없다) 예약한 소리를 멈추고 손이 돌리는 빠르기대로 곡을 읽어 낸다(turntable.js). 떼면 그 자리에서 이어 재생한다.
+// 효과 값은 오토메이션 그래프대로 예약하고, 퍼포먼스에서 재생 중에 돌리면 정지할 때까지 그 값으로 붙잡는다(래치).
+// 레코드판을 잡으면(grab. 퍼포먼스에서 레코드판을 뺀 뒤로 지금은 부르는 화면이 없다) 예약한 소리를 멈추고 손이 돌리는 빠르기대로 곡을 읽어 낸다(turntable.js). 떼면 그 자리에서 이어 재생한다.
 // 믹스의 두 덱은 여기 재생과 따로 돈다(play-engine.js). 트랙과 같은 소리가 나도록 채널(createChannel)만 함께 쓴다.
 // 마스터 끝에는 리미터를 끼워 소리가 0dBFS를 넘으려는 순간에만 줄인다(재생과 내보내기 모두). 리미터는 소리를 약 6ms 늦추므로
 // 메트로놈은 그만큼 늦게 치고, 내보낼 때는 그만큼 앞을 잘라 낸다.
@@ -252,7 +252,7 @@ export const createChannel = (context, destination, withMeter, returns = null, {
     limiter?.dispose();
   };
 
-  // latched: DJ 타임라인에서 재생 중에 돌려 붙잡아 둔 항목 { 항목: 그래프 값 }. 이 항목은 그래프를 예약하지 않는다.
+  // latched: 퍼포먼스에서 재생 중에 돌려 붙잡아 둔 항목 { 항목: 그래프 값 }. 이 항목은 그래프를 예약하지 않는다.
   // delay: 이 채널이 소리를 늦추는 시간(초, 리미터)
   return {
     input, output: out, auto, panAuto, apply, dispose, meter, rack, dj: dj?.params ?? null, fx: dj, latched: new Map(), delay: limiter?.latency ?? 0,
@@ -492,7 +492,7 @@ export const createEngine = ({ getProject, library }) => {
   };
 
   /**
-   * DJ 타임라인에서 돌린 값(그래프 값, 필터는 -100~100)을 바로 들려주고, 정지할 때까지 그 값으로 붙잡는다.
+   * 퍼포먼스에서 돌린 값(그래프 값, 필터는 -100~100)을 바로 들려주고, 정지할 때까지 그 값으로 붙잡는다.
    * 붙잡는 동안에는 그 항목의 그래프를 읽지 않는다. 재생 중이 아니면 아무것도 하지 않는다.
    */
   const latch = (trackId, key, value) => {
@@ -616,7 +616,7 @@ export const createEngine = ({ getProject, library }) => {
     return Math.min(pass.to, pass.from + Math.max(0, context.currentTime - pass.at));
   };
 
-  /** 지금 재생 구간의 처음과 끝(프로젝트 위치). 반복 중이면 반복 구간이다. DJ 타임라인이 녹화 구간을 반복 경계에 맞출 때 쓴다. */
+  /** 지금 재생 구간의 처음과 끝(프로젝트 위치). 반복 중이면 반복 구간이다. 퍼포먼스가 녹화 구간을 반복 경계에 맞출 때 쓴다. */
   const passBounds = () => {
     if (!transport) return null;
     const { from, to } = currentPass();
@@ -756,7 +756,7 @@ export const createEngine = ({ getProject, library }) => {
     return from;
   };
 
-  /** 정지. 붙잡아 둔 효과도 푼다. 노브에 남은 값은 다음 재생에서 DJ 타임라인이 다시 붙잡게 한다(dj-settings.js). */
+  /** 정지. 붙잡아 둔 효과도 푼다. 노브에 남은 값은 다음 재생에서 퍼포먼스가 다시 붙잡게 한다(dj-settings.js). */
   const stop = () => {
     channels.forEach((channel) => channel.latched.clear());
     stopSources();
@@ -823,7 +823,7 @@ export const createEngine = ({ getProject, library }) => {
     schedulePass(pass);
   };
 
-  /** 재생은 그대로 두고 붙잡아 둔 효과만 푼다(DJ 타임라인을 닫을 때). 그래프 값으로 부드럽게 옮겨 간 뒤 refresh가 그래프를 이어 예약한다. */
+  /** 재생은 그대로 두고 붙잡아 둔 효과만 푼다(퍼포먼스를 닫을 때). 그래프 값으로 부드럽게 옮겨 간 뒤 refresh가 그래프를 이어 예약한다. */
   const unlatch = () => {
     if (!transport) return;
     getProject().tracks.forEach((track) => {

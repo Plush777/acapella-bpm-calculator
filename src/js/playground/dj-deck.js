@@ -1,4 +1,4 @@
-// 디제잉 장비 부품. DJ 타임라인(dj-timeline.js)과 믹스(dj-play.js, 덱 두 개와 믹서)가 함께 쓴다.
+// 디제잉 장비 부품. 퍼포먼스(dj-timeline.js)와 믹스(dj-play.js, 덱 두 개와 믹서)가 함께 쓴다.
 // 여기에는 모양과 손동작만 있다. 무엇을 움직이는지는 부르는 쪽이 정한다.
 // - createKnobs: 효과 노브 다섯. 노브 위에 이름과 단축키 글자, 아래에 값과 그 양옆의 화살표 단추(< 0% >)를 둔다. 화살표는 한 단계(25%)씩 옮긴다. EQ에는 addEqArrows로 붙인다.
 //   노브 다섯은 덱 안이 아니라 맨 위의 가로 줄(fxRowHtml)에 놓는다.
@@ -61,7 +61,7 @@ export const knobValueAt = (knob, at) => Number(knob.dataset.min) + at * (Number
 /* ---------- 노브 단축키 ---------- */
 
 // 효과 노브와 EQ 노브의 단축키. Q 줄은 효과, Z 줄은 EQ이고, 키보드 왼쪽이 덱 A, 오른쪽이 덱 B다(패드는 숫자 줄이 A, 가운데 줄이 B).
-// DJ 타임라인의 효과 노브는 덱 A의 키를 쓴다. 패드도 덱 A와 같은 숫자 줄이다. EQ는 콘솔에 있어 키가 없다.
+// 퍼포먼스의 효과 노브는 덱 A의 키를 쓴다. 패드도 덱 A와 같은 숫자 줄이다. EQ는 콘솔에 있어 키가 없다.
 // 이미 쓰는 I(인스펙터), X(콘솔), B(샘플 브라우저)는 건너뛴다. 글자는 노브 이름 옆에 적는다.
 // 톡 누르면 한 단계(25%) 오른쪽으로, Shift와 함께 누르면 왼쪽으로 돌린다. 꺼진 효과는 처음 누르면 50%로 켠다.
 // 꾹 누르면 1%씩 돌고, 끝에서 다시 누르면 되돌아온다(dj-knob-keys.js).
@@ -117,7 +117,7 @@ export const showEq = (knob, db) => {
 
 /**
  * 효과 노브 줄 하나. 맨 위에 노브 다섯을 가로로 나란히 둔다(rekordbox의 FX 줄처럼).
- * DJ 타임라인은 줄 하나가 전체 너비를 쓰고, 믹스는 덱 A와 덱 B의 줄을 반씩 나란히 둔다.
+ * 퍼포먼스는 줄 하나가 전체 너비를 쓰고, 믹스는 덱 A와 덱 B의 줄을 반씩 나란히 둔다.
  * letter를 주면 바깥쪽에 덱의 색으로 덱 글자 칸을 세운다(아래 효과음 패드와 같다). 노브는 createKnobs로 안쪽 .deck-knobs에 그린다.
  */
 export const fxRowHtml = (side, name, letter = '') => `<div class="booth-fx-deck" data-side="${side}" role="group" aria-label="${name} 효과">${
@@ -134,7 +134,7 @@ export const fxPickHtml = (name, tip = `켜면 고른 효과를 터치 패드 �
       </div>`;
 };
 
-/** 터치 패드. 믹스는 바로 아래에 효과 고르기를 두고, DJ 타임라인은 왼쪽 칸에 따로 둔다(pick: ''). */
+/** 터치 패드. 믹스는 바로 아래에 효과 고르기를 두고, 퍼포먼스는 왼쪽 칸에 따로 둔다(pick: ''). */
 export const touchHtml = (name, pick = fxPickHtml(name)) => `<div class="deck-touch">
       <div class="deck-pad" title="누르고 있는 동안만 효과가 걸립니다. 좌우는 Filter(왼쪽 LP, 오른쪽 HP), 위로 갈수록 FX에서 고른 효과가 세집니다."><span class="deck-pad-fx"></span><i class="deck-dot"></i></div>
       ${pick}
@@ -302,7 +302,7 @@ const fxKnobHtml = (param, note, keys) => {
 /**
  * 효과 노브 다섯 개를 el 안에 만든다.
  * @param {object} deck read(key): { value, latched(붙잡아 건 값인지), waiting(맞춰 두었지만 아직 걸지 않았는지), ready(누르면 걸릴 세팅값, 없으면 0) }.
- *   waiting과 ready는 DJ 타임라인에만 있다(dj-settings.js). write(key, value): 움직였으면 true,
+ *   waiting과 ready는 퍼포먼스에만 있다(dj-settings.js). write(key, value): 움직였으면 true,
  *   live(): 지금 노브를 움직일 수 있는지, note: 설명 끝에 붙일 말, keys: 노브마다 적을 단축키 글자 { filter: 'Q', … }
  * @returns {{ draw: () => void, byKey: object }} draw는 노브를 지금 값에 맞춘다.
  *   byKey는 단축키로 돌릴 노브 묶음(dj-knob-keys.js)을 효과 이름마다 { filter: { min, max, value, … }, … }로 담는다.
@@ -440,8 +440,8 @@ export const createKnobs = (el, { read, write, live, note = '', keys = {} }) => 
  * 터치 패드(touchHtml). 누르는 동안만 필터와 고른 효과를 걸고, 떼면 누르기 전 값으로 돌린다.
  * 옆의 ON/OFF 단추는 고른 효과를 패드 한가운데 값(MIDDLE)으로 켜 두거나 끈다(0). 처음에는 꺼져 있다.
  * 단추는 따로 상태를 두지 않고 고른 효과가 지금 걸려 있는지(0보다 큰지)를 보인다. 노브나 그래프로 건 것도 켜짐으로 보인다.
- * @param {Element} el 덱. DJ 타임라인은 효과 고르기가 왼쪽 칸에 따로 있어 판 전체를 준다
- * @param {object} deck createKnobs와 같은 read, write. DJ 타임라인은 세팅값과 섞이지 않게 아래를 따로 준다(dj-settings.js).
+ * @param {Element} el 덱. 퍼포먼스는 효과 고르기가 왼쪽 칸에 따로 있어 판 전체를 준다
+ * @param {object} deck createKnobs와 같은 read, write. 퍼포먼스는 세팅값과 섞이지 않게 아래를 따로 준다(dj-settings.js).
  *   heard(key): 지금 들리는 값, flip(key, on, middle): 켜고 끄기,
  *   touch(key, value): 누르는 동안 움직이기(걸 수 없으면 false), untouch([[key, 누르기 전 값], …]): 떼기
  * @returns {{ draw: () => void }} draw는 ON/OFF 단추를 지금 값에 맞춘다. 노브와 함께 매 화면마다 부른다.

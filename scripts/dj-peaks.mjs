@@ -1,4 +1,4 @@
-// DJ 효과음 패드 소리의 파형(막대 높이)을 만든다. 'DJ FX 종류 설정' 창이 줄마다 그린다.
+// DJ 효과음 패드 소리의 파형(막대 높이)을 만든다. '효과음 종류 설정' 창이 줄마다 그린다.
 //   npm run dj:peaks  ->  src/js/playground/dj-peaks.js
 // src/audio/dj의 MP3를 화면 없는 Chrome으로 풀어 막대로 줄인다(Node에는 MP3를 푸는 도구가 없다).
 // npm run dj:sounds로 소리를 바꿨으면 이 스크립트도 다시 돌린다. Chrome이 다른 곳에 있으면 CHROME 환경 변수로 알려 준다.

@@ -41,7 +41,7 @@ const run = async () => {
 
   const token = process.env.DJ_SOUNDS_TOKEN?.trim();
   if (!token) {
-    const text = `DJ 효과음 ${missing.length}개가 없고 DJ_SOUNDS_TOKEN도 없습니다. docs/playground.md의 'DJ FX 종류 설정'을 봐 주세요.`;
+    const text = `DJ 효과음 ${missing.length}개가 없고 DJ_SOUNDS_TOKEN도 없습니다. docs/playground.md의 '효과음 종류 설정'을 봐 주세요.`;
     // Render에서는 멈춘다. 소리 없는 사이트가 말없이 배포되지 않고, 앞서 배포한 것이 그대로 남는다.
     if (process.env.RENDER) throw new Error(text);
     console.warn(`${text} 이대로 빌드하면 DJ 패드의 기본 소리가 나지 않습니다.`);

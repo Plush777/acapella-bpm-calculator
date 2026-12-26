@@ -100,9 +100,9 @@
           <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="inspector"><span>인스펙터</span><kbd>I</kbd></button>
           <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="console"><span>콘솔</span><kbd>X</kbd></button>
           <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="samples"><span>샘플 브라우저</span><kbd>B</kbd></button>
-          <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="dj-timeline"><span>DJ 타임라인</span></button>
+          <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="dj-timeline"><span>퍼포먼스</span></button>
           <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="dj-play"><span>믹스</span></button>
-          <button type="button" role="menuitem" data-act="dj-kinds"><span>DJ FX 종류 설정…</span></button>
+          <button type="button" role="menuitem" data-act="dj-kinds"><span>효과음 종류 설정…</span></button>
           <hr role="separator">
           <button type="button" role="menuitem" data-act="zoom-in"><span>확대</span><kbd>Ctrl+→</kbd></button>
           <button type="button" role="menuitem" data-act="zoom-out"><span>축소</span><kbd>Ctrl+←</kbd></button>
@@ -188,7 +188,7 @@
       </div>
     </section>
 
-    <!-- 컨트롤 바: 가운데는 재생과 LCD, 스냅, DJ 타임라인 단추, 오른쪽은 마스터 볼륨. -->
+    <!-- 컨트롤 바: 가운데는 재생과 LCD, 스냅, 퍼포먼스 단추, 오른쪽은 마스터 볼륨. -->
     <header class="bar" aria-label="컨트롤 바">
       <!-- 프로젝트 이름은 탭 줄에 있다(더블클릭해 고친다). 이 칸은 가운데를 맞추려고 비워 둔다. -->
       <div class="bar-side"></div>
@@ -245,8 +245,8 @@
             <svg class="icon" aria-hidden="true"><use href="img/icons.svg#magnet"/></svg>
           </button>
         </span>
-        <!-- 트랙 화면 위에 DJ 타임라인(#dj-timeline)을 펴고 접는다 -->
-        <button type="button" class="cbtn djt-toggle" id="djt-toggle" title="DJ 타임라인: 판에서 고른 트랙에 효과 노브, 터치 패드, 효과음 패드로 디제잉 효과를 입힙니다. 다시 누르면 접습니다." aria-label="DJ 타임라인" aria-pressed="false" aria-controls="dj-timeline">
+        <!-- 트랙 화면 위에 퍼포먼스(#dj-timeline)를 펴고 접는다 -->
+        <button type="button" class="cbtn djt-toggle" id="djt-toggle" title="퍼포먼스: 판에서 고른 트랙에 효과 노브, 터치 패드, 효과음 패드로 디제잉 효과를 입힙니다. 다시 누르면 접습니다." aria-label="퍼포먼스" aria-pressed="false" aria-controls="dj-timeline">
           <svg class="icon" aria-hidden="true"><use href="img/icons.svg#dj"/></svg>
         </button>
       </div>
@@ -386,8 +386,8 @@
           <li>트랙의 'Clip' 칸에서 <b>Gain</b>: 클립 게인 그래프(빨강)</li>
           <li>그래프 점 오른쪽 클릭: 값 입력, 지우기, 구간 모양</li>
           <li>그래프 빈 곳 좌우로 끌기: 구간 고르기, <kbd>Ctrl</kbd><kbd>C</kbd> / <kbd>Ctrl</kbd><kbd>V</kbd>로 다른 트랙에도 복사</li>
-          <li>스냅 옆 턴테이블 그림 <b>DJ 타임라인</b>: 왼쪽 칸에서 트랙을 고르고 재생하며 필터, 에코 노브 돌리기, 패드(<kbd>1</kbd>~<kbd>0</kbd>) 누르기. <b>REC</b>를 켜면 그래프와 클립으로 남기</li>
-          <li><b>DJ FX 종류 설정</b>: 패드마다 네다섯 가지 소리를 들어 보고 하나 고르기</li>
+          <li>스냅 옆 턴테이블 그림 <b>퍼포먼스</b>: 왼쪽 칸에서 트랙을 고르고 재생하며 필터, 에코 노브 돌리기, 패드(<kbd>1</kbd>~<kbd>0</kbd>) 누르기. <b>REC</b>를 켜면 그래프와 클립으로 남기</li>
+          <li><b>효과음 종류 설정</b>: 패드마다 네다섯 가지 소리를 들어 보고 하나 고르기</li>
           <li>왼쪽 <b>믹스</b> 단추: 덱 두 개로 두 곡을 이어 섞기. 위쪽 탭 줄에 탭이 따로 생겨 프로젝트 탭과 오가기. <b>REC</b>를 켜면 들리는 소리를 WAV나 MP3로 남기기</li>
           <li>왼쪽 세로 단추 위아래로 끌기: <b>단추 순서 바꾸기</b></li>
         </ul>
@@ -469,17 +469,17 @@
       <div class="splitter v" id="split-sample" hidden></div>
 
       <div class="stage">
-        <!-- DJ 타임라인(dj-timeline.js). 컨트롤 바의 DJ 타임라인 단추로 트랙 화면 위에 편다. 재생은 컨트롤 바, EQ와 볼륨은 콘솔의 것을 쓴다.
+        <!-- 퍼포먼스(dj-timeline.js). 컨트롤 바의 퍼포먼스 단추로 트랙 화면 위에 편다. 재생은 컨트롤 바, EQ와 볼륨은 콘솔의 것을 쓴다.
              왼쪽 칸(djt-side)은 아래 트랙 헤더와 폭이 같고, 맨 위 줄(djt-head)은 아래 '트랙 N' 줄과 같은 모양이다. 오른쪽(djt-main)은 왼쪽 끝에 터치 패드를 세우고, 그 옆에 효과 노브 줄과 효과음 패드 줄을 쌓는다. 높이는 정해져 있다.
              터치 패드와 효과 노브 줄은 스크립트가 그려 넣는다.
              폰에서는 터치 패드, 효과 노브, 효과음 패드 가운데 하나만 보이고, 보기 단추(djt-view)로 바꾼다. 터치 패드 옆에는 고른 효과음 패드 네 개까지가 함께 보인다.
              눕히면 판이 트랙 화면의 왼쪽에 선다. -->
-        <section class="booth dj" id="dj-timeline" aria-label="DJ 타임라인" hidden>
+        <section class="booth dj" id="dj-timeline" aria-label="퍼포먼스" hidden>
           <div class="djt-panel" id="djt-panel">
             <div class="djt-side" role="group" aria-label="녹화, 트랙, 효과">
               <!-- 이름 자리에는 녹화 대기와 녹화 중에 그 상태가 보인다(dj.js). 화면 읽기 프로그램은 아래 상태 글(dj-status)을 읽는다. -->
               <div class="djt-head">
-                <span class="djt-title" aria-hidden="true">DJ 타임라인</span>
+                <span class="djt-title" aria-hidden="true">퍼포먼스</span>
                 <button type="button" class="dj-rec" aria-pressed="false">
                   <svg class="icon" aria-hidden="true"><use href="img/icons.svg#record"/></svg>REC
                 </button>
@@ -497,7 +497,7 @@
               <div class="djt-fx"></div>
               <div class="dj-pad-tools">
                 <button type="button" class="ibtn" data-act="kinds" title="패드마다 네다섯 가지 소리를 들어 보고 하나를 고릅니다.">
-                  <svg class="icon" aria-hidden="true"><use href="img/icons.svg#gear"/></svg><span>DJ FX 종류 설정</span>
+                  <svg class="icon" aria-hidden="true"><use href="img/icons.svg#gear"/></svg><span>효과음 종류 설정</span>
                 </button>
                 <button type="button" class="ibtn" data-act="hush" title="나고 있는 패드 소리를 모두 멈춥니다." disabled>
                   <svg class="icon" aria-hidden="true"><use href="img/icons.svg#stop"/></svg>소리 멈춤
@@ -512,7 +512,7 @@
             </div>
           </div>
         </section>
-        <!-- DJ 타임라인의 노브 줄 오른쪽 끝에 두는 ⓘ. 설명 상자(djt-keys-tip)는 판 안에서 잘리지 않게 페이지 끝에 있다. -->
+        <!-- 퍼포먼스의 노브 줄 오른쪽 끝에 두는 ⓘ. 설명 상자(djt-keys-tip)는 판 안에서 잘리지 않게 페이지 끝에 있다. -->
         <template id="djt-keys-btn">
           <button type="button" class="win-tip-btn dj-keys-btn" aria-label="효과 노브 단축키 설명" aria-describedby="djt-keys-tip">
             <svg class="icon" aria-hidden="true"><use href="img/icons.svg#info"/></svg>
@@ -548,7 +548,7 @@
             </div>
             <div class="dj-pad-tools">
               <button type="button" class="ibtn" data-act="kinds" title="패드마다 네다섯 가지 소리를 들어 보고 하나를 고릅니다.">
-                <svg class="icon" aria-hidden="true"><use href="img/icons.svg#gear"/></svg>DJ FX 종류 설정
+                <svg class="icon" aria-hidden="true"><use href="img/icons.svg#gear"/></svg>효과음 종류 설정
               </button>
               <button type="button" class="ibtn" data-act="hush" title="나고 있는 패드 소리를 모두 멈춥니다." disabled>
                 <svg class="icon" aria-hidden="true"><use href="img/icons.svg#stop"/></svg>소리 멈춤
@@ -614,9 +614,9 @@
       <span class="ph-lcd"><b id="ph-bpm"></b><small>BPM</small></span>
       <span class="ph-lcd"><b id="ph-meter"></b><small>박자</small></span>
     </button>
-    <!-- 폰 화면의 DJ 타임라인 바(phone.js): 어레인지에서만 보이고, 누르면 바로 아래(눕히면 왼쪽)에 DJ 타임라인을 펴고 접는다 -->
+    <!-- 폰 화면의 퍼포먼스 바(phone.js): 어레인지에서만 보이고, 누르면 바로 아래(눕히면 왼쪽)에 퍼포먼스를 펴고 접는다 -->
     <button type="button" class="ph-djt" id="ph-djt" data-act="dj-timeline" aria-expanded="false" aria-controls="dj-timeline">
-      <svg class="icon" aria-hidden="true"><use href="img/icons.svg#dj"/></svg><span>DJ 타임라인</span><svg class="icon ph-djt-fold" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
+      <svg class="icon" aria-hidden="true"><use href="img/icons.svg#dj"/></svg><span>퍼포먼스</span><svg class="icon ph-djt-fold" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
     </button>
     <!-- 세로로 든 폰의 콘솔: BPM과 박자 자리에 곡 전체의 위치 막대를 둔다(phone-seek.js) -->
     <div class="ph-seek" id="ph-seek" role="slider" tabindex="0" aria-label="재생 위치" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-disabled="true">
@@ -675,7 +675,7 @@
 
   <p class="toast" id="toast" role="status" aria-live="polite"></p>
 
-  <!-- 노브 단축키 설명(dj-knob-keys.js의 bindKeysTip). DJ 타임라인은 노브 줄 오른쪽 끝, 믹스는 머리 줄의 ⓘ에 마우스를 올리거나 포커스하면 그 아래에 뜬다. -->
+  <!-- 노브 단축키 설명(dj-knob-keys.js의 bindKeysTip). 퍼포먼스는 노브 줄 오른쪽 끝, 믹스는 머리 줄의 ⓘ에 마우스를 올리거나 포커스하면 그 아래에 뜬다. -->
   <div class="win-tip-box dj-keys-tip" role="tooltip" id="djt-keys-tip">
     <b>효과 노브 단축키</b> <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd>
     <dl class="win-tip-list">
@@ -818,10 +818,10 @@
     </div>
   </dialog>
 
-  <!-- DJ FX 종류 설정 창 (dj-kinds.js). 효과음 패드마다 네다섯 가지 소리를 들어 보고 하나를 고른다 -->
+  <!-- 효과음 종류 설정 창 (dj-kinds.js). 효과음 패드마다 네다섯 가지 소리를 들어 보고 하나를 고른다 -->
   <dialog class="win-dialog fxk" id="dj-kinds" aria-labelledby="fxk-title">
     <div class="win-titlebar">
-      <h2 id="fxk-title">DJ FX 종류 설정</h2>
+      <h2 id="fxk-title">효과음 종류 설정</h2>
       <button type="button" class="win-close" data-act="close" title="닫기 (Esc)" aria-label="닫기">
         <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
       </button>
@@ -1035,7 +1035,7 @@
     </div>
   </dialog>
 
-  <!-- 단축키와 사용법 창. DJ FX 종류 설정 창과 같은 모양이다. 고를 것이 없으므로 완료 단추 없이 제목 줄의 닫기만 둔다 -->
+  <!-- 단축키와 사용법 창. 효과음 종류 설정 창과 같은 모양이다. 고를 것이 없으므로 완료 단추 없이 제목 줄의 닫기만 둔다 -->
   <dialog class="win-dialog hlp" id="help" aria-labelledby="help-title">
     <div class="win-titlebar">
       <h2 id="help-title">단축키와 사용법</h2>
@@ -1059,9 +1059,9 @@
             <div><dt>트랙 머리 누르기</dt><dd>왼쪽의 트랙 아이콘을 누르면 아래에 트랙 편집 줄을 띄웁니다. 뮤트, 솔로, 이름 바꾸기, 오토메이션, 게인 그래프, 순서 옮기기, 지우기가 있습니다. 다시 누르면 닫힙니다.</dd></div>
             <div><dt>눈금자 끌기</dt><dd>반복 구간을 정합니다.</dd></div>
             <div><dt>콘솔의 위치 막대</dt><dd>시간 오른쪽의 막대가 곡 전체입니다. 누르거나 끌면 재생선이 그 자리로 갑니다.</dd></div>
-            <div><dt>DJ 타임라인</dt><dd><b>어레인지</b>의 위쪽 <b>DJ 타임라인</b> 바를 누르면 펴지고, 다시 누르면 접힙니다. 트랙에 놓은 소리에 디제잉 효과를 입힙니다. 터치 패드, 효과 노브, 효과음 가운데 하나를 골라 씁니다. 터치 패드 옆에는 효과음 패드 네 개가 함께 있어, 문지르면서 칠 수 있습니다. 어느 패드를 둘지는 <b>효과음</b>의 <b>DJ FX 종류 설정</b> 맨 위에서 고릅니다. 아래 트랙(눕히면 오른쪽)은 트랙 화면과 똑같이 고칩니다.</dd></div>
+            <div><dt>퍼포먼스</dt><dd><b>어레인지</b>의 위쪽 <b>퍼포먼스</b> 바를 누르면 펴지고, 다시 누르면 접힙니다. 트랙에 놓은 소리에 디제잉 효과를 입힙니다. 터치 패드, 효과 노브, 효과음 가운데 하나를 골라 씁니다. 터치 패드 옆에는 효과음 패드 네 개가 함께 있어, 문지르면서 칠 수 있습니다. 어느 패드를 둘지는 <b>효과음</b>의 <b>효과음 종류 설정</b> 맨 위에서 고릅니다. 아래 트랙(눕히면 오른쪽)은 트랙 화면과 똑같이 고칩니다.</dd></div>
             <div><dt>믹스</dt><dd>덱 두 개에 곡을 올려 이어 섞습니다. 맨 위의 <b>어레인지</b>를 누르면 프로젝트로 돌아갑니다.</dd></div>
-            <div><dt>폰 눕히기</dt><dd>타임라인을 길게 봅니다. 시간은 맨 위 줄에(화면이 넓으면 재생 단추도), DJ 타임라인은 트랙의 왼쪽에, 늘이기나 피치 같은 편집 판은 오른쪽에 놓입니다. 쓰는 법은 같습니다.</dd></div>
+            <div><dt>폰 눕히기</dt><dd>타임라인을 길게 봅니다. 시간은 맨 위 줄에(화면이 넓으면 재생 단추도), 퍼포먼스는 트랙의 왼쪽에, 늘이기나 피치 같은 편집 판은 오른쪽에 놓입니다. 쓰는 법은 같습니다.</dd></div>
           </dl>
         </section>
         <section class="hlp-group" aria-labelledby="hlp-1">
@@ -1120,12 +1120,12 @@
         <section class="hlp-group" aria-labelledby="hlp-5">
           <h3 class="hlp-head" id="hlp-5">DJ</h3>
           <dl>
-            <div><dt>DJ 타임라인</dt><dd>컨트롤 바의 스냅 옆 턴테이블 그림 단추(<b>DJ 타임라인</b>)를 누르면 트랙 화면 위에 디제잉 효과를 입히는 판이 펴집니다. 다시 누르면 접힙니다. 재생, 반복, M, S, EQ, 볼륨은 컨트롤 바와 트랙 화면, 콘솔의 것을 그대로 씁니다. 효과는 왼쪽 칸의 <b>트랙</b>에서 고른 트랙에 걸립니다. <kbd>↑</kbd> <kbd>↓</kbd>로 위아래 트랙으로 옮길 수도 있습니다. 트랙 화면에서 다른 트랙이나 클립을 눌러도 바뀌지 않습니다. 판을 펴 둔 동안 <b>콘솔</b>은 화면 아래에 겹쳐 뜨므로, 위로 끌어 올려도 판과 트랙 화면의 크기가 바뀌지 않습니다. 창이 낮으면 콘솔을 잠시 접어 두었다가 판을 접을 때 되돌립니다.</dd></div>
+            <div><dt>퍼포먼스</dt><dd>컨트롤 바의 스냅 옆 턴테이블 그림 단추(<b>퍼포먼스</b>)를 누르면 트랙 화면 위에 디제잉 효과를 입히는 판이 펴집니다. 다시 누르면 접힙니다. 재생, 반복, M, S, EQ, 볼륨은 컨트롤 바와 트랙 화면, 콘솔의 것을 그대로 씁니다. 효과는 왼쪽 칸의 <b>트랙</b>에서 고른 트랙에 걸립니다. <kbd>↑</kbd> <kbd>↓</kbd>로 위아래 트랙으로 옮길 수도 있습니다. 트랙 화면에서 다른 트랙이나 클립을 눌러도 바뀌지 않습니다. 판을 펴 둔 동안 <b>콘솔</b>은 화면 아래에 겹쳐 뜨므로, 위로 끌어 올려도 판과 트랙 화면의 크기가 바뀌지 않습니다. 창이 낮으면 콘솔을 잠시 접어 두었다가 판을 접을 때 되돌립니다.</dd></div>
             <div><dt>DJ 효과와 녹화</dt><dd>재생하면서 Filter(왼쪽은 LP, 오른쪽은 HP), Echo, Reverb, Flanger, Phaser 노브를 돌립니다. 에코 간격과 플랜저, 페이저가 오르내리는 빠르기는 템포를 따릅니다. 돌린 값은 정지해도 노브에 남아 다음 재생에서 이어서 걸리고, 노브를 더블클릭하면 끕니다. <b>멈춰 있을 때</b> 노브를 맞추면 세팅값이 되어 노란 점선으로 기다립니다. 재생하면서 단축키나 노브를 누르면 그 값으로 걸립니다. 값 양옆의 <b>&lt;</b> <b>&gt;</b> 단추나 <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> 키로 한 단계씩 돌릴 수도 있습니다. 키를 <b>꾹 누르면</b> 1%씩 움직이고, 누른 채 <kbd>←</kbd> <kbd>→</kbd>를 누르면 줄이고 키웁니다. 100%에서 다시 누르면 내려갑니다. <b>터치 패드</b>는 누르고 있는 동안만 필터와 왼쪽 칸의 <b>FX</b>에서 고른 효과를 겁니다. FX 옆의 <b>ON/OFF</b>를 켜면 고른 효과가 패드 한가운데 값(50%)으로 걸려 있고, 다시 누르면 꺼집니다. <b>REC</b>를 켜고 재생하면 정지할 때 움직임이 고른 트랙의 오토메이션 레인(그래프)으로 남고, 효과음 패드(<kbd>1</kbd>~<kbd>0</kbd>)를 누른 자리에는 'DJ 효과음' 트랙에 클립이 놓입니다. 녹화 한 번은 <kbd>Ctrl</kbd> <kbd>Z</kbd> 한 번으로 되돌립니다. 녹화하지 않을 때도 누른 효과음은 소리가 나는 동안 그 자리에 <b>클립 모양</b>으로 보여 얼마나 길게 나는지 알 수 있고, 끝날 때까지 그 패드는 다시 눌리지 않습니다. 먼저 끝내려면 <b>소리 멈춤</b>을 누릅니다. 재생을 시작하거나 정지해도 끝납니다. 패드에 오디오 파일을 끌어 놓으면 그 소리로 바뀝니다.</dd></div>
-            <div><dt>DJ FX 종류 설정</dt><dd>효과음 패드마다 네다섯 가지 소리가 있습니다. DJ 타임라인의 왼쪽 칸이나 믹스의 믹서 아래에 있는 <b>DJ FX 종류 설정</b>을 눌러 재생 단추로 들어 보고, 줄을 눌러 하나를 고릅니다. 고른 소리는 이 브라우저에 기억합니다. 긴 소리는 <b>소리 멈춤</b>으로 멈춥니다.</dd></div>
+            <div><dt>효과음 종류 설정</dt><dd>효과음 패드마다 네다섯 가지 소리가 있습니다. 퍼포먼스의 왼쪽 칸이나 믹스의 믹서 아래에 있는 <b>효과음 종류 설정</b>을 눌러 재생 단추로 들어 보고, 줄을 눌러 하나를 고릅니다. 고른 소리는 이 브라우저에 기억합니다. 긴 소리는 <b>소리 멈춤</b>으로 멈춥니다.</dd></div>
             <div><dt>레코드판 (믹스)</dt><dd>레코드판을 잡으면 그 덱의 음악이 멈추고, 돌리면 판 돌아가는 소리와 함께 재생 위치가 앞뒤로 움직입니다. 놓으면 그 자리에서 이어 재생합니다. 정지 중에 돌려도 소리를 들으며 위치를 옮길 수 있습니다.</dd></div>
             <div><dt>믹스</dt><dd>왼쪽 세로 단추 줄의 <b>믹스</b>를 누르면 위쪽 탭 줄에 <b>믹스</b> 탭이 생기고 덱 두 개와 곡 목록이 열립니다. 프로젝트 탭을 누르면 트랙 화면으로 돌아가고, 믹스 탭은 남아 있어 다시 누르면 이어서 쓸 수 있습니다. 탭의 ×나 <kbd>Esc</kbd>를 누르면 닫힙니다. 프로젝트의 재생선과 상관없이 덱마다 곡을 하나씩 올려 따로 재생하고, <b>크로스페이더</b>로 한 곡에서 다른 곡으로 넘어갑니다. <b>SYNC</b>를 켜면 다른 덱의 템포를 따라가고 박을 맞춥니다. 곡이 없는 덱은 재생, SYNC 같은 단추가 꺼져 있습니다. 템포를 바꾸면 레코드판처럼 음높이도 함께 바뀌고, 템포 슬라이더를 더블클릭하거나 <b>RESET</b>을 누르면 곡의 원래 템포로 돌아갑니다. <b>REC</b>는 덱에 곡을 하나 이상 올리면 켤 수 있고, 켜고 재생하면 들리는 소리가 그대로 담깁니다. 다시 누르면 위쪽에 한 줄로 남아 <b>WAV로 저장</b>, <b>MP3로 저장</b>(320kbps, 작은 파일)하거나 트랙에 놓을 수 있습니다. 맨 위의 <b>효과 노브</b> 줄은 바 오른쪽 끝의 꺾쇠 단추나 바 더블클릭으로 콘솔처럼 접고 폅니다. 접어도 걸어 둔 효과와 단축키는 그대로입니다. 효과음 패드는 덱마다 한 벌씩 있고, 소리가 그 덱의 EQ, 볼륨, 크로스페이더, 효과를 지나 나갑니다. 곡마다 다른 음량은 저절로 비슷하게 맞추고, 효과음이 묻히지 않게 곡을 조금 낮춥니다. 전체 소리가 작으면 <b>마스터</b>를 올립니다. 덱 A의 패드는 <kbd>1</kbd>~<kbd>0</kbd>, 덱 B의 패드는 <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> <kbd>;</kbd>로 누릅니다. <kbd>Space</kbd>는 마지막에 만진 덱을 재생하고 멈춥니다.</dd></div>
-            <div><dt>DJ 화살표 단추와 단축키</dt><dd>효과 노브와 믹스의 EQ 노브는 값 양옆의 <b>&lt;</b> <b>&gt;</b> 단추를 누르면 한 단계(25%)씩 내리고 올립니다. EQ는 -24, -12, 0, +6, +12dB입니다. 키보드로는 덱 A의 효과(Filter, Echo, Reverb, Flanger, Phaser)가 <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd>, EQ(HI, MID, LO)가 <kbd>Z</kbd> <kbd>C</kbd> <kbd>V</kbd>이고, 덱 B의 효과가 <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> <kbd>P</kbd> <kbd>[</kbd>, EQ가 <kbd>N</kbd> <kbd>M</kbd> <kbd>,</kbd>입니다. 톡 누르면 한 단계(25%)씩 올리고, <b>꾹 누르면</b> 1%씩 움직입니다. 키를 <b>누른 채</b> <kbd>←</kbd> <kbd>→</kbd>를 누르면 1%씩 줄이고 키웁니다. <kbd>Shift</kbd>와 함께 누르면 내립니다. 꺼진 효과는 처음 누르면 50%로 켜집니다. 100%에서 다시 누르면 75, 50, 25, 0%로 내려갔다가 다시 올라갑니다. Filter는 키가 HP 쪽, <kbd>Shift</kbd>가 LP 쪽이고, EQ와 함께 끝에서 다시 누르면 가운데까지 되돌아옵니다. 노브 키를 누르고 있지 않을 때 <kbd>←</kbd> <kbd>→</kbd>는 크로스페이더를 한 단계씩 옮깁니다. 키 글자는 노브 이름 옆에, 누르는 방법은 ⓘ(믹스는 머리 줄, DJ 타임라인은 노브 줄 오른쪽 끝)에도 적혀 있습니다. DJ 타임라인의 효과 노브와 패드도 덱 A의 키(<kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd>, <kbd>1</kbd>~<kbd>0</kbd>)를 쓰고, 효과 노브는 미리 맞춰 둔 세팅값이 있으면 그 값부터 걸립니다. DJ 타임라인에서 EQ는 콘솔에서 돌립니다.</dd></div>
+            <div><dt>DJ 화살표 단추와 단축키</dt><dd>효과 노브와 믹스의 EQ 노브는 값 양옆의 <b>&lt;</b> <b>&gt;</b> 단추를 누르면 한 단계(25%)씩 내리고 올립니다. EQ는 -24, -12, 0, +6, +12dB입니다. 키보드로는 덱 A의 효과(Filter, Echo, Reverb, Flanger, Phaser)가 <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd>, EQ(HI, MID, LO)가 <kbd>Z</kbd> <kbd>C</kbd> <kbd>V</kbd>이고, 덱 B의 효과가 <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> <kbd>P</kbd> <kbd>[</kbd>, EQ가 <kbd>N</kbd> <kbd>M</kbd> <kbd>,</kbd>입니다. 톡 누르면 한 단계(25%)씩 올리고, <b>꾹 누르면</b> 1%씩 움직입니다. 키를 <b>누른 채</b> <kbd>←</kbd> <kbd>→</kbd>를 누르면 1%씩 줄이고 키웁니다. <kbd>Shift</kbd>와 함께 누르면 내립니다. 꺼진 효과는 처음 누르면 50%로 켜집니다. 100%에서 다시 누르면 75, 50, 25, 0%로 내려갔다가 다시 올라갑니다. Filter는 키가 HP 쪽, <kbd>Shift</kbd>가 LP 쪽이고, EQ와 함께 끝에서 다시 누르면 가운데까지 되돌아옵니다. 노브 키를 누르고 있지 않을 때 <kbd>←</kbd> <kbd>→</kbd>는 크로스페이더를 한 단계씩 옮깁니다. 키 글자는 노브 이름 옆에, 누르는 방법은 ⓘ(믹스는 머리 줄, 퍼포먼스는 노브 줄 오른쪽 끝)에도 적혀 있습니다. 퍼포먼스의 효과 노브와 패드도 덱 A의 키(<kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd>, <kbd>1</kbd>~<kbd>0</kbd>)를 쓰고, 효과 노브는 미리 맞춰 둔 세팅값이 있으면 그 값부터 걸립니다. 퍼포먼스에서 EQ는 콘솔에서 돌립니다.</dd></div>
           </dl>
         </section>
         <section class="hlp-group" aria-labelledby="hlp-6">

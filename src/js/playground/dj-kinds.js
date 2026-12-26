@@ -1,4 +1,4 @@
-// 'DJ FX 종류 설정' 창. 효과음 패드마다 네다섯 가지 소리를 들어 보고 하나를 고른다.
+// '효과음 종류 설정' 창. 효과음 패드마다 네다섯 가지 소리를 들어 보고 하나를 고른다.
 //
 // - 샘플 목록처럼 소리마다 한 줄이다: 재생 단추, 이름과 꼬리표, 파형, 길이, 고른 표시. 맨 위에 열 이름이 있다.
 // - 패드마다 묶음을 하나 두고 묶음끼리 틈을 띄운다. 묶음의 머리 줄에 번호와 이름을 한 번만 적고 그 아래에 네 소리를 놓는다.
@@ -100,7 +100,7 @@ export const createKinds = (dialog, { pads, quick, toggleQuick, measure, choose,
     }, () => {});
   };
 
-  /** '터치 패드 옆에 둘 패드' 칸. DJ 타임라인의 패드와 같은 모양(.dj-pad)이고, 둔 것만 색이 들어온다. */
+  /** '터치 패드 옆에 둘 패드' 칸. 퍼포먼스의 패드와 같은 모양(.dj-pad)이고, 둔 것만 색이 들어온다. */
   const quickHtml = () => {
     if (!quick().shown) return '';
     return `<section class="fxk-quick" role="group" aria-labelledby="fxk-quick-title">
