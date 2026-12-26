@@ -21,6 +21,13 @@ const SIDES = ['a', 'b'];
 const db = createDb('acapella-playground-songs', ['songs', 'files']);
 const baseName = (name) => name.replace(/\.[^.]+$/, '');
 
+/** 이 브라우저에 기억해 둔 곡의 수와, 모두 지우기. 로그아웃할 때 쓴다(main.js). */
+export const countSongs = () => db('songs', 'readonly', (songs) => songs.count());
+export const clearSongs = () => db(['songs', 'files'], 'readwrite', (songs, files) => {
+  songs.clear();
+  files.clear();
+});
+
 /** 곡의 템포. 파일 이름에 있으면 그대로 믿고, 없으면 어림해 소수점까지 다듬는다. */
 const tempoOf = (name, peaks, perPeak) => {
   const named = bpmFromName(name);

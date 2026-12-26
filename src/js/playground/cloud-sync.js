@@ -28,6 +28,15 @@ export const markSynced = (id, savedAt) => write(id, savedAt);
 /** 칸을 지웠을 때 */
 export const forgetSynced = (id) => write(id, undefined);
 
+/** 칸을 모두 지웠을 때 */
+export const forgetAllSynced = () => {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // 막힌 저장소에는 적어 둔 것도 없다.
+  }
+};
+
 /**
  * 칸을 덮어써 저장할 때, 적어 둔 것이 없으면 바로 앞 버전(savedAt)을 맞춘 버전으로 적는다.
  * 이 기능이 생기기 전에 올려 둔 프로젝트를 이어서 고칠 때 다른 버전이라고 묻지 않게 한다. 올린 적이 없는 칸은 클라우드에 없으므로 상관없다.

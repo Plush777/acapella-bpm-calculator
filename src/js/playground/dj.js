@@ -45,6 +45,10 @@ const HOLD = 0.1;                // 노브를 이보다 오래 멈춰 두었으�
 // 패드에 바꿔 넣은 소리는 이 브라우저(IndexedDB)에 패드 자리(key)마다 { name, type, bytes }로 둔다.
 const db = createDb('acapella-playground-dj', ['pads']);
 
+/** 패드에 바꿔 넣은 소리의 수와, 모두 지우기. 로그아웃할 때 쓴다(main.js). */
+export const countPads = () => db('pads', 'readonly', (pads) => pads.count());
+export const clearPads = () => db('pads', 'readwrite', (pads) => pads.clear());
+
 // 패드마다 고른 소리 { 패드 자리: 소리 id }. 사용자가 넣은 파일이면 OWN이고, 고르지 않은 패드는 적지 않는다.
 const PICKS_KEY = 'acapella-playground-dj-kinds';
 const OWN = 'own';
