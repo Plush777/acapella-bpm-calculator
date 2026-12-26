@@ -796,10 +796,13 @@ export const createDj = (host) => {
 
   return {
     render,
-    /** 매 화면마다: 녹화 기록과 노브 표시 */
-    frame: () => {
+    /** 매 화면마다, 화면이 가려져 있는 동안에도: 걸어 둔 노브 값을 붙잡고 녹화를 적는다 */
+    keep: () => {
       settings.keep();
       sample();
+    },
+    /** 매 화면마다: 노브와 판 그리기 */
+    frame: () => {
       if (mode === 'play') {
         play.frame();
         const taped = play.taped();
