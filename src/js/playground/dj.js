@@ -699,7 +699,7 @@ export const createDj = (host) => {
   // 녹화하지 않을 때는 상태 글을 비운다. 쓰는 법은 단추 툴팁에 있다.
   const statusText = () => {
     if (mode === 'play') {
-      if (play.taped() !== null) return '녹음 중: 들리는 소리를 그대로 담고 있습니다. REC를 다시 누르면 WAV나 MP3로 저장할 수 있습니다.';
+      if (play.taped() !== null) return '녹음 중: REC를 다시 누르면 파일로 저장할 수 있습니다.';
       return play.isArmed() ? '녹음 대기: 재생하면 그때부터 소리를 담습니다.' : '';
     }
     if (take) return '녹화 중: 정지하면 그래프와 클립으로 남습니다.';
@@ -752,9 +752,10 @@ export const createDj = (host) => {
   const play = createPlay({ host, root: document.getElementById('booth-play'), onChange: () => renderRec() });
 
   // 화면마다 REC 단추와 상태 글
-  const recs = Object.fromEntries(Object.entries(screens).map(([name, el]) => [name, {
-    button: el.querySelector('.dj-rec'), status: el.querySelector('.dj-status'),
-  }]));
+  const recs = {
+    timeline: { button: screens.timeline.querySelector('.dj-rec'), status: screens.timeline.querySelector('.dj-status') },
+    play: { button: document.getElementById('dj-rec'), status: document.getElementById('dj-rec-status') },   // 믹스의 것은 탭 줄 오른쪽 끝에 있다
+  };
   const recTime = document.getElementById('dj-rec-time');   // 믹스에서 녹음한 시간
   recs.timeline.button.addEventListener('click', toggleRec);
   recs.play.button.addEventListener('click', play.toggleRec);

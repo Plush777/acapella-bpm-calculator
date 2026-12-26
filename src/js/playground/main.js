@@ -1828,7 +1828,7 @@ const renderTabs = () => {
   const inDj = isDjMode();
   const strip = tabList();
   tabStrip.render(strip);
-  byId('tabstrip').hidden = !strip.length;
+  byId('ptab-row').hidden = !strip.length;
   // 프로젝트 탭을 모두 닫으면 작업 화면 대신 빈 화면을 보인다. 믹스는 프로젝트가 없어도 그대로 쓴다.
   const empty = !tabs.length;
   byId('no-project').hidden = !empty || inDj;
@@ -2759,7 +2759,7 @@ const bindLayout = () => {
       keepScroll();
     }
     const booth = byId('dj-booth');
-    const inside = booth.contains(document.activeElement);
+    const inside = [booth, byId('ptab-rec')].some((el) => el.contains(document.activeElement));
     if (!(await setDjMode(open ? 'play' : timelineOn ? 'timeline' : null))) return false;
     showConsole(!open && before.console);
     showInspector(!open && before.inspector);

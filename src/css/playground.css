@@ -180,20 +180,31 @@ select.lcd-input option { color: #000; }
 
 /* ---------- 탭 줄 ---------- */
 
+.ptab-row { display: flex; height: 34px; background: #161618; border-bottom: 1px solid var(--line); }
+
+.ptab-row[hidden] { display: none; }
+
 .tabstrip {
   display: flex;
+  flex: 1 1 auto;
   align-items: flex-end;
   gap: 2px;
-  height: 34px;
+  min-width: 0;
   padding: 0 6px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
-  background: #161618;
-  border-bottom: 1px solid var(--line);
 }
 
-.tabstrip[hidden] { display: none; }
+/*
+ * 믹스의 REC와 녹음 상태 글. 믹스 탭을 보는 동안만 탭 줄 오른쪽 끝에 둔다. 믹스를 스크롤하거나 효과 노브 줄을 접어도 늘 보인다.
+ * 탭이 많아 자리가 모자라면 상태 글부터 줄이고, REC는 녹음한 시간이 붙어도 잘리지 않게 자리를 남긴다.
+ */
+.ptab-rec { display: none; flex: 0 1000 auto; align-items: center; justify-content: flex-end; gap: 10px; min-width: 108px; padding: 0 10px; }
+
+.dj-playing .ptab-rec { display: flex; }
+
+.ptab-rec .dj-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .tabstrip::-webkit-scrollbar { display: none; }
 
@@ -1244,18 +1255,6 @@ select.lcd-input option { color: #000; }
   border-bottom: 1px solid var(--line);
 }
 
-/* 맨 위의 바에는 녹음 상태 글과 REC도 함께 두고, 스크롤해도 위에 붙여 녹음을 언제든 켜고 끌 수 있게 한다. */
-.booth > .booth-fx-bar {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  background: linear-gradient(#3a3a3d, #313134);
-  box-shadow: inset 0 1px 0 var(--edge-hi);
-}
-
-/* 녹음 상태 글은 이름이 아니라 REC에 딸린 말이므로 REC 쪽으로 붙인다. */
-.booth-fx-bar .dj-status { flex: 1; min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-
 .booth-fx-panel { grid-row: 1; grid-column: 1 / -1; min-width: 0; }
 
 /* 접으면 줄 안의 노브만 숨긴다. 칸(.booth-fx-panel)까지 숨기면 빈 첫 줄로 덱이 올라온다. 첫 줄 아래의 틈 8px이 남으므로 위쪽 여백은 뺀다. */
@@ -1284,11 +1283,6 @@ body[data-ph-view="decks"] .booth-fx-bar { height: 36px; }
 body[data-ph-view="decks"] .booth-fx-fold { touch-action: manipulation; }
 
 body[data-ph-view="decks"] .booth-fx-fold::before { content: ""; position: absolute; inset: 0; }
-
-/* REC는 접는 자리보다 위에 두고, 조금 빗나가도 접히지 않고 REC가 눌리게 누르는 자리를 바의 높이만큼 넓힌다. */
-body[data-ph-view="decks"] .booth-fx-bar .dj-rec { position: relative; z-index: 1; height: 26px; padding: 0 10px 0 8px; touch-action: manipulation; }
-
-body[data-ph-view="decks"] .booth-fx-bar .dj-rec::before { content: ""; position: absolute; inset: -6px -8px; }
 
 /* 접은 동안 걸려 있는 효과가 있으면 이름 옆에 켜는 노란 불 */
 .booth-fx-bar.lit .booth-fx-title::after {
@@ -1964,8 +1958,8 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 #dj-booth[data-stack] .booth-fx-panel { display: none; }   /* 노브 줄이 덱 안으로 옮겨 가 비어 있다 */
 
-/* 노브 줄이 없으므로 맨 위의 바에는 상태 글과 REC만 남긴다. 단축키 설명 ⓘ는 덱 A의 효과 노브 이름 옆으로 옮겨 간다. */
-#dj-booth[data-stack] > .booth-fx-bar :is(.booth-fx-title, .booth-fx-fold) { display: none; }
+/* 접을 노브 줄이 없으므로 맨 위의 바도 감춘다. 단축키 설명 ⓘ는 덱 A의 효과 노브 이름 옆으로 옮겨 간다. */
+#dj-booth[data-stack] > .booth-fx-bar { display: none; }
 
 #dj-booth[data-stack] .deck-part .dj-keys-btn { z-index: 1; }   /* 이름 줄 전체에 깔린 접는 자리보다 위에 */
 
@@ -4677,7 +4671,7 @@ select.np-input { width: 132px; }
   .pg { --ruler: 40px; --auto-row: 104px; }
 
   /* 넓은 화면에만 있는 것 */
-  .pg-app > :is(.menubar, .tabstrip, .bar, #split-console), .console-bar, #split-head, #split-bus,
+  .pg-app > :is(.menubar, .bar, #split-console), .ptab-row, .tabstrip, .console-bar, #split-head, #split-bus,
   .workspace > :is(.inspector:not([data-ph-tool]), #split-inspector, .insp-bar, .sb-panel, #split-sample) { display: none; }
 
   .pg-app { display: grid; grid-template: auto auto auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr); }
@@ -4685,6 +4679,15 @@ select.np-input { width: 132px; }
   .ph-top { grid-area: 1 / 1; }
 
   .ph-clock, .ph-seek { grid-area: 2 / 1; }
+
+  /* 믹스의 REC: 탭 줄에서 탭을 뺀 것이다. 믹스에는 없는 시간 줄의 자리에 둔다. REC의 누르는 자리는 줄의 높이만큼 넓힌다. */
+  .dj-playing .pg-app > .ptab-row { display: flex; grid-area: 2 / 1; height: 36px; background: linear-gradient(#3a3a3d, #313134); }
+
+  .ptab-rec { flex: 1 1 auto; }
+
+  .ptab-rec .dj-rec { position: relative; height: 26px; padding: 0 10px 0 8px; touch-action: manipulation; }
+
+  .ptab-rec .dj-rec::before { content: ""; position: absolute; inset: -6px -8px; }
 
   .ph-djt { grid-area: 3 / 1; }
 
@@ -5455,6 +5458,15 @@ select.np-input { width: 132px; }
   .ph-top { gap: 4px; height: 48px; padding: 0 2px; }
 
   :is(.no-tabs, .dj-playing) .ph-top { grid-column: 1 / 5; }   /* 시간과 재생 단추가 없을 때 */
+
+  /* 믹스의 REC: 줄을 따로 두면 덱이 그만큼 가려지므로 맨 위 줄의 저장 단추 왼쪽에 얹는다. 상태 글은 자리가 없어 화면 읽기 프로그램만 읽는다. */
+  .dj-playing .pg-app > .ptab-row { z-index: 1; grid-area: 1 / 1 / 2 / 5; justify-self: end; height: 48px; margin-right: 46px; background: none; border: 0; }
+
+  .ptab-rec { min-width: 0; }
+
+  .ptab-rec .dj-rec::before { inset: -11px -8px; }
+
+  .ptab-rec .dj-status { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 
   .ph-views { display: grid; flex: 0 1 auto; grid-template-columns: minmax(48px, 68px) repeat(2, minmax(36px, 60px)); }
 
