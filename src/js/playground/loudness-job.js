@@ -1,4 +1,4 @@
-// 음량 재기를 워커(loudness-worker.js)에 맡긴다. DJ 모드의 곡(dj-songs.js)과 효과음 패드(dj.js)가 함께 쓴다.
+// 음량 재기를 워커(loudness-worker.js)에 맡긴다. 믹스의 곡(dj-songs.js)과 효과음 패드(dj.js)가 함께 쓴다.
 
 let worker = null;
 let count = 0;

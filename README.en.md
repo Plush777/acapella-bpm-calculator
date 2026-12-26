@@ -37,7 +37,7 @@ If the beat is 67 BPM and the acapella is 73 BPM, simply layering them makes the
 - **BPM calculator**: Works out the length ratio for the acapella from the BPMs of both songs, and lets you compare the difference with a metronome and a graph.
 - **DAW**: Place audio files on tracks, then cut and move them. Supports time stretching that keeps the pitch, pitch shifting, fades, and automation.
 - **Console and plugins**: Every track has EQ, pan, volume, and a meter, and you can add a bass booster or distortion.
-- **DJ mode**: Mix from one song into another and record it. Includes filter, echo, reverb, flanger, phaser, and sound effect pads.
+- **Mix**: Mix from one song into another and record it. Includes filter, echo, reverb, flanger, phaser, and sound effect pads.
 - **Export**: Save as WAV or MP3.
 - **Project saving**: Save projects in your browser. On the web, you can also sign in with a Google account to save them to the cloud.
 

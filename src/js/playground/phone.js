@@ -2,9 +2,10 @@
 // 메뉴 줄, 탭 줄, 컨트롤 바, 콘솔 경계 대신 손가락으로 쓰는 부품을 보인다. 눕혀도 부품과 쓰는 법은 같고 자리만 바뀐다(시간 줄은 맨 위 줄 옆, 폭이 넉넉하면 재생 줄도 그 옆, DJ 타임라인은 트랙 화면의 왼쪽, 편집 판은 오른쪽). 자리는 CSS만 정한다.
 // 넓은 화면은 바뀌지 않는다. 모양은 playground.css의 '폰 화면' 구역에 있고, 명령은 메뉴 줄과 같은 것(main.js의 commands)을 부른다.
 //
-//   맨 위 줄(.ph-top)       메뉴 서랍, 화면 바꾸기(트랙, 콘솔, DJ 타임라인, DJ 모드), 저장
+//   맨 위 줄(.ph-top)       메뉴 서랍, 화면 바꾸기(어레인지, 콘솔, 믹스), 저장
 //   시간 줄(.ph-clock)      시간, 템포, 박자를 크게 보인다(누르면 프로젝트 설정).
 //                           콘솔에서는 템포와 박자 자리에 위치 막대(.ph-seek, phone-seek.js)를 둔다.
+//   DJ 타임라인 바(.ph-djt) 어레인지 안의 DJ 타임라인을 펴고 접는다. 넓은 화면의 컨트롤 바에 있는 DJ 타임라인 단추와 같다.
 //   눈금자 줄의 왼쪽 끝     스냅
 //   클립 편집 줄(.ph-tools) 클립을 고르면 뜬다. 자르기(재생선 자리), BPM에 맞추기, 늘이기, 피치, 페이드, 게인, 복사, 붙여넣기, 지우기
 //                           복사한 다음에는 고른 클립이 없어도 붙여넣기와 취소가 남아, 붙여넣을 자리를 누르고 바로 넣거나 그만둘 수 있다.
@@ -51,7 +52,7 @@ const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/icon
  * @param {object} deps
  * @param {(act: string) => void} deps.onAction  메뉴 줄과 같은 명령
  * @param {() => object} deps.getState   메뉴 상태(disabled, checked, labels)에 아래를 더한 것
- *        view: 보이는 화면('tracks' | 'console' | 'dj' | 'decks'(DJ 모드)), playing, dirty,
+ *        view: 보이는 화면('tracks'(어레인지) | 'dj'(DJ 타임라인을 편 어레인지) | 'console' | 'decks'(믹스)), playing, dirty,
  *        clips: 고른 클립 수, fit: { text, disabled } BPM에 맞추기 단추, track: 고른 트랙(없으면 undefined)
  * @param {(id: string, name: string) => void} deps.renameTrack
  * @param {(view: string) => void} deps.showView   화면 바꾸기
@@ -226,7 +227,7 @@ export const createPhone = ({
   const toastBox = byId('toast');
 
   /**
-   * 알림을 보고 있는 화면(트랙 화면, DJ, 콘솔)의 맨 아래 가운데에 둔다. 재생 줄과 편집 줄, 편집 판의 바로 위라 누르던 것을 가리지 않는다.
+   * 알림을 보고 있는 화면(어레인지, 콘솔, 믹스)의 맨 아래 가운데에 둔다. 재생 줄과 편집 줄, 편집 판의 바로 위라 누르던 것을 가리지 않는다.
    * 편집 줄이 뜨거나 판이 열려 화면이 낮아지면 따라 올라간다. 모양은 playground.css의 '폰 화면' 구역에 있다.
    */
   const placeToast = () => {
@@ -243,7 +244,8 @@ export const createPhone = ({
 
   /* ---------- 단추 상태 ---------- */
 
-  const bars = [byId('ph-top'), byId('ph-bar'), byId('ph-clock'), byId('ph-snap')];
+  const timelineBar = byId('ph-djt');
+  const bars = [byId('ph-top'), byId('ph-bar'), byId('ph-clock'), byId('ph-snap'), timelineBar];
 
   /** 단추를 지금 상태에 맞춘다. 프로젝트나 고른 클립, 화면이 바뀔 때마다 부른다. */
   const render = () => {
@@ -251,8 +253,9 @@ export const createPhone = ({
     const state = getState();
     document.body.dataset.phView = state.view;
     byId('ph-views').querySelectorAll('[data-view]').forEach((el) => {
-      el.setAttribute('aria-pressed', String(el.dataset.view === state.view));
+      el.setAttribute('aria-pressed', String(el.dataset.view === (state.view === 'dj' ? 'tracks' : state.view)));   // DJ 타임라인은 어레인지 안에 있다
     });
+    timelineBar.setAttribute('aria-expanded', String(state.view === 'dj'));
     const acts = (root) => (root.matches('[data-act]') ? [root] : [...root.querySelectorAll('[data-act]')]);
     [...bars, tools, trackTools].flatMap(acts).forEach((el) => {
       const name = el.dataset.act;
@@ -301,11 +304,11 @@ export const createPhone = ({
       <button type="button" class="ph-btn" data-close aria-label="${escape(title)} 닫기">${icon('close')}</button>
     </div>`).join('');
 
-  /** 새로 여는 줄. DJ 모드는 열려 있으면 위의 목록에 탭으로 있으므로 여는 줄을 뺀다. 열린 프로젝트가 없어 화면 바꾸기가 숨은 때에도 여기서 열 수 있다. */
+  /** 새로 여는 줄. 믹스는 열려 있으면 위의 목록에 탭으로 있으므로 여는 줄을 뺀다. 열린 프로젝트가 없어 화면 바꾸기가 숨은 때에도 여기서 열 수 있다. */
   const newHtml = () => `
     <button type="button" class="ph-new" data-act="new">${icon('plus')}새 프로젝트…</button>${
       getTabs().some((tab) => tab.fixed) ? '' : `
-    <button type="button" class="ph-new" data-act="dj-play">${icon('dj')}DJ 모드 열기</button>`}`;
+    <button type="button" class="ph-new" data-act="dj-play">${icon('dj')}믹스 열기</button>`}`;
 
   /** 메뉴 줄의 메뉴 하나를 접었다 펴는 묶음으로 옮긴다. 항목을 따로 적지 않아, 메뉴 줄을 고치면 여기도 함께 바뀐다. */
   const groupOf = (item) => {

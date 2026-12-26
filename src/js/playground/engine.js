@@ -7,7 +7,7 @@
 // 플랜저, 페이저, 에코, 리버브의 소리는 AudioWorklet 처리기가 만든다(dj-fx.js, dj-worklet.js).
 // 효과 값은 오토메이션 그래프대로 예약하고, DJ 타임라인에서 재생 중에 돌리면 정지할 때까지 그 값으로 붙잡는다(래치).
 // 레코드판을 잡으면(grab. DJ 타임라인에서 레코드판을 뺀 뒤로 지금은 부르는 화면이 없다) 예약한 소리를 멈추고 손이 돌리는 빠르기대로 곡을 읽어 낸다(turntable.js). 떼면 그 자리에서 이어 재생한다.
-// DJ 모드의 두 덱은 여기 재생과 따로 돈다(play-engine.js). 트랙과 같은 소리가 나도록 채널(createChannel)만 함께 쓴다.
+// 믹스의 두 덱은 여기 재생과 따로 돈다(play-engine.js). 트랙과 같은 소리가 나도록 채널(createChannel)만 함께 쓴다.
 // 마스터 끝에는 리미터를 끼워 소리가 0dBFS를 넘으려는 순간에만 줄인다(재생과 내보내기 모두). 리미터는 소리를 약 6ms 늦추므로
 // 메트로놈은 그만큼 늦게 치고, 내보낼 때는 그만큼 앞을 잘라 낸다.
 // 플러그인 가운데 디스토션도 소리를 조금(0.8ms) 늦춘다(plugin-fx.js). 쓴 트랙이 하나라도 있으면 나머지 트랙도 그만큼 늦춰 트랙끼리 맞추고,
@@ -157,7 +157,7 @@ export const effectOf = (key, value) => {
 
 /**
  * 트랙 하나의 경로: 위상 → (플러그인) → EQ 3대역 → 팬(노브 + 팬 오토메이션) → 볼륨(페이더) → 볼륨 오토메이션 → (디제잉 효과)
- * plugins면 플러그인 줄을 끼운다(프로젝트의 트랙). DJ 모드의 덱, 마스터, 메트로놈에는 없다. 줄은 EQ와 팬까지 함께 잇는다(plugin-fx.js).
+ * plugins면 플러그인 줄을 끼운다(프로젝트의 트랙). 믹스의 덱, 마스터, 메트로놈에는 없다. 줄은 EQ와 팬까지 함께 잇는다(plugin-fx.js).
  * limit이면 끝에 리미터를 끼운다(마스터). 미터는 리미터를 거친, 실제로 나가는 소리를 잰다.
  */
 export const createChannel = (context, destination, withMeter, returns = null, { limit = false, plugins = false } = {}) => {
@@ -226,7 +226,7 @@ export const createChannel = (context, destination, withMeter, returns = null, {
   let level = null;   // 페이더가 가고 있는 크기. 부드럽게 옮기는 도중에 같은 값을 다시 정해 소리가 튀지 않게 한다.
   /**
    * audible이 false면 뮤트나 다른 트랙의 솔로 때문에 소리를 끈다.
-   * smooth(초)를 주면 EQ와 볼륨을 계단 없이 옮긴다. DJ 모드는 손으로 돌린 것이 그대로 녹음되므로 이렇게 한다.
+   * smooth(초)를 주면 EQ와 볼륨을 계단 없이 옮긴다. 믹스는 손으로 돌린 것이 그대로 녹음되므로 이렇게 한다.
    */
   const apply = (track, audible = true, { smooth = 0 } = {}) => {
     const set = (param, value) => {

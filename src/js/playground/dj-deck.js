@@ -1,4 +1,4 @@
-// 디제잉 장비 부품. DJ 타임라인(dj-timeline.js)과 DJ 모드(dj-play.js, 덱 두 개와 믹서)가 함께 쓴다.
+// 디제잉 장비 부품. DJ 타임라인(dj-timeline.js)과 믹스(dj-play.js, 덱 두 개와 믹서)가 함께 쓴다.
 // 여기에는 모양과 손동작만 있다. 무엇을 움직이는지는 부르는 쪽이 정한다.
 // - createKnobs: 효과 노브 다섯. 노브 위에 이름과 단축키 글자, 아래에 값과 그 양옆의 화살표 단추(< 0% >)를 둔다. 화살표는 한 단계(25%)씩 옮긴다. EQ에는 addEqArrows로 붙인다.
 //   노브 다섯은 덱 안이 아니라 맨 위의 가로 줄(fxRowHtml)에 놓는다.
@@ -117,7 +117,7 @@ export const showEq = (knob, db) => {
 
 /**
  * 효과 노브 줄 하나. 맨 위에 노브 다섯을 가로로 나란히 둔다(rekordbox의 FX 줄처럼).
- * DJ 타임라인은 줄 하나가 전체 너비를 쓰고, DJ 모드는 덱 A와 덱 B의 줄을 반씩 나란히 둔다.
+ * DJ 타임라인은 줄 하나가 전체 너비를 쓰고, 믹스는 덱 A와 덱 B의 줄을 반씩 나란히 둔다.
  * letter를 주면 바깥쪽에 덱의 색으로 덱 글자 칸을 세운다(아래 효과음 패드와 같다). 노브는 createKnobs로 안쪽 .deck-knobs에 그린다.
  */
 export const fxRowHtml = (side, name, letter = '') => `<div class="booth-fx-deck" data-side="${side}" role="group" aria-label="${name} 효과">${
@@ -134,7 +134,7 @@ export const fxPickHtml = (name, tip = `켜면 고른 효과를 터치 패드 �
       </div>`;
 };
 
-/** 터치 패드. DJ 모드는 바로 아래에 효과 고르기를 두고, DJ 타임라인은 왼쪽 칸에 따로 둔다(pick: ''). */
+/** 터치 패드. 믹스는 바로 아래에 효과 고르기를 두고, DJ 타임라인은 왼쪽 칸에 따로 둔다(pick: ''). */
 export const touchHtml = (name, pick = fxPickHtml(name)) => `<div class="deck-touch">
       <div class="deck-pad" title="누르고 있는 동안만 효과가 걸립니다. 좌우는 Filter(왼쪽 LP, 오른쪽 HP), 위로 갈수록 FX에서 고른 효과가 세집니다."><span class="deck-pad-fx"></span><i class="deck-dot"></i></div>
       ${pick}
@@ -154,7 +154,7 @@ export const freeSelect = (select) => {
 /**
  * 레코드판. title은 마우스를 올리면 보일 설명이다.
  * letter는 판 가운데에 적을 글자이고 판과 함께 돈다. 흰 눈금과 가운데 핀이 판이 도는 것을 보인다.
- * hub를 켜면(DJ 모드) 곡이 있는 동안 그 가운데를 템포 칸(.deck-hub)으로 바꾼다. 곡이 없는 덱(.deck.empty)은 위와 같은 모양이다.
+ * hub를 켜면(믹스) 곡이 있는 동안 그 가운데를 템포 칸(.deck-hub)으로 바꾼다. 곡이 없는 덱(.deck.empty)은 위와 같은 모양이다.
  * 템포 칸은 숫자를 크게 쓰도록 넓힌 원(흐린 덱 색 바탕에 덱 색 테두리)에 돌지 않게 얹고, 숫자를 가리는 눈금과 핀은 두지 않는다.
  */
 export const platterHtml = (letter, title, { hub = false } = {}) => `<div class="deck-platter" title="${title}">

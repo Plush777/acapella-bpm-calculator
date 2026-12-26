@@ -1,4 +1,4 @@
-// DJ 모드에서 녹음한 믹스들. 녹음을 끝낼 때마다 한 줄씩 생기고, 들어 보고 WAV나 MP3로 저장하거나 트랙에 놓는다.
+// 믹스에서 녹음한 소리들. 녹음을 끝낼 때마다 한 줄씩 생기고, 들어 보고 WAV나 MP3로 저장하거나 트랙에 놓는다.
 // 창으로 막지 않고 줄로 두는 것은, 녹음을 끝낸 뒤에도 음악이 계속 나가고 있어 덱을 만져야 하기 때문이다.
 // 저장하거나 버릴 때까지 남아 있고, 창을 닫으면 사라진다(저장하지 않은 것이 있으면 main.js가 닫기 전에 묻는다).
 
@@ -24,15 +24,15 @@ export const createTakes = ({ root, toast, confirmAsk, place }) => {
   const render = () => {
     root.hidden = !takes.length;
     root.innerHTML = takes.map((take) => `<li class="take" data-id="${take.id}">
-      <button type="button" class="cbtn small take-play" data-act="play" title="녹음한 믹스 들어 보기" aria-label="들어 보기">${icon('play')}</button>
-      <input class="take-name" type="text" value="${escapeHtml(take.name)}" aria-label="믹스 이름" spellcheck="false">
+      <button type="button" class="cbtn small take-play" data-act="play" title="녹음한 소리 들어 보기" aria-label="들어 보기">${icon('play')}</button>
+      <input class="take-name" type="text" value="${escapeHtml(take.name)}" aria-label="녹음 이름" spellcheck="false">
       <input class="take-seek" type="range" min="0" max="${take.seconds}" step="0.01" value="0" aria-label="들어 볼 자리">
       <output class="take-info"></output>
       <span class="take-acts">
         <button type="button" class="ibtn take-save" data-act="save" title="녹음한 소리 그대로 저장합니다. 파일이 큽니다(1분에 약 11MB).">${icon('export')}WAV로 저장</button>
         <button type="button" class="ibtn take-mp3" data-act="mp3" title="작은 파일로 바꿔 저장합니다(${MP3_KBPS}kbps, 1분에 약 2.4MB). 보내거나 휴대폰에 넣을 때 알맞습니다.">MP3로 저장</button>
         <button type="button" class="ibtn" data-act="place" title="이 프로젝트의 새 트랙에 클립으로 놓습니다.">트랙에 놓기</button>
-        <button type="button" class="cbtn small" data-act="drop" title="이 믹스를 지웁니다." aria-label="이 믹스 지우기">${icon('close')}</button>
+        <button type="button" class="cbtn small" data-act="drop" title="이 녹음을 지웁니다." aria-label="이 녹음 지우기">${icon('close')}</button>
       </span>
     </li>`).join('');
     frame();
@@ -60,7 +60,7 @@ export const createTakes = ({ root, toast, confirmAsk, place }) => {
 
   const drop = async (take) => {
     const ask = take.job ? 'MP3로 바꾸는 것을 그만두고 지울까요?' : '저장하지 않고 지울까요?';
-    const ok = (take.kept && !take.job) || await confirmAsk('믹스 지우기', `'${take.name}' 믹스를 ${ask} 되돌릴 수 없습니다.`, { ok: '지우기', danger: true });
+    const ok = (take.kept && !take.job) || await confirmAsk('녹음 지우기', `'${take.name}' 녹음을 ${ask} 되돌릴 수 없습니다.`, { ok: '지우기', danger: true });
     if (!ok) return;
     take.job?.cancel();
     stop(take);
@@ -74,7 +74,7 @@ export const createTakes = ({ root, toast, confirmAsk, place }) => {
     save: (take) => {
       download(take.blob, `${safeName(take.name)}.wav`);
       take.kept = true;
-      toast(`'${take.name}' 믹스를 WAV 파일로 내보냈습니다.`);
+      toast(`'${take.name}' 녹음을 WAV 파일로 내보냈습니다.`);
     },
     mp3: async (take) => {
       if (take.job) return;
@@ -96,7 +96,7 @@ export const createTakes = ({ root, toast, confirmAsk, place }) => {
       }
       download(take.mp3, `${safeName(take.name)}.mp3`);
       take.kept = true;
-      toast(`'${take.name}' 믹스를 MP3 파일로 내보냈습니다.`);
+      toast(`'${take.name}' 녹음을 MP3 파일로 내보냈습니다.`);
     },
     place: async (take) => {
       stop(take);
@@ -141,7 +141,7 @@ export const createTakes = ({ root, toast, confirmAsk, place }) => {
   }
 
   return {
-    /** 녹음한 믹스({ blob, seconds, sampleRate })를 한 줄 더한다. */
+    /** 녹음한 소리({ blob, seconds, sampleRate })를 한 줄 더한다. */
     add: (recorded) => {
       takes = [...takes, { ...recorded, id: newId('take'), name: defaultName(), kept: false, audio: null, url: null, mp3: null, job: null }];
       render();

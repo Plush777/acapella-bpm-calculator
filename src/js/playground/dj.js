@@ -2,7 +2,7 @@
 //
 // - DJ 타임라인: 트랙 화면 위에 펴는 판. 판에서 고른 트랙에 디제잉 효과(필터, 에코, 리버브, 플랜저, 페이저)와 효과음을 입힌다(dj-timeline.js).
 //   재생은 컨트롤 바의 프로젝트 재생 그대로다.
-// - DJ 모드: 프로젝트와 상관없이 덱 두 개에 곡을 올려 따로 재생하며 섞는다(dj-play.js). 여기서는 REC 단추, 상태 글, 패드만 맡는다.
+// - 믹스: 프로젝트와 상관없이 덱 두 개에 곡을 올려 따로 재생하며 섞는다(dj-play.js). 여기서는 REC 단추, 상태 글, 패드만 맡는다.
 //   패드는 덱 A와 덱 B 아래에 한 벌씩 있고, 두 벌이 같은 소리를 낸다. 소리는 그 덱의 EQ, 볼륨, 크로스페이더, 효과를 지난다.
 //   단축키도 덱마다 따로다: 덱 A는 숫자 줄 1~0, 덱 B는 가운데(홈) 줄 A~;. 효과, EQ 단축키는 dj-deck.js, 크로스페이더는 dj-play.js에 있다.
 //   REC는 덱에 곡이 하나 이상 올라가야 켤 수 있다. DJ 타임라인도 프로젝트에 클립이 있어야 켤 수 있다.
@@ -14,7 +14,7 @@
 // - 패드를 누르면 효과음이 바로 나고, 녹화 중이면 'DJ 효과음' 트랙의 그 자리에 클립으로 놓인다.
 //   녹화하지 않을 때는 소리가 나는 동안만 그 자리에 클립 모양으로 보인다(arranger.js의 setShots). 재생 중이든 멈춰 있든 같다.
 // - 효과음이 나는 동안에는 그 패드를 다시 누를 수 없다. 끝나거나 '소리 멈춤'을 누르면 풀린다.
-//   재생을 시작하거나 정지해도 나던 효과음이 끝난다. DJ 모드의 패드는 겹쳐 누를 수 있다.
+//   재생을 시작하거나 정지해도 나던 효과음이 끝난다. 믹스의 패드는 겹쳐 누를 수 있다.
 // - 녹화 한 번(재생부터 정지까지)은 실행 취소 한 번으로 되돌린다.
 // - 패드마다 소리가 네 가지(Vox는 다섯 가지) 있다(dj-sounds.js). 'DJ FX 종류 설정' 창(dj-kinds.js)에서 하나를 고르고, 오디오 파일을 끌어 놓으면 그 소리로 바꾼다.
 //   고른 것과 파일은 이 브라우저에 기억한다.
@@ -53,12 +53,12 @@ const OWN = 'own';
 const QUICK_KEY = 'acapella-playground-dj-quick';
 const QUICK_MAX = 4;
 
-// 패드 단축키. 패드에 이 글자를 적는다. DJ 타임라인과 DJ 모드의 덱 A는 숫자 줄, 덱 B는 가운데(홈) 줄이다.
-// 덱 B에 홈 줄을 쓰는 것은 DJ 모드에서 쓰는 다른 단축키(Space, I, X, B, Esc)와 겹치지 않고 Shift 없이 칠 수 있어서다.
+// 패드 단축키. 패드에 이 글자를 적는다. DJ 타임라인과 믹스의 덱 A는 숫자 줄, 덱 B는 가운데(홈) 줄이다.
+// 덱 B에 홈 줄을 쓰는 것은 믹스에서 쓰는 다른 단축키(Space, I, X, B, Esc)와 겹치지 않고 Shift 없이 칠 수 있어서다.
 // 열 번째 패드(Vox)는 숫자 줄의 0, 홈 줄의 L 오른쪽 ;이다. 자판 순서 그대로라 손이 옆으로 한 칸만 간다.
 const PAD_KEYS = { a: '1234567890', b: 'ASDFGHJKL;' };
 
-/** DJ 모드에서 키(event.code)가 누르는 패드 { side, i }. 패드 키가 아니면 null */
+/** 믹스에서 키(event.code)가 누르는 패드 { side, i }. 패드 키가 아니면 null */
 export const playPadOf = (code) => {
   const char = code === 'Semicolon' ? ';' : /^(?:Digit|Key)(.)$/.exec(code)?.[1];
   if (!char) return null;
@@ -125,7 +125,7 @@ export const createDj = (host) => {
   const screens = { timeline: document.getElementById('dj-timeline'), play: document.getElementById('dj-booth') };
   const padRows = Object.values(screens).map((el) => el.querySelector('.booth-pads'));
   const padsEl = document.getElementById('dj-pads');   // DJ 타임라인의 패드 한 벌
-  // DJ 모드의 덱 A, B 패드 묶음
+  // 믹스의 덱 A, B 패드 묶음
   const deckPads = Object.fromEntries([...screens.play.querySelectorAll('.booth-pad-deck')].map((el) => [el.dataset.side, el]));
   Object.entries(deckPads).forEach(([side, el]) => el.style.setProperty('--c', DECK_COLORS[side]));
   const hushButtons = Object.values(screens).map((el) => el.querySelector('.dj-pad-tools [data-act="hush"]'));
@@ -133,7 +133,7 @@ export const createDj = (host) => {
 
   let armed = false;      // 녹화 단추를 켰는지. 켠 채로 재생하는 동안 기록한다.
   let take = null;        // 기록 중인 녹화 { base, segs: Map(트랙 id → Map(항목 → 구간들)), clips }
-  let mode = null;        // 보이는 화면: 'timeline'(DJ 타임라인), 'play'(DJ 모드), 둘 다 닫혀 있으면 null
+  let mode = null;        // 보이는 화면: 'timeline'(DJ 타임라인), 'play'(믹스), 둘 다 닫혀 있으면 null
 
   const padTrack = (project = host.getProject()) => project.tracks.find((track) => track.djPads) || null;
 
@@ -289,7 +289,7 @@ export const createDj = (host) => {
 
   /** 패드가 놓인 덱('a', 'b'). DJ 타임라인의 패드면 null */
   const sideOf = (el) => el.closest('.booth-pad-deck')?.dataset.side ?? null;
-  /** 패드 판: DJ 타임라인은 한 벌, DJ 모드는 덱마다 */
+  /** 패드 판: DJ 타임라인은 한 벌, 믹스는 덱마다 */
   const boardOf = (side) => (side ? deckPads[side].querySelector('.dj-pads') : padsEl);
 
   /** 패드 열 개. keys는 패드마다 적을 단축키 글자 */
@@ -358,7 +358,7 @@ export const createDj = (host) => {
     return pad.job;
   };
 
-  /** 녹화를 켜거나 DJ 타임라인, DJ 모드를 열 때 패드 소리를 미리 받아 풀어 둔다. 처음 누를 때 늦게 나지 않게 한다. */
+  /** 녹화를 켜거나 DJ 타임라인, 믹스를 열 때 패드 소리를 미리 받아 풀어 둔다. 처음 누를 때 늦게 나지 않게 한다. */
   const preparePads = () => pads.forEach((pad) => soundOf(pad).catch(() => {}));
 
   /** 클립으로 놓을 수 있게 패드 소리를 프로젝트 소리 보관함(library)에 넣는다. 저장하면 프로젝트 파일에 함께 들어간다. */
@@ -395,7 +395,7 @@ export const createDj = (host) => {
   /* ----- 나고 있는 패드 소리 ----- */
 
   // 2분짜리 사이렌처럼 긴 소리도 있어서, 내고 있는 소리를 기억해 두고 멈출 수 있게 한다.
-  // { id, pad(누른 패드 번호), side(DJ 모드에서 누른 덱, DJ 타임라인은 null), sound(내고 있는 소리), name(누를 때의 패드 이름), at(누른 자리, 프로젝트 시간),
+  // { id, pad(누른 패드 번호), side(믹스에서 누른 덱, DJ 타임라인은 null), sound(내고 있는 소리), name(누를 때의 패드 이름), at(누른 자리, 프로젝트 시간),
   //   stop, since(시작한 시각), heard(멈출 때까지 난 시간, 멈추지 않았으면 null), clipId(녹화하며 놓은 클립) }
   const shots = new Set();
   const waiting = new Map();   // DJ 타임라인에서 누른 패드 번호 → 그때 기다린 소리 { job: pad.job }. 누를 때마다 새로 만든다.
@@ -482,7 +482,7 @@ export const createDj = (host) => {
   /**
    * 패드 i를 누른다. 소리를 바로 내고, 녹화 중이면 누른 자리에 클립을 놓는다.
    * DJ 타임라인에서는 그 패드의 소리가 끝날 때까지 다시 누른 것을 받지 않는다. 숫자 키와 오른쪽 클릭 메뉴의 들어 보기도 여기로 온다.
-   * DJ 모드에서는 덱 side('a', 'b')의 패드다.
+   * 믹스에서는 덱 side('a', 'b')의 패드다.
    */
   const trigger = async (i, side = null) => {
     const pad = pads[i];
@@ -505,7 +505,7 @@ export const createDj = (host) => {
     if (deck === null && waiting.get(i) !== mine) return;   // 받는 동안 재생, 정지, 소리 멈춤을 눌렀거나, 바꾼 소리로 다시 눌렀다
     const here = at ?? engine.position() ?? host.view.playhead;
     if (mode === 'play') {
-      const to = deck ?? 'a';   // 소리를 받는 동안 DJ 타임라인에서 DJ 모드로 바뀌었으면 덱 A
+      const to = deck ?? 'a';   // 소리를 받는 동안 DJ 타임라인에서 믹스로 바뀌었으면 덱 A
       shoot(i, to, sound, here, (onEnd) => play.playOneShot(to, sound, onEnd));
       return;
     }
@@ -611,7 +611,7 @@ export const createDj = (host) => {
     );
   });
 
-  // 오디오 파일이나 샘플 브라우저의 '받은 샘플'을 패드에 끌어 놓으면 그 소리로 바꾼다. DJ 모드에서는 두 덱의 그 패드가 함께 바뀐다.
+  // 오디오 파일이나 샘플 브라우저의 '받은 샘플'을 패드에 끌어 놓으면 그 소리로 바꾼다. 믹스에서는 두 덱의 그 패드가 함께 바뀐다.
   onPadRows('dragover', (event) => {
     const el = event.target.closest('.dj-pad');
     const types = [...(event.dataTransfer?.types || [])];
@@ -680,7 +680,7 @@ export const createDj = (host) => {
     toggleQuick,
     measure: (i) => ownWave(pads[i]),
     choose: (i, id) => pickKind(pads[i], id),
-    // 프로젝트의 마스터로 낸다. DJ 모드에서 믹스를 녹음하고 있어도 들어 보는 소리는 담기지 않는다.
+    // 프로젝트의 마스터로 낸다. 믹스에서 녹음하고 있어도 들어 보는 소리는 담기지 않는다.
     play: async (i, id, onEnd) => engine.playOneShot(await prepare(pads[i], id), null, onEnd),
   });
   Object.values(screens).forEach((el) => el.querySelector('.dj-pad-tools [data-act="kinds"]').addEventListener('click', () => kinds.open()));
@@ -696,17 +696,17 @@ export const createDj = (host) => {
   // 녹화하지 않을 때는 상태 글을 비운다. 쓰는 법은 단추 툴팁에 있다.
   const statusText = () => {
     if (mode === 'play') {
-      if (play.taped() !== null) return '녹음 중: 들리는 믹스를 그대로 담고 있습니다. REC를 다시 누르면 WAV나 MP3로 저장할 수 있습니다.';
-      return play.isArmed() ? '녹음 대기: 재생하면 그때부터 믹스를 담습니다.' : '';
+      if (play.taped() !== null) return '녹음 중: 들리는 소리를 그대로 담고 있습니다. REC를 다시 누르면 WAV나 MP3로 저장할 수 있습니다.';
+      return play.isArmed() ? '녹음 대기: 재생하면 그때부터 소리를 담습니다.' : '';
     }
     if (take) return '녹화 중: 정지하면 그래프와 클립으로 남습니다.';
     return armed ? '녹화 대기: 재생하면 기록을 시작합니다.' : '';
   };
 
-  // 녹음은 DJ 타임라인에서는 그래프로, DJ 모드에서는 소리로 남는다.
+  // 녹음은 DJ 타임라인에서는 그래프로, 믹스에서는 소리로 남는다.
   const REC_TIPS = {
     timeline: "녹화: 켜고 재생하면 노브 움직임은 고른 트랙의 오토메이션 그래프로, 패드는 'DJ 효과음' 트랙의 클립으로 남습니다.",
-    play: '녹음: 켜고 재생하면 들리는 믹스가 그대로 담깁니다. 다시 누르면 녹음을 마치고 WAV나 MP3로 저장할 수 있습니다.',
+    play: '녹음: 켜고 재생하면 들리는 소리가 그대로 담깁니다. 다시 누르면 녹음을 마치고 WAV나 MP3로 저장할 수 있습니다.',
   };
 
   // 켤 수 없을 때 녹화 단추 설명에 덧붙이는 말
@@ -717,7 +717,7 @@ export const createDj = (host) => {
 
   /**
    * 지금 화면의 녹화 단추와 상태 글.
-   * 들을 것이 없으면(DJ 모드는 덱에 곡이 하나도 없으면, DJ 타임라인은 프로젝트에 클립이 없으면) REC를 끈다. 이미 켰으면 끌 수 있게 둔다.
+   * 들을 것이 없으면(믹스는 덱에 곡이 하나도 없으면, DJ 타임라인은 프로젝트에 클립이 없으면) REC를 끈다. 이미 켰으면 끌 수 있게 둔다.
    */
   const renderRec = () => {
     if (!mode) return;
@@ -752,20 +752,20 @@ export const createDj = (host) => {
   const recs = Object.fromEntries(Object.entries(screens).map(([name, el]) => [name, {
     button: el.querySelector('.dj-rec'), status: el.querySelector('.dj-status'),
   }]));
-  const recTime = document.getElementById('dj-rec-time');   // DJ 모드에서 녹음한 시간
+  const recTime = document.getElementById('dj-rec-time');   // 믹스에서 녹음한 시간
   recs.timeline.button.addEventListener('click', toggleRec);
   recs.play.button.addEventListener('click', play.toggleRec);
 
   /**
-   * DJ 타임라인이나 DJ 모드를 펴거나(이름) 둘 다 닫는다(null). 배치는 main.js가 바꾼다.
+   * DJ 타임라인이나 믹스를 펴거나(이름) 둘 다 닫는다(null). 배치는 main.js가 바꾼다.
    * DJ 타임라인을 닫아도 프로젝트 재생은 이어진다. 보이지 않는 채로 걸리거나 적히지 않게, 녹화하던 것은 그때까지 남기고
-   * REC를 끄고 붙잡은 효과를 푼다. 노브에 맞춰 둔 값은 남는다. DJ 모드를 떠나면 두 덱이 멈추고 녹음이 끝난다.
+   * REC를 끄고 붙잡은 효과를 푼다. 노브에 맞춰 둔 값은 남는다. 믹스를 떠나면 두 덱이 멈추고 녹음이 끝난다.
    * @returns {Promise<boolean>} 펴지 못했으면 false
    */
   const setMode = async (next) => {
     if (next === mode) return true;
     if (next === 'play' && !(await play.open())) {
-      host.toast('이 브라우저에서는 DJ 모드를 쓸 수 없습니다. Chrome이나 Edge 최신 버전에서 열어 주세요.', 5000);
+      host.toast('이 브라우저에서는 믹스를 쓸 수 없습니다. Chrome이나 Edge 최신 버전에서 열어 주세요.', 5000);
       return false;
     }
     const was = mode;
@@ -819,19 +819,19 @@ export const createDj = (host) => {
       hush();
       render();
     },
-    /** 단축키로 패드를 누른다. trigger(i): DJ 타임라인의 숫자 키, trigger(i, side): DJ 모드의 덱 side(playPadOf로 찾는다) */
+    /** 단축키로 패드를 누른다. trigger(i): DJ 타임라인의 숫자 키, trigger(i, side): 믹스의 덱 side(playPadOf로 찾는다) */
     trigger,
     /** 'DJ FX 종류 설정' 창 */
     openKinds: () => kinds.open(),
     isPicking: () => kinds.isOpen(),
     /** 나고 있는 패드 소리를 모두 멈춘다. */
     hush,
-    /** 다른 프로젝트로 옮겨 간다. 그 프로젝트의 트랙으로 나던 패드 소리를 멈춘다. DJ 모드는 프로젝트와 상관없어 그대로 둔다. */
+    /** 다른 프로젝트로 옮겨 간다. 그 프로젝트의 트랙으로 나던 패드 소리를 멈춘다. 믹스는 프로젝트와 상관없어 그대로 둔다. */
     leave: () => {
       if (mode !== 'play') hush();
     },
     setMode,
-    /** 보이는 화면: 'timeline'(DJ 타임라인), 'play'(DJ 모드). 둘 다 닫혀 있으면 null */
+    /** 보이는 화면: 'timeline'(DJ 타임라인), 'play'(믹스). 둘 다 닫혀 있으면 null */
     mode: () => mode,
     timeline,
     play,

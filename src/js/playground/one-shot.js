@@ -1,4 +1,4 @@
-// 효과음 하나를 바로 내고, 언제든 멈출 수 있게 한다. DJ 타임라인(engine.js)과 DJ 모드(play-engine.js)의 패드가 함께 쓴다.
+// 효과음 하나를 바로 내고, 언제든 멈출 수 있게 한다. DJ 타임라인(engine.js)과 믹스(play-engine.js)의 패드가 함께 쓴다.
 
 import { dbToGain } from './project.js';
 
