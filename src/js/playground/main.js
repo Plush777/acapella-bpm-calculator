@@ -36,9 +36,9 @@ import { changePlugin, createPlugin, PLUGIN_TYPES, pluginOf, PLUGINS } from './p
 import { createPluginWindow } from './plugin-window.js';
 import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
 import {
-  cloudEnabled, cloudMessage, deleteCloud, downloadCloud, findCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
+  cloudEnabled, cloudMessage, confirmUser, deleteAccount, deleteCloud, downloadCloud, findCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
 } from './cloud.js';
-import { markSynced, onlyHere, onlyInCloud } from './cloud-sync.js';
+import { forgetAllSynced, markSynced, onlyHere, onlyInCloud } from './cloud-sync.js';
 import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
 import { createPhone, isPhone } from './phone.js';
@@ -1679,10 +1679,10 @@ const BELONGINGS = [
   { count: countFolders, clear: forgetFolder, text: () => '샘플 폴더 연결 (폴더 안의 파일은 남음)' },
 ];
 
-/** 올리는 중인 것이 끝나기를 기다린다. 먼저 로그아웃하면 올리다 만다. */
+/** 올리는 중인 것이 끝나기를 기다린다. 먼저 로그아웃하거나 탈퇴하면 올리다 만다. */
 const finishUploads = async () => {
   if (!uploads.size) return;
-  toast('클라우드에 올리는 중인 프로젝트가 끝나면 로그아웃합니다…', 60000);
+  toast('클라우드에 올리는 중인 프로젝트가 끝나기를 기다리는 중…', 60000);
   await Promise.allSettled([...uploads.values()]);
 };
 
@@ -1750,6 +1750,42 @@ const signOutAndAsk = async () => {
   }
   leaving = true;
   window.location.reload();
+};
+
+let withdrawing = false;   // 탈퇴하며 지우는 동안. 그사이 저장해도 클라우드에 다시 올리지 않는다(uploadSaved).
+
+/**
+ * 회원 탈퇴. 클라우드에 올린 프로젝트와 이 서비스의 계정을 모두 지운다. 이 브라우저에 저장한 것은 그대로 둔다.
+ * 클라우드에만 있는 것은 다시 볼 수 없으므로 목록으로 보이고 묻는다.
+ */
+const withdraw = async () => {
+  await finishUploads();
+  try {
+    const [local, remote] = await Promise.all([listSaves().catch(() => []), listCloud()]);
+    const onlyThere = remote.filter((item) => {
+      const mine = local.find(({ id }) => id === item.id);
+      return !mine || onlyInCloud(mine, item);
+    });
+    if (!(await confirmAsk(
+      '회원 탈퇴',
+      `클라우드에 저장한 프로젝트 ${remote.length}개와 계정 정보(이메일, 이름, 프로필 사진 주소)를 모두 지웁니다. 되돌릴 수 없습니다. `
+        + 'Google 계정과 이 브라우저에 저장한 것은 그대로 남습니다. 본인인지 확인하려고 Google 로그인 창이 한 번 더 뜹니다.'
+        + (onlyThere.length ? '\n\n아래 프로젝트의 내용은 클라우드에만 있어서 다시 볼 수 없게 됩니다. 필요하면 먼저 이 브라우저로 가져오세요.' : ''),
+      { ok: '탈퇴하기', danger: true, items: onlyThere.map((item) => item.name) },
+    ))) return;
+    withdrawing = true;
+    await confirmUser();
+    toast('클라우드에 있는 것을 지우는 중…', 60000);
+    await deleteAccount();
+    forgetAllSynced();
+    toast('탈퇴했습니다. 클라우드에 있던 것을 모두 지웠습니다. 이제 저장하면 이 브라우저에만 저장됩니다.', 5000);
+  } catch (error) {
+    const message = cloudMessage(error, '탈퇴하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.');
+    if (message) toast(message, 5000);
+  } finally {
+    withdrawing = false;
+    saves.refresh();
+  }
 };
 
 if (cloudEnabled) {
@@ -1830,7 +1866,7 @@ const settleUpload = async (entry, again) => {
  * quiet면 다 올렸다고 알리지 않는다. again이면 덮어쓰지 않기로 했던 것도 다시 묻는다(사용자가 직접 올리라고 했을 때).
  */
 const uploadSaved = (id, { quiet = false, again = false } = {}) => {
-  if (!cloudUser) return Promise.resolve(false);
+  if (!cloudUser || withdrawing) return Promise.resolve(false);
   if (uploads.has(id)) {
     uploadAgain.add(id);
     return uploads.get(id);
@@ -2601,6 +2637,7 @@ const bindMenubar = () => {
     saves: saves.open,
     'sign-in': signInFromMenu,
     'sign-out': signOutAndAsk,
+    withdraw,
     'save-as': downloadProject,
     import: () => byId('file-audio').click(),
     'export-wav': () => exportMix('wav'),
@@ -2659,7 +2696,7 @@ const bindMenubar = () => {
     'track-gain': () => actions.setClipEdit(view.track, view.gainEdit.includes(view.track) ? 'clips' : 'gain'),
   };
   // 열린 프로젝트가 없어도 쓸 수 있는 명령. 나머지는 보이는 프로젝트가 있어야 하므로 끈다.
-  const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'import', 'home', 'help', 'privacy', 'dj-play']);
+  const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'withdraw', 'import', 'home', 'help', 'privacy', 'dj-play']);
   const withDj = new Set(['dj-kinds', 'samples']);   // 프로젝트가 없어도 믹스를 보고 있으면 쓸 수 있는 명령
   // 믹스에서는 트랙 화면과 프로젝트 재생이 보이지 않으므로, 보이지 않는 것을 바꾸는 명령은 끈다.
   const notInPlay = ['undo', 'redo', 'copy', 'paste', 'delete', 'merge', 'cut', 'fit', 'transpose', 'select-all', 'deselect', 'tempo', 'snap', 'zoom-in', 'zoom-out',
