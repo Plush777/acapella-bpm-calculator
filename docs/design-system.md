@@ -216,8 +216,8 @@ Windows 시스템 대화상자의 **구조**에 Logic Pro의 **색과 질감**�
 - 점 메뉴의 값 입력칸(`.env-input`)은 76×22px 어두운 칸에 그래프 색 테두리, 읽을 수 없는 값이면 테두리가 연한 빨강(`#ff8a80`).
 - 오토메이션 레인(`.auto-lane`)은 트랙 줄보다 조금 어두운 `#2f2f32`, 높이 `--auto-row`(64px). 오토메이션 읽기를 끄면(`.off`) 그래프가 40%로 흐리다.
 - 레인 왼쪽 칸(`.auto-head`)은 Cakewalk의 레인 머리처럼 칸을 나눈다(grid: 16px, 나머지, 50px / 18px 두 줄, 줄 사이 6px).
-  - 왼쪽 끝: 레인 빼기와 더하기(`.auto-pm`, 16×17px 두 단추를 위아래로 붙인 묶음, `minus`와 `plus` 아이콘 10px, 초기화와 같은 바탕, 쓸 수 없으면 45%).
-  - 가운데 윗줄: R(`.msr.auto-read`, 높이 18px, 켜지면 노란 불), 초기화(`.auto-clear`, 24×18px, 글자 대신 `refresh` 아이콘 12px).
+  - 왼쪽 끝: 레인 빼기와 더하기(`.auto-pm`, 16×17px 두 단추를 위아래로 붙인 묶음, `minus`와 `plus` 아이콘 9px, 초기화와 같은 바탕, 쓸 수 없으면 45%).
+  - 가운데 윗줄: R(`.msr.auto-read`, 높이 18px, 켜지면 노란 불), 초기화(`.auto-clear`, 24×18px, 글자 대신 `refresh` 아이콘 11px).
   - 가운데 아랫줄: 항목 고르기(`.auto-param`, 기본 흰 글자 `--tx-1`, 칸 폭 가득).
   - 오른쪽: 두 줄 높이의 값 상자(`.auto-value`). `#18181a` 어두운 칸에 안쪽 그림자, 왼쪽 위 `envelope` 아이콘 11px(`--tx-3`),
     오른쪽 끝 4px 세로 홈(`#0c0c0d`)에 `--env` 막대, 오른쪽 아래 10.5px 숫자(`--env`). 보기만 하는 칸이라 마우스를 올려도 바뀌지 않고 기본 커서다.
@@ -527,7 +527,8 @@ Cakewalk 콘솔의 배치에 실제 믹서의 알루미늄 캡을 쓴다. 왼쪽
 - **플레이그라운드와 계산기**: `public/img/studio-icons.svg`. [Phosphor Icons](https://phosphoricons.com)(MIT)의 모양이고 칸은 `0 0 256 256`이다.
   - 재생 단추들(`play`, `stop`, `rewind`, `back`, `forward`)과 녹음(`record`)은 속을 채운 **Fill**, 나머지는 굵은 선의 **Bold**를 쓴다. 작은 단추에서도 또렷하게 보이는 굵기다. Regular나 Thin을 섞지 않는다.
   - 이름(`id`)은 모양이 아니라 하는 일로 짓는다: 어레인지 `wave`, 콘솔 `sliders`, 믹스 `dj`(레코드판), 퍼포먼스 `pads`(패드 네 칸), 스냅 `magnet`, 오토메이션 `envelope`. Phosphor의 이름은 파일 안 설명의 괄호에 적는다.
-  - `pads`는 `squares-four`의 한 칸을 채워 불이 들어온 패드로 만든 것이고, `fade`는 Phosphor에 없어 같은 굵기(24)로 그렸다.
+  - `pads`는 `squares-four`의 한 칸을 채워 불이 들어온 패드로 만든 것이다. `fade`(Phosphor에 없음)와 `envelope`(Phosphor의 것은 낮은 단추에 꽉 참)는 같은 굵기(24)로 그렸다.
+  - 그림과 상자의 테두리 사이는 위아래, 좌우 모두 3px 넘게 비운다. Phosphor의 그림은 칸을 많이 채우는 것이 있어, 높이 20px이 안 되는 단추에 넣을 때는 크기를 줄이거나 낮은 그림을 쓴다.
   - 새 아이콘이 필요하면 Phosphor에서 골라 Bold SVG의 `<path>`를 `<symbol>`로 옮긴다. 없을 때만 같은 굵기로 그린다.
 - **소개, 다운로드, 개인정보처리방침, 브랜드 가이드 페이지**: `public/img/icons.svg`. 1.8에서 2 굵기의 선으로 그린 것이고 칸은 `0 0 24 24`이다. `android`, `apple`, `linux`는 Simple Icons(CC0)의 모양이다.
 
