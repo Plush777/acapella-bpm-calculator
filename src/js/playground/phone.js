@@ -2,7 +2,7 @@
 // 메뉴 줄, 탭 줄, 컨트롤 바, 콘솔 경계 대신 손가락으로 쓰는 부품을 보인다. 눕혀도 부품과 쓰는 법은 같고 자리만 바뀐다(시간 줄은 맨 위 줄 옆, 폭이 넉넉하면 재생 줄도 그 옆, DJ 타임라인은 트랙 화면의 왼쪽, 편집 판은 오른쪽). 자리는 CSS만 정한다.
 // 넓은 화면은 바뀌지 않는다. 모양은 playground.css의 '폰 화면' 구역에 있고, 명령은 메뉴 줄과 같은 것(main.js의 commands)을 부른다.
 //
-//   맨 위 줄(.ph-top)       메뉴 서랍, 화면 바꾸기(트랙, 콘솔, DJ 타임라인), 저장
+//   맨 위 줄(.ph-top)       메뉴 서랍, 화면 바꾸기(트랙, 콘솔, DJ 타임라인, DJ 모드), 저장
 //   시간 줄(.ph-clock)      시간, 템포, 박자를 크게 보인다(누르면 프로젝트 설정).
 //                           콘솔에서는 템포와 박자 자리에 위치 막대(.ph-seek, phone-seek.js)를 둔다.
 //   눈금자 줄의 왼쪽 끝     스냅
@@ -73,6 +73,8 @@ export const createPhone = ({
   const sheet = byId('inspector');
   const menu = byId('ph-menu');
   const menuBody = byId('ph-menu-body');
+  const projects = byId('ph-projects');
+  const groups = byId('ph-groups');
   let tool = null;             // 편집 판에 보이는 도구. 닫혀 있으면 null
   let openGroup = 'mb-file';   // 메뉴 서랍에서 펼쳐 둔 메뉴. 다음에 열 때도 펼쳐 둔다.
   let pasting = false;         // 복사하고 아직 붙여넣지 않았는지
@@ -299,6 +301,12 @@ export const createPhone = ({
       <button type="button" class="ph-btn" data-close aria-label="${escape(title)} 닫기">${icon('close')}</button>
     </div>`).join('');
 
+  /** 새로 여는 줄. DJ 모드는 열려 있으면 위의 목록에 탭으로 있으므로 여는 줄을 뺀다. 열린 프로젝트가 없어 화면 바꾸기가 숨은 때에도 여기서 열 수 있다. */
+  const newHtml = () => `
+    <button type="button" class="ph-new" data-act="new">${icon('plus')}새 프로젝트…</button>${
+      getTabs().some((tab) => tab.fixed) ? '' : `
+    <button type="button" class="ph-new" data-act="dj-play">${icon('dj')}DJ 모드 열기</button>`}`;
+
   /** 메뉴 줄의 메뉴 하나를 접었다 펴는 묶음으로 옮긴다. 항목을 따로 적지 않아, 메뉴 줄을 고치면 여기도 함께 바뀐다. */
   const groupOf = (item) => {
     const top = item.querySelector('.mb-top');
@@ -307,8 +315,10 @@ export const createPhone = ({
     group.dataset.group = top.id;
     group.open = top.id === openGroup;
     const summary = document.createElement('summary');
-    summary.textContent = item.matches('.mb-account') ? `계정: ${top.querySelector('#mb-user-name').textContent}` : top.textContent;
-    summary.insertAdjacentHTML('beforeend', icon('chevron'));
+    const name = document.createElement('span');
+    name.textContent = item.matches('.mb-account') ? `계정: ${top.querySelector('#mb-user-name').textContent}` : top.textContent;
+    summary.innerHTML = icon(top.dataset.icon) + icon('chevron');
+    summary.firstChild.after(name);
     const list = item.querySelector('.mb-menu').cloneNode(true);
     list.className = 'ph-menu-list';
     ['hidden', 'role', 'aria-labelledby'].forEach((name) => list.removeAttribute(name));
@@ -322,9 +332,8 @@ export const createPhone = ({
   };
 
   const openMenu = () => {
-    menuBody.innerHTML = `${projectsHtml()}
-      <button type="button" class="ph-new" data-act="new">${icon('plus')}새 프로젝트…</button>`;
-    menuBody.append(...[...byId('menubar').querySelectorAll('.mb-item:not([hidden])')].map(groupOf));
+    projects.innerHTML = projectsHtml() + newHtml();
+    groups.replaceChildren(...[...byId('menubar').querySelectorAll('.mb-item:not([hidden])')].map(groupOf));
     menu.showModal();
     menuBody.scrollTop = 0;
     (menuBody.querySelector('.ph-project.active .ph-project-main') || menuBody.querySelector('.ph-new')).focus({ preventScroll: true });
