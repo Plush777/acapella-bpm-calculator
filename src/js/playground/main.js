@@ -26,7 +26,7 @@ import {
   AUTO_PARAMS, CLIP_GAIN, copyRange, dbText, defaultPair, isDefault, lanesOf, mergePoints, paramOf, pasteRange, pointsOf, readMap,
   readState, removeRange,
 } from './envelope.js';
-import { createSaves, timeText } from './saves.js';
+import { createSaves, sizeText, timeText } from './saves.js';
 import { createTabs } from './tabs.js';
 import { createTooltip } from './tooltip.js';
 import { createAsk } from './ask.js';
@@ -38,7 +38,7 @@ import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
 import {
   cloudEnabled, cloudMessage, confirmUser, deleteAccount, deleteCloud, downloadCloud, findCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
 } from './cloud.js';
-import { forgetAllSynced, markSynced, onlyHere, onlyInCloud } from './cloud-sync.js';
+import { forgetAllSynced, isTooBig, markSynced, onlyHere, onlyInCloud } from './cloud-sync.js';
 import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
 import { createPhone, isPhone } from './phone.js';
@@ -1595,7 +1595,7 @@ const renderAccount = () => {
   const status = {
     ok: '저장하면 클라우드에도 자동으로 저장됩니다.',
     busy: '클라우드에 올리는 중입니다…',
-    fail: '클라우드에 올리지 못한 프로젝트가 있습니다. 저장한 프로젝트 창에서 다시 저장하세요.',
+    fail: '클라우드에 올리지 못한 프로젝트가 있습니다. 저장한 프로젝트 창에서 확인하세요.',
   }[state];
   top.title = cloudUser
     ? `${cloudUser.name} (${cloudUser.email})\n${status}`
@@ -1623,12 +1623,12 @@ const renderAccount = () => {
 const unsyncedOf = (local, remote) => local.filter((item) => onlyHere(item, remote.find(({ id }) => id === item.id)));
 
 /**
- * 직접 로그인했을 때, 클라우드에 없는 내용이 있는 칸이 있으면 올릴지 묻는다.
+ * 직접 로그인했을 때, 클라우드에 없는 내용이 있는 칸이 있으면 올릴지 묻는다. 너무 커서 올릴 수 없는 칸은 묻지 않는다.
  * 새로고침으로 로그인 상태가 이어질 때는 묻지 않는다.
  */
 const offerSync = async () => {
   try {
-    const pending = unsyncedOf(...await Promise.all([listSaves(), listCloud()]));
+    const pending = unsyncedOf(...await Promise.all([listSaves(), listCloud()])).filter((item) => !isTooBig(item));
     if (!pending.length) return;
     const upload = await confirmAsk(
       '클라우드에 올리기',
@@ -1879,6 +1879,11 @@ const uploadSaved = (id, { quiet = false, again = false } = {}) => {
         uploadAgain.delete(id);
         entry = await getSave(id);
         if (!entry) return false;   // 그사이 이 브라우저에서 지웠으면 올리지 않는다.
+        if (isTooBig(entry)) {
+          failedUploads.add(id);
+          toast(`'${entry.name}' 프로젝트는 이 브라우저에만 저장되어 있습니다. 클라우드에는 200MB 미만인 프로젝트만 올릴 수 있습니다(지금 ${sizeText(entry.size)}).`, 6000);
+          return false;
+        }
         const choice = await settleUpload(entry, again);
         if (choice === 'both') return uploadSaved(await moveToCopy(entry), { quiet });
         if (choice === 'keep') {

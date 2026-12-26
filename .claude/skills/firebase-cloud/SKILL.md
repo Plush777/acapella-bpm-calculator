@@ -27,6 +27,8 @@ description: 플레이그라운드의 클라우드 저장(Firebase Auth, Firesto
 - [ ] **보안 규칙**: `firestore.rules`, `storage.rules` 둘 다. 본인(`request.auth.uid == uid`)이고
       `request.auth.token.firebase.sign_in_provider == 'google.com'`일 때만 허용하는 조건을 유지한다.
       배포: `npx firebase-tools deploy --only firestore:rules,storage --project abpm-playground` (사용자가 직접, 또는 허락받고).
+      파일 크기(200MB)나 이름 길이(200자)의 한계를 바꾸면 `cloud-sync.js`의 `MAX_SIZE`, `MAX_NAME`과 '200MB'라고 적은 화면 글, 문서도 바꾼다.
+      앱이 먼저 가리지 않으면 파일을 다 보낸 뒤에 '권한이 없습니다'라는 엉뚱한 안내가 나온다.
 - [ ] **CORS** (`storage-cors.json`): 새 배포 주소나 개발 서버 포트를 더하면 `origin`에 넣고 Cloud Shell에서
       `gcloud storage buckets update gs://abpm-playground.firebasestorage.app --cors-file=storage-cors.json`.
       빠지면 올리기는 되는데 `이 브라우저로 가져오기`(getBlob)가 막힌다.

@@ -7,6 +7,7 @@
 //
 // Firebase 코드는 처음 쓸 때 불러온다. 설정이 없거나 앱(Android, iOS, Windows)에서 열면 켜지 않는다.
 
+import { cloudName } from './cloud-sync.js';
 import { isApp } from './platform.js';
 
 const config = {
@@ -189,12 +190,12 @@ export const findCloud = async (id) => {
   return snap.exists() ? { id, ...snap.data() } : null;
 };
 
-/** 이 브라우저 저장 목록의 칸 하나를 올린다. entry: { id, name, savedAt, clips, tracks, size, blob } */
+/** 이 브라우저 저장 목록의 칸 하나를 올린다. 너무 큰 칸(isTooBig)은 부르기 전에 거른다. entry: { id, name, savedAt, clips, tracks, size, blob } */
 export const uploadCloud = async ({ id, name, savedAt, clips, tracks, size, blob }) => {
   const where = await paths(id);
   const { store, storage, db, bucket } = await data();
   await storage.uploadBytes(storage.ref(bucket, where.file), blob, { contentType: 'application/octet-stream' });
-  await store.setDoc(store.doc(db, where.doc), { name, savedAt, clips, tracks, size });
+  await store.setDoc(store.doc(db, where.doc), { name: cloudName(name), savedAt, clips, tracks, size });
 };
 
 /** 클라우드의 프로젝트 파일을 받는다. */

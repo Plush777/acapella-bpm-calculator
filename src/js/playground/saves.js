@@ -5,12 +5,12 @@
 // 실제 저장과 열기는 main.js가 넘겨준 actions가 한다.
 // cloud를 넘기면 아래에 클라우드 구역(로그인, 클라우드 목록)을 보인다.
 
-import { cloudState } from './cloud-sync.js';
+import { cloudState, isTooBig } from './cloud-sync.js';
 import { isPhone } from './phone.js';
 
 const escape = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
-const sizeText = (bytes) => {
+export const sizeText = (bytes) => {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))}KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
 };
@@ -71,6 +71,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
     if (state === 'same') return { text: '저장됨', kind: 'ok' };
     if (state === 'older') return { text: '최신 버전', kind: 'muted' };
     if (state === 'differ') return { text: '다른 버전', kind: 'fail' };
+    if (isTooBig(item)) return { text: '너무 큼', kind: 'fail' };
     if (cloud.failed(item.id)) return { text: '저장 실패', kind: 'fail' };
     return state === 'newer' ? { text: '이전 버전', kind: 'muted' } : { text: '없음', kind: 'muted' };
   };

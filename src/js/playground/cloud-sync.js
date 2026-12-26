@@ -6,6 +6,10 @@
 
 const KEY = 'acapella-playground-synced';   // { [칸 id]: 맞춘 버전의 savedAt }
 
+// 클라우드가 받는 한계. 보안 규칙(storage.rules의 크기, firestore.rules의 이름 길이)과 같은 값이라 바꿀 때 함께 바꾼다.
+const MAX_SIZE = 200 * 1024 * 1024;   // 파일은 이 크기(바이트)보다 작아야 한다
+const MAX_NAME = 200;                 // 목록에 적는 이름의 길이
+
 const read = () => {
   try {
     return JSON.parse(localStorage.getItem(KEY)) ?? {};
@@ -62,6 +66,15 @@ export const cloudState = (local, remote) => {
   if (local.savedAt === synced && remote.savedAt > local.savedAt) return 'older';
   return 'differ';
 };
+
+/**
+ * 클라우드에 올리기에는 너무 큰 칸인지. 올리기 전에 가린다.
+ * 그냥 올리면 규칙이 파일을 다 받은 뒤에야 거절하고, 까닭도 '권한 없음'으로만 알려 준다.
+ */
+export const isTooBig = ({ size }) => size >= MAX_SIZE;
+
+/** 클라우드 목록에 적을 이름. 너무 길면 뒤를 자른다(그림 문자가 반만 남으면 그것도 뺀다). 파일 안의 이름은 그대로다. */
+export const cloudName = (name) => name.slice(0, MAX_NAME).replace(/[\uD800-\uDBFF]$/, '');
 
 /** 이 브라우저의 칸에 클라우드에 없는 내용이 있는지. 있으면 지우거나 클라우드 것으로 바꾸기 전에 묻는다. */
 export const onlyHere = (local, remote) => ['none', 'newer', 'differ'].includes(cloudState(local, remote));
