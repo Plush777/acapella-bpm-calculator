@@ -23,6 +23,7 @@ import { bindKeysTip, createKnobKeys } from './dj-knob-keys.js';
 import { createLanes, lanesHtml } from './dj-lanes.js';
 import { createSongs, SONG_TYPE } from './dj-songs.js';
 import { createTakes } from './dj-takes.js';
+import { PHONE_WIDTH } from './phone.js';
 import { createPlayEngine } from './play-engine.js';
 import { formatDb } from './project.js';
 import { SAMPLE_TYPE } from './samples.js';
@@ -35,9 +36,9 @@ const RATE_STEPS = 1000;     // 템포 슬라이더 한쪽의 칸 수
 const RATE_MAX = 50;         // 템포 슬라이더 끝의 값(%)
 const FX_FOLD_KEY = 'acapella-playground-dj-fx-folded';   // 접어 둔 효과 노브 줄. 두 덱 모두면 '1', 한 덱만이면 그 덱('a', 'b')이고, 모두 펴 두었으면 두지 않는다.
 
-// 덱을 위아래로 쌓을 폭. 창이 900px 이하이거나, 창은 넓어도 옆의 패널에 밀려 믹스의 폭이 STACK_WIDTH 이하면 쌓는다.
-// 이보다 좁으면 덱 둘과 믹서를 한 줄에 놓을 자리가 없다. 창의 폭은 인스펙터가 숨는 폭(playground.css의 '좁은 화면')과 같다.
-const STACK_WINDOW = window.matchMedia('(max-width: 900px)');
+// 덱을 위아래로 쌓을 폭. 창이 폰 화면이 되는 폭(900px) 이하이거나, 창은 넓어도 옆의 패널에 밀려 믹스의 폭이 STACK_WIDTH 이하면 쌓는다.
+// 이보다 좁으면 덱 둘과 믹서를 한 줄에 놓을 자리가 없다. 폭이 900px를 넘게 눕힌 폰은 폰 화면이어도 쌓지 않으므로 isPhone을 쓰지 않는다.
+const STACK_WINDOW = window.matchMedia(`(max-width: ${PHONE_WIDTH}px)`);
 const STACK_WIDTH = 860;
 
 const nameOf = (side) => `덱 ${side.toUpperCase()}`;
@@ -645,7 +646,7 @@ export const createPlay = ({ host, root, onChange }) => {
     new ResizeObserver(() => { if (!root.hidden) renderWaves(); }).observe(root);
     fitStack();
     new ResizeObserver(fitStack).observe(stage);   // 창 크기를 바꾸거나 샘플 브라우저를 여닫아 폭이 바뀔 때
-    // 창이 900px 이하가 되면 왼쪽 세로 단추 줄(32px)이 숨는다. 창이 꼭 그만큼 줄면 믹스의 폭은 그대로라 위에서 알지 못한다.
+    // 창이 900px 이하가 되면 폰 화면이라 왼쪽 세로 단추 줄(32px)이 숨는다. 창이 꼭 그만큼 줄면 믹스의 폭은 그대로라 위에서 알지 못한다.
     STACK_WINDOW.addEventListener('change', fitStack);
   };
 

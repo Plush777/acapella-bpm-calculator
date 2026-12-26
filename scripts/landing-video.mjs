@@ -815,8 +815,8 @@ const sweep = async (points, ms) => {
 
 /**
  * 강점 구역의 DJ 영상: 트랙 화면 위에 편 퍼포먼스를 찍는다.
- * 800 x 1200 창을 1.5배로 받고, 화면 중계 장면에서 퍼포먼스(#dj-timeline) 맨 위부터 트랙 화면까지 800 x 792만 잘라 영상으로 굳힌다.
- * 창의 폭이 768px 이하면 폰 배치가 되어 노브와 패드가 한 번에 보이지 않으므로 그보다 넓게 연다.
+ * 창을 1.5배로 받고, 화면 중계 장면에서 퍼포먼스(#dj-timeline) 맨 위부터 트랙 화면까지 800 x 792만 잘라 영상으로 굳힌다.
+ * 창의 폭이 900px 이하면 폰 화면이 되어 노브와 패드가 한 번에 보이지 않는다. 그래서 인스펙터를 편 채 퍼포먼스의 폭이 800px이 되게 창을 열고, 왼쪽의 인스펙터는 잘라 낸다.
  * 프로젝트를 재생하는 동안 터치 패드를 문지르고, 효과음 패드 몇 개를 두드리고, 리버브 노브를 올렸다 되돌린다.
  * 영상이 되풀이될 때 튀지 않게, 끝날 때 노브와 패드는 처음 모습으로 돌아온다(터치 패드는 떼면 누르기 전 값으로 돌아간다).
  */
@@ -824,7 +824,8 @@ const djVideo = async () => {
   await launch('dj', ['--force-device-scale-factor=1.5']);
   const rec = recorder(chrome, path.join(frames, 'dj'));
   await mkdir(path.join(frames, 'dj'));
-  await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 1200, deviceScaleFactor: 1.5, mobile: false });
+  const size = (width) => send('Emulation.setDeviceMetricsOverride', { width, height: 1200, deviceScaleFactor: 1.5, mobile: false });
+  await size(1100);
   await send('Page.navigate', { url: `${base}privacy.html` });
   await wait(1000);
   await run('localStorage.clear()');
@@ -840,6 +841,9 @@ const djVideo = async () => {
   await wait(10000);
   await run(`document.querySelector('.mb-menu [data-act="dj-timeline"]').click()`);
   await wait(800);
+  const width = 800 + await run(`document.getElementById('dj-timeline').getBoundingClientRect().left`);   // 왼쪽의 세로 단추 줄과 인스펙터를 더한 창의 폭
+  await size(width);
+  await wait(400);
   // 효과는 첫 트랙(아카펠라)에 걸린다. 아카펠라가 들어오는 둘째 마디(3.6초)를 지나도록 조금 재생한 뒤 노브를 맞춘다.
   await run(`document.querySelector('.mb-menu [data-act="play"]').click()`);
   await wait(2500);
@@ -873,7 +877,7 @@ const djVideo = async () => {
   const crop = { x, y, w, h };
 
   const touch = (fx, fy) => centerOf('#djt-panel .deck-pad', 0, fx, fy);
-  await rec.start(1200, 1800);
+  await rec.start(width * 1.5, 1800);
   await rec.resume();
   await wait(600);
   // 터치 패드: 왼쪽 아래에서 위로 쓸어 올렸다가 오른쪽으로 넘기고 내려온다. 노브의 필터와 에코 값이 손끝을 따라 움직인다.
