@@ -49,13 +49,13 @@
 
   <div class="pg-app">
 
-    <!-- 메뉴 줄: 데스크톱 프로그램처럼 맨 위 왼쪽에 둔다 -->
+    <!-- 메뉴 줄: 데스크톱 프로그램처럼 맨 위 왼쪽에 둔다. data-icon은 폰 화면의 메뉴 서랍에서 이름 앞에 붙일 아이콘이다(phone.js). -->
     <nav class="menubar" id="menubar" role="menubar" aria-label="메뉴">
       <a class="mb-app" id="mb-app" href="calculator.html" title="계산기로 돌아가기" aria-label="계산기로 돌아가기">
         <img class="mb-logo" src="/img/logo.png" alt="" width="16" height="16">
       </a>
       <div class="mb-item">
-        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-file">파일</button>
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-file" data-icon="folder">파일</button>
         <div class="mb-menu" role="menu" aria-labelledby="mb-file" hidden>
           <button type="button" role="menuitem" data-act="new"><span>새 프로젝트…</span></button>
           <button type="button" role="menuitem" data-act="close-tab"><span>탭 닫기</span></button>
@@ -77,7 +77,7 @@
         </div>
       </div>
       <div class="mb-item">
-        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-edit">편집</button>
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-edit" data-icon="pencil">편집</button>
         <div class="mb-menu" role="menu" aria-labelledby="mb-edit" hidden>
           <button type="button" role="menuitem" data-act="undo"><span>실행 취소</span><kbd>Ctrl+Z</kbd></button>
           <button type="button" role="menuitem" data-act="redo"><span>다시 실행</span><kbd>Ctrl+Shift+Z</kbd></button>
@@ -95,7 +95,7 @@
         </div>
       </div>
       <div class="mb-item">
-        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-view">보기</button>
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-view" data-icon="eye">보기</button>
         <div class="mb-menu" role="menu" aria-labelledby="mb-view" hidden>
           <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="inspector"><span>인스펙터</span><kbd>I</kbd></button>
           <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="console"><span>콘솔</span><kbd>X</kbd></button>
@@ -109,7 +109,7 @@
         </div>
       </div>
       <div class="mb-item">
-        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-track">트랙</button>
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-track" data-icon="tracks">트랙</button>
         <div class="mb-menu" role="menu" aria-labelledby="mb-track" hidden>
           <button type="button" role="menuitem" data-act="add-track"><span>새 트랙 추가</span></button>
           <hr role="separator">
@@ -124,7 +124,7 @@
         </div>
       </div>
       <div class="mb-item">
-        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-transport">재생</button>
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-transport" data-icon="play">재생</button>
         <div class="mb-menu" role="menu" aria-labelledby="mb-transport" hidden>
           <button type="button" role="menuitem" data-act="play"><span>재생 / 정지</span><kbd>Space</kbd></button>
           <button type="button" role="menuitem" data-act="rewind"><span>처음으로</span><kbd>Home</kbd></button>
@@ -136,7 +136,7 @@
         </div>
       </div>
       <div class="mb-item">
-        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-help">도움말</button>
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-help" data-icon="info">도움말</button>
         <div class="mb-menu" role="menu" aria-labelledby="mb-help" hidden>
           <button type="button" role="menuitem" data-act="help"><span>단축키와 사용법</span><kbd>F1</kbd></button>
           <button type="button" role="menuitem" data-act="privacy"><span>개인정보처리방침</span></button>
@@ -144,7 +144,7 @@
       </div>
       <!-- 메뉴 줄 오른쪽: 클라우드 계정. Firebase 설정이 있는 웹에서만 보인다(main.js). -->
       <div class="mb-item mb-account" id="mb-account" hidden>
-        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-user" data-state="local">
+        <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-user" data-icon="user" data-state="local">
           <svg class="icon mb-cloud" id="mb-cloud-icon" aria-hidden="true" style="display: none"><use href="img/icons.svg#cloud-check"/></svg>
           <span class="mb-avatar" id="mb-avatar" aria-hidden="true"></span><span id="mb-user-name">로그인</span>
         </button>
@@ -161,7 +161,7 @@
     <!-- 탭 줄: 브라우저 탭처럼 여러 프로젝트를 열어 두고 오간다. DJ 모드를 열면 그 탭도 하나 생긴다 -->
     <div class="tabstrip" id="tabstrip"></div>
 
-    <!-- 폰 화면의 맨 위 줄(phone.js). 폭이 768px 이하면 메뉴 줄과 탭 줄 대신 보인다: 메뉴, 화면 바꾸기(트랙, 콘솔, DJ), 저장 -->
+    <!-- 폰 화면의 맨 위 줄(phone.js). 폭이 768px 이하면 메뉴 줄과 탭 줄 대신 보인다: 메뉴, 화면 바꾸기(트랙, 콘솔, DJ 타임라인, DJ 모드), 저장 -->
     <header class="ph-top" id="ph-top">
       <button type="button" class="ph-btn" id="ph-menu-open" aria-label="메뉴와 열린 프로젝트" aria-haspopup="dialog">
         <svg class="icon" aria-hidden="true"><use href="img/icons.svg#menu"/></svg>
@@ -169,7 +169,8 @@
       <div class="ph-views" id="ph-views" role="group" aria-label="화면 바꾸기">
         <button type="button" class="ph-view" data-view="tracks" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#wave"/></svg>트랙</button>
         <button type="button" class="ph-view" data-view="console" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#sliders"/></svg>콘솔</button>
-        <button type="button" class="ph-view" data-view="dj" aria-label="DJ 타임라인" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#dj"/></svg>DJ</button>
+        <button type="button" class="ph-view" data-view="dj" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#dj-tracks"/></svg>DJ 타임라인</button>
+        <button type="button" class="ph-view" data-view="decks" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#dj"/></svg>DJ 모드</button>
       </div>
       <button type="button" class="ph-btn ph-save" id="ph-save" data-act="save" aria-label="저장">
         <svg class="icon" aria-hidden="true"><use href="img/icons.svg#save"/></svg>
@@ -699,15 +700,24 @@
     <span class="win-tip-p">효과는 곡을 올린 덱에서만 움직입니다. 노브 키를 누르고 있지 않을 때 <kbd>←</kbd> <kbd>→</kbd>는 크로스페이더를 한 단계씩 옮깁니다.</span>
   </div>
 
-  <!-- 폰 화면의 메뉴(phone.js): 열린 프로젝트와 메뉴 줄의 메뉴들을 왼쪽 서랍 하나에 모은다. 내용은 열 때마다 채운다. -->
+  <!-- 폰 화면의 메뉴(phone.js): 열린 프로젝트와 메뉴 줄의 메뉴들을 왼쪽 서랍 하나에, 제목이 붙은 상자 둘로 나눠 모은다. 상자 안은 열 때마다 채운다. -->
   <dialog class="ph-menu" id="ph-menu" aria-label="메뉴">
     <div class="ph-menu-head">
-      <strong>열린 프로젝트</strong>
+      <strong>DAW</strong>
       <button type="button" class="ph-btn" id="ph-menu-close" aria-label="메뉴 닫기">
         <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
       </button>
     </div>
-    <div class="ph-menu-body" id="ph-menu-body"></div>
+    <div class="ph-menu-body" id="ph-menu-body">
+      <section aria-labelledby="ph-projects-title">
+        <h2 class="ph-menu-title" id="ph-projects-title">열린 프로젝트</h2>
+        <div class="ph-menu-box" id="ph-projects"></div>
+      </section>
+      <section aria-labelledby="ph-groups-title">
+        <h2 class="ph-menu-title" id="ph-groups-title">메뉴</h2>
+        <div class="ph-menu-box" id="ph-groups"></div>
+      </section>
+    </div>
   </dialog>
 
   <!-- 플러그인 창 (plugin-window.js). 콘솔의 플러그인 칸을 누르면 뜬다. 뒤쪽을 막지 않아 재생하면서 노브를 돌릴 수 있고, 제목 줄을 끌어 옮긴다. -->
@@ -1046,8 +1056,9 @@
             <div><dt>트랙 머리 누르기</dt><dd>왼쪽의 트랙 아이콘을 누르면 아래에 트랙 편집 줄을 띄웁니다. 뮤트, 솔로, 이름 바꾸기, 오토메이션, 게인 그래프, 순서 옮기기, 지우기가 있습니다. 다시 누르면 닫힙니다.</dd></div>
             <div><dt>눈금자 끌기</dt><dd>반복 구간을 정합니다.</dd></div>
             <div><dt>콘솔의 위치 막대</dt><dd>시간 오른쪽의 막대가 곡 전체입니다. 누르거나 끌면 재생선이 그 자리로 갑니다.</dd></div>
-            <div><dt>DJ 화면</dt><dd>터치 패드, 효과 노브, 효과음 가운데 하나를 골라 씁니다. 터치 패드 옆에는 효과음 패드 네 개가 함께 있어, 문지르면서 칠 수 있습니다. 어느 패드를 둘지는 <b>효과음</b>의 <b>DJ FX 종류 설정</b> 맨 위에서 고릅니다. 아래 트랙(눕히면 오른쪽)은 트랙 화면과 똑같이 고칩니다.</dd></div>
-            <div><dt>폰 눕히기</dt><dd>타임라인을 길게 봅니다. 시간은 맨 위 줄에(화면이 넓으면 재생 단추도), DJ 화면은 트랙의 왼쪽에, 늘이기나 피치 같은 편집 판은 오른쪽에 놓입니다. 쓰는 법은 같습니다.</dd></div>
+            <div><dt>DJ 타임라인 화면</dt><dd>트랙에 놓은 소리에 디제잉 효과를 입힙니다. 터치 패드, 효과 노브, 효과음 가운데 하나를 골라 씁니다. 터치 패드 옆에는 효과음 패드 네 개가 함께 있어, 문지르면서 칠 수 있습니다. 어느 패드를 둘지는 <b>효과음</b>의 <b>DJ FX 종류 설정</b> 맨 위에서 고릅니다. 아래 트랙(눕히면 오른쪽)은 트랙 화면과 똑같이 고칩니다.</dd></div>
+            <div><dt>DJ 모드 화면</dt><dd>덱 두 개에 곡을 올려 이어 섞습니다. 맨 위의 <b>트랙</b>을 누르면 프로젝트로 돌아갑니다.</dd></div>
+            <div><dt>폰 눕히기</dt><dd>타임라인을 길게 봅니다. 시간은 맨 위 줄에(화면이 넓으면 재생 단추도), DJ 타임라인은 트랙의 왼쪽에, 늘이기나 피치 같은 편집 판은 오른쪽에 놓입니다. 쓰는 법은 같습니다.</dd></div>
           </dl>
         </section>
         <section class="hlp-group" aria-labelledby="hlp-1">

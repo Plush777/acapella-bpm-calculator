@@ -2346,7 +2346,7 @@ const toProject = async () => tabs.length > 0 && showDj(false);
 // DJ 타임라인을 펴고 접는다(컨트롤 바의 단추, 보기 메뉴). 실제 내용은 bindLayout에서 채운다.
 let toggleTimeline = async () => {};
 
-// 폰 화면은 트랙, 콘솔, DJ 타임라인을 한 번에 하나씩 보인다. 실제 내용은 bindLayout에서 채운다.
+// 폰 화면은 트랙, 콘솔, DJ 타임라인, DJ 모드를 한 번에 하나씩 보인다. 실제 내용은 bindLayout에서 채운다.
 let showPhoneView = async () => {};
 let phoneConsole = false;   // 폰 화면에서 콘솔을 보고 있는지
 
@@ -2819,7 +2819,12 @@ const bindLayout = () => {
   closeTimeline = () => showTimeline(false);
 
   // 폰 화면의 화면 바꾸기. 콘솔을 보는 동안 DJ 타임라인은 켜 둔 채 가려져서, 걸어 둔 효과를 들으며 볼륨을 맞출 수 있다.
+  // DJ 모드는 넓은 화면처럼 제 탭에 열고, 다른 화면을 누르면 프로젝트 탭으로 돌아온다.
   showPhoneView = async (next) => {
+    if (next === 'decks') {
+      await showDj(true);
+      return;
+    }
     if (!(await toProject())) return;
     phoneConsole = next === 'console';
     if (phoneConsole) showConsole(true);
