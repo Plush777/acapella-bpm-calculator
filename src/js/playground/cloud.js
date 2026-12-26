@@ -84,6 +84,7 @@ const MESSAGES = {
   'auth/user-disabled': '사용이 중지된 계정입니다.',
   'auth/too-many-requests': '시도가 너무 많습니다. 잠시 뒤에 다시 해 주세요.',
   'auth/network-request-failed': '인터넷에 연결되어 있지 않습니다.',
+  'auth/user-mismatch': '지금 로그인한 것과 다른 계정을 골랐습니다. 같은 계정으로 다시 해 주세요.',
   'storage/unauthorized': '클라우드에 저장할 권한이 없습니다. 다시 로그인해 주세요.',
   'storage/quota-exceeded': '클라우드 저장 공간이 부족합니다.',
   'storage/object-not-found': '클라우드에서 파일을 찾지 못했습니다.',
@@ -136,6 +137,35 @@ export const signOut = async () => {
   await auth.signOut(authApp);
 };
 
+/**
+ * Google 로그인 창을 다시 띄워 지금 로그인한 본인인지 확인한다. 회원 탈퇴 전에 쓴다. 다른 계정을 고르면 오류가 난다.
+ * Firebase는 방금 로그인한 사람만 계정을 지울 수 있게 한다. 다 지우고 나서 막히지 않게 먼저 확인한다. signIn처럼 클릭 처리 안에서 부른다.
+ */
+export const confirmUser = async () => {
+  const { auth, authApp } = await sdk();
+  const provider = new auth.GoogleAuthProvider();
+  provider.setCustomParameters({ login_hint: authApp.currentUser.email });
+  await auth.reauthenticateWithPopup(authApp.currentUser, provider);
+};
+
+/**
+ * 클라우드에 올린 것을 모두 지우고 이 서비스의 계정을 지운다. Google 계정은 그대로 있다. 끝나면 로그아웃한 상태가 된다.
+ * 도중에 실패하면 계정은 남으므로 다시 하면 된다.
+ */
+export const deleteAccount = async () => {
+  const { auth, authApp } = await sdk();
+  const { list } = await paths('_');
+  const { store, storage, db, bucket } = await data();
+  // 목록에 없는 파일(올리다 만 것)도 남지 않게 폴더에 있는 것을 모두 지운다.
+  const [{ items }, { docs }] = await Promise.all([
+    storage.listAll(storage.ref(bucket, list)),
+    store.getDocs(store.collection(db, list)),
+  ]);
+  await Promise.all(items.map(removeFile));
+  await Promise.all(docs.map((doc) => store.deleteDoc(doc.ref)));
+  await auth.deleteUser(authApp.currentUser);
+};
+
 /* ---------- 프로젝트 ---------- */
 
 const paths = async (id) => {
@@ -174,11 +204,17 @@ export const downloadCloud = async (id) => {
   return storage.getBlob(storage.ref(bucket, where.file));
 };
 
+/** 클라우드의 파일 하나를 지운다. 이미 없으면 그대로 끝난다. */
+const removeFile = async (file) => {
+  const { storage } = await data();
+  await storage.deleteObject(file).catch((error) => {
+    if (error?.code !== 'storage/object-not-found') throw error;
+  });
+};
+
 export const deleteCloud = async (id) => {
   const where = await paths(id);
   const { store, storage, db, bucket } = await data();
-  await storage.deleteObject(storage.ref(bucket, where.file)).catch((error) => {
-    if (error?.code !== 'storage/object-not-found') throw error;
-  });
+  await removeFile(storage.ref(bucket, where.file));
   await store.deleteDoc(store.doc(db, where.doc));
 };

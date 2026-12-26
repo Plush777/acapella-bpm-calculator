@@ -34,7 +34,8 @@ description: 플레이그라운드의 클라우드 저장(Firebase Auth, Firesto
 - [ ] **환경 변수**: 새 값이 필요하면 `.env.example`과 Render 환경 변수(`VITE_FIREBASE_*`)를 함께 고친다. `.env.local`은 커밋하지 않는다.
 - [ ] **스크립트 규칙**: Firebase 기능을 더해 다른 주소의 스크립트를 부르게 되면 `scripts/daw-csp-plugin.mjs`의 `OUTSIDE`에 그 주소를 더한다.
       빠지면 브라우저가 막고, 개발자 도구 콘솔에 Content Security Policy 오류가 남는다. App Check(reCAPTCHA)는 개발 서버에서 돌지 않으므로 빌드한 것으로도 본다.
-- [ ] **개인정보**: 모으는 정보(지금은 Google 이메일, 이름, 프로필 사진 주소, 프로젝트 파일)가 바뀌면 `privacy.html` 2-1과 시행일을 고친다.
+- [ ] **개인정보**: 모으는 정보(지금은 Google 이메일, 이름, 프로필 사진 주소, 프로젝트 파일)가 바뀌면 `privacy.html` 2-1과 시행일을 고치고, 7에 바뀐 내용을 한 줄 적는다.
+- [ ] **회원 탈퇴**: 사용자마다 클라우드에 새로 저장하는 것이 생기면 `cloud.js`의 `deleteAccount`가 그것도 지우게 한다.
 - [ ] **기존 데이터**: 문서 모양을 바꾸면 이미 올라간 문서도 읽을 수 있게 기본값을 둔다.
 - [ ] **말없이 올리지 않기**: 로그인 전 저장분은 로그인할 때 묻고(`offerSync`) 올린다. 자동으로 모두 올리지 않는다.
 - [ ] **덮어쓰기 전에 묻기**: 올리거나 가져온 뒤에는 `markSynced`로 맞춘 버전을 적고, 클라우드에 모르는 버전이 있으면 올리기 전에 묻는다(`cloud-sync.js`, `settleUpload`).
