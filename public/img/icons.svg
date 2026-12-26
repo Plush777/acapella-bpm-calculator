@@ -121,11 +121,19 @@
       <rect x="13.2" y="4.2" width="5" height="5" rx="1" transform="rotate(45 15.7 6.7)"/>
     </symbol>
 
-    <!-- DJ: 턴테이블. 둥근 판과 가운데 구멍, 오른쪽 위에서 내려오는 톤암 -->
+    <!-- 믹스: 턴테이블. 둥근 판과 가운데 구멍, 오른쪽 위에서 내려오는 톤암 -->
     <symbol id="dj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="10.5" cy="13" r="7.5"/>
       <circle cx="10.5" cy="13" r="1.6"/>
       <path d="M20.5 3.5v8.5l-4.5 4"/>
+    </symbol>
+
+    <!-- 퍼포먼스: 효과음 패드 네 칸 가운데 하나에 불이 들어온 모양. 믹스의 턴테이블과 작은 크기에서도 구분된다 -->
+    <symbol id="pads" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/>
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" fill="currentColor"/>
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/>
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>
     </symbol>
 
     <!-- 새 창으로 열기: 네모 오른쪽 위로 빠져나가는 화살표 -->
