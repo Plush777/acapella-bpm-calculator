@@ -151,6 +151,14 @@ export const listCloud = async () => {
   return snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
 };
 
+/** 클라우드에 있는 프로젝트 하나의 목록 정보. 없으면 null */
+export const findCloud = async (id) => {
+  const where = await paths(id);
+  const { store, db } = await data();
+  const snap = await store.getDoc(store.doc(db, where.doc));
+  return snap.exists() ? { id, ...snap.data() } : null;
+};
+
 /** 이 브라우저 저장 목록의 칸 하나를 올린다. entry: { id, name, savedAt, clips, tracks, size, blob } */
 export const uploadCloud = async ({ id, name, savedAt, clips, tracks, size, blob }) => {
   const where = await paths(id);

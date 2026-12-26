@@ -17,7 +17,7 @@ import { nearestBar, sectionAt, tempoSections, withoutTempo, withTempo } from '.
 import { retime } from './tempo-move.js';
 import { createTempoChange } from './tempo-change.js';
 import {
-  deleteSave, download, EXTENSION, getCurrentSave, getSave, listSaves, migrateLegacy, packProject, putSave, renameSave,
+  deleteSave, download, EXTENSION, getCurrentSave, getSave, listSaves, migrateLegacy, moveSave, packProject, putSave, renameSave,
   safeName, setCurrentSave, unpackProject,
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
@@ -26,7 +26,7 @@ import {
   AUTO_PARAMS, CLIP_GAIN, copyRange, dbText, defaultPair, isDefault, lanesOf, mergePoints, paramOf, pasteRange, pointsOf, readMap,
   readState, removeRange,
 } from './envelope.js';
-import { createSaves } from './saves.js';
+import { createSaves, timeText } from './saves.js';
 import { createTabs } from './tabs.js';
 import { createTooltip } from './tooltip.js';
 import { createAsk } from './ask.js';
@@ -36,8 +36,9 @@ import { changePlugin, createPlugin, PLUGIN_TYPES, pluginOf, PLUGINS } from './p
 import { createPluginWindow } from './plugin-window.js';
 import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
 import {
-  cloudEnabled, cloudMessage, deleteCloud, downloadCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
+  cloudEnabled, cloudMessage, deleteCloud, downloadCloud, findCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
 } from './cloud.js';
+import { markSynced, onlyHere, onlyInCloud } from './cloud-sync.js';
 import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
 import { createPhone, isPhone } from './phone.js';
@@ -1433,18 +1434,23 @@ const openSaved = async (id) => {
   }
 };
 
+/** 저장 칸 id를 연 탭들의 프로젝트 이름을 칸의 이름과 맞춘다. */
+const nameTabs = (id, name) => {
+  if (id === view.saveId) {
+    project = { ...project, name };
+    renderBar();
+  }
+  tabs.forEach((tab) => {
+    if (tab !== activeTab && tab.state.saveId === id) tab.project = { ...tab.project, name };
+  });
+  renderTitle();
+};
+
 const renameSaved = async (id, name) => {
   try {
     await renameSave(id, name);
     uploadSaved(id, { quiet: true });   // 클라우드에 있는 것도 새 이름으로 바꾼다.
-    if (id === view.saveId) {
-      project = { ...project, name };
-      renderBar();
-    }
-    tabs.forEach((tab) => {
-      if (tab !== activeTab && tab.state.saveId === id) tab.project = { ...tab.project, name };
-    });
-    renderTitle();
+    nameTabs(id, name);
   } catch {
     toast('이름을 바꾸지 못했습니다.', 4000);
   }
@@ -1488,6 +1494,7 @@ let cloudUser = null;
 const uploads = new Map();        // 칸 id → 올리는 중인 작업
 const uploadAgain = new Set();    // 올리는 동안 다시 저장해서, 끝나면 최신 내용으로 한 번 더 올릴 칸
 const failedUploads = new Set();  // 올리지 못한 칸. 목록에 '다시 시도'를 보인다.
+const declined = new Map();       // 클라우드 것을 덮어쓰지 않기로 한 칸 id → 그때 클라우드에 있던 버전. 저장할 때마다 같은 것을 또 묻지 않는다.
 
 /**
  * 메뉴 줄 오른쪽 계정 메뉴. 지금 어디에 저장되는지는 툴팁과 펼친 메뉴에서 알린다.
@@ -1530,26 +1537,27 @@ const renderAccount = () => {
   byId('mb-account').querySelector('[data-act="sign-in"]').hidden = Boolean(cloudUser);
 };
 
+/** 이 브라우저의 칸(local)들 가운데 클라우드(remote)에 없는 내용이 있는 것 */
+const unsyncedOf = (local, remote) => local.filter((item) => onlyHere(item, remote.find(({ id }) => id === item.id)));
+
 /**
- * 직접 로그인했을 때, 이 브라우저에만 있거나 클라우드보다 최근에 저장한 칸이 있으면 올릴지 묻는다.
+ * 직접 로그인했을 때, 클라우드에 없는 내용이 있는 칸이 있으면 올릴지 묻는다.
  * 새로고침으로 로그인 상태가 이어질 때는 묻지 않는다.
  */
 const offerSync = async () => {
   try {
-    const [local, remote] = await Promise.all([listSaves(), listCloud()]);
-    const remoteAt = new Map(remote.map((item) => [item.id, item.savedAt]));
-    const pending = local.filter((item) => !remoteAt.has(item.id) || item.savedAt > remoteAt.get(item.id));
+    const pending = unsyncedOf(...await Promise.all([listSaves(), listCloud()]));
     if (!pending.length) return;
     const upload = await confirmAsk(
       '클라우드에 올리기',
-      `이 브라우저에만 있거나 클라우드보다 최근에 저장한 프로젝트가 ${pending.length}개 있습니다. 클라우드에 올릴까요?`,
+      `클라우드에 올리지 않은 내용이 있는 프로젝트가 ${pending.length}개 있습니다. 클라우드에 올릴까요?`,
       { ok: '올리기', cancel: '나중에', items: pending.map((item) => item.name) },
     );
     if (!upload) return;
     toast(`프로젝트 ${pending.length}개를 클라우드에 올리는 중…`, 60000);
     let done = 0;
     for (const item of pending) {
-      if (await uploadSaved(item.id, { quiet: true })) done += 1;
+      if (await uploadSaved(item.id, { quiet: true, again: true })) done += 1;
     }
     toast(done === pending.length
       ? `프로젝트 ${done}개를 클라우드에 올렸습니다.`
@@ -1603,13 +1611,11 @@ const signOutAndAsk = async () => {
   if (choice === 'cancel') return;
   const wipe = choice === 'wipe';
   if (wipe) {
-    // 클라우드 목록을 못 불러왔으면 모두 클라우드에 없는 것으로 보고 경고한다.
-    const remoteAt = new Map((remote ?? []).map((item) => [item.id, item.savedAt]));
-    const unsynced = local.filter((item) => !remoteAt.has(item.id) || item.savedAt > remoteAt.get(item.id));
+    const unsynced = unsyncedOf(local, remote ?? []);   // 클라우드 목록을 못 불러왔으면 모두 클라우드에 없는 것으로 보고 경고한다.
     // 되돌릴 수 없으니 한 번 더 묻는다. 그만두면 로그아웃도 하지 않는다(먼저 클라우드에 저장할 수 있게).
     if (unsynced.length && !(await confirmAsk(
       '되돌릴 수 없습니다',
-      `그중 ${unsynced.length}개는 클라우드에 없거나 클라우드보다 최근 내용입니다. 지우면 그 내용은 되돌릴 수 없습니다. 그래도 지울까요?`,
+      `그중 ${unsynced.length}개에는 클라우드에 올리지 않은 내용이 있습니다. 지우면 그 내용은 되돌릴 수 없습니다. 그래도 지울까요?`,
       { ok: '모두 지우고 로그아웃', danger: true, items: unsynced.map((item) => item.name) },
     ))) return;
   }
@@ -1639,13 +1645,68 @@ if (cloudEnabled) {
   renderAccount();
   watchUser((user) => {
     cloudUser = user;
-    if (!user) failedUploads.clear();
+    if (!user) {
+      failedUploads.clear();
+      declined.clear();
+    }
     renderAccount();
   }).catch(() => {});
 }
 
-/** id 칸을 클라우드에 올린다. 로그인하지 않았으면 아무것도 하지 않는다. quiet면 다 올렸다고 알리지 않는다. */
-const uploadSaved = (id, { quiet = false } = {}) => {
+/**
+ * 이 브라우저의 칸(local)과 클라우드에 있는 것(remote)이 서로 다를 때, 덮어쓸지 둘 다 남길지 묻는다. keep은 그대로 두는 단추의 글이다.
+ * @returns {Promise<'keep' | 'over' | 'both'>}
+ */
+const askVersions = (local, remote, { title, message, keep }) => ask({
+  title,
+  message: `${message}\n\n둘 다 남기면 이 브라우저의 것은 '${local.name} 사본'이 됩니다.`,
+  items: [`클라우드: ${timeText(remote.savedAt)}`, `이 브라우저: ${timeText(local.savedAt)}`],
+  buttons: [
+    { label: keep, value: 'keep' },
+    { label: '덮어쓰기', value: 'over', kind: 'danger' },
+    { label: '둘 다 남기기', value: 'both', kind: 'default' },
+  ],
+  cancelValue: 'keep',
+});
+
+/**
+ * 이 브라우저의 칸을 '이름 사본'이라는 새 칸으로 옮긴다. 그 칸을 연 탭도 사본을 따라간다. 원래 이름과 id는 클라우드에 있는 것이 쓴다.
+ * @returns 새 칸의 id
+ */
+const moveToCopy = async ({ id, name }) => {
+  const copy = { id: newId('p'), name: `${name} 사본` };
+  await moveSave(id, copy);
+  tabs.forEach((tab) => {
+    if (stateOf(tab).saveId === id) stateOf(tab).saveId = copy.id;
+  });
+  nameTabs(copy.id, copy.name);
+  persistTabs();
+  return copy.id;
+};
+
+/**
+ * 칸(entry)을 올려도 되는지. 다른 컴퓨터에서 고친 것이 클라우드에 있으면 덮어쓸지 묻는다.
+ * again이 아니면, 덮어쓰지 않기로 했던 것은 다시 묻지 않고 그대로 둔다.
+ * @returns {Promise<'keep' | 'over' | 'both'>}
+ */
+const settleUpload = async (entry, again) => {
+  const remote = await findCloud(entry.id);
+  if (!onlyInCloud(entry, remote)) return 'over';
+  if (!again && declined.get(entry.id) === remote.savedAt) return 'keep';
+  const choice = await askVersions(entry, remote, {
+    title: '클라우드에 다른 버전이 있습니다',
+    message: `'${entry.name}' 프로젝트를 다른 컴퓨터나 브라우저에서도 고쳐 클라우드에 저장했습니다. 이 브라우저의 것으로 덮어쓰면 그쪽에서 고친 내용은 클라우드에서 사라집니다.`,
+    keep: '나중에',
+  });
+  if (choice === 'keep') declined.set(entry.id, remote.savedAt);
+  return choice;
+};
+
+/**
+ * id 칸을 클라우드에 올린다. 로그인하지 않았으면 아무것도 하지 않는다. 다른 컴퓨터에서 고친 것이 클라우드에 있으면 덮어쓰기 전에 묻는다.
+ * quiet면 다 올렸다고 알리지 않는다. again이면 덮어쓰지 않기로 했던 것도 다시 묻는다(사용자가 직접 올리라고 했을 때).
+ */
+const uploadSaved = (id, { quiet = false, again = false } = {}) => {
   if (!cloudUser) return Promise.resolve(false);
   if (uploads.has(id)) {
     uploadAgain.add(id);
@@ -1659,7 +1720,15 @@ const uploadSaved = (id, { quiet = false } = {}) => {
         uploadAgain.delete(id);
         entry = await getSave(id);
         if (!entry) return false;   // 그사이 이 브라우저에서 지웠으면 올리지 않는다.
+        const choice = await settleUpload(entry, again);
+        if (choice === 'both') return uploadSaved(await moveToCopy(entry), { quiet });
+        if (choice === 'keep') {
+          failedUploads.add(id);
+          toast(`'${entry.name}'은(는) 이 브라우저에만 저장되어 있습니다. 클라우드에 있는 다른 버전은 그대로 두었습니다. 저장한 프로젝트 창에서 다시 정할 수 있습니다.`, 5000);
+          return false;
+        }
         await uploadCloud(entry);
+        markSynced(id, entry.savedAt);
       } while (uploadAgain.has(id));
       if (!quiet) toast(`'${entry.name}' 프로젝트를 클라우드에도 저장했습니다.`);
       return true;
@@ -1687,21 +1756,24 @@ const receiveCloud = async (item) => {
     if (activeTab !== opened) return;
   }
   const local = await getSave(item.id).catch(() => null);
-  if (local && local.savedAt > item.savedAt && !(await confirmAsk(
-    '클라우드에서 받기',
-    `이 브라우저에 저장한 '${local.name}'이(가) 클라우드보다 최근입니다. 클라우드 것으로 덮어쓸까요?`,
-    { ok: '덮어쓰기', danger: true },
-  ))) return;
-  if (item.id === view.saveId && view.dirty && !(await confirmAsk(
+  const choice = local && onlyHere(local, item) ? await askVersions(local, item, {
+    title: '이 브라우저에 다른 버전이 있습니다',
+    message: `이 브라우저의 '${local.name}' 프로젝트에 클라우드에 올리지 않은 내용이 있습니다. 클라우드에 있는 것으로 덮어쓰면 그 내용은 사라집니다.`,
+    keep: '취소',
+  }) : 'over';
+  if (choice === 'keep') return;
+  if (choice === 'over' && item.id === view.saveId && view.dirty && !(await confirmAsk(
     '클라우드에서 받기',
     '지금 연 프로젝트에 저장하지 않은 내용이 있습니다. 클라우드 것으로 바꿀까요?',
     { ok: '바꾸기', danger: true },
   ))) return;
   const before = new Map(tabs.map((tab) => [tab, projectOf(tab)]));   // 받는 동안 고친 것이 있는지 가릴 때 쓴다(loadProject)
   try {
+    if (choice === 'both') uploadSaved(await moveToCopy(local), { quiet: true });
     const blob = await downloadCloud(item.id);
     const { project: loaded } = await unpackProject(blob);
     await putSave(item.id, { ...loaded, name: item.name }, blob, item.savedAt);
+    markSynced(item.id, item.savedAt);
     // 탭에 열려 있는 프로젝트를 받았으면 그 탭도 받은 것으로 바꾼다. 받는 동안 새로 연 탭(before에 없다)은 고쳤다고 보고 남긴다.
     const tab = tabs.find((t) => tabInfo(t).saveId === item.id);
     if (tab) await loadProject(blob, tab, { name: item.name, saveId: item.id, before: before.get(tab) ?? null });
@@ -1735,7 +1807,7 @@ const saves = createSaves(byId('saves'), {
   signIn: signInAndSync,
   signOut: signOutAndAsk,
   list: listCloud,
-  upload: (id) => uploadSaved(id),
+  upload: (id) => uploadSaved(id, { again: true }),
   uploading: (id) => uploads.has(id),
   failed: (id) => failedUploads.has(id),
   receive: receiveCloud,
