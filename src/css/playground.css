@@ -1251,7 +1251,54 @@ select.lcd-input option { color: #000; }
  */
 .booth-fx { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
 
-#booth-play .booth-fx { grid-row: 1; grid-column: 1 / -1; }
+/*
+ * DJ 모드의 효과 노브 줄은 콘솔처럼 접는다(dj-play.js의 foldFx). 위에 콘솔 바와 같은 바를 두고, 접으면 바만 남아 아래의 덱과 패드가 올라온다.
+ * 바는 덱 줄(.booth-decks)의 여백을 넘어 머리 줄 바로 아래에 폭 가득 붙인다.
+ */
+.booth-fx-panel { display: grid; grid-row: 1; grid-column: 1 / -1; gap: 8px; min-width: 0; }
+
+.booth-fx-panel.folded .booth-fx { display: none; }
+
+.booth-fx-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  margin: -8px -8px 0;
+  padding: 0 10px;
+  background: linear-gradient(#343437, #2c2c2f);
+  border-bottom: 1px solid var(--line);
+}
+
+.booth-fx-title { display: inline-flex; flex: 1; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; }
+
+.booth-fx-title .icon { width: 13px; height: 13px; color: var(--tx-2); }
+
+/* 위로 접히므로 콘솔과 반대로, 펴 있으면 위를, 접으면 아래를 가리킨다. */
+.booth-fx-fold .icon { transition: transform 0.15s; transform: rotate(180deg); }
+
+.booth-fx-panel.folded .booth-fx-fold .icon { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .booth-fx-fold .icon { transition: none; }
+}
+
+/* 폰: 바로 위에 닫기(×)가 있어 잘못 누르기 쉬우므로 바를 높이고, 바의 어디를 눌러도 접고 펴게 단추의 누르는 자리를 바 전체로 넓힌다. */
+body[data-ph-view="decks"] .booth-fx-bar { height: 36px; }
+
+body[data-ph-view="decks"] .booth-fx-fold { touch-action: manipulation; }
+
+body[data-ph-view="decks"] .booth-fx-fold::before { content: ""; position: absolute; inset: 0; }
+
+/* 접은 동안 걸려 있는 효과가 있으면 이름 옆에 켜는 노란 불 */
+.booth-fx-panel.lit .booth-fx-title::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: radial-gradient(circle at 40% 35%, #fff3c4, var(--env) 60%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 0 5px var(--env);
+}
 
 .booth-fx-deck { display: flex; gap: 6px; min-width: 0; }
 
