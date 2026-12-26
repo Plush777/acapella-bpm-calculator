@@ -125,8 +125,10 @@ select.lcd-input option { color: #000; }
 
 .lcd-input:focus { outline: 0; background: rgb(255 255 255 / 0.06); border-radius: 3px; }
 
-/* 컨트롤 바 마스터 미터 */
-.master-view { display: flex; align-items: center; gap: 6px; }
+/* 컨트롤 바 마스터 미터. 자리가 모자라면 이름표와 숫자 칸은 그대로 두고 미터만 짧아진다. 이름표가 쪼개지면 옆의 퍼포먼스 단추 위로 넘친다. */
+.master-view { display: flex; align-items: center; gap: 6px; min-width: 0; }
+
+.master-view > :is(.master-lab, .master-db) { flex: none; }
 
 /* 미터 왼쪽의 작은 이름표 */
 .master-lab { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; color: var(--tx-3); }
@@ -4297,7 +4299,8 @@ select.np-input { width: 132px; }
 
 .fxk-msg { flex: 1; min-width: 0; margin: 0; color: #ff8a80; word-break: keep-all; }
 
-@media (max-width: 768px) {
+/* 폰 화면. 눕힌 폰처럼 낮으면(높이 500px 이하) 창의 폭이 넉넉한 769px부터 넓은 배치를 그대로 쓴다. 아래 사용법 창(.hlp)도 같다. */
+@media (max-width: 768px), (max-width: 900px) and (min-height: 501px) {
   .win-dialog.fxk { --fxk-cols: 24px minmax(0, 1fr) 64px 40px 12px; }
 
   .fxk-head,
@@ -4333,7 +4336,7 @@ select.np-input { width: 132px; }
 
 .hlp-group dd b { font-weight: 600; color: var(--tx-1); }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-width: 900px) and (min-height: 501px) {
   .hlp-group dl div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
 }
 
@@ -4360,7 +4363,7 @@ select.np-input { width: 132px; }
 .win-account b { font-weight: 600; color: var(--tx-1); }
 
 /* 폰 화면: 단추를 목록 아래 가로로. 눕힌 폰처럼 낮으면 목록이 한두 줄만 남으므로 옆에 그대로 둔다. */
-@media (max-width: 560px), (max-width: 768px) and (min-height: 501px) {
+@media (max-width: 560px), (max-width: 900px) and (min-height: 501px) {
   .win-pane { flex-direction: column; }
 
   .win-side { flex-direction: row; flex-wrap: wrap; width: auto; }
@@ -4369,6 +4372,13 @@ select.np-input { width: 132px; }
   .win-tip-box { top: auto; right: -6px; bottom: calc(100% + 8px); }
 
   .win-side-gap { display: none; }
+
+  /* '이 브라우저로 가져오기'는 단추 줄의 왼쪽에 있어, ⓘ에 맞추면 설명이 창의 왼쪽 밖으로 잘린다. 단추 줄의 왼쪽 끝에 맞춘다. */
+  #cloud-side .win-btn-row { position: relative; }
+
+  #cloud-side .win-tip { position: static; }
+
+  #cloud-side .win-tip-box { right: auto; left: 0; }
 }
 
 .ibtn:disabled { opacity: 0.55; cursor: default; }
@@ -4653,21 +4663,19 @@ select.np-input { width: 132px; }
   .master-view .hmeter { width: 70px; }
 }
 
-@media (max-width: 900px) {
-  .inspector, #split-inspector, .insp-bar, .sb-panel, #split-sample { display: none; }
-  .bar { grid-template-columns: auto 1fr auto; gap: 6px; }
-  .master-view { display: none; }
+/* 폰 화면으로 바뀌기 전의 가장 좁은 폭: 이름표까지 두면 미터가 남지 않으므로 이름표를 뺀다. */
+@media (max-width: 1000px) {
+  .master-lab { display: none; }
 }
 
-
 /* ---------- 폰 화면 (phone.js) ----------
-   세로로 든 폰(폭 768px 이하)과 가로로 눕힌 폰(손가락으로 쓰는 높이 500px 이하 화면). 메뉴 줄, 탭 줄, 컨트롤 바 대신 위에는 화면 바꾸기, 아래에는 재생 줄을 두고,
+   세로로 든 폰(폭 900px 이하)과 가로로 눕힌 폰(손가락으로 쓰는 높이 500px 이하 화면). 메뉴 줄, 탭 줄, 컨트롤 바 대신 위에는 화면 바꾸기, 아래에는 재생 줄을 두고,
    어레인지, 콘솔, 믹스를 한 번에 하나씩 보인다. 퍼포먼스는 어레인지 안에서 펴고 접는다. 조건은 phone.js의 PHONE, LYING과 같아야 한다.
    둘은 같은 부품을 쓴다. 세로 화면에 맞춰 적고, 아래 '눕힌 폰'에는 놓는 자리와 크기만 적는다. 부품의 모양이나 쓰는 법이 갈라지지 않게 한다. */
 
 .ph-top, .ph-bar, .ph-tools, .ph-rename, .ph-clock, .ph-seek, .ph-djt, .ph-snap, .ph-sheet-head, .ph-step, .ph-more, .ph-help { display: none; }
 
-@media (max-width: 768px), (min-width: 561px) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 900px), (min-width: 561px) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse) {
   .pg { --ruler: 40px; --auto-row: 104px; }
 
   /* 넓은 화면에만 있는 것 */
@@ -5250,7 +5258,7 @@ select.np-input { width: 132px; }
 
   body[data-ph-view="console"] .pg-app > .workspace { visibility: hidden; }
 
-  body[data-ph-view="console"] .pg-app > .console {
+  body[data-ph-view="console"]:not(.no-tabs) .pg-app > .console {
     position: static !important;   /* 퍼포먼스를 켜 두었으면 화면 아래에 겹쳐 띄우는 규칙이 걸려 있다 */
     display: flex;
     height: auto !important;
@@ -5422,7 +5430,7 @@ select.np-input { width: 132px; }
  * 세로로 들었어도 화면이 낮으면(작은 폰, 브라우저의 주소 줄이 보일 때, 낮게 줄인 창) 시간 줄을 낮추고, 더 낮으면(560px 이하) 퍼포먼스를 편 동안 그 자리를 판에 내준다.
  * 폭이 561px 이상이고 높이가 500px 이하면 마우스를 쓰는 창만 여기에 든다. 손가락으로 쓰면 눕힌 폰이라 아래 '눕힌 폰'에서 따로 정한다.
  */
-@media (max-width: 560px) and (max-height: 640px), (max-width: 768px) and (min-height: 501px) and (max-height: 640px), (max-width: 768px) and (max-height: 500px) and (pointer: fine) {
+@media (max-width: 560px) and (max-height: 640px), (max-width: 900px) and (min-height: 501px) and (max-height: 640px), (max-width: 900px) and (max-height: 500px) and (pointer: fine) {
   .ph-clock { height: 46px; }
 
   .ph-lcd { gap: 3px; }

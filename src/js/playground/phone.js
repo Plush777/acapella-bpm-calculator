@@ -1,4 +1,4 @@
-// 폰 화면. 창의 폭이 768px 이하거나(세로로 든 폰) 손가락으로 쓰는 낮은 화면이면(가로로 눕힌 폰)
+// 폰 화면. 창의 폭이 900px 이하거나(세로로 든 폰) 손가락으로 쓰는 낮은 화면이면(가로로 눕힌 폰)
 // 메뉴 줄, 탭 줄, 컨트롤 바, 콘솔 경계 대신 손가락으로 쓰는 부품을 보인다. 눕혀도 부품과 쓰는 법은 같고 자리만 바뀐다(시간 줄은 맨 위 줄 옆, 폭이 넉넉하면 재생 줄도 그 옆, 퍼포먼스는 트랙 화면의 왼쪽, 편집 판은 오른쪽). 자리는 CSS만 정한다.
 // 넓은 화면은 바뀌지 않는다. 모양은 playground.css의 '폰 화면' 구역에 있고, 명령은 메뉴 줄과 같은 것(main.js의 commands)을 부른다.
 //
@@ -19,11 +19,14 @@
 import { byId } from '../views/dom.js';
 import { applyMenuState } from './menubar.js';
 
+// 폰 화면이 되는 창의 폭(px). playground.css의 '폰 화면' 구역과 대화상자들의 @media에도 같은 값을 적는다. 믹스의 덱 쌓기(dj-play.js)도 이 폭을 쓴다.
+export const PHONE_WIDTH = 900;
+
 // playground.css의 '폰 화면' 구역과 같은 조건이다.
 // 눕힌 폰은 손가락으로 쓰는 화면만 본다. PC에서 창을 낮게 줄인 것은 폭만 보고 정한다. 폭을 막은 것은 태블릿에서 화면 키보드가 떠 낮아진 것을 폰으로 보지 않으려는 것이다.
-// 작은 폰은 눕혀도 폭이 768px보다 좁아 두 조건에 다 든다. 그때는 눕힌 것으로 본다.
+// 눕혀도 폭이 900px 이하인 폰은 두 조건에 다 든다. 그때는 눕힌 것으로 본다.
 const LYING = '(min-width: 561px) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)';
-const PHONE = window.matchMedia(`(max-width: 768px), ${LYING}`);
+const PHONE = window.matchMedia(`(max-width: ${PHONE_WIDTH}px), ${LYING}`);
 const STEP_WAIT = 350;   // -/+ 단추를 잇달아 누르는 동안 기다리는 시간(ms). 늘이기와 피치는 누를 때마다 소리를 다시 계산하므로 다 누른 뒤에 한 번만 한다.
 
 /** 지금 폰 화면인지 */

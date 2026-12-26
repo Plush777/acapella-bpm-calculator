@@ -2350,10 +2350,16 @@ let toggleTimeline = async () => {};
 let showPhoneView = async () => {};
 let phoneConsole = false;   // 폰 화면에서 콘솔을 보고 있는지
 
-/** 폰 화면에 지금 보이는 것: 'tracks'(어레인지), 'dj'(퍼포먼스를 편 어레인지), 'console', 'decks'(믹스) */
+// 폰 화면에서 넓은 화면으로 돌아갈 때 배치를 맞춘다(창을 넓히거나 태블릿을 눕혔을 때). 실제 내용은 bindLayout에서 채운다.
+let leavePhone = () => {};
+
+/**
+ * 폰 화면에 지금 보이는 것: 'tracks'(어레인지), 'dj'(퍼포먼스를 편 어레인지), 'console', 'decks'(믹스)
+ * 콘솔을 보다가 창을 넓혀 콘솔을 닫고 다시 좁혔으면, 닫힌 콘솔 대신 어레인지를 보인다.
+ */
 const phoneView = () => {
   if (isDjMode()) return 'decks';
-  if (phoneConsole) return 'console';
+  if (phoneConsole && !byId('console').hidden) return 'console';
   return dj.mode() === 'timeline' ? 'dj' : 'tracks';
 };
 
@@ -2568,7 +2574,10 @@ const bindMenubar = () => {
       if (id) arranger.pickTrack(id);
       if (clip) arranger.revealClip(clip.id);
     }),
-    onChange: () => arranger.render(),
+    onChange: () => {
+      if (!isPhone()) leavePhone();
+      arranger.render();
+    },
   });
   renderPhone = phone.render;
   isPhoneMenuOpen = phone.isOpen;
@@ -2727,6 +2736,8 @@ const bindLayout = () => {
   // 새로고침한 뒤에는 이어서 열지 않는다. 화면이 크게 바뀌는 일은 늘 사용자가 눌렀을 때만 일어나게 한다.
   let before = null;        // 믹스로 가기 전 배치 { inspector, console }
   let timelineOn = false;   // 퍼포먼스를 켜 두었는지. 믹스에 다녀와도 켜 둔 대로 다시 보인다.
+  let foldDue = false;      // 퍼포먼스를 펴고 나서 콘솔을 접을지 아직 재지 않았는지. 폰 화면에서 폈으면 넓은 화면이 될 때까지 미룬다.
+  let consoleLent = false;  // 넓은 화면에서 닫아 둔 콘솔을 폰 화면에서 보려고 잠시 열었는지
 
   /** DJ 화면을 바꾸고 그에 맞춰 배치를 바꾼다. dj-playing은 믹스, dj-timeline-on은 퍼포먼스(콘솔이 화면 아래에 겹쳐 뜬다)다. */
   const setDjMode = async (mode) => {
@@ -2763,6 +2774,7 @@ const bindLayout = () => {
     if (!(await setDjMode(open ? 'play' : timelineOn ? 'timeline' : null))) return false;
     showConsole(!open && before.console);
     showInspector(!open && before.inspector);
+    settleTimeline();
     if (open) djTab = true;
     renderTitle();   // 탭 줄과 문서 제목. 빈 화면에서 열었으면 여기서 작업 화면이 보인다
     if (open) {
@@ -2784,8 +2796,22 @@ const bindLayout = () => {
   // 퍼포먼스. 트랙 화면 위에 펴고 접는다. 프로젝트 재생, 인스펙터, 콘솔은 그대로 쓴다.
   // 펴 둔 동안 콘솔은 화면 아래에 겹쳐 뜬다(playground.css의 .dj-timeline-on). 콘솔을 끌어 올려도 판과 트랙 화면의 크기가 바뀌지 않는다.
   // 창이 낮아 트랙 화면이 너무 작아지면 콘솔을 바만 남기고 접어 두고, 닫을 때 그 높이로 되돌린다. 그사이 콘솔 높이를 직접 바꿨으면 건드리지 않는다.
+  /** 펴진 퍼포먼스를 지금 화면에 맞추고, 펴고 나서 처음 한 번만 콘솔을 접을지 잰다. 다시 재면 직접 편 콘솔을 또 접게 된다. */
+  const settleTimeline = () => {
+    if (dj.mode() !== 'timeline') return;
+    dj.timeline.fitPhone();   // 폰의 배치부터 맞춰야 트랙 화면의 높이를 바로 잰다
+    if (!foldDue || isPhone()) return;    // 폰 화면에서는 콘솔이 다른 화면이라 접을 것이 없다
+    foldDue = false;
+    const seen = byId('arranger').clientHeight - (consoleNow - CONSOLE_BAR);   // 겹쳐 뜬 콘솔이 가리지 않는 트랙 화면의 높이
+    if (!consolePanel.hidden && !isFolded() && seen < TIMELINE_ARRANGER) {
+      consoleWas = layout.console;
+      layout.console = CONSOLE_BAR;
+      splitters[2].apply(CONSOLE_BAR);
+    }
+  };
   const showTimeline = async (open) => {
     timelineOn = open;
+    foldDue = open;
     setPressed('djt-toggle', open);
     if (isDjMode()) return;
     await setDjMode(open ? 'timeline' : null);
@@ -2795,14 +2821,7 @@ const bindLayout = () => {
       splitters[2].apply(layout.console);   // 겹쳐 뜬 동안 높이 올렸으면 트랙 화면을 남기는 높이로 줄어든다
       return;
     }
-    dj.timeline.fitPhone();   // 폰의 배치부터 맞춰야 트랙 화면의 높이를 바로 잰다
-    if (isPhone()) return;    // 폰 화면에서는 콘솔이 다른 화면이라 접을 것이 없다
-    const seen = byId('arranger').clientHeight - (consoleNow - CONSOLE_BAR);   // 겹쳐 뜬 콘솔이 가리지 않는 트랙 화면의 높이
-    if (!consolePanel.hidden && !isFolded() && seen < TIMELINE_ARRANGER) {
-      consoleWas = layout.console;
-      layout.console = CONSOLE_BAR;
-      splitters[2].apply(CONSOLE_BAR);
-    }
+    settleTimeline();
   };
   // 믹스에서 메뉴로 골랐으면 프로젝트 탭으로 가서 편다.
   toggleTimeline = async () => {
@@ -2825,9 +2844,22 @@ const bindLayout = () => {
     }
     if (!(await toProject())) return;
     phoneConsole = next === 'console';
-    if (phoneConsole) showConsole(true);
+    if (phoneConsole && consolePanel.hidden) {
+      showConsole(true);
+      consoleLent = true;
+    }
     fitPhoneHead();
     renderPhone();
+  };
+
+  leavePhone = () => {
+    if (consoleLent) {
+      phoneConsole = false;
+      if (isDjMode()) before.console = false;   // 믹스를 보는 동안에는 돌아갈 배치에만 적는다
+      else showConsole(false);
+    }
+    consoleLent = false;
+    settleTimeline();
   };
 
   // 맨 위 « / » 단추는 인스펙터를 열고 닫는다. 메뉴와 I 키도 이 단추를 누른다.
@@ -3224,6 +3256,14 @@ const bindKeys = () => {
       return;
     }
     if (!tabs.length) return;   // 빈 화면에서는 재생, 편집 단축키를 받지 않는다.
+
+    // 폰 화면에서 콘솔을 보는 동안에는 클립이 보이지 않는다. 모르는 사이에 클립이 바뀌지 않게, 클립을 고치는 단축키를 받지 않는다. 고른 클립이 없으면 Delete는 트랙을 지울지 묻는다.
+    const editsClips = (mod && !event.shiftKey && ['v', 'a', 'j'].includes(key))
+      || (['Delete', 'Backspace'].includes(event.key) && Boolean(view.envSel || view.selection.length));
+    if (editsClips && isPhone() && phoneView() === 'console') {
+      event.preventDefault();
+      return;
+    }
 
     if (mod && !event.shiftKey && (key === 'c' || key === 'v')) {
       event.preventDefault();
