@@ -32,10 +32,11 @@ const similarity = (x, template, candidate, length, stride) => {
   return dot / Math.sqrt(energy);
 };
 
-const bestPosition = (x, template, nominal, seek, length) => {
-  const from = Math.max(0, nominal - seek);
-  const to = Math.min(x.length - length - 1, nominal + seek);
-  if (to < from || template + length >= x.length) return Math.max(0, Math.min(nominal, x.length - 1));
+/** nominal 둘레에서 찾는다. limit은 조각을 자를 수 있는 가장 뒷자리다. nominal이 이보다 뒤면 limit 바로 앞에서 찾는다. */
+const bestPosition = (x, template, nominal, seek, length, limit) => {
+  const from = Math.max(0, Math.min(nominal, limit) - seek);
+  const to = Math.min(limit, nominal + seek);
+  if (template + length > x.length) return Math.min(nominal, limit);   // 아주 짧은 소리라 견줄 것이 없다
 
   let best = from;
   let bestScore = -Infinity;
@@ -68,24 +69,29 @@ export const timeStretch = (channels, ratio, sampleRate) => {
   const hop = frame / 2;
   const seek = Math.round(sampleRate * SEEK_SECONDS);
   const window = hann(frame);
+  // 맨 앞 조각은 겹칠 앞 조각이 없으므로 앞 절반에 창을 씌우지 않는다. 씌우면 첫 소리가 0.02초에 걸쳐 서서히 커져 타격음이 죽는다.
+  const opening = window.map((value, i) => (i < hop ? 1 : value));
   const guide = mixDown(channels);
-  const outputs = channels.map(() => new Float32Array(outputLength + frame));
+  const outputs = channels.map(() => new Float32Array(outputLength));
 
   let previous = 0;
   for (let at = 0, k = 0; at < outputLength; at += hop, k += 1) {
     const nominal = Math.round(at / ratio);
+    const length = Math.min(frame, outputLength - at);     // 이 조각에서 쓰는 길이
+    const limit = Math.max(0, inputLength - length);       // 이보다 뒤에서 자르면 원본이 모자라 끝소리가 작아지거나 빈다
     // 앞 조각이 원래 이어졌을 자리(previous + hop)와 가장 비슷한 곳을 고른다.
-    const position = k === 0 ? 0 : bestPosition(guide, previous + hop, nominal, seek, hop);
+    const position = k === 0 ? 0 : bestPosition(guide, previous + hop, nominal, seek, Math.min(hop, length), limit);
+    const weights = k === 0 ? opening : window;
 
     channels.forEach((channel, c) => {
       const out = outputs[c];
-      const end = Math.min(frame, inputLength - position);
-      for (let i = 0; i < end; i += 1) out[at + i] += channel[position + i] * window[i];
+      const end = Math.min(length, inputLength - position);
+      for (let i = 0; i < end; i += 1) out[at + i] += channel[position + i] * weights[i];
     });
     previous = position;
   }
 
-  return outputs.map((out) => out.slice(0, outputLength));
+  return outputs;
 };
 
 /* ---------- 피치 조절 ---------- */
