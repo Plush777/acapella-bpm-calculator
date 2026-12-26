@@ -46,7 +46,7 @@ const NOT_ON_PHONE = ['inspector', 'samples', 'console', 'close-tab'];
 
 const escape = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
-const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/icons.svg#${name}"/></svg>`;
+const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#${name}"/></svg>`;
 
 /**
  * @param {object} deps
@@ -262,7 +262,7 @@ export const createPhone = ({
       el.disabled = state.disabled.has(name);
       if (el.hasAttribute('aria-pressed')) el.setAttribute('aria-pressed', String(state.checked[name] || false));   // 읽기는 일부만 켜져 있으면 mixed
     });
-    byId('ph-playicon').setAttribute('href', `img/icons.svg#${state.playing ? 'stop' : 'play'}`);
+    byId('ph-playicon').setAttribute('href', `img/studio-icons.svg#${state.playing ? 'stop' : 'play'}`);
     byId('ph-play').setAttribute('aria-label', state.playing ? '정지' : '재생');
     byId('ph-save').classList.toggle('dirty', state.dirty);
     byId('ph-save').setAttribute('aria-label', state.dirty ? '저장 (저장하지 않은 내용 있음)' : '저장');

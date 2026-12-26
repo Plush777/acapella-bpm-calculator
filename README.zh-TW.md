@@ -117,4 +117,4 @@ Copyright (C) 2026 Plush777
 - **.wavmix 名稱、標誌、圖示和品牌圖片**：Plush777 保留所有權利。散布修改後的版本時，請換用其他名稱和標誌。相關檔案列在[開發指南](docs/development.md#라이선스에서-빠지는-파일)（韓文）中。
 - **Splice、Sample Focus 標誌**：皆為各自公司的商標。
 - **DJ 音效**：屬於從外部取得的取樣，不在儲存庫中，本專案不授權他人再次使用。
-- **第三方函式庫和字型**：遵循各自的授權條款。聲明請見 [`public/licenses.txt`](public/licenses.txt)。
+- **第三方函式庫、字型和 DAW 圖示**：遵循各自的授權條款。聲明請見 [`public/licenses.txt`](public/licenses.txt)。

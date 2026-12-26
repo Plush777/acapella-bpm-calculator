@@ -115,4 +115,4 @@ Copyright (C) 2026 Plush777
 - **.wavmix 이름, 로고, 아이콘, 브랜드 그림**: Plush777이 모든 권리를 갖습니다. 고친 버전을 배포할 때는 다른 이름과 로고로 바꿔 주세요. 해당 파일은 [개발 안내](docs/development.md#라이선스에서-빠지는-파일)에 있습니다.
 - **Splice, Sample Focus 로고**: 각 회사의 상표입니다.
 - **DJ 효과음**: 외부에서 받은 샘플이라 저장소에 없으며, 이 프로젝트가 다시 쓰도록 허락하지 않습니다.
-- **외부 라이브러리와 글꼴**: 각자의 라이선스를 따릅니다. 고지는 [`public/licenses.txt`](public/licenses.txt)에 있습니다.
+- **외부 라이브러리, 글꼴, DAW 아이콘**: 각자의 라이선스를 따릅니다. 고지는 [`public/licenses.txt`](public/licenses.txt)에 있습니다.

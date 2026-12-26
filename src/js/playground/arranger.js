@@ -140,7 +140,7 @@ const yOfLevel = (level, height, pad) => pad + (1 - level) * (height - 2 * pad);
 
 const escape = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
-const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/icons.svg#${name}"/></svg>`;
+const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#${name}"/></svg>`;
 
 export const percentText = (ratio) => `${(ratio * 100).toFixed(2)}%`;
 

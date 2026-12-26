@@ -148,7 +148,7 @@ Windows 시스템 대화상자의 **구조**에 Logic Pro의 **색과 질감**�
 | 고른 줄 | 목록에 포커스가 있으면 `#2f6fd6`(파랑), 없으면 `#47474c`(회색) |
 | `.win-input` | 목록 안에서 바로 이름을 고치는 입력칸 |
 | `.pg-tip` | 요소의 `title`을 보이는 툴팁(`tooltip.js`). `.win-tip-box`와 같은 면, 글에 맞춘 폭(최대 300px), 안쪽 여백 5px 9px, 11.5px 글자, 요소와 6px 띄움. 줄을 나눠 적은 글(`\n`)은 그대로 나누고 첫 줄(이름)을 굵은 흰 글자로 한다. 대화상자보다 위에 보이도록 맨 위 층(popover)에 뜬다. 0.12초 동안 나타나고, `prefers-reduced-motion: reduce`면 바로 보인다 |
-| `.ptab` | 탭 줄의 탭. 이름 앞 그림은 프로젝트가 `wave`, 믹스가 `dj`(턴테이블)이고 모양은 같다. 믹스 탭은 맨 뒤에 하나만 있고, 저장 표시(점)와 이름 고치기가 없다 |
+| `.ptab` | 탭 줄의 탭. 이름 앞 그림은 프로젝트가 `wave`, 믹스가 `dj`(레코드판)이고 모양은 같다. 믹스 탭은 맨 뒤에 하나만 있고, 저장 표시(점)와 이름 고치기가 없다 |
 | `.ptab-tip` | 탭에 마우스를 올리면 아래에 뜨는 전체 이름. `.win-tip-box`와 같은 면, 화면에 고정(`position: fixed`) |
 | `.np` (새 프로젝트 창, 프로젝트 설정) | 왼쪽 이름표 + 입력칸 격자(`.np-fields`, 입력칸 열 아래 흐린 설명 `.np-note`), 아래 트랙 구성 목록(`.np-templates`, 고른 줄은 목록과 같은 파랑/회색), 오른쪽 아래 취소·만들기 |
 | `.fxk` (효과음 종류 설정) | 폭 780px. 샘플 목록처럼 소리마다 한 줄(`.fxk-kind`, 높이 38px). 어두운 판(`.fxk-list`, `#1e1e20`, 안쪽 그림자) 맨 위에 열 이름(`.fxk-head`, 30px, 11px `--tx-3`). 패드마다 묶음(`.fxk-row`, `#232326`, `#111` 테두리, 둥글기 6px)으로 모으고 묶음 사이는 10px 띄운다. 묶음의 머리 줄(`.fxk-pad`, 30px, `#2b2b2e`, 12px 굵게)에 번호(18px 네모, DJ 화면의 패드와 같은 색 글자와 테두리)와 이름을 한 번만 적는다. 목록을 내릴 때 위에 붙는 것은 없다. 칸 나누기(`--fxk-cols`)는 재생 단추 24px(쉬는 동안 `wave`, 줄에 마우스를 올리면 `play`, 나는 동안 `stop`), 이름(13px)과 꼬리표('기본', '내 파일': 10px, 옅은 바탕 둥글기 3px), 파형(72~220px, 2px 막대와 1px 틈, `#5c5c62`, 고른 줄과 마우스를 올린 줄은 `#8a8a90`, 들어 보는 동안 `#6fb1ff`로 채워짐), 길이(12px 숫자 글꼴, 오른쪽 맞춤, 분:초), 고른 표시(`check`, `#6fb1ff`). 줄 사이는 흐린 선. 고른 줄은 `rgb(63 140 240 / 0.16)`. 창 폭이 700px 이하면 파형 64px로 줄인다. 폰에서는 열 이름 위에 '터치 패드 옆에 둘 패드'(`.fxk-quick`) 묶음이 있다: 효과음 패드와 같은 모양(`.dj-pad`, 높이 48px) 열 개를 다섯 개씩 두 줄로 두고, 둔 것만 제 색과 오른쪽 위 12px `check`, 나머지는 회색(`#6d6d73`)이다. 머리 줄 오른쪽 끝에 둔 개수(`4 / 4`)를 적는다 |
@@ -413,8 +413,8 @@ Cakewalk 콘솔의 배치에 실제 믹서의 알루미늄 캡을 쓴다. 왼쪽
 
 인스펙터 왼쪽 끝에 늘 붙어 있는 폭 32px 줄. 바탕은 `--bg-1`보다 어두운 `#1f1f21`, 오른쪽 `--line` 경계.
 
-- 맨 위 열고 닫기(`.insp-toggle`): 줄 폭을 다 쓰는 높이 26px 칸, 아래 `--line` 경계. 열려 있으면 ◀◀, 닫혀 있으면 ▶▶(`collapse` 아이콘을 `.flip`).
-- 그 아래 내용 단추(`.insp-bar-btn[role=tab]`): 26px 네모, 16px 아이콘, 사이 4px. 처음 순서는 어레인지 `wave`, 믹스 `dj`(턴테이블), 확장 `extension`, 도움말 `info`.
+- 맨 위 열고 닫기(`.insp-toggle`): 줄 폭을 다 쓰는 높이 26px 칸, 아래 `--line` 경계. 열려 있으면 «, 닫혀 있으면 »(`collapse` 아이콘을 `.flip`).
+- 그 아래 내용 단추(`.insp-bar-btn[role=tab]`): 26px 네모, 16px 아이콘, 사이 4px. 처음 순서는 어레인지 `wave`, 믹스 `dj`(레코드판), 확장 `extension`, 도움말 `info`.
   평소 `--tx-2`, 마우스를 올리면 흰색에 흰 10% 바탕. 인스펙터가 열려 있고 보고 있는 단추(`aria-selected="true"`)는
   `#7fb6ff` 아이콘에 파랑 16% 바탕, 줄 왼쪽 끝에 2px `--blue` 막대. 인스펙터가 닫혀 있으면 고른 표시를 하지 않는다.
   믹스 단추만은 인스펙터 대신 믹스 탭을 열고, 그 탭을 보는 동안 같은 모양으로 고른 표시를 한다. 프로젝트 없이 믹스 탭만 있으면 이 줄을 숨긴다(`.dj-only`).
@@ -431,7 +431,7 @@ Cakewalk 콘솔의 배치에 실제 믹서의 알루미늄 캡을 쓴다. 왼쪽
 
 인스펙터 오른쪽에 붙는 패널(기본 폭 380px, 280~900px). 바탕은 인스펙터와 같은 `--bg-1`.
 
-- 맨 위 줄(`.sb-top`): 높이 26px, `--bg-1` 바탕에 아래 `--line` 경계, 왼쪽에 ◀◀ 닫기(`.insp-close`, `collapse` 아이콘) 하나만 둔다.
+- 맨 위 줄(`.sb-top`): 높이 26px, `--bg-1` 바탕에 아래 `--line` 경계, 왼쪽에 « 닫기(`.insp-close`, `collapse` 아이콘) 하나만 둔다.
   제목이나 다른 단추를 이 줄에 넣지 않는다. 웹과 PC 앱 같다. 인스펙터의 첫 제목 줄과 세로 단추 줄의 열고 닫기 칸도 26px라 한 줄로 이어 보인다.
 - 사이트 머리 줄(`.sb-head`): `.insp-head`와 같은 그라데이션. 왼쪽부터 이동 단추 `.cbtn.small`(뒤로, 앞으로, 홈으로 가기: 꺾쇠 두 개와 집 아이콘),
   사이트 고르기 `.seg-group`(`.cbtn.sb-site`, 높이 22px 글자 단추, 고른 것은 파란 글자), 오른쪽 끝에 새로 고침(`refresh` 아이콘).
@@ -522,10 +522,14 @@ Cakewalk 콘솔의 배치에 실제 믹서의 알루미늄 캡을 쓴다. 왼쪽
 
 ### 아이콘
 
-모든 아이콘은 `public/img/icons.svg` 한 파일의 `<symbol>`이고 `<svg class="icon"><use href="img/icons.svg#이름"/></svg>`로 쓴다.
-색은 `currentColor`라 글자 색을 따른다. 플레이그라운드에서 새로 더한 것: `cloud-up`, `cloud-check`, `pencil`, `dj`(믹스의 턴테이블), `pads`(퍼포먼스의 패드 네 칸), `expand`, `shrink`, 폰 화면의 `undo`, `redo`, `scissors`, `fade`, `paste`, `merge`, `eye`, `tracks`, `user`
-(그 밖에 `info`, `alert`, `close` 등을 함께 쓴다). 소개 페이지에서 새로 더한 것: `globe`, `menu`, `arrow-out`, `windows`, `android`, `apple`, `linux`
-(`apple`과 `linux`는 Simple Icons의 모양이다. CC0라 자유롭게 쓴다).
+아이콘은 SVG 파일의 `<symbol>`이고 `<svg class="icon"><use href="img/studio-icons.svg#이름"/></svg>`로 쓴다. 색은 `currentColor`라 글자 색을 따른다. 파일은 화면에 따라 둘이다.
+
+- **플레이그라운드와 계산기**: `public/img/studio-icons.svg`. [Phosphor Icons](https://phosphoricons.com)(MIT)의 모양이고 칸은 `0 0 256 256`이다.
+  - 재생 단추들(`play`, `stop`, `rewind`, `back`, `forward`)과 녹음(`record`)은 속을 채운 **Fill**, 나머지는 굵은 선의 **Bold**를 쓴다. 작은 단추에서도 또렷하게 보이는 굵기다. Regular나 Thin을 섞지 않는다.
+  - 이름(`id`)은 모양이 아니라 하는 일로 짓는다: 어레인지 `wave`, 콘솔 `sliders`, 믹스 `dj`(레코드판), 퍼포먼스 `pads`(패드 네 칸), 스냅 `magnet`, 오토메이션 `envelope`. Phosphor의 이름은 파일 안 설명의 괄호에 적는다.
+  - `pads`는 `squares-four`의 한 칸을 채워 불이 들어온 패드로 만든 것이고, `fade`는 Phosphor에 없어 같은 굵기(24)로 그렸다.
+  - 새 아이콘이 필요하면 Phosphor에서 골라 Bold SVG의 `<path>`를 `<symbol>`로 옮긴다. 없을 때만 같은 굵기로 그린다.
+- **소개, 다운로드, 개인정보처리방침, 브랜드 가이드 페이지**: `public/img/icons.svg`. 1.8에서 2 굵기의 선으로 그린 것이고 칸은 `0 0 24 24`이다. `android`, `apple`, `linux`는 Simple Icons(CC0)의 모양이다.
 
 ---
 

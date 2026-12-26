@@ -368,7 +368,7 @@ const warnNotDownloaded = () => {
 
 const renderTransport = () => {
   const playing = engine.isPlaying();
-  byId('playicon').setAttribute('href', `img/icons.svg#${playing ? 'stop' : 'play'}`);
+  byId('playicon').setAttribute('href', `img/studio-icons.svg#${playing ? 'stop' : 'play'}`);
   byId('play').setAttribute('aria-label', playing ? '정지' : '재생');
   renderPhone();
 };
@@ -1500,7 +1500,7 @@ const renderAccount = () => {
   let state = 'local';
   if (cloudUser) state = uploads.size ? 'busy' : failedUploads.size ? 'fail' : 'ok';
   top.dataset.state = state;
-  icon.querySelector('use').setAttribute('href', `img/icons.svg#${{ ok: 'cloud-check', busy: 'cloud-up', fail: 'alert' }[state] ?? 'cloud-up'}`);
+  icon.querySelector('use').setAttribute('href', `img/studio-icons.svg#${{ ok: 'cloud-check', busy: 'cloud-up', fail: 'alert' }[state] ?? 'cloud-up'}`);
   icon.style.display = cloudUser ? '' : 'none';
   byId('mb-user-name').textContent = cloudUser ? cloudUser.name : '로그인';
   const status = {
@@ -2680,7 +2680,7 @@ const bindLayout = () => {
     inspectorButton.title = `${label} (I)`;
     inspectorButton.setAttribute('aria-label', label);
     inspectorButton.setAttribute('aria-expanded', String(open));
-    inspectorButton.querySelector('.icon').classList.toggle('flip', !open);   // 열림 ◀◀, 닫힘 ▶▶
+    inspectorButton.querySelector('.icon').classList.toggle('flip', !open);   // 열림 «, 닫힘 »
   };
 
   const setInspector = (width) => {
@@ -2831,7 +2831,7 @@ const bindLayout = () => {
     renderPhone();
   };
 
-  // 맨 위 ◀◀ / ▶▶ 단추는 인스펙터를 열고 닫는다. 메뉴와 I 키도 이 단추를 누른다.
+  // 맨 위 « / » 단추는 인스펙터를 열고 닫는다. 메뉴와 I 키도 이 단추를 누른다.
   // 믹스를 보고 있으면 프로젝트 탭으로 가서 인스펙터를 연다.
   inspectorButton.addEventListener('click', async () => {
     const open = inspector.hidden;

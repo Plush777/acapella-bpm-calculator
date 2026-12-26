@@ -22,6 +22,12 @@ const ALSO = [
 // npm 패키지가 아니거나, 패키지 안에 따로 든 것
 const BUNDLED = [
   {
+    title: 'Phosphor Icons 2.1.1 (icons in the DAW and the calculator, public/img/studio-icons.svg)',
+    license: 'MIT',
+    notes: ['Copyright (c) 2023 Phosphor Icons, https://phosphoricons.com'],
+    text: 'MIT',
+  },
+  {
     title: 'LAME (MP3 encoder, compiled to WebAssembly inside wasm-media-encoders)',
     license: 'LGPL-2.0-or-later',
     notes: [

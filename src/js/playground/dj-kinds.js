@@ -9,7 +9,7 @@
 // 길이는 믹스의 곡 목록과 같은 분:초(0:02, 2:00)로 적는다(clockText).
 import { clockText, escapeHtml } from './dj-deck.js';
 
-const iconOf = (name, cls = '') => `<svg class="icon${cls && ` ${cls}`}" aria-hidden="true"><use href="img/icons.svg#${name}"/></svg>`;
+const iconOf = (name, cls = '') => `<svg class="icon${cls && ` ${cls}`}" aria-hidden="true"><use href="img/studio-icons.svg#${name}"/></svg>`;
 
 // 쉬는 동안은 파형 모양 표시, 줄에 마우스를 올리면 재생 표시(CSS가 둘 중 하나를 보인다), 나는 동안은 정지 표시
 const IDLE_ICONS = iconOf('wave', 'fxk-idle') + iconOf('play', 'fxk-go');
