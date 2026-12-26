@@ -772,6 +772,7 @@ export const createDj = (host) => {
       host.toast('이 브라우저에서는 믹스를 쓸 수 없습니다. Chrome이나 Edge 최신 버전에서 열어 주세요.', 5000);
       return false;
     }
+    if (next === mode) return true;   // 여는 동안 또 눌러 이미 열렸다. 이대로 가면 아래에서 방금 연 믹스를 닫아 곡 목록이 숨는다
     const was = mode;
     if (was === 'timeline') {
       timeline.cancelKeys();
