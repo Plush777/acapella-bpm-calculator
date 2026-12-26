@@ -81,6 +81,7 @@ const view = {
   playFrom: 0,          // 정지하면 돌아갈 위치
   dirty: false,
   saveId: null,         // 저장 목록에서 지금 프로젝트가 들어 있는 칸(처음 저장하는 중이면 들어갈 칸). 아직 저장하지 않았으면 null
+  savedAt: null,        // 그 칸에서 이 탭이 마지막으로 열거나 저장한 버전(저장한 시각). 칸에 다른 버전이 들어 있으면 다른 창에서 고친 것이다(writeTab).
   exporting: null,      // 파일로 내보내는 중인 프로젝트. 탭과 상관없이 한 번에 하나만 내보낸다.
 };
 const history = { past: [], future: [] };
@@ -1355,27 +1356,66 @@ const drawMasterBar = () => {
 /* ---------- 저장, 열기, 내보내기 ---------- */
 
 /**
- * 지금 프로젝트를 저장 목록의 제 칸에 저장한다. 처음 저장하면 새 칸을 만든다.
- * 큰 프로젝트는 저장하는 데 시간이 걸려서 그동안 편집하거나 다른 탭으로 갈 수 있다. 그래서 끝났을 때 보이는 탭이 아니라
- * 저장을 시작한 탭에 저장했다고 표시하고, 그사이 고친 것이 있으면 저장하지 않은 상태로 둔다.
- * @returns 저장한 칸의 id. 저장하지 못했으면 null
+ * 저장하려는 칸에 다른 창에서 저장한 버전(other)이 들어 있을 때, 덮어쓸지 둘 다 남길지 묻는다. openedAt은 이 탭이 연 버전이다.
+ * @returns {Promise<'keep' | 'over' | 'both'>}
  */
-const save = async () => {
-  if (!tabs.length) return null;   // 열린 탭이 없는 빈 화면에서는 저장할 것이 없다.
-  const tab = activeTab;
-  const saved = project;
-  const isNew = !view.saveId;
-  if (isNew) view.saveId = newId('p');   // 미리 정해 둔다. 끝나기 전에 저장을 또 눌러도 같은 칸에 들어간다.
-  const id = view.saveId;
+const askOtherWindow = (name, openedAt, other) => askVersions({
+  title: '다른 창에서 저장한 버전이 있습니다',
+  message: `'${name}' 프로젝트를 브라우저의 다른 탭이나 창에서도 고쳐 저장했습니다. 이 창의 것으로 덮어쓰면 그쪽에서 고친 내용은 사라집니다.`,
+  mine: `이 창의 것은 '${name} 사본'`,
+  items: [`다른 창에서 저장한 때: ${timeText(other.savedAt)}`, `이 창에서 열거나 저장한 때: ${timeText(openedAt)}`],
+  keep: '취소',
+});
+
+/** 탭을 저장 목록의 칸에서 떼어 '이름 사본'이라는 아직 저장하지 않은 프로젝트로 돌린다. id는 사본이 들어갈 칸이다. */
+const turnToCopy = (tab, id) => {
+  Object.assign(stateOf(tab), { saveId: id, savedAt: null, dirty: true });
+  nameTabs(id, `${projectOf(tab).name} 사본`);
+};
+
+/**
+ * 탭의 프로젝트를 제 칸에 쓰고 저장했다고 표시한다. 다른 창에서 고친 버전이 칸에 들어 있으면 덮어쓰기 전에 묻는다.
+ * @returns 저장한 칸의 id. 저장하지 못했거나 저장하지 않기로 했으면 null
+ */
+const writeTab = async (tab) => {
+  let saved = projectOf(tab);
+  let { saveId: id, savedAt: base } = stateOf(tab);
+  let isNew = !id;
+  if (isNew) {
+    id = newId('p');
+    base = null;
+    stateOf(tab).saveId = id;
+  }
   let entry;
   try {
-    entry = await putSave(id, saved, packProject(saved, library.all()));
+    for (;;) {
+      const result = await putSave(id, saved, packProject(saved, library.all()), { base });
+      if (!result.other) {
+        entry = result;
+        break;
+      }
+      const choice = await askOtherWindow(saved.name, base, result.other);
+      if (choice === 'keep') return null;
+      if (choice === 'over') {
+        base = result.other.savedAt;   // 묻는 사이에 또 바뀌었으면 다시 묻는다
+      } else {
+        id = newId('p');
+        base = null;
+        isNew = true;
+        turnToCopy(tab, id);
+        saved = projectOf(tab);
+      }
+    }
   } catch {
     if (isNew && stateOf(tab).saveId === id) stateOf(tab).saveId = null;
     toast('저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.', 4000);
     return null;
   }
-  if (projectOf(tab) === saved) Object.assign(stateOf(tab), { saveId: id, dirty: false });
+  // 저장하는 동안 '새 이름으로 저장'을 했거나 목록에서 지웠으면 이 탭은 이제 그 칸의 것이 아니다.
+  if (stateOf(tab).saveId === id) {
+    stateOf(tab).savedAt = entry.savedAt;
+    if (projectOf(tab) === saved) stateOf(tab).dirty = false;
+  }
   renderTitle();
   persistTabs();
   toast(cloudUser
@@ -1386,13 +1426,42 @@ const save = async () => {
   return id;
 };
 
+const saving = new Map();   // 탭 → 저장하는 중인 것 { project, job }
+
+/**
+ * 탭을 저장 목록의 제 칸에 저장한다. 처음 저장하면 새 칸을 만든다.
+ * 큰 프로젝트는 저장하는 데 시간이 걸려서 그동안 편집하거나 다른 탭으로 갈 수 있다. 그래서 끝났을 때 보이는 탭이 아니라
+ * 저장을 시작한 탭에 저장했다고 표시하고, 그사이 고친 것이 있으면 저장하지 않은 상태로 둔다.
+ * @returns 저장한 칸의 id. 저장하지 못했으면 null
+ */
+const saveTab = async (tab) => {
+  const running = saving.get(tab);
+  if (running) {
+    // 저장하는 중에 또 눌렀다. 겹쳐 쓰면 방금 이 창이 저장한 것을 다른 창에서 고친 것으로 잘못 보므로 끝나기를 기다린다.
+    const pressed = projectOf(tab);
+    const id = await running.job;
+    if (pressed === running.project || tab.closed || !stateOf(tab).dirty) return id;   // 그사이 고친 것이 없다
+    return saveTab(tab);
+  }
+  const job = writeTab(tab);
+  saving.set(tab, { project: projectOf(tab), job });
+  try {
+    return await job;
+  } finally {
+    saving.delete(tab);
+  }
+};
+
+/** 지금 프로젝트를 저장한다. 열린 탭이 없는 빈 화면에서는 저장할 것이 없다. */
+const save = async () => (tabs.length ? saveTab(activeTab) : null);
+
 /**
  * 저장 목록에 '이름 사본'으로 새 칸을 만들고, 목록 창을 열어 바로 이름을 고칠 수 있게 한다. 원래 칸은 그대로 남는다.
  * 데스크톱 앱(Electron)은 window.prompt를 지원하지 않아서 이름은 목록 창에서 받는다.
  */
 const saveCopy = async () => {
   project = { ...project, name: `${project.name} 사본` };
-  Object.assign(view, { saveId: null, dirty: true });   // 사본은 아직 어디에도 저장하지 않았다
+  Object.assign(view, { saveId: null, savedAt: null, dirty: true });   // 사본은 아직 어디에도 저장하지 않았다
   renderTitle();
   const id = await save();
   if (!id) return;
@@ -1402,32 +1471,39 @@ const saveCopy = async () => {
 
 const opening = new Set();   // 여는 중인 저장 칸 id
 
-/** 저장 목록의 한 칸을 연다. 이미 탭에 열려 있으면 그 탭으로 가고, 아니면 새 탭에 연다. */
+/**
+ * 저장 목록의 한 칸을 연다. 이미 탭에 열려 있으면 그 탭으로 가고, 아니면 새 탭에 연다.
+ * 열려 있는 탭이라도 그 뒤에 다른 창에서 고쳐 저장했으면 저장된 것으로 바꾼다. 저장하지 않은 내용이 있는 탭은 그대로 둔다.
+ */
 const openSaved = async (id) => {
   if (opening.has(id)) return;   // 여는 데 오래 걸려 열기를 또 눌렀을 때 두 번 열지 않는다
-  const opened = tabs.find((tab) => tabInfo(tab).saveId === id);
-  if (opened) {
-    saves.close();
-    await selectTab(opened.id);
-    return;
-  }
-  const reused = isPristine();
-  const tab = reused ? (await leaveTab()) && activeTab : await addTab();
-  if (!tab) return;
   opening.add(id);
+  let added = null;   // 이 프로젝트를 열려고 만든 탭. 열지 못하면 닫는다.
   try {
     const entry = await getSave(id);
+    const opened = tabs.find((tab) => tabInfo(tab).saveId === id);
+    if (opened) {
+      await selectTab(opened.id);
+      const { dirty, savedAt } = stateOf(opened);
+      if (activeTab !== opened || dirty || !entry || entry.savedAt === savedAt) {
+        saves.close();
+        return;
+      }
+    }
     if (!entry) {
       toast('저장한 프로젝트를 찾지 못했습니다.');
-      if (!reused && isPristine(tab)) await closeTab(tab.id, { force: true });
       saves.refresh();
       return;
     }
-    if (!(await loadProject(entry.blob, tab, { name: entry.name, saveId: id }))) return;
+    const reused = opened || isPristine();
+    const tab = reused ? (await leaveTab()) && activeTab : await addTab();
+    if (!tab) return;
+    if (!reused) added = tab;
+    if (!(await loadProject(entry.blob, tab, { name: entry.name, saveId: id, savedAt: entry.savedAt }))) return;
     saves.close();
     toastDone(`'${entry.name}' 프로젝트를 열었습니다.`);
   } catch (error) {
-    if (!reused && isPristine(tab)) await closeTab(tab.id, { force: true });
+    if (added && isPristine(added)) await closeTab(added.id, { force: true });
     toast(error?.message || '프로젝트를 열지 못했습니다.', 4000);
   } finally {
     opening.delete(id);
@@ -1654,19 +1730,26 @@ if (cloudEnabled) {
 }
 
 /**
- * 이 브라우저의 칸(local)과 클라우드에 있는 것(remote)이 서로 다를 때, 덮어쓸지 둘 다 남길지 묻는다. keep은 그대로 두는 단추의 글이다.
+ * 같은 프로젝트의 다른 버전이 이미 있을 때, 덮어쓸지 둘 다 남길지 묻는다. 둘 다 남기면 mine이 사본이 된다. keep은 그대로 두는 단추의 글이다.
  * @returns {Promise<'keep' | 'over' | 'both'>}
  */
-const askVersions = (local, remote, { title, message, keep }) => ask({
+const askVersions = ({ title, message, mine, items, keep }) => ask({
   title,
-  message: `${message}\n\n둘 다 남기면 이 브라우저의 것은 '${local.name} 사본'이 됩니다.`,
-  items: [`클라우드: ${timeText(remote.savedAt)}`, `이 브라우저: ${timeText(local.savedAt)}`],
+  message: `${message}\n\n둘 다 남기면 ${mine}이 됩니다.`,
+  items,
   buttons: [
     { label: keep, value: 'keep' },
     { label: '덮어쓰기', value: 'over', kind: 'danger' },
     { label: '둘 다 남기기', value: 'both', kind: 'default' },
   ],
   cancelValue: 'keep',
+});
+
+/** 이 브라우저의 칸(local)과 클라우드에 있는 것(remote)이 다를 때 묻는다. */
+const askCloudVersions = (local, remote, options) => askVersions({
+  mine: `이 브라우저의 것은 '${local.name} 사본'`,
+  items: [`클라우드: ${timeText(remote.savedAt)}`, `이 브라우저: ${timeText(local.savedAt)}`],
+  ...options,
 });
 
 /**
@@ -1693,7 +1776,7 @@ const settleUpload = async (entry, again) => {
   const remote = await findCloud(entry.id);
   if (!onlyInCloud(entry, remote)) return 'over';
   if (!again && declined.get(entry.id) === remote.savedAt) return 'keep';
-  const choice = await askVersions(entry, remote, {
+  const choice = await askCloudVersions(entry, remote, {
     title: '클라우드에 다른 버전이 있습니다',
     message: `'${entry.name}' 프로젝트를 다른 컴퓨터나 브라우저에서도 고쳐 클라우드에 저장했습니다. 이 브라우저의 것으로 덮어쓰면 그쪽에서 고친 내용은 클라우드에서 사라집니다.`,
     keep: '나중에',
@@ -1756,7 +1839,7 @@ const receiveCloud = async (item) => {
     if (activeTab !== opened) return;
   }
   const local = await getSave(item.id).catch(() => null);
-  const choice = local && onlyHere(local, item) ? await askVersions(local, item, {
+  const choice = local && onlyHere(local, item) ? await askCloudVersions(local, item, {
     title: '이 브라우저에 다른 버전이 있습니다',
     message: `이 브라우저의 '${local.name}' 프로젝트에 클라우드에 올리지 않은 내용이 있습니다. 클라우드에 있는 것으로 덮어쓰면 그 내용은 사라집니다.`,
     keep: '취소',
@@ -1772,11 +1855,18 @@ const receiveCloud = async (item) => {
     if (choice === 'both') uploadSaved(await moveToCopy(local), { quiet: true });
     const blob = await downloadCloud(item.id);
     const { project: loaded } = await unpackProject(blob);
-    await putSave(item.id, { ...loaded, name: item.name }, blob, item.savedAt);
+    const { other } = await putSave(item.id, { ...loaded, name: item.name }, blob, {
+      savedAt: item.savedAt,
+      base: choice === 'both' ? null : local?.savedAt ?? null,
+    });
+    if (other) {
+      toast(`가져오는 동안 '${other.name}' 프로젝트를 저장해서, 저장한 것을 그대로 두었습니다. 다시 가져와 주세요.`, 5000);
+      return;
+    }
     markSynced(item.id, item.savedAt);
     // 탭에 열려 있는 프로젝트를 받았으면 그 탭도 받은 것으로 바꾼다. 받는 동안 새로 연 탭(before에 없다)은 고쳤다고 보고 남긴다.
     const tab = tabs.find((t) => tabInfo(t).saveId === item.id);
-    if (tab) await loadProject(blob, tab, { name: item.name, saveId: item.id, before: before.get(tab) ?? null });
+    if (tab) await loadProject(blob, tab, { name: item.name, saveId: item.id, savedAt: item.savedAt, before: before.get(tab) ?? null });
     toast(`'${item.name}' 프로젝트를 이 브라우저 저장 목록으로 가져왔습니다.`);
   } catch (error) {
     toast(cloudMessage(error, '클라우드에서 받지 못했습니다.'), 4000);
@@ -1825,13 +1915,13 @@ const saves = createSaves(byId('saves'), {
 // 믹스 탭을 보는 동안에도 activeTab은 마지막에 보던 프로젝트이고, 그 탭을 누르면 돌아온다. 보이고 감추는 일은 showDj가 한다.
 
 const TABS_KEY = 'acapella-playground-tabs';   // 다음에 다시 열 탭들 (저장 목록 칸 id)
-const TAB_FIELDS = ['selection', 'selected', 'lanes', 'gainEdit', 'track', 'djTrack', 'playhead', 'playFrom', 'dirty', 'saveId', 'pps', 'envSel'];
+const TAB_FIELDS = ['selection', 'selected', 'lanes', 'gainEdit', 'track', 'djTrack', 'playhead', 'playFrom', 'dirty', 'saveId', 'savedAt', 'pps', 'envSel'];
 
 const makeTab = (tabProject = createProject(calculator.bpm.bi)) => ({
   id: newId('tab'),
   project: tabProject,
   history: { past: [], future: [] },
-  state: { selection: [], selected: null, lanes: [], gainEdit: [], track: null, djTrack: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, pps: view.pps, envSel: null, scroll: [0, 0] },
+  state: { selection: [], selected: null, lanes: [], gainEdit: [], track: null, djTrack: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, savedAt: null, pps: view.pps, envSel: null, scroll: [0, 0] },
 });
 
 // 처음에는 열린 탭이 없는 빈 화면으로 시작한다. 지난번에 열어 둔 탭이 있으면 아래 시작 부분에서 다시 연다.
@@ -2111,11 +2201,11 @@ const isPristine = (tab = activeTab) => {
 /**
  * 프로젝트 파일을 풀어 tab에 연다. 여는 동안 다른 탭으로 옮겨 갔어도 tab에 들어간다('파일 불러오기' 설명 참고).
  * 여는 동안 tab에서 한 작업이 있으면 그것은 그 탭에 남기고, 연 프로젝트는 바로 옆 새 탭에 넣는다.
- * name은 저장 목록의 이름(없으면 파일에 적힌 이름), saveId는 저장 목록의 칸(파일에서 열었으면 null),
+ * name은 저장 목록의 이름(없으면 파일에 적힌 이름), saveId와 savedAt은 저장 목록의 칸과 그 버전(파일에서 열었으면 null),
  * before는 열기 시작할 때 tab에 있던 프로젝트다. 다 열었을 때 tab에 있는 것이 이것과 다르면 그사이 작업한 것이다.
  * @returns 연 프로젝트. 여는 동안 탭을 닫았으면 null
  */
-const loadProject = async (blob, tab, { name, saveId = null, before = projectOf(tab) } = {}) => {
+const loadProject = async (blob, tab, { name, saveId = null, savedAt = null, before = projectOf(tab) } = {}) => {
   const { project: loaded, sources } = await unpackProject(blob);
   if (!tab.closed) adoptTab(tab);   // 빈 화면에서 열었으면 이 프로젝트를 탭으로 올린다.
   const context = engine.ensureContext();
@@ -2151,7 +2241,7 @@ const loadProject = async (blob, tab, { name, saveId = null, before = projectOf(
   target.project = opened;
   target.history = { past: [], future: [] };
   Object.assign(target.state, {
-    selection: [], selected: null, track: null, djTrack: null, playhead: 0, playFrom: 0, dirty: false, saveId, gainEdit: [], envSel: null,
+    selection: [], selected: null, track: null, djTrack: null, playhead: 0, playFrom: 0, dirty: false, saveId, savedAt, gainEdit: [], envSel: null,
     // 오토메이션 그래프가 있는 트랙은 레인을 펼쳐서 연다. 그래프가 있는 것을 바로 알 수 있게
     // 처음 한 쌍 그대로(0dB, 팬은 C)인 그래프는 그래프가 없는 것으로 본다.
     lanes: opened.tracks
@@ -3539,7 +3629,7 @@ async function restoreTabs() {
     if (opened > 0 && !(await addTab())) break;
     try {
       // eslint-disable-next-line no-await-in-loop
-      await loadProject(entry.blob, activeTab, { name: entry.name, saveId: id });
+      await loadProject(entry.blob, activeTab, { name: entry.name, saveId: id, savedAt: entry.savedAt });
       opened += 1;
     } catch {
       // 망가진 저장은 건너뛴다.
