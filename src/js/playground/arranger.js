@@ -47,7 +47,7 @@
 // 퍼포먼스에서 누른 효과음은 소리가 나는 동안 'DJ 효과음' 트랙 자리에 클립 모양으로 보인다(아래 '나고 있는 효과음').
 
 import {
-  clamp, clipEnd, clipOf, FADE_SHAPES, FADES, fadesOf, formatDb, formatPan, isAudible, MIN_CLIP, MIN_DB, PAD_TRACK_NAME, pitchOf,
+  clamp, clipEnd, clipOf, FADE_SHAPES, FADES, fadesOf, formatDb, formatPan, isAudible, isStretched, MIN_CLIP, MIN_DB, PAD_TRACK_NAME, pitchOf,
   pitchText, projectEnd, snapTime, stretchClip, TRACK_COLORS, trimEnd, trimStart, withFade,
 } from './project.js';
 import { fadeCurve, fadeSvg } from './fade.js';
@@ -278,17 +278,25 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     ].join('');
   };
 
+  /** 클립의 소리를 계산하는 동안, 또는 계산하지 못했을 때 보이는 글. 못 한 까닭과 할 일은 툴팁으로 보인다. */
+  const busyHtml = (clip) => {
+    const [busy, failed] = isStretched(clip) ? ['늘이는 중…', '늘이지 못함'] : ['피치 조절하는 중…', '피치 조절 못 함'];
+    const failure = library.failure(clip);
+    return failure ? `<span class="clip-busy" title="${escape(failure)}">${failed}</span>` : `<span class="clip-busy">${busy}</span>`;
+  };
+
   const clipHtml = (clip) => {
     const classes = ['clip'];
     if (actions.isSelected(clip.id)) classes.push('sel');
     if (library.isPending(clip)) classes.push('pending');
+    if (library.failure(clip)) classes.push('failed');
     return `<div class="${classes.join(' ')}" data-clip="${escape(clip.id)}" style="left:${px(clip.start)}px;width:${px(clip.length)}px">
       <canvas aria-hidden="true"></canvas>
       <span class="clip-name">${escape(clip.name)}</span>
       <svg class="fade-env" aria-hidden="true"></svg>
       <svg class="gain-env" aria-hidden="true"></svg>
       <span class="clip-tags"><span class="clip-ratio" hidden></span><span class="clip-bpm" hidden></span><span class="clip-key" hidden></span></span>
-      <span class="clip-busy">${Math.abs(clip.ratio - 1) < 1e-6 ? '피치 조절하는 중…' : '늘이는 중…'}</span>
+      ${busyHtml(clip)}
       <span class="edge l" data-edge="l"></span><span class="edge r" data-edge="r"></span>
       ${gripHtml('fadeIn')}${gripHtml('fadeOut')}
     </div>`;

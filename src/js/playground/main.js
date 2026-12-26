@@ -8,7 +8,7 @@ import { createConsole, drawLevelBar } from './console.js';
 import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
 import {
-  barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, FADES, fadesOf, formatDb, formatText, maxFade,
+  barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, FADES, fadesOf, formatDb, formatText, isStretched, maxFade,
   MAX_PITCH, MAX_RATIO, MIN_PITCH, MIN_RATIO, newId, pitchOf, pitchText, projectEnd, snapTime, splitClip, stretchClip, trackOf,
   transposeClip, withFade,
 } from './project.js';
@@ -64,7 +64,9 @@ const MAX_PPS = 800;
 // 계산기에 넣어 둔 반주 BPM을 새 프로젝트의 처음 템포로 쓴다.
 const calculator = hydrate(load());
 
-const library = createLibrary();
+const library = createLibrary({
+  onFail: (clip, reason) => toast(`'${clip.name}' 클립${isStretched(clip) ? '을 늘이지' : '의 피치를 조절하지'} 못했습니다. ${reason}`, 6000),
+});
 let project = createProject(calculator.bpm.bi);
 const view = {
   pps: 60,              // 1초를 몇 픽셀로 그릴지
@@ -378,6 +380,8 @@ const renderTransport = () => {
 
 const startPlay = () => {
   view.playFrom = view.playhead;
+  // 늘이거나 피치를 조절하지 못한 클립은 재생을 누를 때 다시 해 본다. 메모리가 비었거나 인터넷이 다시 이어졌을 수 있다.
+  project.clips.filter((clip) => library.failure(clip)).forEach((clip) => library.prepare(clip));
   engine.play(view.playhead);
   dj.onPlay();
   renderTransport();

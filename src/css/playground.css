@@ -3108,7 +3108,20 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .clip-busy { display: none; left: 5px; top: 18px; color: #fff; text-shadow: 0 1px 2px #000; }
 
-.clip.pending .clip-busy { display: block; }
+.clip.pending .clip-busy, .clip.failed .clip-busy { display: block; }
+
+/* 계산하지 못했다는 표시. 될 때까지 남아 있으므로 비율과 키 표시(.clip-tags)와 같은 모양으로, 겹치지 않게 왼쪽 아래에 둔다. 까닭은 툴팁(title)으로 보인다. */
+.clip.failed .clip-busy {
+  left: 3px;
+  top: auto;
+  bottom: 3px;
+  padding: 0 4px;
+  color: #ff6b5f;
+  text-shadow: none;
+  background: rgb(0 0 0 / 0.72);
+  border-radius: 3px;
+  pointer-events: auto;
+}
 
 .clip.pending canvas { opacity: 0.35; }
 

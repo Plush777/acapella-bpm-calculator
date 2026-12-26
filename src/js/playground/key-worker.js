@@ -2,6 +2,6 @@
 
 import { detectKey } from './key-detect.js';
 
-self.onmessage = ({ data: { id, channels, sampleRate } }) => {
-  self.postMessage({ id, key: detectKey(channels, sampleRate) });
+self.onmessage = ({ data: { channels, sampleRate } }) => {
+  self.postMessage(detectKey(channels, sampleRate));
 };
