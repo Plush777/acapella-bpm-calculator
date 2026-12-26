@@ -4037,8 +4037,9 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .win-tip-p + .win-tip-p { margin-top: 7px; }
 
-/* 창에 떠 있는 설명 상자(목록 열 이름 옆 ⓘ). 자리는 saves.js가 정하고 .show로 보인다. */
-.win-tip-box.floating { top: 0; right: auto; left: 0; width: 300px; z-index: 20; }
+/* 창에 떠 있는 설명 상자(목록 열 이름 옆 ⓘ). 자리는 saves.js가 정하고 .show로 보인다.
+   bottom: 폰 화면의 .win-tip-box가 아래쪽도 정해, 풀어 두지 않으면 상자가 납작해지고 글이 밖으로 넘친다. */
+.win-tip-box.floating { top: 0; right: auto; bottom: auto; left: 0; width: 300px; z-index: 20; }
 
 .win-tip-box.floating.show { opacity: 1; visibility: visible; }
 

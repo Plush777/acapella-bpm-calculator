@@ -3,6 +3,7 @@
 // 파일 모양: 'ABPMPRJ1' (8바이트) + 설명 길이 (4바이트) + 설명(JSON) + 소리 파일들을 이어 붙인 것
 // DJ 패드 효과음은 이 파일에서 MP3를 바로 꺼내 가지 못하게 암호화해 넣고, 설명의 그 소리에 sealed: true를 적는다.
 
+import { forgetSynced, keepSynced } from './cloud-sync.js';
 import { seal, unseal } from './dj-seal.js';
 import { normalizeProject } from './project-check.js';
 
@@ -120,11 +121,19 @@ export const putSave = async (id, project, blob, savedAt = Date.now()) => {
     size: blob.size,
     blob,
   };
-  await transact(SAVES, 'readwrite', (store) => store.put(entry));
+  const before = await transact(SAVES, 'readwrite', (store) => {
+    const request = store.get(id);
+    request.onsuccess = () => store.put(entry);
+    return request;
+  });
+  if (before) keepSynced(id, before.savedAt);
   return describe(entry);
 };
 
-export const deleteSave = (id) => transact(SAVES, 'readwrite', (store) => store.delete(id));
+export const deleteSave = async (id) => {
+  await transact(SAVES, 'readwrite', (store) => store.delete(id));
+  forgetSynced(id);
+};
 
 /** 칸의 이름을 바꾼다. 다음에 열거나 파일로 받을 때도 새 이름이 되도록 파일 안 이름도 바꾼다. */
 export const renameSave = async (id, name) => {
@@ -132,6 +141,18 @@ export const renameSave = async (id, name) => {
   if (!entry) return;
   const blob = await renameBlob(entry.blob, name);
   await transact(SAVES, 'readwrite', (store) => store.put({ ...entry, name, blob }));
+};
+
+/** 칸을 새 id와 이름으로 옮긴다. 원래 칸은 없어진다. */
+export const moveSave = async (id, { id: nextId, name }) => {
+  const entry = await getSave(id);
+  if (!entry) return;
+  const blob = await renameBlob(entry.blob, name);
+  await transact(SAVES, 'readwrite', (store) => {
+    store.delete(id);
+    return store.put({ ...entry, id: nextId, name, blob });
+  });
+  forgetSynced(id);
 };
 
 /**

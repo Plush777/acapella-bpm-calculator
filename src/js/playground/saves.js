@@ -5,6 +5,7 @@
 // 실제 저장과 열기는 main.js가 넘겨준 actions가 한다.
 // cloud를 넘기면 아래에 클라우드 구역(로그인, 클라우드 목록)을 보인다.
 
+import { cloudState } from './cloud-sync.js';
 import { isPhone } from './phone.js';
 
 const escape = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
@@ -14,7 +15,7 @@ const sizeText = (bytes) => {
   return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
 };
 
-const timeText = (ms) => new Date(ms).toLocaleString('ko-KR', {
+export const timeText = (ms) => new Date(ms).toLocaleString('ko-KR', {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
 });
 
@@ -60,21 +61,31 @@ export const createSaves = (dialog, actions, cloud = null) => {
 
   const signedIn = () => Boolean(cloud && user && !cloudError);
 
-  /** 이 브라우저 칸이 클라우드와 어떤 관계인지: 'none' 올린 적 없음, 'same' 같음, 'newer' 이 브라우저가 더 최근 */
-  const cloudState = (item) => {
-    const remote = cloudItems.find((entry) => entry.id === item.id);
-    if (!remote) return 'none';
-    return item.savedAt > remote.savedAt ? 'newer' : 'same';
-  };
+  /** 이 브라우저 칸이 클라우드와 어떤 관계인지(cloud-sync.js) */
+  const cloudStateOf = (item) => cloudState(item, cloudItems.find((entry) => entry.id === item.id));
 
-  /** 목록의 '클라우드' 칸에 쓸 글자와 색 */
+  /** 이 브라우저 목록의 '클라우드' 칸에 쓸 글자와 색. 클라우드에 있는 것이 어떤 버전인지 적는다. */
   const cloudCell = (item) => {
     if (cloud.uploading(item.id)) return { text: '저장 중…', kind: 'busy' };
-    const state = cloudState(item);
+    const state = cloudStateOf(item);
     if (state === 'same') return { text: '저장됨', kind: 'ok' };
+    if (state === 'older') return { text: '최신 버전', kind: 'muted' };
+    if (state === 'differ') return { text: '다른 버전', kind: 'fail' };
     if (cloud.failed(item.id)) return { text: '저장 실패', kind: 'fail' };
-    // 'newer': 클라우드에 있는 것은 이 브라우저보다 이전에 저장한 버전이다.
     return state === 'newer' ? { text: '이전 버전', kind: 'muted' } : { text: '없음', kind: 'muted' };
+  };
+
+  /** 클라우드 목록의 '이 브라우저' 칸에 쓸 글자와 색. 이 브라우저에 있는 것이 어떤 버전인지 적는다. */
+  const localCell = (item) => {
+    if (busy.has(item.id)) return { text: '처리 중…', kind: 'busy' };
+    const local = items.find((entry) => entry.id === item.id);
+    if (!local) return { text: '', kind: 'muted' };
+    return {
+      same: { text: '있음', kind: 'ok' },
+      newer: { text: '최신 버전', kind: 'muted' },
+      older: { text: '이전 버전', kind: 'muted' },
+      differ: { text: '다른 버전', kind: 'fail' },
+    }[cloudState(local, item)];
   };
 
   const rowOf = (table, id) => [...table.querySelectorAll('tr[data-id]')].find((row) => row.dataset.id === id);
@@ -124,11 +135,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
     $('#cloud-email').textContent = user.email;
     cloudCountEl.textContent = cloudItems.length ? `(${cloudItems.length})` : '';
     const rows = cloudItems.map((item) => {
-      const local = items.find((entry) => entry.id === item.id);
-      let state = { text: '', kind: 'muted' };
-      if (busy.has(item.id)) state = { text: '처리 중…', kind: 'busy' };
-      // 이 브라우저에 더 최근에 저장한 버전이 있으면 '최신 버전'
-      else if (local) state = local.savedAt > item.savedAt ? { text: '최신 버전', kind: 'muted' } : { text: '있음', kind: 'ok' };
+      const state = localCell(item);
       const selected = item.id === selectedCloud;
       return `<tr data-id="${escape(item.id)}" class="${selected ? 'selected' : ''}" aria-selected="${selected}">
         <td class="c-name"><span class="name">${escape(item.name)}</span></td>
@@ -155,7 +162,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
     ['open', 'rename', 'download', 'remove'].forEach((act) => { button(localSide, act).disabled = !item || renaming; });
     const upload = button(localSide, 'upload');
     upload.hidden = !signedIn();
-    upload.disabled = !item || renaming || !signedIn() || cloud.uploading(item.id) || cloudState(item) === 'same';
+    upload.disabled = !item || renaming || !signedIn() || cloud.uploading(item.id) || cloudStateOf(item) === 'same';
     if (!cloud) return;
     const remote = cloudItems.find((entry) => entry.id === selectedCloud);
     ['receive', 'cloud-remove'].forEach((act) => { button(cloudSide, act).disabled = !remote || busy.has(remote.id); });

@@ -1,0 +1,61 @@
+// 이 브라우저에 저장한 것과 클라우드에 있는 것이 어떤 관계인지 가린다.
+//
+// 같은 프로젝트를 여러 컴퓨터에서 고칠 수 있다. 저장한 시각만 견주면 다른 컴퓨터에서 고친 것을 모르고 덮어쓰므로,
+// 클라우드와 마지막으로 맞춘 버전(그때의 savedAt)을 칸마다 적어 둔다. 클라우드에 있는 것이 그 버전이 아니면 다른 곳에서 고친 것이다.
+// 저장 칸(IndexedDB)에 함께 두면 올릴 때마다 소리까지 다시 써야 해서 localStorage에 따로 적는다.
+
+const KEY = 'acapella-playground-synced';   // { [칸 id]: 맞춘 버전의 savedAt }
+
+const read = () => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY)) ?? {};
+  } catch {
+    return {};
+  }
+};
+
+const write = (id, savedAt) => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...read(), [id]: savedAt }));   // undefined면 그 칸이 빠진다
+  } catch {
+    // 적지 못하면 다음에 다른 버전으로 보고 먼저 물을 뿐이다.
+  }
+};
+
+/** 칸을 클라우드에 다 올렸거나 클라우드에서 받았을 때 */
+export const markSynced = (id, savedAt) => write(id, savedAt);
+
+/** 칸을 지웠을 때 */
+export const forgetSynced = (id) => write(id, undefined);
+
+/**
+ * 칸을 덮어써 저장할 때, 적어 둔 것이 없으면 바로 앞 버전(savedAt)을 맞춘 버전으로 적는다.
+ * 이 기능이 생기기 전에 올려 둔 프로젝트를 이어서 고칠 때 다른 버전이라고 묻지 않게 한다. 올린 적이 없는 칸은 클라우드에 없으므로 상관없다.
+ */
+export const keepSynced = (id, savedAt) => {
+  if (read()[id] === undefined) write(id, savedAt);
+};
+
+/**
+ * 이 브라우저의 칸(local)과 클라우드에 있는 것(remote)의 관계
+ *   none    클라우드에 없다
+ *   same    같은 버전이다
+ *   newer   클라우드에 있는 것을 이어서 여기서 더 고쳤다
+ *   older   여기 있는 것을 이어서 다른 곳에서 더 고쳤다
+ *   differ  두 곳에서 따로 고쳤거나, 이어서 고친 것인지 알 수 없다
+ */
+export const cloudState = (local, remote) => {
+  if (!remote) return 'none';
+  if (remote.savedAt === local.savedAt) return 'same';
+  const synced = read()[local.id];
+  if (remote.savedAt === synced) return 'newer';
+  // 다른 계정에 올려 둔 것을 이어서 고친 것으로 잘못 보지 않게 시각도 본다.
+  if (local.savedAt === synced && remote.savedAt > local.savedAt) return 'older';
+  return 'differ';
+};
+
+/** 이 브라우저의 칸에 클라우드에 없는 내용이 있는지. 있으면 지우거나 클라우드 것으로 바꾸기 전에 묻는다. */
+export const onlyHere = (local, remote) => ['none', 'newer', 'differ'].includes(cloudState(local, remote));
+
+/** 클라우드에 이 브라우저가 모르는 내용이 있는지. 있으면 올려서 덮어쓰기 전에 묻는다. */
+export const onlyInCloud = (local, remote) => ['older', 'differ'].includes(cloudState(local, remote));
