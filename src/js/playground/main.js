@@ -2711,14 +2711,16 @@ const bindLayout = () => {
 
   /**
    * 세로 단추 줄의 내용 단추. 닫혀 있으면 그 내용으로 열고, 이미 그 내용을 보고 있으면 닫고, 아니면 그 내용으로 바꾼다.
-   * 키보드로 옮길 때(toggle: false)는 닫지 않는다. 믹스 단추는 믹스 탭을 열고, 그 탭을 보고 있으면 닫는다.
+   * 키보드로 옮길 때(toggle: false)는 닫지 않는다.
+   * 믹스 단추는 믹스 탭을 열기만 하고, 다시 눌러도 닫지 않는다. 닫기는 탭의 ×, Esc, 보기 메뉴가 맡는다.
    */
   const pickInspectorPane = async (key, { toggle = true } = {}) => {
-    const wasDj = isDjMode();
     if (key === 'dj') {
-      await (wasDj ? closeDj() : showDj(true));
+      await showDj(true);
+      if (isDjMode()) byId('dj-booth').focus({ preventScroll: true });   // 보는 중에 또 눌렀으면 포커스가 단추에 남아 믹스의 화살표 단축키가 듣지 않는다
       return;
     }
+    const wasDj = isDjMode();
     if (!(await toProject())) return;   // 프로젝트 탭으로 가서 그 내용을 보인다
     const same = key === inspectorPane && !inspector.hidden && !wasDj;
     inspectorPane = key;

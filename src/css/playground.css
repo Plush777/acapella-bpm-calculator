@@ -1227,6 +1227,12 @@ select.lcd-input option { color: #000; }
 
 .dj-playing :is(.arranger-wrap, .bar) { display: none; }
 
+/*
+ * 컨트롤 바가 사라져도 세로 단추 줄의 단추는 제자리에 둔다. 비우는 높이는 컨트롤 바(.bar)의 높이와 같다.
+ * 올라가게 두면 믹스 단추를 누른 자리에 도움말 단추가 와서, 제자리에서 또 누르거나 더블클릭하면 믹스에서 나간다.
+ */
+.dj-playing .insp-bar { padding-top: 52px; }
+
 .booth-decks {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 296px minmax(0, 1fr);
