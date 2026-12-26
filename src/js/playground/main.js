@@ -38,7 +38,9 @@ import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
 import {
   cloudEnabled, cloudMessage, confirmUser, deleteAccount, deleteCloud, downloadCloud, findCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
 } from './cloud.js';
-import { forgetAllSynced, isTooBig, markSynced, onlyHere, onlyInCloud } from './cloud-sync.js';
+import {
+  forgetAllSynced, isTooBig, markSynced, onlyHere, onlyInCloud, sameName,
+} from './cloud-sync.js';
 import { createZip } from './zip.js';
 import { attachSplitter } from './splitter.js';
 import { createPhone, isPhone } from './phone.js';
@@ -1543,6 +1545,7 @@ const removeSaved = async (id, name) => {
   if (!(await confirmAsk('프로젝트 지우기', `'${name}' 프로젝트를 이 브라우저의 저장 목록에서 지울까요?${note}`, { ok: '지우기', danger: true }))) return;
   try {
     await deleteSave(id);
+    clearFailure(id);
     // 탭에 열려 있는 프로젝트를 지웠으면 탭은 남기고, 저장하지 않은 상태로 둔다.
     if (id === view.saveId) {
       view.saveId = null;
@@ -1575,7 +1578,7 @@ const downloadSaved = async (id) => {
 let cloudUser = null;
 const uploads = new Map();        // 칸 id → 올리는 중인 작업
 const uploadAgain = new Set();    // 올리는 동안 다시 저장해서, 끝나면 최신 내용으로 한 번 더 올릴 칸
-const failedUploads = new Set();  // 올리지 못한 칸. 목록에 '다시 시도'를 보인다.
+const failedUploads = new Set();  // 올리지 못한 칸. 목록에 '저장 실패'로, 메뉴 줄에 빨간 구름으로 보인다.
 const declined = new Map();       // 클라우드 것을 덮어쓰지 않기로 한 칸 id → 그때 클라우드에 있던 버전. 저장할 때마다 같은 것을 또 묻지 않는다.
 
 /**
@@ -1617,6 +1620,11 @@ const renderAccount = () => {
     : '로그인하지 않으면 이 브라우저에만 저장됩니다.';
   byId('mb-account').querySelectorAll('[data-signed-in]').forEach((el) => { el.hidden = !cloudUser; });
   byId('mb-account').querySelector('[data-act="sign-in"]').hidden = Boolean(cloudUser);
+};
+
+/** 칸을 클라우드 것으로 바꾸거나 지워서 올릴 것이 없어졌을 때, 올리지 못했다는 표시를 지운다. */
+const clearFailure = (id) => {
+  if (failedUploads.delete(id)) renderAccount();
 };
 
 /** 이 브라우저의 칸(local)들 가운데 클라우드(remote)에 없는 내용이 있는 것 */
@@ -1821,12 +1829,15 @@ const askVersions = ({ title, message, mine, items, keep }) => ask({
   cancelValue: 'keep',
 });
 
-/** 이 브라우저의 칸(local)과 클라우드에 있는 것(remote)이 다를 때 묻는다. */
-const askCloudVersions = (local, remote, options) => askVersions({
-  mine: `이 브라우저의 것은 '${local.name} 사본'`,
-  items: [`클라우드: ${timeText(remote.savedAt)}`, `이 브라우저: ${timeText(local.savedAt)}`],
-  ...options,
-});
+/** 이 브라우저의 칸(local)과 클라우드에 있는 것(remote)이 다를 때 묻는다. 이름이 다르면 이름도 보인다. */
+const askCloudVersions = (local, remote, options) => {
+  const label = ({ name, savedAt }) => `${sameName(local, remote) ? '' : `'${name}', `}${timeText(savedAt)}`;
+  return askVersions({
+    mine: `이 브라우저의 것은 '${local.name} 사본'`,
+    items: [`클라우드: ${label(remote)}`, `이 브라우저: ${label(local)}`],
+    ...options,
+  });
+};
 
 /**
  * 이 브라우저의 칸을 '이름 사본'이라는 새 칸으로 옮긴다. 그 칸을 연 탭도 사본을 따라간다. 원래 이름과 id는 클라우드에 있는 것이 쓴다.
@@ -1892,7 +1903,7 @@ const uploadSaved = (id, { quiet = false, again = false } = {}) => {
           return false;
         }
         await uploadCloud(entry);
-        markSynced(id, entry.savedAt);
+        markSynced(entry);
       } while (uploadAgain.has(id));
       if (!quiet) toast(`'${entry.name}' 프로젝트를 클라우드에도 저장했습니다.`);
       return true;
@@ -1944,7 +1955,8 @@ const receiveCloud = async (item) => {
       toast(`가져오는 동안 '${other.name}' 프로젝트를 저장해서, 저장한 것을 그대로 두었습니다. 다시 가져와 주세요.`, 5000);
       return;
     }
-    markSynced(item.id, item.savedAt);
+    markSynced(item);
+    clearFailure(item.id);
     // 탭에 열려 있는 프로젝트를 받았으면 그 탭도 받은 것으로 바꾼다. 받는 동안 새로 연 탭(before에 없다)은 고쳤다고 보고 남긴다.
     const tab = tabs.find((t) => tabInfo(t).saveId === item.id);
     if (tab) await loadProject(blob, tab, { name: item.name, saveId: item.id, savedAt: item.savedAt, before: before.get(tab) ?? null });
