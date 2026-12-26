@@ -42,7 +42,7 @@ export default {
   'flow.s3.body': '完成的作品直接匯出為 WAV。還有想修改的地方，就儲存為專案檔，下次接著做。',
   'dj.title': 'DJ 音效也能\u200b直接用上',
   'dj.body': '不需要另外安裝專業 DJ 軟體，就能把音效直接加到音訊檔本身。',
-  'dj.shot': '創作台的 DJ 時間軸。播放軌道時，在觸控板上滑動改變濾波和回音，敲擊 Air Horn、Scratch、Clap 等音效打擊墊，並轉動殘響旋鈕。',
+  'dj.shot': '創作台的演奏面板。播放軌道時，在觸控板上滑動改變濾波和回音，敲擊 Air Horn、Scratch、Clap 等音效打擊墊，並轉動殘響旋鈕。',
   'samples.title': '外部取樣\u200b也能輕鬆匯入',
   'samples.body': '從挑選取樣到完成混音，一氣呵成。用你現有的 Splice、Sample Focus 帳號，下載喜歡的取樣，馬上就能放到軌道上。',
   'samples.note': '取樣需用你自己的帳號從各網站下載，.wavmix 只提供把下載的取樣匯入軌道的功能。\n取樣的使用範圍以各網站的條款為準。',

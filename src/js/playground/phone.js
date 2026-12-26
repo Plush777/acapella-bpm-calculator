@@ -1,11 +1,11 @@
 // 폰 화면. 창의 폭이 768px 이하거나(세로로 든 폰) 손가락으로 쓰는 낮은 화면이면(가로로 눕힌 폰)
-// 메뉴 줄, 탭 줄, 컨트롤 바, 콘솔 경계 대신 손가락으로 쓰는 부품을 보인다. 눕혀도 부품과 쓰는 법은 같고 자리만 바뀐다(시간 줄은 맨 위 줄 옆, 폭이 넉넉하면 재생 줄도 그 옆, DJ 타임라인은 트랙 화면의 왼쪽, 편집 판은 오른쪽). 자리는 CSS만 정한다.
+// 메뉴 줄, 탭 줄, 컨트롤 바, 콘솔 경계 대신 손가락으로 쓰는 부품을 보인다. 눕혀도 부품과 쓰는 법은 같고 자리만 바뀐다(시간 줄은 맨 위 줄 옆, 폭이 넉넉하면 재생 줄도 그 옆, 퍼포먼스는 트랙 화면의 왼쪽, 편집 판은 오른쪽). 자리는 CSS만 정한다.
 // 넓은 화면은 바뀌지 않는다. 모양은 playground.css의 '폰 화면' 구역에 있고, 명령은 메뉴 줄과 같은 것(main.js의 commands)을 부른다.
 //
 //   맨 위 줄(.ph-top)       메뉴 서랍, 화면 바꾸기(어레인지, 콘솔, 믹스), 저장
 //   시간 줄(.ph-clock)      시간, 템포, 박자를 크게 보인다(누르면 프로젝트 설정).
 //                           콘솔에서는 템포와 박자 자리에 위치 막대(.ph-seek, phone-seek.js)를 둔다.
-//   DJ 타임라인 바(.ph-djt) 어레인지 안의 DJ 타임라인을 펴고 접는다. 넓은 화면의 컨트롤 바에 있는 DJ 타임라인 단추와 같다.
+//   퍼포먼스 바(.ph-djt) 어레인지 안의 퍼포먼스를 펴고 접는다. 넓은 화면의 컨트롤 바에 있는 퍼포먼스 단추와 같다.
 //   눈금자 줄의 왼쪽 끝     스냅
 //   클립 편집 줄(.ph-tools) 클립을 고르면 뜬다. 자르기(재생선 자리), BPM에 맞추기, 늘이기, 피치, 페이드, 게인, 복사, 붙여넣기, 지우기
 //                           복사한 다음에는 고른 클립이 없어도 붙여넣기와 취소가 남아, 붙여넣을 자리를 누르고 바로 넣거나 그만둘 수 있다.
@@ -52,7 +52,7 @@ const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/icon
  * @param {object} deps
  * @param {(act: string) => void} deps.onAction  메뉴 줄과 같은 명령
  * @param {() => object} deps.getState   메뉴 상태(disabled, checked, labels)에 아래를 더한 것
- *        view: 보이는 화면('tracks'(어레인지) | 'dj'(DJ 타임라인을 편 어레인지) | 'console' | 'decks'(믹스)), playing, dirty,
+ *        view: 보이는 화면('tracks'(어레인지) | 'dj'(퍼포먼스를 편 어레인지) | 'console' | 'decks'(믹스)), playing, dirty,
  *        clips: 고른 클립 수, fit: { text, disabled } BPM에 맞추기 단추, track: 고른 트랙(없으면 undefined)
  * @param {(id: string, name: string) => void} deps.renameTrack
  * @param {(view: string) => void} deps.showView   화면 바꾸기
@@ -253,7 +253,7 @@ export const createPhone = ({
     const state = getState();
     document.body.dataset.phView = state.view;
     byId('ph-views').querySelectorAll('[data-view]').forEach((el) => {
-      el.setAttribute('aria-pressed', String(el.dataset.view === (state.view === 'dj' ? 'tracks' : state.view)));   // DJ 타임라인은 어레인지 안에 있다
+      el.setAttribute('aria-pressed', String(el.dataset.view === (state.view === 'dj' ? 'tracks' : state.view)));   // 퍼포먼스는 어레인지 안에 있다
     });
     timelineBar.setAttribute('aria-expanded', String(state.view === 'dj'));
     const acts = (root) => (root.matches('[data-act]') ? [root] : [...root.querySelectorAll('[data-act]')]);
@@ -269,7 +269,7 @@ export const createPhone = ({
 
     const wasHidden = tools.hidden && trackTools.hidden;
     const toPaste = pasting && !state.disabled.has('paste');
-    const editable = state.view === 'tracks' || state.view === 'dj';   // 편집 줄은 트랙 화면이 보일 때 뜬다. DJ 타임라인을 볼 때도 트랙 화면이 함께 있다.
+    const editable = state.view === 'tracks' || state.view === 'dj';   // 편집 줄은 트랙 화면이 보일 때 뜬다. 퍼포먼스를 볼 때도 트랙 화면이 함께 있다.
     if (!editable || state.clips || !state.track) trackOpen = false;
     const opening = trackOpen && trackTools.hidden;
     trackTools.hidden = !trackOpen;

@@ -79,7 +79,7 @@ npm run android          # Android Studio로 열기
 | `hero` | `hero-video.mp4` | 첫 화면. 계산기에서 길이 비율을 얻고, DAW에서 아카펠라를 늘여 재생하고, 콘솔에서 EQ를 돌린다. 화면을 감싼 노트북과 카메라 움직임은 찍을 때 더한 연출이다 |
 | `flow` | `flow-video.mp4` | **작동 방식**의 DAW 화면. 1920 x 1080 |
 | `phone` | `phone-video.mp4` | 강점 구역의 폰 화면. 424 x 848 창을 600 x 1200으로 찍는다 |
-| `dj` | `dj-video.mp4` | 강점 구역의 DJ 타임라인. 800 x 1200 창을 1.5배로 찍어 윗부분만 잘라 낸다 |
+| `dj` | `dj-video.mp4` | 강점 구역의 퍼포먼스. 800 x 1200 창을 1.5배로 찍어 윗부분만 잘라 낸다 |
 
 - 영상 대신 보일 그림(`*-video.webp`)도 함께 만든다. `flow-video.webp`는 마무리 띠의 흐린 바탕과 README에도 쓴다.
 - 폰 틀, 상태 표시줄, macOS 창 틀은 CSS로 그리므로 영상에 넣지 않는다.
@@ -107,7 +107,7 @@ npm run android          # Android Studio로 열기
 | `src/js/features` | 메트로놈, 설정 창, 알림, 저장, DAW로 가는 길(`daw.js`), 여러 창에서 소리가 겹치지 않게 하기(`solo-play.js`) |
 | `src/css/studio.css` | 계산기와 플레이그라운드가 함께 쓰는 디자인 시스템 ([design-system.md](design-system.md)) |
 | `src/css/base.css`, `src/css/tokens.css`, `src/css/layout.css`, `src/css/fonts.css` | 초기화와 기본 글자, 바탕 변수, 배치, 글꼴 |
-| `src/audio/dj` (저장소에 없음) | DJ 패드의 효과음 ([playground.md](playground.md)의 'DJ FX 종류 설정') |
+| `src/audio/dj` (저장소에 없음) | DJ 패드의 효과음 ([playground.md](playground.md)의 '효과음 종류 설정') |
 | `public` | 빌드할 때 그대로 복사하는 파일. 파비콘, 아이콘(`img/icons.svg`), 저작권 고지(`licenses.txt`) |
 | `assets` | 로고, 앱 아이콘, 시작 화면, 물결 그림의 원본 |
 | `scripts` | 그림, 영상, 글꼴, 효과음, 고지, 안드로이드 빌드용 스크립트 |

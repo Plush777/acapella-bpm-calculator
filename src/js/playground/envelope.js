@@ -190,7 +190,7 @@ export const levelAt = (points, t, scale) => {
 /**
  * 트랙 오토메이션 항목. 레인 왼쪽의 항목 셀렉트에 보이는 이름은 영어로 둔다.
  * 트랙마다 이 가운데 몇 개를 레인으로 두고(automation.lanes), 같은 항목을 두 번 두지 않는다.
- * dj가 붙은 항목은 디제잉 효과다(DJ 타임라인에서 돌려 녹화한다). 그래프가 없으면 효과가 꺼져 있다.
+ * dj가 붙은 항목은 디제잉 효과다(퍼포먼스에서 돌려 녹화한다). 그래프가 없으면 효과가 꺼져 있다.
  */
 export const AUTO_PARAMS = [
   { key: 'volume', label: 'Volume', name: '볼륨', scale: VOLUME },

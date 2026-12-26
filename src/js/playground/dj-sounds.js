@@ -1,4 +1,4 @@
-// DJ 효과음 패드의 기본 소리. 패드마다 네 가지(Vox는 다섯 가지)가 있고, 'DJ FX 종류 설정' 창(dj-kinds.js)에서 하나를 고른다.
+// DJ 효과음 패드의 기본 소리. 패드마다 네 가지(Vox는 다섯 가지)가 있고, '효과음 종류 설정' 창(dj-kinds.js)에서 하나를 고른다.
 // 파일(src/audio/dj)은 scripts/dj-sounds.mjs가 만든다. 모두 가장 큰 소리를 -6dB에 맞춰 두었고,
 // 귀에 들리는 크기는 낼 때 맞춘다(loudness.js의 padGain).
 // 고르는 창에 그리는 파형(dj-peaks.js)은 scripts/dj-peaks.mjs가 그 파일에서 만든다.

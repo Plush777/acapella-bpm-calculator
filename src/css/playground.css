@@ -71,7 +71,7 @@
 /* 재생 단추는 초록 아이콘으로 눈에 띄게 한다(재생 중 정지 아이콘도 같은 색) */
 .transport .cbtn.play, .booth-play { color: #4ccf6a; }
 
-/* DJ 타임라인 단추: 스냅 옆에 그림만 둔다(이름은 title과 aria-label). 켜면 그림이 파랗게 켜지고 눌린 모양이 된다. */
+/* 퍼포먼스 단추: 스냅 옆에 그림만 둔다(이름은 title과 aria-label). 켜면 그림이 파랗게 켜지고 눌린 모양이 된다. */
 .djt-toggle[aria-pressed="true"] { background: linear-gradient(#37373a, #434347); box-shadow: var(--key-down); }
 
 .cbtn.cycle[aria-pressed="true"] { color: #2b2306; background: radial-gradient(ellipse at 50% 45%, #ffe99a, #f0cf55 45%, #d0a82e); box-shadow: var(--lamp-on); }
@@ -835,7 +835,7 @@ select.lcd-input option { color: #000; }
 
 .ibtn.ext-samplefocus { --brand-hi: #ff8a3d; --brand-lo: #e8621c; --brand-edge: #87340c; }
 
-/* ---------- DJ 타임라인과 믹스가 함께 쓰는 부품 (dj.js, dj-deck.js): 터치 패드 효과 고르기, REC, 상태 글, 효과 노브, 패드 ---------- */
+/* ---------- 퍼포먼스와 믹스가 함께 쓰는 부품 (dj.js, dj-deck.js): 터치 패드 효과 고르기, REC, 상태 글, 효과 노브, 패드 ---------- */
 
 .dj-track {
   flex: 1;
@@ -887,7 +887,7 @@ select.lcd-input option { color: #000; }
 
 .dj-rec.live .icon { animation: dj-blink 1s steps(2, jump-none) infinite; }
 
-/* 들을 것이 없으면(믹스는 덱에 곡이, DJ 타임라인은 프로젝트에 클립이 하나도 없으면) 끈다. */
+/* 들을 것이 없으면(믹스는 덱에 곡이, 퍼포먼스는 프로젝트에 클립이 하나도 없으면) 끈다. */
 .dj-rec:disabled { opacity: 0.45; cursor: default; }
 
 .dj-rec:disabled:hover { background: var(--key); }
@@ -938,7 +938,7 @@ select.lcd-input option { color: #000; }
 
 .dj-knob:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
-/* 높이를 정해 둔다. '끔'과 'LP 35'는 글꼴이 달라 높이가 1px 다른데, 칸이 좁아 값이 한 줄을 따로 쓰면 그 차이로 DJ 타임라인의 높이가 흔들리고
+/* 높이를 정해 둔다. '끔'과 'LP 35'는 글꼴이 달라 높이가 1px 다른데, 칸이 좁아 값이 한 줄을 따로 쓰면 그 차이로 퍼포먼스의 높이가 흔들리고
    그때마다 트랙 화면을 모두 다시 그려 노브를 돌리는 동안 화면이 멈칫한다. */
 .dj-knob-out {
   max-width: 100%;
@@ -951,7 +951,7 @@ select.lcd-input option { color: #000; }
   white-space: nowrap;
 }
 
-/* 값 양옆의 화살표 단추(< 0% >). 한 번 누르면 한 단계(25%) 옮긴다. DJ 타임라인과 믹스의 효과 노브, 믹스의 EQ 노브가 쓴다.
+/* 값 양옆의 화살표 단추(< 0% >). 한 번 누르면 한 단계(25%) 옮긴다. 퍼포먼스와 믹스의 효과 노브, 믹스의 EQ 노브가 쓴다.
    값 칸(--out)과 단추(--arrow)의 폭을 정해 두어, 이어서 누르는 동안 숫자가 길어져도 단추가 움직이지 않는다.
    더 갈 단계가 없는 쪽은 흐리다. */
 .dj-arrows { display: grid; grid-template-columns: var(--arrow, 28px) var(--out, 44px) var(--arrow, 28px); align-items: center; }
@@ -1007,7 +1007,7 @@ select.lcd-input option { color: #000; }
   box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.65), 0 1px 0 rgb(255 255 255 / 0.06);
 }
 
-/* 패드 색. 1~9는 빨강에서 분홍까지 무지개 순서이고, 10(Vox)은 무지개 밖의 흰 LED다. DJ FX 종류 설정 창의 번호도 같은 색이다. */
+/* 패드 색. 1~9는 빨강에서 분홍까지 무지개 순서이고, 10(Vox)은 무지개 밖의 흰 LED다. 효과음 종류 설정 창의 번호도 같은 색이다. */
 :is(.dj-pad, .fxk-row):nth-child(1) { --pc: #ff4d4d; }
 :is(.dj-pad, .fxk-row):nth-child(2) { --pc: #ff8c2e; }
 :is(.dj-pad, .fxk-row):nth-child(3) { --pc: #f5d33a; }
@@ -1064,7 +1064,7 @@ select.lcd-input option { color: #000; }
     0 0 10px color-mix(in srgb, var(--pc), transparent 55%);
 }
 
-/* DJ 타임라인에서 소리가 나고 있어 다시 누를 수 없는 패드. 눌러도 빛나지 않는다. */
+/* 퍼포먼스에서 소리가 나고 있어 다시 누를 수 없는 패드. 눌러도 빛나지 않는다. */
 .dj-pad[aria-disabled="true"] { cursor: default; }
 
 /* 누르는 순간: 그 색으로 꽉 차게 빛나고 둘레로 번진다. */
@@ -1117,7 +1117,7 @@ select.lcd-input option { color: #000; }
   -webkit-line-clamp: 2;
 }
 
-/* 효과음 패드. 두 단추(종류 설정, 소리 멈춤)는 DJ 타임라인에서는 왼쪽 칸, 믹스에서는 두 덱의 패드 사이에 있다. */
+/* 효과음 패드. 두 단추(종류 설정, 소리 멈춤)는 퍼포먼스에서는 왼쪽 칸, 믹스에서는 두 덱의 패드 사이에 있다. */
 .booth-pads { display: flex; gap: 8px; padding: 8px; }
 
 /*
@@ -1138,7 +1138,7 @@ select.lcd-input option { color: #000; }
 /*
  * 두 단추: 장비의 금속 단추(.cbtn) 모양.
  * 믹스는 양옆 패드 판과 같은 검은 판에 칸 가득 크게 위아래로 넣는다. 패드가 두 줄이면 패드 줄과 높이가 맞고, 패드가 한 줄이면 나란히 둔다.
- * DJ 타임라인은 왼쪽 칸에 판 없이 작게 나란히 둔다(.djt-side).
+ * 퍼포먼스는 왼쪽 칸에 판 없이 작게 나란히 둔다(.djt-side).
  */
 .dj-pad-tools { display: grid; flex: none; }
 
@@ -1185,14 +1185,14 @@ select.lcd-input option { color: #000; }
   .dj-pad { transition: none; }
 }
 
-/* ---------- DJ 타임라인과 믹스 (dj-deck.js, dj-timeline.js, dj-play.js) ---------- */
+/* ---------- 퍼포먼스와 믹스 (dj-deck.js, dj-timeline.js, dj-play.js) ---------- */
 
-/* 오른쪽 작업 자리. 평소에는 트랙 화면만 있다. DJ 타임라인은 트랙 화면 위에 펴진다.
+/* 오른쪽 작업 자리. 평소에는 트랙 화면만 있다. 퍼포먼스는 트랙 화면 위에 펴진다.
    믹스를 열면 트랙 화면 자리에 덱과 곡 목록이 오고, 프로젝트를 재생하는 컨트롤 바도 숨긴다. */
 .stage { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; }
 
 /*
- * 두 화면의 바탕(.booth). DJ 타임라인은 왼쪽 칸과 효과 노브 줄, 효과음 패드, 터치 패드이고,
+ * 두 화면의 바탕(.booth). 퍼포먼스는 왼쪽 칸과 효과 노브 줄, 효과음 패드, 터치 패드이고,
  * 믹스는 머리 줄, 덱 둘과 믹서, 효과음 패드다. 장비처럼 어두운 판 위에 부품을 얹는다.
  * 높이는 내용만큼이고, 창이 낮으면 트랙 화면을 남기느라 줄어들어 안에서 스크롤한다.
  */
@@ -1246,7 +1246,7 @@ select.lcd-input option { color: #000; }
 /*
  * 효과 노브 줄(dj-deck.js의 fxRowHtml): 맨 위(믹스는 머리 줄 바로 아래)에 효과 노브 다섯을 가로로 나란히 둔다(rekordbox의 FX 줄처럼).
  * 칸마다 위에서부터 이름과 단축키, 노브, 값과 화살표 단추를 쌓고, 칸 사이는 가는 홈으로 나눈다.
- * DJ 타임라인은 줄 하나가 전체 너비를 쓰고, 믹스는 덱 A와 덱 B의 줄을 반씩 나란히 두며
+ * 퍼포먼스는 줄 하나가 전체 너비를 쓰고, 믹스는 덱 A와 덱 B의 줄을 반씩 나란히 두며
  * 아래 효과음 패드처럼 바깥쪽에 덱의 색으로 덱 글자 칸을 세운다. 곡이 없는 덱의 줄은 덱처럼 흐리고 누를 수 없다.
  */
 .booth-fx { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
@@ -1363,7 +1363,7 @@ body[data-ph-view="decks"] .booth-fx-fold::before { content: ""; position: absol
 .booth-lanes-state[data-state="off"] { color: #e8c547; }
 
 /*
- * DJ 타임라인: 왼쪽 칸(.djt-side)의 맨 위 줄에 이름과 REC를, 그 아래에 트랙 고르기, 효과 고르기, 두 단추(종류 설정, 소리 멈춤)를 두고,
+ * 퍼포먼스: 왼쪽 칸(.djt-side)의 맨 위 줄에 이름과 REC를, 그 아래에 트랙 고르기, 효과 고르기, 두 단추(종류 설정, 소리 멈춤)를 두고,
  * 오른쪽(.djt-main)은 왼쪽 끝에 터치 패드를 세우고 그 옆에 효과 노브 줄과 효과음 패드 줄을 쌓는다.
  * 왼쪽 칸은 아래 트랙 헤더와 폭이 같아 두 화면의 세로 경계가 이어진다. 창이 좁은데 헤더를 넓혀 두었으면 절반을 넘지 않는다.
  * 재생, 반복, EQ, 볼륨은 컨트롤 바와 콘솔에 있어 두지 않는다.
@@ -1402,7 +1402,7 @@ body[data-ph-view="decks"] .booth-fx-fold::before { content: ""; position: absol
 
 .djt-head .dj-rec { justify-content: center; width: 56px; height: 20px; padding: 0; }
 
-/* 오른쪽. 노브는 다른 화면처럼 booth의 폭을 따르고, DJ 타임라인에만 쓰는 폭 규칙은 djt-main이라는 이름으로 따로 잰다. */
+/* 오른쪽. 노브는 다른 화면처럼 booth의 폭을 따르고, 퍼포먼스에만 쓰는 폭 규칙은 djt-main이라는 이름으로 따로 잰다. */
 .djt-main {
   display: grid;
   flex: 1 1 0;
@@ -1461,7 +1461,7 @@ body[data-ph-view="decks"] .booth-fx-fold::before { content: ""; position: absol
 
 .djt-main .dj-keys-btn { align-self: start; margin: 3px 3px 0 0; }
 
-/* 노브 단축키 설명(dj-knob-keys.js의 bindKeysTip). DJ 타임라인은 노브 줄 끝, 믹스는 머리 줄에 ⓘ가 있다. */
+/* 노브 단축키 설명(dj-knob-keys.js의 bindKeysTip). 퍼포먼스는 노브 줄 끝, 믹스는 머리 줄에 ⓘ가 있다. */
 .dj-keys-btn { flex: none; }
 
 .booth-head .dj-keys-btn { margin: 0 0 0 -6px; }
@@ -1607,7 +1607,7 @@ body[data-ph-view="decks"] .booth-fx-fold::before { content: ""; position: absol
 
 .deck-pad.held { border-color: #2766c4; box-shadow: inset 0 0 22px rgb(63 140 240 / 0.35), 0 0 8px rgb(63 140 240 / 0.35); }
 
-/* 터치 패드는 누르는 동안 들리는 소리를 바꾸는 것이라 DJ 타임라인이 정지 중이면 쓸 수 없다. 노브와 FX ON/OFF는 미리 맞춰 둘 수 있어 흐리지 않다. */
+/* 터치 패드는 누르는 동안 들리는 소리를 바꾸는 것이라 퍼포먼스가 정지 중이면 쓸 수 없다. 노브와 FX ON/OFF는 미리 맞춰 둘 수 있어 흐리지 않다. */
 .booth:not(.playing, .free) .deck-pad { cursor: default; opacity: 0.7; }
 
 .deck-dot {
@@ -1956,7 +1956,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   .booth-pads.two .dj-pad-tools .ibtn { height: 30px; }
 }
 
-/* DJ 타임라인의 오른쪽이 아주 좁을 때: 화살표를 누르기 좋게 높인다. */
+/* 퍼포먼스의 오른쪽이 아주 좁을 때: 화살표를 누르기 좋게 높인다. */
 @container booth (max-width: 560px) {
   .dj-arrow { height: 28px; }
 }
@@ -1990,7 +1990,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   .booth-head .dj-status { visibility: hidden; }   /* 글은 감추고 자리만 남겨 REC와 닫기를 오른쪽에 붙여 둔다 */
 }
 
-/* DJ 타임라인의 오른쪽이 좁으면 효과음 패드를 다섯 개씩 두 줄로 둔다. */
+/* 퍼포먼스의 오른쪽이 좁으면 효과음 패드를 다섯 개씩 두 줄로 둔다. */
 @container djt-main (max-width: 839.98px) {
   .djt-main .dj-pads { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
@@ -2005,7 +2005,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 }
 
 /*
- * 폰의 DJ 타임라인. dj-timeline.js의 fitPhone이 data-phone을 붙인다. 세로로 들었든 눕혔든 같은 배치이고, 눕히면 판이 트랙 화면의 위가 아니라 왼쪽에 선다('눕힌 폰').
+ * 폰의 퍼포먼스. dj-timeline.js의 fitPhone이 data-phone을 붙인다. 세로로 들었든 눕혔든 같은 배치이고, 눕히면 판이 트랙 화면의 위가 아니라 왼쪽에 선다('눕힌 폰').
  * 넓은 화면이어도 옆의 패널에 밀려 폭이 560px 이하면 이 배치다.
  * 다 펴면 판이 폰 화면의 절반을 차지해 트랙 화면이 좁으므로, 보기 단추(.djt-view)로 하나씩 본다. 고른 보기는 판의 data-view(touch, knobs, pads)에 있다.
  * 위의 좁은 폭 규칙(djt-main)이 섞이지 않게 .djt-main은 컨테이너에서 뺀다.
@@ -2098,7 +2098,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 #dj-timeline[data-phone] .dj-knob { width: min(100%, clamp(26px, 100cqh - 62px, 40px)); }
 
 /*
- * 폰의 값과 화살표(DJ 타임라인, 믹스): 칸의 폭이 얼마든 늘 한 줄(< 0% >)이다. 가운데 값 칸은 가장 긴 'HP 100'이 들어가는 폭을 먼저 주고, 단추가 나머지를 26px까지 나눠 쓴다.
+ * 폰의 값과 화살표(퍼포먼스, 믹스): 칸의 폭이 얼마든 늘 한 줄(< 0% >)이다. 가운데 값 칸은 가장 긴 'HP 100'이 들어가는 폭을 먼저 주고, 단추가 나머지를 26px까지 나눠 쓴다.
  * 단추가 손가락보다 좁으므로 누르는 자리(::before)를 줄의 왼쪽 반과 오른쪽 반으로 넓힌다. 값을 눌러도 가까운 쪽 단추가 눌린다.
  * 단추는 바탕, 테두리, 둥근 모서리 없이 화살표만 보인다. 좁은 칸에 상자 열 개가 늘어서면 값보다 상자가 먼저 보인다. 누르는 동안 화살표가 파랗다.
  */
@@ -3187,7 +3187,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   z-index: 1;
 }
 
-/* 나고 있는 효과음(DJ 타임라인의 패드). 클립과 같은 모양이지만 누른 패드의 색(--pc)으로 불이 켜져 있고, 난 만큼 왼쪽부터 밝아진다.
+/* 나고 있는 효과음(퍼포먼스의 패드). 클립과 같은 모양이지만 누른 패드의 색(--pc)으로 불이 켜져 있고, 난 만큼 왼쪽부터 밝아진다.
    여러 소리가 겹치면 줄을 칸(--slots)으로 나눠 위에서부터(--slot) 놓는다. 보여 주기만 하므로 마우스는 아래의 클립과 줄이 받는다. */
 .shot-clip {
   position: absolute;
@@ -3323,7 +3323,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 }
 
 /*
- * DJ 타임라인을 펴 둔 동안에는 콘솔을 화면 아래에 겹쳐 띄운다(main.js가 body에 .dj-timeline-on을 붙인다).
+ * 퍼포먼스를 펴 둔 동안에는 콘솔을 화면 아래에 겹쳐 띄운다(main.js가 body에 .dj-timeline-on을 붙인다).
  * 판이 높아 자리가 모자란데 콘솔까지 끼어들면, 콘솔을 끌어 올릴 때마다 판과 트랙 화면이 줄어들며 흔들린다.
  * 작업 영역은 콘솔 바의 높이만 비워 두므로, 콘솔을 얼마나 올리든 크기가 그대로다. 높이(--console-now)는 main.js가 준다.
  */
@@ -4106,7 +4106,7 @@ select.np-input { width: 132px; }
 
 .np-template:has(input:checked) .np-template-note { color: inherit; opacity: 0.75; }
 
-/* ---------- 대화상자: DJ FX 종류 설정 (dj-kinds.js) ----------
+/* ---------- 대화상자: 효과음 종류 설정 (dj-kinds.js) ----------
    샘플 목록처럼 소리마다 한 줄. 재생 단추, 이름과 꼬리표, 파형, 길이, 고른 표시 순서이고 맨 위에 열 이름이 있다.
    패드의 네 소리(+내 파일)가 한 묶음(.fxk-row)이고, 묶음끼리 틈을 두어 떼어 놓는다. 묶음마다 머리 줄(.fxk-pad)에 번호와 이름을 한 번만 적는다.
    고른 줄은 파랗게 비친다. 목록을 내릴 때 위에 붙어 있는 것은 없다.
@@ -4297,7 +4297,7 @@ select.np-input { width: 132px; }
 }
 
 /* ---------- 대화상자: 단축키와 사용법 ----------
-   DJ FX 종류 설정 창과 폭, 판, 묶음, 머리 줄이 같다(위의 .fxk-*와 함께 적은 .hlp-*). 묶음은 주제이고, 줄마다 왼쪽에 키나 동작, 오른쪽에 설명을 적는다.
+   효과음 종류 설정 창과 폭, 판, 묶음, 머리 줄이 같다(위의 .fxk-*와 함께 적은 .hlp-*). 묶음은 주제이고, 줄마다 왼쪽에 키나 동작, 오른쪽에 설명을 적는다.
    고를 것이 없어 완료 단추 줄이 없다. 그만큼 판 아래에 여백을 두고, 열 이름이 없으므로 첫 묶음 위도 띄운다. */
 
 .win-dialog.hlp { width: min(780px, calc(100vw - 24px)); }
@@ -4650,7 +4650,7 @@ select.np-input { width: 132px; }
 
 /* ---------- 폰 화면 (phone.js) ----------
    세로로 든 폰(폭 768px 이하)과 가로로 눕힌 폰(손가락으로 쓰는 높이 500px 이하 화면). 메뉴 줄, 탭 줄, 컨트롤 바 대신 위에는 화면 바꾸기, 아래에는 재생 줄을 두고,
-   어레인지, 콘솔, 믹스를 한 번에 하나씩 보인다. DJ 타임라인은 어레인지 안에서 펴고 접는다. 조건은 phone.js의 PHONE, LYING과 같아야 한다.
+   어레인지, 콘솔, 믹스를 한 번에 하나씩 보인다. 퍼포먼스는 어레인지 안에서 펴고 접는다. 조건은 phone.js의 PHONE, LYING과 같아야 한다.
    둘은 같은 부품을 쓴다. 세로 화면에 맞춰 적고, 아래 '눕힌 폰'에는 놓는 자리와 크기만 적는다. 부품의 모양이나 쓰는 법이 갈라지지 않게 한다. */
 
 .ph-top, .ph-bar, .ph-tools, .ph-rename, .ph-clock, .ph-seek, .ph-djt, .ph-snap, .ph-sheet-head, .ph-step, .ph-more, .ph-help { display: none; }
@@ -4754,7 +4754,7 @@ select.np-input { width: 132px; }
 
   .ph-save { position: relative; }
 
-  /* 어레인지 안의 DJ 타임라인을 펴고 접는 바. 믹스의 효과 노브 바(.booth-fx-bar)와 같은 모양이고 바 전체가 단추다. */
+  /* 어레인지 안의 퍼포먼스를 펴고 접는 바. 믹스의 효과 노브 바(.booth-fx-bar)와 같은 모양이고 바 전체가 단추다. */
   body:is([data-ph-view="tracks"], [data-ph-view="dj"]):not(.no-tabs) .ph-djt { display: flex; }
 
   .ph-djt {
@@ -5149,7 +5149,7 @@ select.np-input { width: 132px; }
     box-shadow: inset 0 1px 0 var(--edge-hi);
   }
 
-  /* DJ 타임라인을 보다가 편집 판을 열면, 고치는 클립이 보이게 DJ 타임라인을 잠시 감춘다. 판을 닫으면 돌아오고, 걸어 둔 효과는 그대로 들린다. */
+  /* 퍼포먼스를 보다가 편집 판을 열면, 고치는 클립이 보이게 퍼포먼스를 잠시 감춘다. 판을 닫으면 돌아오고, 걸어 둔 효과는 그대로 들린다. */
   .workspace:has(> .inspector[data-ph-tool]) #dj-timeline { display: none; }
 
   .inspector[data-ph-tool] #insp-clip { display: block !important; }
@@ -5230,7 +5230,7 @@ select.np-input { width: 132px; }
   body[data-ph-view="console"] .pg-app > .workspace { visibility: hidden; }
 
   body[data-ph-view="console"] .pg-app > .console {
-    position: static !important;   /* DJ 타임라인을 켜 두었으면 화면 아래에 겹쳐 띄우는 규칙이 걸려 있다 */
+    position: static !important;   /* 퍼포먼스를 켜 두었으면 화면 아래에 겹쳐 띄우는 규칙이 걸려 있다 */
     display: flex;
     height: auto !important;
     border-top: 0;
@@ -5398,7 +5398,7 @@ select.np-input { width: 132px; }
 }
 
 /*
- * 세로로 들었어도 화면이 낮으면(작은 폰, 브라우저의 주소 줄이 보일 때, 낮게 줄인 창) 시간 줄을 낮추고, 더 낮으면(560px 이하) DJ 타임라인을 편 동안 그 자리를 판에 내준다.
+ * 세로로 들었어도 화면이 낮으면(작은 폰, 브라우저의 주소 줄이 보일 때, 낮게 줄인 창) 시간 줄을 낮추고, 더 낮으면(560px 이하) 퍼포먼스를 편 동안 그 자리를 판에 내준다.
  * 폭이 561px 이상이고 높이가 500px 이하면 마우스를 쓰는 창만 여기에 든다. 손가락으로 쓰면 눕힌 폰이라 아래 '눕힌 폰'에서 따로 정한다.
  */
 @media (max-width: 560px) and (max-height: 640px), (max-width: 768px) and (min-height: 501px) and (max-height: 640px), (max-width: 768px) and (max-height: 500px) and (pointer: fine) {
@@ -5420,12 +5420,12 @@ select.np-input { width: 132px; }
 }
 
 /* ---------- 눕힌 폰 ----------
-   높이가 300~430px뿐이라 위아래로 쌓던 것을 옆으로 놓는다: 맨 위 줄과 시간 줄(폭이 740px 이상이면 재생 줄도)을 한 줄로 합치고, DJ 타임라인은 트랙 화면의 왼쪽, 편집 판은 오른쪽에 세우고, 콘솔 스트립은 윗부분을 낮춘다. */
+   높이가 300~430px뿐이라 위아래로 쌓던 것을 옆으로 놓는다: 맨 위 줄과 시간 줄(폭이 740px 이상이면 재생 줄도)을 한 줄로 합치고, 퍼포먼스는 트랙 화면의 왼쪽, 편집 판은 오른쪽에 세우고, 콘솔 스트립은 윗부분을 낮춘다. */
 
 @media (min-width: 561px) and (max-width: 1023px) and (max-height: 500px) and (pointer: coarse) {
   .pg { --ruler: 36px; --row: 64px; }
 
-  /* 맨 위 줄: 메뉴, 화면 바꾸기, 저장 / DJ 타임라인 / 시간 / 재생 단추(740px 이상). 시간에 숫자 셋이 들어갈 폭(168px)을 먼저 주고, 단추들은 남는 만큼 커진다. */
+  /* 맨 위 줄: 메뉴, 화면 바꾸기, 저장 / 퍼포먼스 / 시간 / 재생 단추(740px 이상). 시간에 숫자 셋이 들어갈 폭(168px)을 먼저 주고, 단추들은 남는 만큼 커진다. */
   .pg-app { grid-template: 48px minmax(0, 1fr) auto auto auto / auto auto minmax(168px, 1fr) auto; }
 
   .pg-app > :is(.workspace, .pg-none, .console) { grid-area: 2 / 1 / 3 / 5; }
@@ -5443,7 +5443,7 @@ select.np-input { width: 132px; }
   .ph-view { gap: 3px; height: 38px; padding: 0; }
 
   /*
-   * DJ 타임라인: 바를 따로 두면 트랙이 반 줄 줄어들므로 맨 위 줄에 넣고 이름을 두 줄로 적는다. 판이 왼쪽에 서므로 위아래 꺾쇠는 뺀다.
+   * 퍼포먼스: 바를 따로 두면 트랙이 반 줄 줄어들므로 맨 위 줄에 넣고 아이콘 아래에 이름을 적는다. 판이 왼쪽에 서므로 위아래 꺾쇠는 뺀다.
    * 펴 있으면 넓은 화면의 컨트롤 바 단추처럼 눌린 면에 파란 글자다.
    */
   .ph-djt {
@@ -5453,32 +5453,27 @@ select.np-input { width: 132px; }
     justify-content: center;
     height: 48px;
     padding: 0 2px;
-    font: 600 11px/1.25 var(--pg-font);
-    word-break: keep-all;
-    overflow-wrap: normal;   /* 물려받은 값(anywhere)이면 글자마다 줄이 바뀐다 */
+    font: 600 11px/1 var(--pg-font);
+    white-space: nowrap;
     background: linear-gradient(#444447, #333336);
     border-left: 1px solid var(--line);
   }
 
   .ph-djt[aria-expanded="true"] { color: #7fb6ff; background: linear-gradient(#2b2b2e, #353538); box-shadow: var(--key-down); }
 
-  .ph-djt span { width: min-content; text-align: center; }
+  .ph-djt .icon { width: 17px; height: 17px; }
 
   .ph-djt .ph-djt-fold { display: none; }
 
-  /* 폭이 모자라면 아이콘을 뺀다 */
+  /* 폭이 모자라면 화면 바꾸기의 아이콘을 뺀다 */
   @media (max-width: 899px) {
-    .ph-view .icon, .ph-djt .icon { display: none; }
+    .ph-view .icon { display: none; }
   }
 
   @media (min-width: 900px) {
     .ph-views { grid-template-columns: minmax(56px, 76px) repeat(2, minmax(44px, 64px)); }
 
-    .ph-djt { padding: 0 10px; line-height: 1; }
-
-    .ph-djt span { width: auto; }
-
-    .ph-djt .icon { width: 17px; height: 17px; }
+    .ph-djt { padding: 0 10px; }
   }
 
   .ph-clock, .ph-seek { grid-area: 1 / 3; }
@@ -5522,7 +5517,7 @@ select.np-input { width: 132px; }
   /* 트랙 줄이 낮아(64px) 머리의 틈을 줄인다 */
   .thead { gap: 4px; }
 
-  /* DJ 타임라인: 세로 화면에서 위에 있던 판을 트랙 화면의 왼쪽에 세운다. 폭은 가장 좁은 세로 폰(320px)보다 좁히지 않는다. */
+  /* 퍼포먼스: 세로 화면에서 위에 있던 판을 트랙 화면의 왼쪽에 세운다. 폭은 가장 좁은 세로 폰(320px)보다 좁히지 않는다. */
   .stage:has(> #dj-timeline[data-phone]:not([hidden])) { flex-direction: row; }
 
   #dj-timeline[data-phone] { flex: 0 0 clamp(320px, 46%, 420px); border-right: 1px solid #0d0d0e; border-bottom: 0; }

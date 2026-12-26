@@ -1,7 +1,7 @@
 // 소개 페이지(index.html)에 넣을 작은 그림을 만든다.
 //   npm run landing:images  ->  src/img/landing/wave-vocal.svg, wave-beat.svg, logo.webp
 // 들어 보기 구역의 파형 그림 둘은 합성한 소리(sounds.js)에서 그린다. 소리를 바꿨으면 이 스크립트를 다시 돌린다.
-// 플레이그라운드 화면(작동 방식, 강점 구역의 폰 화면과 DJ 타임라인)은 그림이 아니라 영상이다. landing-video.mjs가 찍는다.
+// 플레이그라운드 화면(작동 방식, 강점 구역의 폰 화면과 퍼포먼스)은 그림이 아니라 영상이다. landing-video.mjs가 찍는다.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';

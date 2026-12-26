@@ -11,7 +11,7 @@
 // - 재생 중인 덱에는 곡을 올리지 않는다. 틀고 있던 곡이 잘못 눌러서 끊기지 않게 한다.
 // - 곡이 없는 덱은 재생 줄(처음으로, 재생, 반복, SYNC, 템포)을 끈다. 그 덱의 효과 노브 줄과 터치 패드도 흐리게 두고 누를 수 없다.
 // - 효과 노브와 EQ 노브는 값 양옆의 화살표 단추나 단축키로 0, 25, 50, 75, 100% 자리를 한 단계씩 옮긴다(dj-deck.js의 STEPS).
-//   단축키는 꾹 누르면 1%씩 돌고, 끝에서 다시 누르면 되돌아온다. DJ 타임라인과 같다(dj-knob-keys.js).
+//   단축키는 꾹 누르면 1%씩 돌고, 끝에서 다시 누르면 되돌아온다. 퍼포먼스와 같다(dj-knob-keys.js).
 
 import { bindMixControls, createHolds, drawLevelBar, drawVertical, faderDb, faderValue, setKnob } from './console.js';
 import {
