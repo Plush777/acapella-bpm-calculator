@@ -47,6 +47,10 @@ const dbDo = async (mode, run) => {
 const loadFolder = () => dbDo('readonly', (store) => store.get('folder')).catch(() => null);
 const saveFolder = (handle) => dbDo('readwrite', (store) => (handle ? store.put(handle, 'folder') : store.delete('folder'))).catch(() => {});
 
+/** 연결해 둔 폴더가 있는지(1 또는 0)와, 연결 지우기. 폴더 안의 파일은 건드리지 않는다. 로그아웃할 때 쓴다(main.js). */
+export const countFolders = () => dbDo('readonly', (store) => store.count('folder'));
+export const forgetFolder = () => dbDo('readwrite', (store) => store.delete('folder'));
+
 const typeOf = (name) => MIME[name.split('.').pop().toLowerCase()] || '';
 
 const sizeText = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`);

@@ -17,7 +17,7 @@ import { nearestBar, sectionAt, tempoSections, withoutTempo, withTempo } from '.
 import { retime } from './tempo-move.js';
 import { createTempoChange } from './tempo-change.js';
 import {
-  deleteSave, download, EXTENSION, getCurrentSave, getSave, listSaves, migrateLegacy, moveSave, packProject, putSave, renameSave,
+  clearSaves, deleteSave, download, EXTENSION, getCurrentSave, getSave, listSaves, migrateLegacy, moveSave, packProject, putSave, renameSave,
   safeName, setCurrentSave, unpackProject,
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
@@ -46,8 +46,9 @@ import { createPhoneSeek } from './phone-seek.js';
 import { createInspectorOrder } from './insp-order.js';
 import { encodeMp3, MP3_KBPS } from './mp3.js';
 import { encodeWav } from './wav.js';
-import { createSamples } from './samples.js';
-import { createDj, playPadOf } from './dj.js';
+import { countFolders, createSamples, forgetFolder } from './samples.js';
+import { clearPads, countPads, createDj, playPadOf } from './dj.js';
+import { clearSongs, countSongs } from './dj-songs.js';
 import { playControlOf } from './dj-play.js';
 import { knobKeyOf } from './dj-deck.js';
 import { isApp, SITE } from './platform.js';
@@ -1569,7 +1570,7 @@ const downloadSaved = async (id) => {
 // 저장은 늘 이 브라우저에 먼저 하고, 로그인해 있으면 그 칸을 클라우드에도 올린다(자동 저장).
 // 로그인하기 전에 저장해 둔 칸은 말없이 올리지 않는다. 클라우드에서 일부러 지운 프로젝트가
 // 이 브라우저에 남아 있다고 다시 올라가면 안 되기 때문이다. 대신 직접 로그인할 때 올릴지 묻는다(offerSync).
-// 로그아웃할 때는 이 브라우저에 남은 프로젝트도 지울지 묻는다(공용 컴퓨터).
+// 로그아웃할 때는 이 브라우저에 남은 것도 지울지 묻는다(공용 컴퓨터).
 
 let cloudUser = null;
 const uploads = new Map();        // 칸 id → 올리는 중인 작업
@@ -1668,20 +1669,54 @@ const signInFromMenu = async () => {
 let leaving = false;   // 지우고 새로고침할 때는 '저장하지 않은 내용' 경고를 띄우지 않는다.
 
 /**
- * 로그아웃한다. 이 브라우저에 저장된 프로젝트가 있으면 함께 지울지 묻는다(공용 컴퓨터).
+ * 이 브라우저에 남는 사용자의 것들. 로그아웃할 때 있으면(count) 지울지 묻고, 지우기로 하면 모두 지운다(clear).
+ * 사용자가 만들거나 가져온 것을 이 브라우저에 새로 저장하게 되면 여기에도 더한다. 화면 배치 같은 설정은 남긴다.
+ */
+const BELONGINGS = [
+  { count: async () => (await listSaves()).length, clear: clearSaves, text: (n) => `저장한 프로젝트 ${n}개` },
+  { count: countSongs, clear: clearSongs, text: (n) => `믹스에 가져온 곡 ${n}개 (이 브라우저에만 있음)` },
+  { count: countPads, clear: clearPads, text: (n) => `패드에 넣은 소리 ${n}개 (이 브라우저에만 있음)` },
+  { count: countFolders, clear: forgetFolder, text: () => '샘플 폴더 연결 (폴더 안의 파일은 남음)' },
+];
+
+/** 올리는 중인 것이 끝나기를 기다린다. 먼저 로그아웃하면 올리다 만다. */
+const finishUploads = async () => {
+  if (!uploads.size) return;
+  toast('클라우드에 올리는 중인 프로젝트가 끝나면 로그아웃합니다…', 60000);
+  await Promise.allSettled([...uploads.values()]);
+};
+
+/**
+ * 이 브라우저의 것을 지우기 전에, 지우면 잃는 것을 묻는다. 그만두면 false(로그아웃도 하지 않는다).
+ * 저장하지 않은 탭은 저장할지 묻는다. 아직 로그인해 있어서 저장하면 클라우드에도 올라간다.
+ */
+const confirmWipe = async () => {
+  if (!(await confirmLeave())) return false;
+  await finishUploads();
+  // 클라우드 목록을 못 불러왔으면 모두 클라우드에 없는 것으로 보고 경고한다.
+  const unsynced = unsyncedOf(...await Promise.all([listSaves().catch(() => []), listCloud().catch(() => [])]));
+  return !unsynced.length || confirmAsk(
+    '되돌릴 수 없습니다',
+    `이 브라우저의 프로젝트 ${unsynced.length}개에는 클라우드에 올리지 않은 내용이 있습니다. 지우면 그 내용은 되돌릴 수 없습니다. 그래도 지울까요?`,
+    { ok: '모두 지우고 로그아웃', danger: true, items: unsynced.map((item) => item.name) },
+  );
+};
+
+/**
+ * 로그아웃한다. 이 브라우저에 사용자의 것이 남아 있으면 함께 지울지 묻는다(공용 컴퓨터). 없으면 묻지 않는다.
  * 지우면 화면에 남은 작업도 보이지 않게 새로고침한다.
  */
 const signOutAndAsk = async () => {
-  if (uploads.size) {
-    toast('클라우드에 올리는 중인 프로젝트가 끝나면 로그아웃합니다…', 60000);
-    await Promise.allSettled([...uploads.values()]);
-  }
-  const [local, remote] = await Promise.all([listSaves().catch(() => []), listCloud().catch(() => null)]);
-  // 이 브라우저에 프로젝트가 있으면 남길지 지울지 묻는다. 없으면 묻지 않고 로그아웃한다.
-  const choice = local.length ? await ask({
+  await finishUploads();
+  const left = (await Promise.all(BELONGINGS.map(async ({ count, text }) => {
+    const n = await count().catch(() => 0);
+    return n ? text(n) : null;
+  }))).filter(Boolean);
+  const choice = left.length ? await ask({
     title: '로그아웃',
-    message: `이 브라우저에 저장된 프로젝트가 ${local.length}개 있습니다. 로그아웃하면서 함께 지울까요?\n\n`
-      + '내 컴퓨터라면 남겨 두고, 공용 컴퓨터라면 지우세요. 클라우드에 저장된 것은 어느 쪽이든 남습니다.',
+    message: '이 브라우저에 아래 것들이 남아 있습니다. 로그아웃하면서 함께 지울까요?\n\n'
+      + '내 컴퓨터라면 남겨 두고, 공용 컴퓨터라면 지우세요. 클라우드에 저장된 프로젝트는 어느 쪽이든 남습니다.',
+    items: left,
     buttons: [
       { label: '취소', value: 'cancel' },
       { label: '지우고 로그아웃', value: 'wipe', kind: 'danger' },
@@ -1691,15 +1726,7 @@ const signOutAndAsk = async () => {
   }) : 'keep';
   if (choice === 'cancel') return;
   const wipe = choice === 'wipe';
-  if (wipe) {
-    const unsynced = unsyncedOf(local, remote ?? []);   // 클라우드 목록을 못 불러왔으면 모두 클라우드에 없는 것으로 보고 경고한다.
-    // 되돌릴 수 없으니 한 번 더 묻는다. 그만두면 로그아웃도 하지 않는다(먼저 클라우드에 저장할 수 있게).
-    if (unsynced.length && !(await confirmAsk(
-      '되돌릴 수 없습니다',
-      `그중 ${unsynced.length}개에는 클라우드에 올리지 않은 내용이 있습니다. 지우면 그 내용은 되돌릴 수 없습니다. 그래도 지울까요?`,
-      { ok: '모두 지우고 로그아웃', danger: true, items: unsynced.map((item) => item.name) },
-    ))) return;
-  }
+  if (wipe && !(await confirmWipe())) return;
   try {
     await signOut();
   } catch (error) {
@@ -1710,10 +1737,14 @@ const signOutAndAsk = async () => {
     toast('로그아웃했습니다. 이제 저장하면 이 브라우저에만 저장됩니다.', 4000);
     return;
   }
-  await Promise.all(local.map((item) => deleteSave(item.id).catch(() => {})));
-  setCurrentSave(null);
+  const results = await Promise.allSettled(BELONGINGS.map(({ clear }) => clear()));
+  if (results.some(({ status }) => status === 'rejected')) {
+    // 남은 것이 있는데 다 지운 줄 알고 자리를 떠나면 안 되므로, 화면을 그대로 두고 알린다.
+    toast('로그아웃했지만 이 브라우저에 남은 것을 다 지우지 못했습니다. 브라우저 설정에서 이 사이트의 데이터를 지워 주세요.', 10000);
+    return;
+  }
   try {
-    localStorage.removeItem('acapella-playground-tabs');   // 다음에 다시 열 탭 목록 (탭 기능)
+    localStorage.removeItem(TABS_KEY);   // 다음에 다시 열 탭들. 함께 열어 둔 다른 창은 이것이 지워진 것을 보고 새로고침한다.
   } catch {
     // 지우지 못해도 칸이 없으니 열 것이 없다.
   }
@@ -1732,6 +1763,10 @@ if (cloudEnabled) {
     }
     renderAccount();
   }).catch(() => {});
+  // 다른 창에서 이 브라우저의 것을 지우고 로그아웃했다. 이 창에 열어 둔 것도 남지 않게 새로고침한다. 저장하지 않은 것이 있으면 브라우저가 먼저 묻는다.
+  window.addEventListener('storage', ({ key, newValue }) => {
+    if (key === TABS_KEY && newValue === null) window.location.reload();
+  });
 }
 
 /**

@@ -3,7 +3,7 @@
 // 파일 모양: 'ABPMPRJ1' (8바이트) + 설명 길이 (4바이트) + 설명(JSON) + 소리 파일들을 이어 붙인 것
 // DJ 패드 효과음은 이 파일에서 MP3를 바로 꺼내 가지 못하게 암호화해 넣고, 설명의 그 소리에 sealed: true를 적는다.
 
-import { forgetSynced, keepSynced } from './cloud-sync.js';
+import { forgetAllSynced, forgetSynced, keepSynced } from './cloud-sync.js';
 import { seal, unseal } from './dj-seal.js';
 import { normalizeProject } from './project-check.js';
 
@@ -148,6 +148,14 @@ export const putSave = async (id, project, blob, { savedAt = Date.now(), base } 
 export const deleteSave = async (id) => {
   await transact(SAVES, 'readwrite', (store) => store.delete(id));
   forgetSynced(id);
+};
+
+/** 저장한 프로젝트를 모두 지운다. 목록으로 옮기지 못한 예전 저장과, 칸에 관해 따로 적어 둔 것도 함께 지운다. 로그아웃할 때 쓴다. */
+export const clearSaves = async () => {
+  await transact(SAVES, 'readwrite', (store) => store.clear());
+  await transact(STORE, 'readwrite', (store) => store.clear());
+  forgetAllSynced();
+  setCurrentSave(null);
 };
 
 /** 칸의 이름을 바꾼 것(next)을 만들어 write로 쓴다. 만드는 사이에 다른 버전이 저장되었으면 그것으로 다시 한다. */
