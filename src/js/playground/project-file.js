@@ -141,7 +141,7 @@ export const putSave = async (id, project, blob, { savedAt = Date.now(), base } 
     if (!isOther(stored)) store.put(entry);
   });
   if (isOther(before)) return { other: describe(before) };
-  if (before) keepSynced(id, before.savedAt);
+  if (before) keepSynced(before);
   return describe(entry);
 };
 
@@ -158,21 +158,25 @@ export const clearSaves = async () => {
   setCurrentSave(null);
 };
 
-/** 칸의 이름을 바꾼 것(next)을 만들어 write로 쓴다. 만드는 사이에 다른 버전이 저장되었으면 그것으로 다시 한다. */
+/**
+ * 칸의 이름을 바꾼 것(next)을 만들어 write로 쓴다. 만드는 사이에 다른 버전이 저장되었으면 그것으로 다시 한다.
+ * @returns 바꾸기 전의 칸. 칸이 없으면 undefined
+ */
 const replaceSave = async (id, name, write) => {
   const entry = await getSave(id);
-  if (!entry) return;
+  if (!entry) return undefined;
   const blob = await renameBlob(entry.blob, name);
   const next = { ...entry, name, size: blob.size, blob };
   const before = await update(id, (store, stored) => {
     if (stored?.savedAt === entry.savedAt) write(store, next);
   });
-  if (before && before.savedAt !== entry.savedAt) await replaceSave(id, name, write);
+  return before && before.savedAt !== entry.savedAt ? replaceSave(id, name, write) : entry;
 };
 
 /** 칸의 이름을 바꾼다. 다음에 열거나 파일로 받을 때도 새 이름이 되도록 파일 안 이름도 바꾼다. */
 export const renameSave = async (id, name) => {
-  await replaceSave(id, name, (store, next) => store.put(next));
+  const before = await replaceSave(id, name, (store, next) => store.put(next));
+  if (before) keepSynced(before);
 };
 
 /** 칸을 새 id와 이름으로 옮긴다. 원래 칸은 없어진다. */
