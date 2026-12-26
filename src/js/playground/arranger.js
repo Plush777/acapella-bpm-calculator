@@ -282,7 +282,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     const classes = ['clip'];
     if (actions.isSelected(clip.id)) classes.push('sel');
     if (library.isPending(clip)) classes.push('pending');
-    return `<div class="${classes.join(' ')}" data-clip="${clip.id}" style="left:${px(clip.start)}px;width:${px(clip.length)}px">
+    return `<div class="${classes.join(' ')}" data-clip="${escape(clip.id)}" style="left:${px(clip.start)}px;width:${px(clip.length)}px">
       <canvas aria-hidden="true"></canvas>
       <span class="clip-name">${escape(clip.name)}</span>
       <svg class="fade-env" aria-hidden="true"></svg>
@@ -307,7 +307,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     return classes.map((name) => ` ${name}`).join('');
   };
 
-  const headHtml = (track, i) => `<div class="thead${trackClass(track)}" data-track="${track.id}" style="--c:${track.color}">
+  /** 어느 트랙의 줄인지와 트랙 색. 파일에서 읽은 값이라 글자로만 들어가게 한다(project-check.js도 파일을 열 때 모양을 본다). */
+  const ownerOf = (track) => `data-track="${escape(track.id)}" style="--c:${escape(track.color)}"`;
+
+  const headHtml = (track, i) => `<div class="thead${trackClass(track)}" ${ownerOf(track)}>
     <span class="tnum">${i + 1}</span>
     <span class="ticon">${icon('wave')}</span>
     <input class="tname" type="text" value="${escape(track.name)}" data-act="rename" aria-label="트랙 ${i + 1} 이름" spellcheck="false">
@@ -375,7 +378,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     // 디제잉 효과 항목은 따로 묶어 보인다.
     const options = AUTO_PARAMS.filter((param) => !param.dj).map(option).join('')
       + `<optgroup label="DJ">${DJ_PARAMS.map(option).join('')}</optgroup>`;
-    return `<div class="auto-head" data-track="${track.id}" data-param="${key}" style="--c:${track.color}">
+    return `<div class="auto-head" ${ownerOf(track)} data-param="${key}">
       <span class="auto-pm">
         <button type="button" data-act="auto-remove" data-param="${key}" ${lanes.length < 2 ? 'disabled' : ''}
           aria-label="${label} 레인 빼기"
@@ -394,7 +397,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       <select class="auto-param" aria-label="오토메이션 항목" title="이 레인의 항목. 바꾸면 원래 항목의 그래프는 지워집니다.">${options}</select>
       ${valueBoxHtml(track, key)}
     </div>
-    <div class="auto-lane${isReading(track, key) ? '' : ' off'}" data-track="${track.id}" data-param="${key}" style="--c:${track.color}"><svg class="env" aria-hidden="true"></svg></div>`;
+    <div class="auto-lane${isReading(track, key) ? '' : ' off'}" ${ownerOf(track)} data-param="${key}"><svg class="env" aria-hidden="true"></svg></div>`;
   };
 
   /** 트랙 아래 오토메이션 레인들 */
@@ -449,7 +452,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
 
     const rows = project.tracks.map((track, i) => {
       const clips = project.clips.filter((clip) => clip.trackId === track.id).map(clipHtml).join('');
-      const lane = `<div class="lane${trackClass(track)}" data-track="${track.id}" style="--c:${track.color}">${clips}</div>`;
+      const lane = `<div class="lane${trackClass(track)}" ${ownerOf(track)}>${clips}</div>`;
       return headHtml(track, i) + lane + (lanesOpen(track) ? autoHtml(track) : '');
     }).join('');
     // 오토메이션 레인은 트랙 줄보다 낮으므로 줄마다 높이를 정해 준다. 그 아래(트랙 추가 줄)는 기본 높이다.

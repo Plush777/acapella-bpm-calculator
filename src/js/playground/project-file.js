@@ -4,9 +4,7 @@
 // DJ 패드 효과음은 이 파일에서 MP3를 바로 꺼내 가지 못하게 암호화해 넣고, 설명의 그 소리에 sealed: true를 적는다.
 
 import { seal, unseal } from './dj-seal.js';
-import { normalizePlugins } from './plugins.js';
-import { createProject, createTrack, normalizeFormat } from './project.js';
-import { normalizeTempoChanges } from './tempo-map.js';
+import { normalizeProject } from './project-check.js';
 
 const MAGIC = 'ABPMPRJ1';
 const DB_NAME = 'acapella-playground';
@@ -33,47 +31,33 @@ export const packProject = (project, sources) => {
   return new Blob([MAGIC, size, header, ...list.map((source) => source.bytes)], { type: 'application/octet-stream' });
 };
 
-/** 마스터와 메트로놈에서 팬을 뺀다. 두 칸의 팬 노브는 꺼져 있어 돌릴 수 없으므로, 예전에 팬을 돌려 저장한 파일도 가운데로 연다. */
-const withoutPan = ({ pan, ...bus } = {}) => bus;
+/** 설명에 프로젝트와 소리 목록이 제대로 들어 있는지 */
+const isWhole = ({ project, sources }) => Array.isArray(project?.tracks) && Array.isArray(sources)
+  && sources.every((source) => source?.id && Number.isInteger(source.size) && source.size >= 0);
 
-/** 예전 파일이나 빠진 값이 있어도 열리도록 기본값을 채운다. */
-const normalize = (project) => ({
-  // 스냅, 메트로놈, 박자 같은 값이 없는 예전 파일은 새 프로젝트의 기본값을 쓴다.
-  ...createProject(project.bpm),
-  ...project,
-  tempoChanges: normalizeTempoChanges(project.tempoChanges),   // 중간에 템포를 바꾸는 기능 전에 만든 파일에는 없다.
-  loop: { on: false, start: 0, end: 8, ...project.loop },
-  // mute, solo가 없는 예전 파일은 켜짐, 솔로 아님
-  master: { volume: 0, mute: false, solo: false, ...withoutPan(project.master) },
-  metronomeBus: { volume: 0, solo: false, ...withoutPan(project.metronomeBus) },
-  tempos: { ...project.tempos },
-  keys: { ...project.keys },   // 원본 키를 고르는 기능 전에 만든 파일에는 없다.
-  exportFormat: normalizeFormat(project.exportFormat),   // 이 값이 없는 예전 파일은 44.1kHz · 16비트
-  tracks: project.tracks.map((track, i) => ({
-    ...createTrack(i),
-    ...track,
-    eq: { low: 0, mid: 0, high: 0, ...track.eq },
-    plugins: normalizePlugins(track.plugins),   // 플러그인이 없던 예전 파일은 빈 목록
-    // 오토메이션이 없던 예전 파일, 팬 그래프와 레인 목록이 없던 예전 파일
-    automation: { volume: [], pan: [], lanes: ['volume'], read: { volume: true }, ...track.automation },
-  })),
-});
+/** 파일 앞머리의 설명(JSON)만 읽는다. 소리는 읽지 않는다. size는 설명의 길이라, 소리는 파일의 12 + size 자리부터 있다. */
+const readHeader = async (blob) => {
+  const head = await blob.slice(0, 12).arrayBuffer();
+  if (new TextDecoder().decode(head.slice(0, 8)) !== MAGIC) throw new Error('플레이그라운드 프로젝트 파일이 아닙니다.');
+  const size = head.byteLength < 12 ? 0 : new DataView(head).getUint32(8, true);
+  const header = await blob.slice(12, 12 + size).text().then(JSON.parse).catch(() => null);
+  if (!header || !isWhole(header)) throw new Error('프로젝트 파일이 손상되어 열 수 없습니다.');
+  return { header, size };
+};
 
 /** @returns {Promise<{ project, sources: { id, name, type, bytes }[] }>} */
 export const unpackProject = async (blob) => {
+  const { header, size: headerSize } = await readHeader(blob);
   const bytes = await blob.arrayBuffer();
-  const magic = new TextDecoder().decode(bytes.slice(0, 8));
-  if (magic !== MAGIC) throw new Error('플레이그라운드 프로젝트 파일이 아닙니다.');
-  const headerSize = new DataView(bytes, 8, 4).getUint32(0, true);
-  const header = JSON.parse(new TextDecoder().decode(bytes.slice(12, 12 + headerSize)));
 
   let offset = 12 + headerSize;
   const sources = header.sources.map(({ id, name, type, size, sealed }) => {
     const part = bytes.slice(offset, offset + size);
     offset += size;
-    return { id, name, type, bytes: sealed ? unseal(part, PAD_KEY) : part };   // 암호화하기 전에 저장한 파일에는 sealed가 없다.
+    // 암호화하기 전에 저장한 파일에는 sealed가 없다.
+    return { id: String(id), name: String(name ?? ''), type: String(type ?? ''), bytes: sealed ? unseal(part, PAD_KEY) : part };
   });
-  return { project: normalize(header.project), sources };
+  return { project: normalizeProject(header.project), sources };
 };
 
 /* ---------- 브라우저 저장소: 저장한 프로젝트 목록 ---------- */
@@ -104,15 +88,6 @@ const transact = async (name, mode, run) => {
     tx.oncomplete = () => resolve(request.result);
     tx.onabort = () => reject(tx.error);   // 요청이 실패했을 때도 여기로 온다
   }).finally(() => db.close());
-};
-
-/** 파일 앞머리의 설명(JSON)만 읽는다. 소리는 읽지 않는다. */
-const readHeader = async (blob) => {
-  const head = await blob.slice(0, 12).arrayBuffer();
-  if (new TextDecoder().decode(head.slice(0, 8)) !== MAGIC) throw new Error('플레이그라운드 프로젝트 파일이 아닙니다.');
-  const size = new DataView(head, 8, 4).getUint32(0, true);
-  const header = JSON.parse(new TextDecoder().decode(await blob.slice(12, 12 + size).arrayBuffer()));
-  return { header, size };
 };
 
 /** 소리는 그대로 두고 파일 안의 프로젝트 이름만 바꾼다. */
@@ -166,7 +141,7 @@ export const renameSave = async (id, name) => {
 export const migrateLegacy = async (id) => {
   const blob = await transact(STORE, 'readonly', (store) => store.get(LAST)).catch(() => null);
   if (!blob) return null;
-  const project = await readHeader(blob).then(({ header }) => normalize(header.project)).catch(() => null);
+  const project = await readHeader(blob).then(({ header }) => normalizeProject(header.project)).catch(() => null);
   if (project) await putSave(id, project, blob);
   await transact(STORE, 'readwrite', (store) => store.delete(LAST));
   return project ? id : null;

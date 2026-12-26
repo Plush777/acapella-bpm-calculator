@@ -1,6 +1,7 @@
 import { rename } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import { dawCsp } from './scripts/daw-csp-plugin.mjs';
 import { djSeal } from './scripts/dj-seal-plugin.mjs';
 
 const page = (file) => resolve(import.meta.dirname, file);
@@ -44,7 +45,7 @@ const keepRenderBlocking = () => ({
 export default defineConfig(({ mode }) => ({
   // 상대 경로로 빌드해서 어느 주소 아래에 올려도 동작하게 한다.
   base: './',
-  plugins: [djSeal(), mode === 'app' ? playgroundFirst() : keepRenderBlocking()],
+  plugins: [djSeal(), dawCsp(), mode === 'app' ? playgroundFirst() : keepRenderBlocking()],
   build: {
     outDir: 'dist',
     rollupOptions: { input: mode === 'app' ? APP : WEB },
