@@ -2,7 +2,7 @@
 
 import { renderClipAudio } from './stretch.js';
 
-self.onmessage = ({ data: { id, channels, ratio, pitch, sampleRate } }) => {
+self.onmessage = ({ data: { channels, ratio, pitch, sampleRate } }) => {
   const result = renderClipAudio(channels, ratio, pitch, sampleRate);
-  self.postMessage({ id, channels: result }, result.map((channel) => channel.buffer));
+  self.postMessage(result, result.map((channel) => channel.buffer));
 };

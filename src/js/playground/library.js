@@ -32,69 +32,65 @@ const renderKey = (clip) => `${clip.ratio.toFixed(5)}|${pitchOf(clip)}`;
 /** 원본 소리를 그대로 쓰는 클립인지(늘이지도 피치를 조절하지도 않았는지) */
 const isPlain = (clip) => Math.abs(clip.ratio - 1) < 1e-6 && !pitchOf(clip);
 
-export const createLibrary = () => {
+/**
+ * 워커에 소리를 하나씩 차례로 맡긴다. 앞의 것이 끝난 뒤에 다음 것을 보내므로, 베낀 소리가 한꺼번에 쌓이지 않고 무엇이 실패했는지도 안다.
+ * 실패하면(메모리가 모자라거나 워커 파일을 받지 못했을 때) 그것만 오류로 끝내고, 다음 것은 새 워커에 맡긴다.
+ * @param {() => Worker} open 워커를 새로 만드는 함수
+ */
+const createJobs = (open) => {
+  let worker = null;
+  let last = Promise.resolve();
+
+  const send = (buffer, options) => new Promise((resolve, reject) => {
+    const fail = (error) => {
+      worker.terminate();
+      worker = null;
+      reject(error);
+    };
+    worker ??= open();
+    worker.onmessage = ({ data }) => resolve(data);
+    worker.onerror = fail;
+    worker.onmessageerror = () => fail(new Error('결과를 읽지 못함'));
+    const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).slice());
+    worker.postMessage({ ...options, channels, sampleRate: buffer.sampleRate }, channels.map((channel) => channel.buffer));
+  });
+
+  return (buffer, options) => {
+    const job = last.then(() => send(buffer, options));
+    last = job.catch(() => {});
+    return job;
+  };
+};
+
+/** 소리를 만들지 못한 까닭과 할 일. 워커 파일을 받지 못했을 때는 브라우저가 오류에 글(message)을 주지 않는다. 나머지는 거의 메모리가 모자란 것이다. */
+const failText = (error) => (error.message
+  ? '메모리가 모자랄 수 있으니 다른 탭이나 앱을 닫고 다시 재생해 보세요.'
+  : '인터넷 연결을 확인하고 다시 재생해 보세요. 그래도 안 되면 저장하고 페이지를 새로 고치세요.');
+
+/** @param {{ onFail: (clip: object, reason: string) => void }} options onFail: 늘이거나 피치를 조절하지 못했을 때 부른다. */
+export const createLibrary = ({ onFail }) => {
   const sources = new Map();
   const listeners = new Set();
-  const jobs = new Map();
-  let worker = null;
-  let jobCounter = 0;
 
   const notify = () => listeners.forEach((listener) => listener());
 
-  const getWorker = () => {
-    if (!worker) {
-      worker = new Worker(new URL('./stretch-worker.js', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }) => {
-        const job = jobs.get(data.id);
-        jobs.delete(data.id);
-        if (job) job.resolve(data.channels);
-      };
-    }
-    return worker;
-  };
+  // 키 감지 워커는 늘이기 워커와 따로 두어 서로 기다리지 않게 한다.
+  const stretch = createJobs(() => new Worker(new URL('./stretch-worker.js', import.meta.url), { type: 'module' }));
+  const findKey = createJobs(() => new Worker(new URL('./key-worker.js', import.meta.url), { type: 'module' }));
 
-  const runStretch = (buffer, ratio, pitch) => {
-    jobCounter += 1;
-    const id = jobCounter;
-    const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).slice());
-    return new Promise((resolve) => {
-      jobs.set(id, { resolve });
-      getWorker().postMessage(
-        { id, channels, ratio, pitch, sampleRate: buffer.sampleRate },
-        channels.map((channel) => channel.buffer),
-      );
-    }).then((result) => {
-      const out = new AudioBuffer({
-        length: result[0].length,
-        numberOfChannels: result.length,
-        sampleRate: buffer.sampleRate,
-      });
-      result.forEach((channel, c) => out.copyToChannel(channel, c));
-      return out;
+  const runStretch = async (buffer, ratio, pitch) => {
+    const result = await stretch(buffer, { ratio, pitch });
+    const out = new AudioBuffer({
+      length: result[0].length,
+      numberOfChannels: result.length,
+      sampleRate: buffer.sampleRate,
     });
+    result.forEach((channel, c) => out.copyToChannel(channel, c));
+    return out;
   };
-
-  // 키 감지 워커(key-worker.js). 늘이기 워커와 따로 두어 서로 기다리지 않게 한다.
-  let keyWorker = null;
-  const keyJobs = new Map();
 
   /** 소리의 키를 워커에서 감지한다. 감지하지 못하면 null로 끝난다. */
-  const runDetectKey = (buffer) => {
-    if (!keyWorker) {
-      keyWorker = new Worker(new URL('./key-worker.js', import.meta.url), { type: 'module' });
-      keyWorker.onmessage = ({ data }) => {
-        keyJobs.get(data.id)?.(data.key);
-        keyJobs.delete(data.id);
-      };
-    }
-    jobCounter += 1;
-    const id = jobCounter;
-    const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).slice());
-    return new Promise((resolve) => {
-      keyJobs.set(id, resolve);
-      keyWorker.postMessage({ id, channels, sampleRate: buffer.sampleRate }, channels.map((channel) => channel.buffer));
-    });
-  };
+  const runDetectKey = (buffer) => findKey(buffer).catch(() => null);
 
   /**
    * 파일 내용을 풀어 소리로 만든다. 보관은 따로 한다(keep). 풀리는 대로 보관하면, 나머지를 푸는 동안 다른 탭을 닫을 때
@@ -148,32 +144,43 @@ export const createLibrary = () => {
 
     const entry = source.stretched.get(renderKey(clip));
     if (entry?.buffer) return { buffer: entry.buffer, ready: true };
+    // 만들지 못한 것(failed)은 여기서 다시 하지 않는다. 재생을 예약할 때마다 불려서 끝없이 되풀이된다.
     if (!entry) prepare(clip);
     return { buffer: source.buffer, ready: false };
   };
 
-  /** 늘이거나 피치를 조절한 소리를 미리 계산한다. 끝나면 구독자에게 알린다. */
+  /**
+   * 늘이거나 피치를 조절한 소리를 미리 계산한다. 끝나면 구독자에게 알린다. 만들지 못했던 것이면 다시 해 본다.
+   * 돌려주는 약속은 만들지 못해도 오류 없이 끝난다. 못 만들었는지는 failure로 본다.
+   */
   const prepare = (clip) => {
     const source = sources.get(clip.sourceId);
     if (!source || isPlain(clip)) return Promise.resolve();
     const key = renderKey(clip);
     const existing = source.stretched.get(key);
-    if (existing) return existing.promise;
+    if (existing && !existing.failed) return existing.promise;
 
-    const entry = { buffer: null, promise: null };
+    const entry = { buffer: null, failed: null, promise: null };
     entry.promise = runStretch(source.buffer, clip.ratio, pitchOf(clip)).then((buffer) => {
       entry.buffer = buffer;
-      notify();
-    });
+    }, (error) => {
+      entry.failed = failText(error);
+      onFail(clip, entry.failed);
+    }).then(notify);
     source.stretched.set(key, entry);
     notify();
     return entry.promise;
   };
 
+  const entryOf = (clip) => sources.get(clip.sourceId)?.stretched.get(renderKey(clip));
+
   const isPending = (clip) => {
-    const entry = sources.get(clip.sourceId)?.stretched.get(renderKey(clip));
-    return Boolean(entry && !entry.buffer);
+    const entry = entryOf(clip);
+    return Boolean(entry && !entry.buffer && !entry.failed);
   };
+
+  /** 늘이거나 피치를 조절하지 못한 클립이면 그 까닭과 할 일(화면에 보일 글), 아니면 null */
+  const failure = (clip) => entryOf(clip)?.failed ?? null;
 
   /** 쓰지 않는 소리와, 늘이거나 피치를 조절한 소리를 지운다. */
   const prune = (clips) => {
@@ -190,7 +197,8 @@ export const createLibrary = () => {
       const keys = used.get(id);
       const { stretched } = sources.get(id);
       [...stretched.keys()].forEach((key) => {
-        if (!keys.has(key) && stretched.get(key).buffer) stretched.delete(key);
+        const { buffer, failed } = stretched.get(key);
+        if (!keys.has(key) && (buffer || failed)) stretched.delete(key);
       });
     });
   };
@@ -204,5 +212,5 @@ export const createLibrary = () => {
     return () => listeners.delete(listener);
   };
 
-  return { decode, keep, get, all, bufferFor, prepare, isPending, prune, clear, subscribe };
+  return { decode, keep, get, all, bufferFor, prepare, isPending, failure, prune, clear, subscribe };
 };

@@ -220,6 +220,9 @@ export const stretchClip = (clip, ratio) => {
 /** 클립의 피치(반음). 예전 파일처럼 값이 없으면 0이고, 범위 밖 값은 끝 값으로 맞춘다. */
 export const pitchOf = (clip) => clamp(Math.round(clip.pitch) || 0, MIN_PITCH, MAX_PITCH);
 
+/** 길이를 늘이거나 줄인 클립인지. 아니면 길이는 원본 그대로다(피치만 조절했을 수 있다). */
+export const isStretched = (clip) => Math.abs(clip.ratio - 1) >= 1e-6;
+
 /** 피치를 semitones(반음)로 정한다. 정수로 맞추고, 범위 밖이면 끝 값으로 맞춘다. */
 export const transposeClip = (clip, semitones) => ({
   ...clip, pitch: clamp(Math.round(semitones) || 0, MIN_PITCH, MAX_PITCH),

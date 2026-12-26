@@ -870,6 +870,10 @@ export const createEngine = ({ getProject, library }) => {
     const end = projectEnd(project);
     if (end <= 0) throw new Error('내보낼 클립이 없습니다.');
     await Promise.all(project.clips.map((clip) => library.prepare(clip)));
+    // 늘이거나 피치를 조절하지 못한 클립은 음높이가 다르게 들어가므로, 그런 파일을 만들지 않고 까닭을 알린다. 소리가 안 나는 트랙의 클립은 상관없다.
+    const isHeard = (clip) => Boolean(onlyTrack) || project.tracks.some((track) => track.id === clip.trackId && isAudible(project, track));
+    const reason = project.clips.filter(isHeard).map((clip) => library.failure(clip)).find(Boolean);
+    if (reason) throw new Error(`늘이거나 피치를 조절하지 못한 클립이 있어 내보내지 않았습니다. ${reason}`);
 
     // 프로젝트 설정의 샘플레이트로 만든다. 원본 소리의 샘플레이트가 달라도 Web Audio가 맞춰 바꾼다.
     const { sampleRate } = project.exportFormat;
