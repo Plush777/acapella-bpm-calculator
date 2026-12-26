@@ -2,6 +2,7 @@
 // 맨 위에 덱 A와 덱 B의 효과 노브 줄을 반씩 나란히 두고(콘솔처럼 바만 남기고 접을 수 있다), 그 아래 두 덱의 파형을 위아래로 놓은 박 맞춤 칸(dj-lanes.js),
 // 그 아래 왼쪽부터 덱 A, 믹서, 덱 B,
 // 그 아래에 효과음 패드와 곡 목록이 있다. 소리는 play-engine.js가 낸다.
+// 좁은 화면(폰, 작은 창)에서는 덱 A, 믹서, 덱 B를 위아래로 쌓고, 덱마다 제 효과 노브 줄과 효과음 패드를 덱 안에 넣는다(fitStack).
 //
 // - 덱마다 재생 / 정지, 자리, 템포, 반복, 효과가 따로다. 정지하면 멈춘 자리에 그대로 선다.
 // - 믹서의 크로스페이더로 왼쪽 곡에서 오른쪽 곡으로 넘어간다. 가운데에서는 둘 다 들린다.
@@ -32,7 +33,12 @@ export const COLORS = { a: '#4a90e2', b: '#e5743c' };   // 덱 A, B의 색. 덱 
 const EQ_CUT = 24;           // 믹스의 EQ는 왼쪽으로 끝까지 돌리면 이만큼(dB) 깎는다. 곡을 넘길 때 저음을 바꿔치기할 수 있게 콘솔보다 깊다.
 const RATE_STEPS = 1000;     // 템포 슬라이더 한쪽의 칸 수
 const RATE_MAX = 50;         // 템포 슬라이더 끝의 값(%)
-const FX_FOLD_KEY = 'acapella-playground-dj-fx-folded';   // 효과 노브 줄을 접어 두었는지. 접었을 때만 '1'을 둔다.
+const FX_FOLD_KEY = 'acapella-playground-dj-fx-folded';   // 접어 둔 효과 노브 줄. 두 덱 모두면 '1', 한 덱만이면 그 덱('a', 'b')이고, 모두 펴 두었으면 두지 않는다.
+
+// 덱을 위아래로 쌓을 폭. 창이 900px 이하이거나, 창은 넓어도 옆의 패널에 밀려 믹스의 폭이 STACK_WIDTH 이하면 쌓는다.
+// 이보다 좁으면 덱 둘과 믹서를 한 줄에 놓을 자리가 없다. 창의 폭은 인스펙터가 숨는 폭(playground.css의 '좁은 화면')과 같다.
+const STACK_WINDOW = window.matchMedia('(max-width: 900px)');
+const STACK_WIDTH = 860;
 
 const nameOf = (side) => `덱 ${side.toUpperCase()}`;
 
@@ -61,6 +67,14 @@ const percentText = (tempo) => `${tempo >= 1 ? '+' : ''}${((tempo - 1) * 100).to
 
 /* ---------- 모양 ---------- */
 
+/** 효과 노브를 접고 펴는 단추. panel은 접을 칸의 id */
+const foldHtml = (panel) => `<button type="button" class="cbtn small booth-fx-fold" aria-controls="${panel}">${icon('chevron')}</button>`;
+
+/** 덱을 쌓았을 때 덱 안에 두는 칸의 이름 줄. 덱이 길어 위쪽의 곡 이름이 보이지 않아도 어느 덱의 것인지 알게 작은 덱 글자 칸을 붙인다. */
+const partBarHtml = (side, title, more = '') => `<div class="booth-fx-bar">
+        <span class="booth-fx-title"><span class="deck-letter" aria-hidden="true">${side.toUpperCase()}</span>${title}</span>${more}
+      </div>`;
+
 const deckHtml = (side) => {
   const name = side.toUpperCase();
   return `<section class="deck" data-side="${side}" aria-label="덱 ${name}">
@@ -87,14 +101,24 @@ const deckHtml = (side) => {
       ${touchHtml(`덱 ${name}`)}
       ${platterHtml(name, '잡으면 음악이 멈추고, 돌리면 판 돌아가는 소리와 함께 재생 위치가 앞뒤로 움직입니다. 놓으면 그 자리에서 이어 재생합니다.', { hub: true })}
     </div>
+    <div class="deck-part" data-part="fx">
+      ${partBarHtml(side, '효과 노브', foldHtml(`deck-fx-${side}`))}
+      <div class="booth-fx" id="deck-fx-${side}"></div>
+    </div>
+    <div class="deck-part" data-part="pads">
+      ${partBarHtml(side, '효과음 패드')}
+    </div>
   </section>`;
 };
 
-/** 맨 위의 효과 노브 줄: 덱 A와 덱 B의 줄을 반씩 나란히. 위의 바는 콘솔의 바처럼 접고 펴는 데 쓰고, 접으면 바만 남는다. */
+/**
+ * 맨 위의 효과 노브 줄: 덱 A와 덱 B의 줄을 반씩 나란히. 위의 바는 콘솔의 바처럼 접고 펴는 데 쓰고, 접으면 바만 남는다.
+ * 덱을 쌓으면 줄이 덱 안의 칸(.deck-part)으로 옮겨 가고 이 칸은 감춘다.
+ */
 const fxHtml = () => `<section class="booth-fx-panel" aria-label="효과 노브">
     <div class="booth-fx-bar">
       <span class="booth-fx-title">${icon('sliders')}효과 노브</span>
-      <button type="button" class="cbtn small booth-fx-fold" aria-controls="booth-fx">${icon('chevron')}</button>
+      ${foldHtml('booth-fx')}
     </div>
     <div class="booth-fx" id="booth-fx">${SIDES.map((side) => fxRowHtml(side, nameOf(side), side.toUpperCase())).join('')}</div>
   </section>`;
@@ -355,6 +379,8 @@ export const createPlay = ({ host, root, onChange }) => {
   const mark = (deck) => SIDES.forEach((side) => views[side].el.classList.toggle('drop', views[side].el === deck));
 
   const bindDrop = (area) => {
+    // 덱 안의 효과음 패드가 받은 것은 아래의 처리까지 오지 않는다. 덱의 표시가 남지 않게 먼저 지우고, 덱이 받을 것이면 아래에서 다시 켠다.
+    ['dragover', 'drop'].forEach((type) => area.addEventListener(type, () => mark(null), true));
     area.addEventListener('dragover', (event) => {
       if (!droppable(event)) return;
       event.preventDefault();
@@ -391,49 +417,94 @@ export const createPlay = ({ host, root, onChange }) => {
 
   /* ---------- 효과 노브 줄 접기 ---------- */
 
-  let fxFolded = false;   // 효과 노브 줄을 접어 두었는지
-  const foldTip = () => `효과 노브 ${fxFolded ? '펼치기' : '접기'}`;
+  // 접는 바는 셋이다: 두 덱의 줄을 함께 접는 맨 위의 바와, 덱을 쌓았을 때 제 덱의 줄만 접는 덱 안의 바 둘.
+  // 접었는지는 덱마다 기억하고, 맨 위의 바는 두 덱을 모두 접었을 때 접힌 것으로 본다.
+  const folded = { a: false, b: false };
+  let foldBars = [];   // { el: 접으면 .folded가 붙는 칸, fold: 단추, sides: 접는 덱들, name: 읽어 줄 이름 }
+
+  const isFolded = ({ sides }) => sides.every((side) => folded[side]);
+  const foldTip = (bar) => `${bar.name} ${isFolded(bar) ? '펼치기' : '접기'}`;
 
   /** 접은 동안 걸려 있는 효과가 있으면 바에 노란 불을 켠다. 노브가 보이지 않아 효과를 켜 둔 것을 잊기 쉽다. */
-  const showFxLamp = () => {
-    const { panel, fold } = views.fx;
-    const lit = fxFolded && SIDES.some((side) => deckOf(side).song && Object.values(deckOf(side).fx).some(Boolean));
-    const label = `${foldTip()}${lit ? ' (걸린 효과 있음)' : ''}`;
-    if (fold.getAttribute('aria-label') === label) return;
-    fold.setAttribute('aria-label', label);
-    panel.classList.toggle('lit', lit);
+  const showFxLamps = () => foldBars.forEach((bar) => {
+    const lit = isFolded(bar) && bar.sides.some((side) => deckOf(side).song && Object.values(deckOf(side).fx).some(Boolean));
+    const label = `${foldTip(bar)}${lit ? ' (걸린 효과 있음)' : ''}`;
+    if (bar.fold.getAttribute('aria-label') === label) return;
+    bar.fold.setAttribute('aria-label', label);
+    bar.el.classList.toggle('lit', lit);
+  });
+
+  /** 접은 덱(folded)에 맞춰 세 바를 다시 그린다. 접어도 걸어 둔 효과는 그대로 걸려 있고 단축키도 듣는다. */
+  const showFolds = () => {
+    foldBars.forEach((bar) => {
+      bar.el.classList.toggle('folded', isFolded(bar));
+      bar.fold.setAttribute('aria-expanded', String(!isFolded(bar)));
+      bar.fold.title = foldTip(bar);
+    });
+    showFxLamps();
   };
 
-  /** 효과 노브 줄을 접거나 편다. 접어도 걸어 둔 효과는 그대로 걸려 있고 단축키도 듣는다. */
-  const foldFx = (folded) => {
-    const { panel, fold } = views.fx;
-    fxFolded = folded;
-    panel.classList.toggle('folded', folded);
-    fold.setAttribute('aria-expanded', String(!folded));
-    fold.title = foldTip();
-    showFxLamp();
-  };
-
-  const toggleFx = () => {
-    foldFx(!fxFolded);
+  const toggleFx = (bar) => {
+    const next = !isFolded(bar);
+    bar.sides.forEach((side) => { folded[side] = next; });
+    showFolds();
+    const closed = SIDES.filter((side) => folded[side]);
     try {
-      if (fxFolded) localStorage.setItem(FX_FOLD_KEY, '1');
+      if (closed.length) localStorage.setItem(FX_FOLD_KEY, closed.length === SIDES.length ? '1' : closed[0]);
       else localStorage.removeItem(FX_FOLD_KEY);
     } catch { /* 기억하지 못해도 괜찮다 */ }
   };
 
   /** 콘솔처럼 바의 단추를 누르거나 바를 더블클릭하면 접고 편다. 지난번에 접어 두었으면 접힌 채로 연다. */
   const bindFold = () => {
-    const panel = root.querySelector('.booth-fx-panel');
-    const fold = panel.querySelector('.booth-fx-fold');
-    views.fx = { panel, fold };
-    fold.addEventListener('click', toggleFx);
-    panel.querySelector('.booth-fx-bar').addEventListener('dblclick', (event) => {
-      if (!event.target.closest('button')) toggleFx();
+    const barOf = (el, sides, name) => ({ el, sides, name, fold: el.querySelector('.booth-fx-fold') });
+    foldBars = [
+      barOf(root.querySelector('.booth-fx-panel'), SIDES, '효과 노브'),
+      ...SIDES.map((side) => barOf(root.querySelector(`.deck[data-side="${side}"] .deck-part[data-part="fx"]`), [side], `${nameOf(side)} 효과 노브`)),
+    ];
+    foldBars.forEach((bar) => {
+      bar.fold.addEventListener('click', () => toggleFx(bar));
+      bar.fold.closest('.booth-fx-bar').addEventListener('dblclick', (event) => {
+        if (!event.target.closest('button')) toggleFx(bar);
+      });
     });
-    let folded = false;
-    try { folded = localStorage.getItem(FX_FOLD_KEY) === '1'; } catch { /* 읽지 못하면 편 채로 둔다 */ }
-    foldFx(folded);
+    let saved = null;
+    try { saved = localStorage.getItem(FX_FOLD_KEY); } catch { /* 읽지 못하면 편 채로 둔다 */ }
+    SIDES.forEach((side) => { folded[side] = saved === '1' || saved === side; });
+    showFolds();
+  };
+
+  /* ---------- 덱 쌓기 (좁은 화면) ---------- */
+
+  const booth = document.getElementById('dj-booth');
+  const stage = booth.parentElement;   // 믹스가 놓이는 자리. 믹스와 폭이 같고, 믹스를 닫아 두어도 잴 수 있다.
+
+  /**
+   * 폭이 좁으면 덱을 위아래로 쌓고(data-stack), 덱마다 효과 노브 줄과 효과음 패드를 그 덱 안으로 옮긴다. 넓으면 제자리로 돌려놓는다.
+   * 두 덱의 노브와 패드를 따로 모아 두면 덱에서 멀어져, 노브와 패드가 덱마다 한 벌이라는 것을 알기 어렵다.
+   * 모양만 옮기지 않고 요소를 옮기므로 Tab과 화면 읽기 프로그램의 순서도 보이는 순서와 같다. 모양은 playground.css의 [data-stack] 규칙에 있다.
+   */
+  const fitStack = () => {
+    const width = stage.offsetWidth;
+    if (!width) return;   // 작업 화면이 가려져 있으면 잴 수 없다. 보이면 다시 부른다.
+    const stack = STACK_WINDOW.matches || width <= STACK_WIDTH;
+    if (stack === booth.hasAttribute('data-stack')) return;
+    const focused = document.activeElement;
+    booth.toggleAttribute('data-stack', stack);
+    const tools = booth.querySelector('.booth-pads .dj-pad-tools');
+    SIDES.forEach((side) => {
+      const { el, fxRow, pads } = views[side];
+      if (stack) {
+        el.querySelector('.deck-part[data-part="fx"] .booth-fx').append(fxRow);
+        el.querySelector('.deck-part[data-part="pads"]').append(pads);
+      } else {
+        root.querySelector('.booth-fx-panel .booth-fx').append(fxRow);
+        tools[side === 'a' ? 'before' : 'after'](pads);
+      }
+    });
+    // 옮긴 요소는 포커스를 잃는다. 노브나 패드를 쓰던 중이었으면 되돌린다. 접는 단추는 배치마다 따로라, 감춰진 것 대신 지금 보이는 단추로 옮긴다.
+    if (foldBars.some(({ fold }) => fold === focused)) foldBars[stack ? 1 : 0].fold.focus({ preventScroll: true });
+    else if (focused !== document.activeElement && booth.contains(focused)) focused.focus({ preventScroll: true });
   };
 
   /* ---------- 화면 만들기 ---------- */
@@ -487,6 +558,7 @@ export const createPlay = ({ host, root, onChange }) => {
         db: channel.querySelector('.booth-db'),
         meter: channel.querySelector('canvas'),
         fxRow,
+        pads: booth.querySelector(`.booth-pad-deck[data-side="${side}"]`),
         knobs: createKnobs(fxRow.querySelector('.deck-knobs'), { ...fx, keys: fxKeysOf(side) }),
         eq: Object.fromEntries([...mixer.querySelectorAll(`.booth-eq[data-side="${side}"] .knob`)].map((knob) => [knob.dataset.k.slice(3), eqKey(knob)])),
         touch: bindTouch(el, fx),
@@ -503,7 +575,10 @@ export const createPlay = ({ host, root, onChange }) => {
         if (done) view.scrub = null;
       });
 
-      [el, fxRow].forEach((part) => part.addEventListener('pointerdown', () => { focus = side; }));
+      // 효과음 패드는 Space가 듣는 덱을 바꾸지 않는다. 덱을 쌓으면 패드가 덱 안에 있으므로 가려낸다.
+      [el, fxRow].forEach((part) => part.addEventListener('pointerdown', (event) => {
+        if (!view.pads.contains(event.target)) focus = side;
+      }));
       el.addEventListener('click', (event) => {
         const act = event.target.closest('button[data-act]')?.dataset.act;
         if (act) acts[act](side);
@@ -566,9 +641,13 @@ export const createPlay = ({ host, root, onChange }) => {
       setMaster();
     });
 
-    bindDrop(document.getElementById('dj-booth'));
+    bindDrop(booth);
     bindDrop(songsEl);
     new ResizeObserver(() => { if (!root.hidden) renderWaves(); }).observe(root);
+    fitStack();
+    new ResizeObserver(fitStack).observe(stage);   // 창 크기를 바꾸거나 샘플 브라우저를 여닫아 폭이 바뀔 때
+    // 창이 900px 이하가 되면 왼쪽 세로 단추 줄(32px)이 숨는다. 창이 꼭 그만큼 줄면 믹스의 폭은 그대로라 위에서 알지 못한다.
+    STACK_WINDOW.addEventListener('change', fitStack);
   };
 
   /* ---------- 그리기 ---------- */
@@ -634,7 +713,7 @@ export const createPlay = ({ host, root, onChange }) => {
       view.touch.draw();
       drawVertical(view.meter, levels.hold(side, deck.levels()));
     });
-    showFxLamp();
+    showFxLamps();
     views.lanes.draw(places);
     drawLevelBar(views.out, levels.hold('out', sound.masterLevels()));
     takes.frame();

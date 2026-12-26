@@ -384,6 +384,7 @@ export const createKnobs = (el, { read, write, live, note = '', keys = {} }) => 
       knob.removeEventListener('pointermove', onMove);
       knob.removeEventListener('pointerup', onUp);
       knob.removeEventListener('pointercancel', onUp);
+      knob.removeEventListener('lostpointercapture', onUp);
       knob.classList.remove('turning');
       // 돌리지 않고 누르기만 했으면 단축키처럼 기다리던 세팅값을 건다.
       const { ready } = read(knob.dataset.k);
@@ -392,6 +393,7 @@ export const createKnobs = (el, { read, write, live, note = '', keys = {} }) => 
     knob.addEventListener('pointermove', onMove);
     knob.addEventListener('pointerup', onUp);
     knob.addEventListener('pointercancel', onUp);
+    knob.addEventListener('lostpointercapture', onUp);   // 돌리는 중에 믹스의 배치가 바뀌어 노브가 옮겨지면(dj-play.js의 fitStack) 떼는 것이 여기로 오지 않는다
   };
 
   /** 누른 자리가 돌릴 노브. 폰에서는 노브가 손가락보다 작아 칸 어디를 끌어도 돈다(화살표 단추는 빼고). 그런 칸인지는 CSS의 touch-action이 정한다. */

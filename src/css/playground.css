@@ -1252,12 +1252,12 @@ select.lcd-input option { color: #000; }
 .booth-fx { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
 
 /*
- * 믹스의 효과 노브 줄은 콘솔처럼 접는다(dj-play.js의 foldFx). 위에 콘솔 바와 같은 바를 두고, 접으면 바만 남아 아래의 덱과 패드가 올라온다.
+ * 믹스의 효과 노브 줄은 콘솔처럼 접는다(dj-play.js의 toggleFx). 위에 콘솔 바와 같은 바를 두고, 접으면 바만 남아 아래의 덱과 패드가 올라온다.
  * 바는 덱 줄(.booth-decks)의 여백을 넘어 머리 줄 바로 아래에 폭 가득 붙인다.
  */
 .booth-fx-panel { display: grid; grid-row: 1; grid-column: 1 / -1; gap: 8px; min-width: 0; }
 
-.booth-fx-panel.folded .booth-fx { display: none; }
+:is(.booth-fx-panel, .deck-part).folded .booth-fx { display: none; }
 
 .booth-fx-bar {
   position: relative;
@@ -1277,13 +1277,13 @@ select.lcd-input option { color: #000; }
 /* 위로 접히므로 콘솔과 반대로, 펴 있으면 위를, 접으면 아래를 가리킨다. */
 .booth-fx-fold .icon { transition: transform 0.15s; transform: rotate(180deg); }
 
-.booth-fx-panel.folded .booth-fx-fold .icon { transform: none; }
+:is(.booth-fx-panel, .deck-part).folded .booth-fx-fold .icon { transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .booth-fx-fold .icon { transition: none; }
 }
 
-/* 폰: 바로 위에 닫기(×)가 있어 잘못 누르기 쉬우므로 바를 높이고, 바의 어디를 눌러도 접고 펴게 단추의 누르는 자리를 바 전체로 넓힌다. */
+/* 넓게 눕힌 폰(폭 900px 초과라 덱을 쌓지 않는다): 바로 위에 닫기(×)가 있어 잘못 누르기 쉬우므로 바를 높이고, 바의 어디를 눌러도 접고 펴게 단추의 누르는 자리를 바 전체로 넓힌다. */
 body[data-ph-view="decks"] .booth-fx-bar { height: 36px; }
 
 body[data-ph-view="decks"] .booth-fx-fold { touch-action: manipulation; }
@@ -1291,7 +1291,7 @@ body[data-ph-view="decks"] .booth-fx-fold { touch-action: manipulation; }
 body[data-ph-view="decks"] .booth-fx-fold::before { content: ""; position: absolute; inset: 0; }
 
 /* 접은 동안 걸려 있는 효과가 있으면 이름 옆에 켜는 노란 불 */
-.booth-fx-panel.lit .booth-fx-title::after {
+:is(.booth-fx-panel, .deck-part).lit .booth-fx-title::after {
   content: "";
   width: 6px;
   height: 6px;
@@ -1487,6 +1487,8 @@ body[data-ph-view="decks"] .booth-fx-fold::before { content: ""; position: absol
 }
 
 .deck { display: flex; flex-direction: column; gap: 7px; }
+
+.deck-part { display: none; }   /* 덱을 쌓았을 때 효과 노브 줄과 효과음 패드가 들어오는 칸(아래 '덱 쌓기') */
 
 .deck-top { display: flex; align-items: center; gap: 6px; }
 
@@ -1924,36 +1926,28 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   #booth-play .deck-platter { flex-basis: 160px; }
 }
 
-/* 더 좁으면 덱 둘 아래에 믹서를 눕혀 둔다. 크로스페이더가 스크롤하지 않아도 보이게 낮게 만든다. */
-@container booth (max-width: 860px) {
-  .booth-decks { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+/* 덱을 쌓기 바로 전의 폭: 패드가 좁아 긴 이름(Scratch, Backspin)이 낱말 가운데에서 쪼개지므로 글자와 여백을 줄인다. */
+@container booth (max-width: 1030px) {
+  #dj-booth:not([data-stack]) .dj-pads { gap: 3px; padding: 4px; }
 
-  #booth-play .booth-mixer {
-    grid-row: 4;   /* 1은 효과 노브 줄, 2는 박 맞춤 칸, 3은 두 덱 */
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 10px 28px;
-    padding-right: 20px;
-  }
+  #dj-booth:not([data-stack]) .dj-pad { padding: 0 1px 4px 2px; font-size: 10px; }
 
-  #booth-play .booth-channels { grid-row: 1 / 3; justify-content: center; gap: 14px; }
+  #dj-booth:not([data-stack]) .dj-pad-name { letter-spacing: -0.06em; }
+}
 
-  .booth-eq { --arrow: 26px; --out: 34px; }
+/* 그중 가장 좁은 폭: SYNC나 RESET이 다음 줄로 밀리거나 터치 패드가 덱 상자를 넘지 않게 틈과 재생 단추를 줄인다. */
+@container booth (max-width: 910px) {
+  #dj-booth:not([data-stack]) .deck-run { gap: 6px; }
 
-  #booth-play .fader-area { height: 200px; }   /* 옆의 EQ 노브 셋(값과 화살표까지)과 높이를 맞춘다 */
+  #dj-booth:not([data-stack]) .booth-play { width: 44px; }
 
-  #booth-play .booth-master { align-self: start; }   /* 크로스페이더 바로 아래에 붙여 둘 다 위쪽에 둔다 */
+  #dj-booth:not([data-stack]) .deck-rate { width: 60px; }   /* 슬라이더의 기본 폭(129px)에서 시작하지 않고 남는 폭을 채운다 */
 
-  .dj-pads { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #dj-booth:not([data-stack]) .deck-body { gap: 8px; }
 
-  /* 덱 둘의 패드를 나란히 두고, 단추는 그 아래 오른쪽에 눕힌다. */
-  .booth-pads.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #dj-booth:not([data-stack]) .deck-touch { grid-template-columns: minmax(0, 1fr); }
 
-  .booth-pads.two .dj-pad-tools { grid-row: 2; grid-column: 1 / -1; grid-template-rows: none; grid-auto-flow: column; justify-self: end; }
-
-  .booth-pads.two .dj-pad-tools .ibtn { height: 30px; }
+  #dj-booth:not([data-stack]) .deck-fx label span { display: none; }   /* 고른 효과의 이름이 잘리지 않게 앞의 'FX'를 뺀다 */
 }
 
 /* 퍼포먼스의 오른쪽이 아주 좁을 때: 화살표를 누르기 좋게 높인다. */
@@ -1961,32 +1955,53 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   .dj-arrow { height: 28px; }
 }
 
-/* 휴대폰 폭: 효과 노브 줄(덱 A, 덱 B), 덱, 믹서, 패드를 모두 위아래로 쌓고 스크롤한다. 덱 글자 칸은 둘 다 왼쪽에 둔다. */
+/*
+ * 덱 쌓기: 창이 900px 이하이거나 옆의 패널에 밀려 덱 둘과 믹서를 한 줄에 놓을 폭이 없으면, 덱 A, 믹서, 덱 B를 위아래로 쌓고 스크롤한다.
+ * dj-play.js의 fitStack이 data-stack을 붙이고, 덱마다 효과 노브 줄과 효과음 패드를 그 덱 안의 칸(.deck-part)으로 옮긴다.
+ * 노브와 패드가 덱마다 한 벌이라는 것이 보이게, 덱 상자 하나에 그 덱의 것을 모두 담고 왼쪽 끝에 덱의 색 띠를 상자 높이만큼 세운다.
+ */
+#dj-booth[data-stack] .booth-decks { grid-template-columns: minmax(0, 1fr); }
+
+#dj-booth[data-stack] .booth-fx-panel { display: none; }   /* 노브 줄이 덱 안으로 옮겨 가 비어 있다 */
+
+#dj-booth[data-stack] .booth-lanes { grid-row: auto; }
+
+#dj-booth[data-stack] .deck { border-left: 4px solid var(--c); }
+
+#dj-booth[data-stack] .deck-body { flex-direction: row; }   /* 두 덱의 부품을 같은 자리에 둔다. 위아래로 놓이면 마주 볼 것이 없다 */
+
+#dj-booth[data-stack] .deck-touch { max-width: none; }   /* 아래의 노브, 패드와 폭이 맞게 터치 패드가 남는 폭을 채운다 */
+
+/* 덱 안의 칸: 이름 줄(작은 덱 글자 칸과 이름)을 덱 상자의 폭 가득 붙이고 그 아래에 노브나 패드를 둔다. 덱 글자는 이름 줄에 있으므로 옆에 세우던 글자 칸은 뺀다. */
+#dj-booth[data-stack] .deck-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+
+#dj-booth[data-stack] .deck-part .booth-fx-bar { height: 30px; margin: 0 -8px; padding: 0 8px; border-top: 1px solid var(--line); }
+
+#dj-booth[data-stack] .deck-part .booth-fx-title .deck-letter { width: 18px; font-size: 10px; line-height: 16px; }
+
+#dj-booth[data-stack] :is(.booth-fx-deck, .booth-pad-deck) > .deck-letter { display: none; }
+
+/* 이름 줄의 어디를 눌러도 접고 편다 */
+#dj-booth[data-stack] .booth-fx-fold { touch-action: manipulation; }
+
+#dj-booth[data-stack] .booth-fx-fold::before { content: ""; position: absolute; inset: 0; }
+
+#dj-booth[data-stack] .dj-arrow { height: 28px; }   /* 손가락으로 누르기 좋게 높인다 */
+
+#dj-booth[data-stack] .booth-eq { --arrow: 28px; --out: 34px; gap: 6px; }
+
+#dj-booth[data-stack] .booth-channels { justify-content: center; gap: 14px; }
+
+#dj-booth[data-stack] .booth-mixer .fader-area { height: 200px; }   /* 옆의 EQ 노브 셋(값과 화살표까지)과 높이를 맞춘다 */
+
+/* 두 덱이 함께 쓰는 두 단추는 맨 아래에 나란히 둔다 */
+#dj-booth[data-stack] .booth-pads.two { grid-template-columns: minmax(0, 1fr); }
+
+#dj-booth[data-stack] .booth-pads.two .dj-pad-tools { grid-template: auto / repeat(2, minmax(0, 1fr)); }
+
+#dj-booth[data-stack] .booth-pads.two .dj-pad-tools .ibtn { height: 34px; }
+
 @container booth (max-width: 768px) {
-  #dj-booth .dj-arrow { height: 28px; }   /* 손가락으로 누르기 좋게 높인다 */
-
-  .booth-fx { grid-auto-flow: row; }
-
-  .booth-fx-deck[data-side="b"] { flex-direction: row; }
-
-  .booth-eq { --arrow: 28px; gap: 6px; }
-
-  .booth-decks { grid-template-columns: minmax(0, 1fr); }
-
-  #booth-play .booth-mixer { grid-row: auto; grid-template-rows: none; grid-template-columns: minmax(0, 1fr); padding-right: 8px; }
-
-  #booth-play .booth-channels { grid-row: auto; }
-
-  .deck-body { flex-wrap: wrap; justify-content: center; }
-
-  .booth-pads.two { grid-template-columns: minmax(0, 1fr); }
-
-  .booth-pads.two .dj-pad-tools { grid-row: 3; grid-column: auto; grid-auto-columns: minmax(0, 1fr); justify-self: stretch; }
-
-  .booth-pads.two .dj-pad-tools .ibtn { height: 34px; }
-
-  .booth-pad-deck[data-side="b"] { flex-direction: row; }
-
   .booth-head .dj-status { visibility: hidden; }   /* 글은 감추고 자리만 남겨 REC와 닫기를 오른쪽에 붙여 둔다 */
 }
 
@@ -2193,7 +2208,9 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 @container booth (max-width: 340px) {
   #dj-timeline[data-phone] .dj-pad { font-size: 11px; }
 
-  #dj-booth .dj-pad { font-size: 10px; }   /* 믹스는 왼쪽에 덱 글자 칸이 있어 패드가 더 좁다 */
+  #dj-booth .dj-pad { font-size: 10px; }   /* 믹스는 덱 상자의 여백만큼 패드가 더 좁다 */
+
+  #dj-booth .deck-fx label span { display: none; }   /* 고른 효과의 이름이 잘리지 않게 앞의 'FX'를 뺀다 */
 }
 
 /* 작은 휴대폰(360px쯤): 패드가 다섯 개씩이라 좁아 가장 긴 이름(Backspin)이 쪼개지므로 패드 사이 틈과 안쪽 여백을 줄인다. */

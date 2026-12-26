@@ -121,13 +121,14 @@ const simplify = (points, scale, eps = SIMPLIFY) => {
  */
 export const createDj = (host) => {
   const { engine, library } = host;
-  // 화면마다 바깥 상자. 패드 줄(.booth-pads)과 두 단추(효과음 종류 설정, 소리 멈춤)는 두 화면에 따로 있다.
+  // 화면마다 바깥 상자. 패드와 두 단추(효과음 종류 설정, 소리 멈춤)는 두 화면에 따로 있다.
   const screens = { timeline: document.getElementById('dj-timeline'), play: document.getElementById('dj-booth') };
-  const padRows = Object.values(screens).map((el) => el.querySelector('.booth-pads'));
   const padsEl = document.getElementById('dj-pads');   // 퍼포먼스의 패드 한 벌
   // 믹스의 덱 A, B 패드 묶음
   const deckPads = Object.fromEntries([...screens.play.querySelectorAll('.booth-pad-deck')].map((el) => [el.dataset.side, el]));
   Object.entries(deckPads).forEach(([side, el]) => el.style.setProperty('--c', DECK_COLORS[side]));
+  // 패드 묶음 셋. 믹스의 묶음은 좁은 화면에서 덱 안으로 옮겨 가므로(dj-play.js의 fitStack), 패드 줄(.booth-pads)이 아니라 묶음에서 손동작을 받는다.
+  const padSets = [padsEl, ...Object.values(deckPads)];
   const hushButtons = Object.values(screens).map((el) => el.querySelector('.dj-pad-tools [data-act="hush"]'));
   const fileInput = document.getElementById('dj-pad-file');
 
@@ -435,7 +436,7 @@ export const createDj = (host) => {
     const now = sounding();
     hushButtons.forEach((button) => { button.disabled = !now.length; });
     const lit = new Set(now.map((shot) => `${shot.side}:${shot.pad}`));
-    padRows.forEach((row) => row.querySelectorAll('.dj-pad').forEach((el) => {
+    padSets.forEach((set) => set.querySelectorAll('.dj-pad').forEach((el) => {
       const side = sideOf(el);
       el.classList.toggle('on', lit.has(`${side}:${el.dataset.i}`));
       if (side === null) el.setAttribute('aria-disabled', String(isBusy(Number(el.dataset.i))));
@@ -525,9 +526,9 @@ export const createDj = (host) => {
     host.apply({ ...project, clips: [...project.clips, clip] });
   };
 
-  const onPadRows = (type, handler) => padRows.forEach((row) => row.addEventListener(type, handler));
+  const onPads = (type, handler) => padSets.forEach((set) => set.addEventListener(type, handler));
 
-  onPadRows('pointerdown', (event) => {
+  onPads('pointerdown', (event) => {
     const el = event.target.closest('.dj-pad');
     if (!el || event.button !== 0) return;
     event.preventDefault();   // 누르는 순간 바로 내고, 뒤따르는 click은 무시한다(아래 detail)
@@ -535,7 +536,7 @@ export const createDj = (host) => {
     trigger(Number(el.dataset.i), sideOf(el));
   });
   // 키보드(Enter, Space)로 누른 것만 받는다. 마우스는 위 pointerdown이 이미 냈다.
-  onPadRows('click', (event) => {
+  onPads('click', (event) => {
     const el = event.target.closest('.dj-pad');
     if (el && event.detail === 0) trigger(Number(el.dataset.i), sideOf(el));
   });
@@ -585,7 +586,7 @@ export const createDj = (host) => {
     picking = null;
   });
 
-  onPadRows('contextmenu', (event) => {
+  onPads('contextmenu', (event) => {
     const el = event.target.closest('.dj-pad');
     if (!el) return;
     event.preventDefault();
@@ -612,22 +613,24 @@ export const createDj = (host) => {
   });
 
   // 오디오 파일이나 샘플 브라우저의 '받은 샘플'을 패드에 끌어 놓으면 그 소리로 바꾼다. 믹스에서는 두 덱의 그 패드가 함께 바뀐다.
-  onPadRows('dragover', (event) => {
+  // 그 밖의 것(믹스의 곡 목록에서 끌어 온 곡)은 받지 않고 넘겨, 패드가 덱 안에 있을 때 그 덱에 올라가게 한다(dj-play.js의 bindDrop).
+  const hasSound = ({ dataTransfer }) => [...(dataTransfer?.types || [])].some((type) => type === 'Files' || type === SAMPLE_TYPE);
+
+  onPads('dragover', (event) => {
     const el = event.target.closest('.dj-pad');
-    const types = [...(event.dataTransfer?.types || [])];
-    if (!el || !(types.includes('Files') || types.includes(SAMPLE_TYPE))) return;
+    if (!el || !hasSound(event)) return;
     event.preventDefault();
     event.stopPropagation();
     event.dataTransfer.dropEffect = 'copy';
     event.currentTarget.querySelectorAll('.dj-pad.drop').forEach((p) => p !== el && p.classList.remove('drop'));
     el.classList.add('drop');
   });
-  onPadRows('dragleave', (event) => {
+  onPads('dragleave', (event) => {
     event.target.closest?.('.dj-pad')?.classList.remove('drop');
   });
-  onPadRows('drop', async (event) => {
+  onPads('drop', async (event) => {
     const el = event.target.closest('.dj-pad');
-    if (!el) return;
+    if (!el || !hasSound(event)) return;
     event.preventDefault();
     event.stopPropagation();
     el.classList.remove('drop');
