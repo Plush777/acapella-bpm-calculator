@@ -522,9 +522,11 @@
         <!-- 믹스(dj-play.js). 세로 단추 줄의 믹스 단추로 열고, 탭 줄의 '믹스' 탭으로 오간다. 덱 두 개와 믹서를 펴고 트랙 화면 자리에 곡 목록을 둔다.
              노브와 패드를 늘 움직일 수 있다(.free). -->
         <section class="booth dj free" id="dj-booth" aria-label="믹스" tabindex="-1" hidden>
-          <div class="booth-head">
-            <span class="booth-title"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#dj"/></svg>믹스</span>
-            <!-- 노브 단축키 설명 ⓘ. 곡이 없는 덱의 노브 줄은 누를 수 없어서 머리 줄에 둔다. 설명 상자(djp-keys-tip)는 페이지 끝에 있다. -->
+          <!-- 맨 위의 바. 바로 아래의 효과 노브 줄을 접고 펴며(dj-play.js의 toggleFx), 스크롤해도 위에 붙어 REC가 늘 보인다.
+               화면 이름과 닫기(×)는 탭에 있으므로 여기에 또 두지 않는다. -->
+          <div class="booth-fx-bar" id="booth-fx-bar">
+            <span class="booth-fx-title"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#sliders"/></svg>효과 노브</span>
+            <!-- 노브 단축키 설명 ⓘ. 곡이 없는 덱의 노브 줄은 누를 수 없어서 바에 둔다. 설명 상자(djp-keys-tip)는 페이지 끝에 있다. -->
             <button type="button" class="win-tip-btn dj-keys-btn" id="djp-keys-btn" aria-label="노브 단축키 설명" aria-describedby="djp-keys-tip">
               <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#info"/></svg>
             </button>
@@ -532,8 +534,8 @@
             <button type="button" class="dj-rec" id="dj-rec" aria-pressed="false">
               <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#record"/></svg>REC<span class="dj-rec-time" id="dj-rec-time"></span>
             </button>
-            <button type="button" class="cbtn small booth-close" id="dj-close" title="믹스 닫기 (Esc)" aria-label="믹스 닫기">
-              <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#close"/></svg>
+            <button type="button" class="cbtn small booth-fx-fold" aria-controls="booth-fx">
+              <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#chevron"/></svg>
             </button>
           </div>
           <!-- 녹음한 소리들(dj-takes.js). 저장하거나 지울 때까지 남는다. -->
@@ -675,7 +677,7 @@
 
   <p class="toast" id="toast" role="status" aria-live="polite"></p>
 
-  <!-- 노브 단축키 설명(dj-knob-keys.js의 bindKeysTip). 퍼포먼스는 노브 줄 오른쪽 끝, 믹스는 머리 줄의 ⓘ에 마우스를 올리거나 포커스하면 그 아래에 뜬다. -->
+  <!-- 노브 단축키 설명(dj-knob-keys.js의 bindKeysTip). 퍼포먼스는 노브 줄 오른쪽 끝, 믹스는 효과 노브 바의 ⓘ에 마우스를 올리거나 포커스하면 그 아래에 뜬다. -->
   <div class="win-tip-box dj-keys-tip" role="tooltip" id="djt-keys-tip">
     <b>효과 노브 단축키</b> <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd>
     <dl class="win-tip-list">

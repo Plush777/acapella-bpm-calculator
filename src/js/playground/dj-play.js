@@ -112,14 +112,10 @@ const deckHtml = (side) => {
 };
 
 /**
- * 맨 위의 효과 노브 줄: 덱 A와 덱 B의 줄을 반씩 나란히. 위의 바는 콘솔의 바처럼 접고 펴는 데 쓰고, 접으면 바만 남는다.
- * 덱을 쌓으면 줄이 덱 안의 칸(.deck-part)으로 옮겨 가고 이 칸은 감춘다.
+ * 맨 위의 효과 노브 줄: 덱 A와 덱 B의 줄을 반씩 나란히. 접고 펴는 바(#booth-fx-bar)는 REC와 함께 playground.html에 있고, 접으면 바만 남는다.
+ * 덱을 쌓으면 줄이 덱 안의 칸(.deck-part)으로 옮겨 가고 이 칸은 감춘다. 바는 REC가 있으므로 그대로 남는다.
  */
 const fxHtml = () => `<section class="booth-fx-panel" aria-label="효과 노브">
-    <div class="booth-fx-bar">
-      <span class="booth-fx-title">${icon('sliders')}효과 노브</span>
-      ${foldHtml('booth-fx')}
-    </div>
     <div class="booth-fx" id="booth-fx">${SIDES.map((side) => fxRowHtml(side, nameOf(side), side.toUpperCase())).join('')}</div>
   </section>`;
 
@@ -180,7 +176,8 @@ export const createPlay = ({ host, root, onChange }) => {
   const levels = createHolds();
   const views = {};
   const keys = createKnobKeys();
-  const hideTip = bindKeysTip(document.getElementById('djp-keys-btn'), document.getElementById('djp-keys-tip'));
+  const keysTip = document.getElementById('djp-keys-btn');   // 노브 단축키 설명 ⓘ
+  const hideTip = bindKeysTip(keysTip, document.getElementById('djp-keys-tip'));
   let focus = 'a';        // 마지막에 만진 덱. Space가 이 덱을 재생하고 멈춘다.
   let armed = false;      // REC를 켰는지. 멈춰 있을 때 켜면 첫 재생부터 담는다.
   let built = false;
@@ -420,7 +417,7 @@ export const createPlay = ({ host, root, onChange }) => {
   // 접는 바는 셋이다: 두 덱의 줄을 함께 접는 맨 위의 바와, 덱을 쌓았을 때 제 덱의 줄만 접는 덱 안의 바 둘.
   // 접었는지는 덱마다 기억하고, 맨 위의 바는 두 덱을 모두 접었을 때 접힌 것으로 본다.
   const folded = { a: false, b: false };
-  let foldBars = [];   // { el: 접으면 .folded가 붙는 칸, fold: 단추, sides: 접는 덱들, name: 읽어 줄 이름 }
+  let foldBars = [];   // { el: 바(접으면 .folded가 붙는다), fold: 단추, sides: 접는 덱들, name: 읽어 줄 이름 }
 
   const isFolded = ({ sides }) => sides.every((side) => folded[side]);
   const foldTip = (bar) => `${bar.name} ${isFolded(bar) ? '펼치기' : '접기'}`;
@@ -459,13 +456,14 @@ export const createPlay = ({ host, root, onChange }) => {
   const bindFold = () => {
     const barOf = (el, sides, name) => ({ el, sides, name, fold: el.querySelector('.booth-fx-fold') });
     foldBars = [
-      barOf(root.querySelector('.booth-fx-panel'), SIDES, '효과 노브'),
-      ...SIDES.map((side) => barOf(root.querySelector(`.deck[data-side="${side}"] .deck-part[data-part="fx"]`), [side], `${nameOf(side)} 효과 노브`)),
+      barOf(document.getElementById('booth-fx-bar'), SIDES, '효과 노브'),
+      ...SIDES.map((side) => barOf(root.querySelector(`.deck[data-side="${side}"] .deck-part[data-part="fx"] .booth-fx-bar`), [side], `${nameOf(side)} 효과 노브`)),
     ];
     foldBars.forEach((bar) => {
       bar.fold.addEventListener('click', () => toggleFx(bar));
-      bar.fold.closest('.booth-fx-bar').addEventListener('dblclick', (event) => {
-        if (!event.target.closest('button')) toggleFx(bar);
+      bar.el.addEventListener('dblclick', (event) => {
+        // 덱을 쌓으면 맨 위의 바는 REC만 두는 자리라 접지 않는다(단추도 감춘다).
+        if (bar.fold.offsetWidth && !event.target.closest('button')) toggleFx(bar);
       });
     });
     let saved = null;
@@ -502,6 +500,7 @@ export const createPlay = ({ host, root, onChange }) => {
         tools[side === 'a' ? 'before' : 'after'](pads);
       }
     });
+    foldBars[stack ? 1 : 0].el.querySelector('.booth-fx-title').after(keysTip);   // 단축키 설명 ⓘ는 늘 '효과 노브' 이름 옆에 둔다
     // 옮긴 요소는 포커스를 잃는다. 노브나 패드를 쓰던 중이었으면 되돌린다. 접는 단추는 배치마다 따로라, 감춰진 것 대신 지금 보이는 단추로 옮긴다.
     if (foldBars.some(({ fold }) => fold === focused)) foldBars[stack ? 1 : 0].fold.focus({ preventScroll: true });
     else if (focused !== document.activeElement && booth.contains(focused)) focused.focus({ preventScroll: true });
