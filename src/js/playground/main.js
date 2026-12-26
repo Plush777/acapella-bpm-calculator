@@ -2780,7 +2780,6 @@ const bindLayout = () => {
     djTab = false;
     renderTitle();
   };
-  on('dj-close', 'click', () => closeDj());
 
   // 퍼포먼스. 트랙 화면 위에 펴고 접는다. 프로젝트 재생, 인스펙터, 콘솔은 그대로 쓴다.
   // 펴 둔 동안 콘솔은 화면 아래에 겹쳐 뜬다(playground.css의 .dj-timeline-on). 콘솔을 끌어 올려도 판과 트랙 화면의 크기가 바뀌지 않는다.

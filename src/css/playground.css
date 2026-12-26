@@ -1193,7 +1193,7 @@ select.lcd-input option { color: #000; }
 
 /*
  * 두 화면의 바탕(.booth). 퍼포먼스는 왼쪽 칸과 효과 노브 줄, 효과음 패드, 터치 패드이고,
- * 믹스는 머리 줄, 덱 둘과 믹서, 효과음 패드다. 장비처럼 어두운 판 위에 부품을 얹는다.
+ * 믹스는 효과 노브 바와 줄, 덱 둘과 믹서, 효과음 패드다. 장비처럼 어두운 판 위에 부품을 얹는다.
  * 높이는 내용만큼이고, 창이 낮으면 트랙 화면을 남기느라 줄어들어 안에서 스크롤한다.
  */
 .booth {
@@ -1214,28 +1214,6 @@ select.lcd-input option { color: #000; }
 
 .dj-playing :is(.arranger-wrap, .bar) { display: none; }
 
-.booth-head {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 30px;
-  padding: 0 10px;
-  background: linear-gradient(#3a3a3d, #313134);
-  border-bottom: 1px solid var(--line);
-  box-shadow: inset 0 1px 0 var(--edge-hi);
-}
-
-.booth-title { display: inline-flex; flex: none; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; }
-
-.booth-title .icon { width: 14px; height: 14px; color: var(--tx-2); }
-
-.booth-head .dj-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.booth-close { flex: none; }
-
 .booth-decks {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 296px minmax(0, 1fr);
@@ -1244,7 +1222,7 @@ select.lcd-input option { color: #000; }
 }
 
 /*
- * 효과 노브 줄(dj-deck.js의 fxRowHtml): 맨 위(믹스는 머리 줄 바로 아래)에 효과 노브 다섯을 가로로 나란히 둔다(rekordbox의 FX 줄처럼).
+ * 효과 노브 줄(dj-deck.js의 fxRowHtml): 맨 위(믹스는 효과 노브 바 바로 아래)에 효과 노브 다섯을 가로로 나란히 둔다(rekordbox의 FX 줄처럼).
  * 칸마다 위에서부터 이름과 단축키, 노브, 값과 화살표 단추를 쌓고, 칸 사이는 가는 홈으로 나눈다.
  * 퍼포먼스는 줄 하나가 전체 너비를 쓰고, 믹스는 덱 A와 덱 B의 줄을 반씩 나란히 두며
  * 아래 효과음 패드처럼 바깥쪽에 덱의 색으로 덱 글자 칸을 세운다. 곡이 없는 덱의 줄은 덱처럼 흐리고 누를 수 없다.
@@ -1252,46 +1230,68 @@ select.lcd-input option { color: #000; }
 .booth-fx { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
 
 /*
- * 믹스의 효과 노브 줄은 콘솔처럼 접는다(dj-play.js의 toggleFx). 위에 콘솔 바와 같은 바를 두고, 접으면 바만 남아 아래의 덱과 패드가 올라온다.
- * 바는 덱 줄(.booth-decks)의 여백을 넘어 머리 줄 바로 아래에 폭 가득 붙인다.
+ * 믹스의 효과 노브 줄은 콘솔처럼 접는다(dj-play.js의 toggleFx). 접으면 맨 위의 바만 남아 아래의 덱과 패드가 올라온다.
+ * 덱을 쌓으면(아래 '덱 쌓기') 같은 모양의 바가 덱마다 있어 제 덱의 줄만 접는다.
  */
-.booth-fx-panel { display: grid; grid-row: 1; grid-column: 1 / -1; gap: 8px; min-width: 0; }
-
-:is(.booth-fx-panel, .deck-part).folded .booth-fx { display: none; }
-
 .booth-fx-bar {
   position: relative;
   display: flex;
   align-items: center;
-  height: 26px;
-  margin: -8px -8px 0;
+  gap: 10px;
+  height: 30px;
   padding: 0 10px;
   background: linear-gradient(#343437, #2c2c2f);
   border-bottom: 1px solid var(--line);
 }
 
-.booth-fx-title { display: inline-flex; flex: 1; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; }
+/* 맨 위의 바에는 녹음 상태 글과 REC도 함께 두고, 스크롤해도 위에 붙여 녹음을 언제든 켜고 끌 수 있게 한다. */
+.booth > .booth-fx-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: linear-gradient(#3a3a3d, #313134);
+  box-shadow: inset 0 1px 0 var(--edge-hi);
+}
+
+/* 녹음 상태 글은 이름이 아니라 REC에 딸린 말이므로 REC 쪽으로 붙인다. */
+.booth-fx-bar .dj-status { flex: 1; min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+
+.booth-fx-panel { grid-row: 1; grid-column: 1 / -1; min-width: 0; }
+
+/* 접으면 줄 안의 노브만 숨긴다. 칸(.booth-fx-panel)까지 숨기면 빈 첫 줄로 덱이 올라온다. 첫 줄 아래의 틈 8px이 남으므로 위쪽 여백은 뺀다. */
+.booth:not([data-stack]) > .booth-fx-bar.folded ~ .booth-decks { padding-top: 0; }
+
+.booth-fx-bar.folded ~ .booth-decks .booth-fx-panel > .booth-fx, .deck-part > .booth-fx-bar.folded + .booth-fx { display: none; }
+
+.booth-fx-title { display: inline-flex; flex: none; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; }
 
 .booth-fx-title .icon { width: 13px; height: 13px; color: var(--tx-2); }
+
+.booth-fx-fold { margin-left: auto; }
 
 /* 위로 접히므로 콘솔과 반대로, 펴 있으면 위를, 접으면 아래를 가리킨다. */
 .booth-fx-fold .icon { transition: transform 0.15s; transform: rotate(180deg); }
 
-:is(.booth-fx-panel, .deck-part).folded .booth-fx-fold .icon { transform: none; }
+.booth-fx-bar.folded .booth-fx-fold .icon { transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .booth-fx-fold .icon { transition: none; }
 }
 
-/* 넓게 눕힌 폰(폭 900px 초과라 덱을 쌓지 않는다): 바로 위에 닫기(×)가 있어 잘못 누르기 쉬우므로 바를 높이고, 바의 어디를 눌러도 접고 펴게 단추의 누르는 자리를 바 전체로 넓힌다. */
+/* 넓게 눕힌 폰(폭 900px 초과라 덱을 쌓지 않는다): 손가락으로 누르기 좋게 바를 높이고, 바의 어디를 눌러도 접고 펴게 단추의 누르는 자리를 바 전체로 넓힌다. */
 body[data-ph-view="decks"] .booth-fx-bar { height: 36px; }
 
 body[data-ph-view="decks"] .booth-fx-fold { touch-action: manipulation; }
 
 body[data-ph-view="decks"] .booth-fx-fold::before { content: ""; position: absolute; inset: 0; }
 
+/* REC는 접는 자리보다 위에 두고, 조금 빗나가도 접히지 않고 REC가 눌리게 누르는 자리를 바의 높이만큼 넓힌다. */
+body[data-ph-view="decks"] .booth-fx-bar .dj-rec { position: relative; z-index: 1; height: 26px; padding: 0 10px 0 8px; touch-action: manipulation; }
+
+body[data-ph-view="decks"] .booth-fx-bar .dj-rec::before { content: ""; position: absolute; inset: -6px -8px; }
+
 /* 접은 동안 걸려 있는 효과가 있으면 이름 옆에 켜는 노란 불 */
-:is(.booth-fx-panel, .deck-part).lit .booth-fx-title::after {
+.booth-fx-bar.lit .booth-fx-title::after {
   content: "";
   width: 6px;
   height: 6px;
@@ -1461,10 +1461,10 @@ body[data-ph-view="decks"] .booth-fx-fold::before { content: ""; position: absol
 
 .djt-main .dj-keys-btn { align-self: start; margin: 3px 3px 0 0; }
 
-/* 노브 단축키 설명(dj-knob-keys.js의 bindKeysTip). 퍼포먼스는 노브 줄 끝, 믹스는 머리 줄에 ⓘ가 있다. */
+/* 노브 단축키 설명(dj-knob-keys.js의 bindKeysTip). 퍼포먼스는 노브 줄 끝, 믹스는 효과 노브 바의 이름 옆에 ⓘ가 있다. */
 .dj-keys-btn { flex: none; }
 
-.booth-head .dj-keys-btn { margin: 0 0 0 -6px; }
+.booth-fx-bar .dj-keys-btn { margin: 0 0 0 -6px; }
 
 .dj-keys-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 0; }
 
@@ -1964,6 +1964,11 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 #dj-booth[data-stack] .booth-fx-panel { display: none; }   /* 노브 줄이 덱 안으로 옮겨 가 비어 있다 */
 
+/* 노브 줄이 없으므로 맨 위의 바에는 상태 글과 REC만 남긴다. 단축키 설명 ⓘ는 덱 A의 효과 노브 이름 옆으로 옮겨 간다. */
+#dj-booth[data-stack] > .booth-fx-bar :is(.booth-fx-title, .booth-fx-fold) { display: none; }
+
+#dj-booth[data-stack] .deck-part .dj-keys-btn { z-index: 1; }   /* 이름 줄 전체에 깔린 접는 자리보다 위에 */
+
 #dj-booth[data-stack] .booth-lanes { grid-row: auto; }
 
 #dj-booth[data-stack] .deck { border-left: 4px solid var(--c); }
@@ -2000,10 +2005,6 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 #dj-booth[data-stack] .booth-pads.two .dj-pad-tools { grid-template: auto / repeat(2, minmax(0, 1fr)); }
 
 #dj-booth[data-stack] .booth-pads.two .dj-pad-tools .ibtn { height: 34px; }
-
-@container booth (max-width: 768px) {
-  .booth-head .dj-status { visibility: hidden; }   /* 글은 감추고 자리만 남겨 REC와 닫기를 오른쪽에 붙여 둔다 */
-}
 
 /* 퍼포먼스의 오른쪽이 좁으면 효과음 패드를 다섯 개씩 두 줄로 둔다. */
 @container djt-main (max-width: 839.98px) {
@@ -4771,7 +4772,7 @@ select.np-input { width: 132px; }
 
   .ph-save { position: relative; }
 
-  /* 어레인지 안의 퍼포먼스를 펴고 접는 바. 믹스의 효과 노브 바(.booth-fx-bar)와 같은 모양이고 바 전체가 단추다. */
+  /* 어레인지 안의 퍼포먼스를 펴고 접는 바. 바 전체가 단추다. */
   body:is([data-ph-view="tracks"], [data-ph-view="dj"]):not(.no-tabs) .ph-djt { display: flex; }
 
   .ph-djt {
