@@ -58,7 +58,7 @@ const levelToDb = (level) => {
 };
 
 const FADER_STEPS = 1000;
-/** 페이더(0~1000) 값과 dB. DJ 모드의 페이더도 같은 곡선을 쓴다. */
+/** 페이더(0~1000) 값과 dB. 믹스의 페이더도 같은 곡선을 쓴다. */
 export const faderValue = (db) => String(Math.round(meterLevel(db) * FADER_STEPS));
 export const faderDb = (fader) => levelToDb(Number(fader.value) / FADER_STEPS);
 
@@ -120,7 +120,7 @@ export const knobSvg = (value, min, max, mark = null) => {
 };
 
 /**
- * 값을 바꾸는 노브. DJ 모드의 EQ 노브(dj-deck.js)와 플러그인 창(plugin-window.js)도 함께 쓴다. reset은 더블클릭하면 돌아갈 값이다.
+ * 값을 바꾸는 노브. 믹스의 EQ 노브(dj-deck.js)와 플러그인 창(plugin-window.js)도 함께 쓴다. reset은 더블클릭하면 돌아갈 값이다.
  * off면 모양만 보이는 꺼진 노브다. 포커스가 가지 않고, 누르거나 끌어도 CSS(.knob[aria-disabled])가 받지 않는다.
  */
 export const knobHtml = ({ key, min, max, step, value, label, size, reset = 0, off = false }) =>
@@ -175,7 +175,7 @@ const ledHeight = (canvas) => {
   return leds.get(canvas) || LED;
 };
 
-/** 세로 레벨 미터. 콘솔의 스트립과 DJ 모드의 믹서가 함께 쓴다. */
+/** 세로 레벨 미터. 콘솔의 스트립과 믹스의 믹서가 함께 쓴다. */
 export const drawVertical = (canvas, state) => {
   const ctx = canvas.getContext('2d');
   const { width, height } = canvas;
@@ -312,7 +312,7 @@ const metronomeHtml = (bus, on, beatsPerBar) => `<div class="strip master strip-
 /* ---------- 노브와 페이더 다루기 ---------- */
 
 /**
- * root 안의 노브(.knob)와 페이더(.fader)를 끌기, 방향키, 더블클릭으로 다룬다. 콘솔과 DJ 모드의 믹서가 함께 쓴다.
+ * root 안의 노브(.knob)와 페이더(.fader)를 끌기, 방향키, 더블클릭으로 다룬다. 콘솔과 믹스의 믹서가 함께 쓴다.
  * @param {(el: Element, value: number, final: boolean) => void} change 값이 바뀔 때. value는 화면 단위, final은 손을 뗐을 때 true
  */
 export const bindMixControls = (root, change) => {
@@ -395,7 +395,7 @@ export const bindMixControls = (root, change) => {
 
 /**
  * 왼쪽, 오른쪽 소리 크기(배율)를 받아 dB로 바꾸고, 미터가 떨어지는 빠르기와 붙잡아 둘 피크를 정한다.
- * 콘솔과 DJ 모드의 미터가 함께 쓴다. id마다 따로 기억한다.
+ * 콘솔과 믹스의 미터가 함께 쓴다. id마다 따로 기억한다.
  */
 export const createHolds = () => {
   const holds = new Map();

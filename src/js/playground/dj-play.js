@@ -1,4 +1,4 @@
-// DJ 모드. 덱 두 개에 곡을 하나씩 올려 따로 재생하며 이어 섞는다. 프로젝트의 재생선과는 상관없다.
+// 믹스. 덱 두 개에 곡을 하나씩 올려 따로 재생하며 이어 섞는다. 프로젝트의 재생선과는 상관없다.
 // 맨 위에 덱 A와 덱 B의 효과 노브 줄을 반씩 나란히 두고(콘솔처럼 바만 남기고 접을 수 있다), 그 아래 두 덱의 파형을 위아래로 놓은 박 맞춤 칸(dj-lanes.js),
 // 그 아래 왼쪽부터 덱 A, 믹서, 덱 B,
 // 그 아래에 효과음 패드와 곡 목록이 있다. 소리는 play-engine.js가 낸다.
@@ -6,7 +6,7 @@
 // - 덱마다 재생 / 정지, 자리, 템포, 반복, 효과가 따로다. 정지하면 멈춘 자리에 그대로 선다.
 // - 믹서의 크로스페이더로 왼쪽 곡에서 오른쪽 곡으로 넘어간다. 가운데에서는 둘 다 들린다.
 // - SYNC를 켜면 다른 덱의 템포를 따라가고 박을 맞춘다.
-// - REC를 켜고 재생하면 들리는 믹스가 그대로 담기고, 끄면 아래에 한 줄로 남아 WAV나 MP3로 저장할 수 있다(dj-takes.js).
+// - REC를 켜고 재생하면 들리는 소리가 그대로 담기고, 끄면 아래에 한 줄로 남아 WAV나 MP3로 저장할 수 있다(dj-takes.js).
 //   덱에 곡이 하나도 없으면 REC를 켤 수 없다.
 // - 재생 중인 덱에는 곡을 올리지 않는다. 틀고 있던 곡이 잘못 눌러서 끊기지 않게 한다.
 // - 곡이 없는 덱은 재생 줄(처음으로, 재생, 반복, SYNC, 템포)을 끈다. 그 덱의 효과 노브 줄과 터치 패드도 흐리게 두고 누를 수 없다.
@@ -29,7 +29,7 @@ import { bpmText } from './tempo.js';
 
 const SIDES = ['a', 'b'];
 export const COLORS = { a: '#4a90e2', b: '#e5743c' };   // 덱 A, B의 색. 덱 아래 패드의 글자 칸에도 쓴다(dj.js).
-const EQ_CUT = 24;           // DJ 모드의 EQ는 왼쪽으로 끝까지 돌리면 이만큼(dB) 깎는다. 곡을 넘길 때 저음을 바꿔치기할 수 있게 콘솔보다 깊다.
+const EQ_CUT = 24;           // 믹스의 EQ는 왼쪽으로 끝까지 돌리면 이만큼(dB) 깎는다. 곡을 넘길 때 저음을 바꿔치기할 수 있게 콘솔보다 깊다.
 const RATE_STEPS = 1000;     // 템포 슬라이더 한쪽의 칸 수
 const RATE_MAX = 50;         // 템포 슬라이더 끝의 값(%)
 const FX_FOLD_KEY = 'acapella-playground-dj-fx-folded';   // 효과 노브 줄을 접어 두었는지. 접었을 때만 '1'을 둔다.
@@ -42,7 +42,7 @@ const nameOf = (side) => `덱 ${side.toUpperCase()}`;
 const CROSS_KEYS = { ArrowLeft: -1, ArrowRight: 1 };
 
 /**
- * DJ 모드에서 키(event.code)가 다루는 것. 아니면 null
+ * 믹스에서 키(event.code)가 다루는 것. 아니면 null
  * { side, fx: 효과 key } | { side, eq: 'high' | 'mid' | 'low' } | { cross: -1 | 1 }
  */
 export const playControlOf = (code) => (CROSS_KEYS[code] ? { cross: CROSS_KEYS[code] } : knobKeyOf(code));
@@ -180,7 +180,7 @@ export const createPlay = ({ host, root, onChange }) => {
     const take = await sound.stopTape();
     if (take) {
       takes.add(take);
-      toast(`${clockText(take.seconds)} 길이의 믹스를 녹음했습니다. ${leaving ? 'DJ 모드를 다시 열면 파일로 저장할 수 있습니다.' : '위에서 WAV나 MP3로 저장하세요.'}`, 5000);
+      toast(`${clockText(take.seconds)} 길이로 녹음했습니다. ${leaving ? '믹스를 다시 열면 파일로 저장할 수 있습니다.' : '위에서 WAV나 MP3로 저장하세요.'}`, 5000);
     } else if (recording) toast('녹음된 소리가 없어 남기지 않았습니다.');
     onChange();
   };
@@ -643,7 +643,7 @@ export const createPlay = ({ host, root, onChange }) => {
   /* ---------- 열고 닫기 ---------- */
 
   return {
-    /** DJ 모드를 연다. 소리 처리기를 쓸 수 없는 브라우저면 false */
+    /** 믹스를 연다. 소리 처리기를 쓸 수 없는 브라우저면 false */
     open: async () => {
       if (!(await sound.open())) return false;
       if (!built) build();
@@ -652,7 +652,7 @@ export const createPlay = ({ host, root, onChange }) => {
       render();
       return true;
     },
-    /** 닫는다. 누르고 있던 단축키를 그만두고, 덱을 멈추고 녹음을 마친다. 올린 곡과 녹음한 믹스는 그대로 있다. */
+    /** 닫는다. 누르고 있던 단축키를 그만두고, 덱을 멈추고 녹음을 마친다. 올린 곡과 녹음한 소리는 그대로 있다. */
     close: async () => {
       keys.cancel();
       hideTip();

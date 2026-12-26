@@ -1,5 +1,5 @@
 // 스테레오 16비트 WAV를 MP3로 바꾼다. 변환은 LAME을 웹용으로 옮긴 wasm-media-encoders가 한다.
-// 한 시간짜리 믹스는 600MB가 넘으므로 통째로 읽지 않고 조금씩 읽어 바꾼다.
+// 한 시간짜리 녹음은 600MB가 넘으므로 통째로 읽지 않고 조금씩 읽어 바꾼다.
 
 import { createMp3Encoder } from 'wasm-media-encoders';
 import { wavHeader } from './wav.js';

@@ -128,13 +128,6 @@
       <path d="M20.5 3.5v8.5l-4.5 4"/>
     </symbol>
 
-    <!-- DJ 타임라인: 트랙 위에 얹은 턴테이블 (폰 화면의 화면 바꾸기. DJ 모드의 dj와 나란히 놓여도 구분된다) -->
-    <symbol id="dj-tracks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="8.2" r="5.7"/>
-      <circle cx="12" cy="8.2" r="1.2"/>
-      <path d="M3 17.5h18M3 21.5h11"/>
-    </symbol>
-
     <!-- 새 창으로 열기: 네모 오른쪽 위로 빠져나가는 화살표 -->
     <symbol id="open-new" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <path d="M14 4.5h5.5V10M19.5 4.5 11 13"/>

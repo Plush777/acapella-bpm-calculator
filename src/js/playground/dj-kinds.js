@@ -6,7 +6,7 @@
 // - 사용자가 파일을 넣은 패드에는 '내 파일' 줄이 하나 더 있다. 다른 소리를 골라도 파일은 지우지 않는다.
 // - 세로로 든 폰에서는 맨 위에 '터치 패드 옆에 둘 패드' 칸이 하나 더 있다. 작은 패드 열 개를 눌러 네 개까지 켜고 끈다.
 
-// 길이는 DJ 모드의 곡 목록과 같은 분:초(0:02, 2:00)로 적는다(clockText).
+// 길이는 믹스의 곡 목록과 같은 분:초(0:02, 2:00)로 적는다(clockText).
 import { clockText, escapeHtml } from './dj-deck.js';
 
 const iconOf = (name, cls = '') => `<svg class="icon${cls && ` ${cls}`}" aria-hidden="true"><use href="img/icons.svg#${name}"/></svg>`;
