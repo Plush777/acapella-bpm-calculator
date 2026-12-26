@@ -131,7 +131,7 @@ export const createTakes = ({ root, toast, confirmAsk, place }) => {
       const info = row.querySelector('.take-info');
       if (info.textContent !== text) info.textContent = text;
       const use = row.querySelector('.take-play use');
-      const href = `img/icons.svg#${playing ? 'stop' : 'play'}`;
+      const href = `img/studio-icons.svg#${playing ? 'stop' : 'play'}`;
       if (use.getAttribute('href') !== href) use.setAttribute('href', href);
       const mp3 = row.querySelector('.take-mp3');
       const label = take.job ? `MP3 만드는 중 ${Math.floor(take.job.ratio * 100)}%` : 'MP3로 저장';

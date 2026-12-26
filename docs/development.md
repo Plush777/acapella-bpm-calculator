@@ -108,7 +108,7 @@ npm run android          # Android Studio로 열기
 | `src/css/studio.css` | 계산기와 플레이그라운드가 함께 쓰는 디자인 시스템 ([design-system.md](design-system.md)) |
 | `src/css/base.css`, `src/css/tokens.css`, `src/css/layout.css`, `src/css/fonts.css` | 초기화와 기본 글자, 바탕 변수, 배치, 글꼴 |
 | `src/audio/dj` (저장소에 없음) | DJ 패드의 효과음 ([playground.md](playground.md)의 '효과음 종류 설정') |
-| `public` | 빌드할 때 그대로 복사하는 파일. 파비콘, 아이콘(`img/icons.svg`), 저작권 고지(`licenses.txt`) |
+| `public` | 빌드할 때 그대로 복사하는 파일. 파비콘, 아이콘(플레이그라운드와 계산기는 `img/studio-icons.svg`, 나머지 페이지는 `img/icons.svg`), 저작권 고지(`licenses.txt`) |
 | `assets` | 로고, 앱 아이콘, 시작 화면, 물결 그림의 원본 |
 | `scripts` | 그림, 영상, 글꼴, 효과음, 고지, 안드로이드 빌드용 스크립트 |
 | `electron` | PC 앱. 샘플 브라우저의 사이트 창은 `samples.cjs`, `preload.cjs`, 브라우저 창으로 열기는 `external-browser.cjs` |
@@ -126,7 +126,7 @@ npm run android          # Android Studio로 열기
 | .wavmix 이름과 로고, 앱 아이콘, 시작 화면, 브랜드 그림, 스토어 그림 | `assets`, `store`, `public`의 아이콘과 `og-image.png`, `public/img/logo.png`, `public/img/brand`, `src/img/landing`의 `logo.webp`와 `hero-wave.*`, `electron/build`, `android`와 `ios`의 아이콘과 시작 화면 | Plush777이 모든 권리를 갖는다. 고친 버전을 배포할 때는 다른 이름과 로고로 바꾼다 |
 | Splice, Sample Focus 로고 | `src/img/landing/splice.svg`, `samplefocus.webp` | 각 회사의 상표다 |
 | DJ 효과음 | `src/audio/dj` (저장소에 없음) | 외부에서 받은 샘플이다. 각 출처의 사용 조건을 따르며, 이 프로젝트가 다시 쓰도록 허락하지 않는다 |
-| 외부 라이브러리와 글꼴 | `public/licenses.txt`, `src/fonts`(Geist와 Pretendard를 줄인 것, OFL-1.1) | 각자의 라이선스를 따른다 |
+| 외부 라이브러리, 글꼴, 아이콘(Phosphor Icons) | `public/licenses.txt`, `public/img/studio-icons.svg`(MIT), `src/fonts`(Geist와 Pretendard를 줄인 것, OFL-1.1) | 각자의 라이선스를 따른다 |
 
 `public/licenses.txt`는 웹과 앱에 함께 나가는 저작권 고지다. 앱에 담는 라이브러리나 글꼴을 더하거나 판을 올렸으면 `npm run licenses`로 다시 만든다.
 MP3 변환에는 [LAME](https://lame.sourceforge.io)(LGPL)을 웹용으로 옮긴 [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders)(MIT)를 쓴다.

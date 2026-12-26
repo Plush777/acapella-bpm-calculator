@@ -594,7 +594,7 @@ export const createPlay = ({ host, root, onChange }) => {
       view.fxRow.inert = !song;
       view.song.textContent = loading[side] ? `'${loading[side].name}' 올리는 중…` : song?.name ?? '곡을 끌어 놓거나 아래 목록에서 올립니다';   // 빈 덱은 곡을 어떻게 올리는지 흐린 글로 알린다
       view.song.title = song?.name ?? '';
-      view.play.querySelector('use').setAttribute('href', `img/icons.svg#${playing ? 'stop' : 'play'}`);
+      view.play.querySelector('use').setAttribute('href', `img/studio-icons.svg#${playing ? 'stop' : 'play'}`);
       view.play.setAttribute('aria-label', `${name} ${playing ? '정지' : '재생'}`);
       const bpm = deck.bpm();
       view.bpm.textContent = bpm ? bpm.toFixed(1) : '-';

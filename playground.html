@@ -145,7 +145,7 @@
       <!-- 메뉴 줄 오른쪽: 클라우드 계정. Firebase 설정이 있는 웹에서만 보인다(main.js). -->
       <div class="mb-item mb-account" id="mb-account" hidden>
         <button type="button" class="mb-top" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="mb-user" data-icon="user" data-state="local">
-          <svg class="icon mb-cloud" id="mb-cloud-icon" aria-hidden="true" style="display: none"><use href="img/icons.svg#cloud-check"/></svg>
+          <svg class="icon mb-cloud" id="mb-cloud-icon" aria-hidden="true" style="display: none"><use href="img/studio-icons.svg#cloud-check"/></svg>
           <span class="mb-avatar" id="mb-avatar" aria-hidden="true"></span><span id="mb-user-name">로그인</span>
         </button>
         <div class="mb-menu" role="menu" aria-labelledby="mb-user" hidden>
@@ -164,21 +164,21 @@
     <!-- 폰 화면의 맨 위 줄(phone.js). 폭이 768px 이하면 메뉴 줄과 탭 줄 대신 보인다: 메뉴, 화면 바꾸기(어레인지, 콘솔, 믹스), 저장 -->
     <header class="ph-top" id="ph-top">
       <button type="button" class="ph-btn" id="ph-menu-open" aria-label="메뉴와 열린 프로젝트" aria-haspopup="dialog">
-        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#menu"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#menu"/></svg>
       </button>
       <div class="ph-views" id="ph-views" role="group" aria-label="화면 바꾸기">
-        <button type="button" class="ph-view" data-view="tracks" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#wave"/></svg>어레인지</button>
-        <button type="button" class="ph-view" data-view="console" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#sliders"/></svg>콘솔</button>
-        <button type="button" class="ph-view" data-view="decks" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#dj"/></svg>믹스</button>
+        <button type="button" class="ph-view" data-view="tracks" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#wave"/></svg>어레인지</button>
+        <button type="button" class="ph-view" data-view="console" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#sliders"/></svg>콘솔</button>
+        <button type="button" class="ph-view" data-view="decks" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#dj"/></svg>믹스</button>
       </div>
       <button type="button" class="ph-btn ph-save" id="ph-save" data-act="save" aria-label="저장">
-        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#save"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#save"/></svg>
       </button>
     </header>
 
     <!-- 빈 화면: 프로젝트 탭을 모두 닫으면 컨트롤 바, 작업 영역, 콘솔 대신 보인다 -->
     <section class="pg-none" id="no-project" aria-labelledby="no-project-title" hidden>
-      <svg class="pg-none-icon" aria-hidden="true"><use href="img/icons.svg#wave"/></svg>
+      <svg class="pg-none-icon" aria-hidden="true"><use href="img/studio-icons.svg#wave"/></svg>
       <h2 class="pg-none-title" id="no-project-title">열린 프로젝트가 없습니다</h2>
       <p class="pg-none-text">새 프로젝트를 만들거나 저장한 프로젝트를 여세요.</p>
       <div class="pg-none-actions">
@@ -197,18 +197,18 @@
         <!-- 처음으로는 따로 두고, 옆 묶음은 1초 이전, 재생 / 정지, 1초 다음 -->
         <span class="seg-group transport" role="group" aria-label="처음으로">
           <button type="button" class="cbtn" id="to-start" title="처음으로 (Home)" aria-label="처음으로">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#rewind"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#rewind"/></svg>
           </button>
         </span>
         <span class="seg-group transport" role="group" aria-label="재생">
           <button type="button" class="cbtn" id="back" title="1초 이전" aria-label="1초 이전">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#back"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#back"/></svg>
           </button>
           <button type="button" class="cbtn play" id="play" title="재생 / 정지 (Space)" aria-label="재생">
-            <svg class="icon" aria-hidden="true"><use id="playicon" href="img/icons.svg#play"/></svg>
+            <svg class="icon" aria-hidden="true"><use id="playicon" href="img/studio-icons.svg#play"/></svg>
           </button>
           <button type="button" class="cbtn" id="forward" title="1초 다음" aria-label="1초 다음">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#forward"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#forward"/></svg>
           </button>
         </span>
 
@@ -236,18 +236,18 @@
 
         <span class="seg-group" role="group" aria-label="모드">
           <button type="button" class="cbtn cycle" id="loop" title="반복 구간 (L). 눈금자를 끌어 구간을 정합니다." aria-label="반복 구간" aria-pressed="false">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#loop"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#loop"/></svg>
           </button>
           <button type="button" class="cbtn" id="metro" title="메트로놈 (M)" aria-label="메트로놈" aria-pressed="true">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#metronome"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#metronome"/></svg>
           </button>
           <button type="button" class="cbtn" id="snap" title="박에 붙이기. 켜면 클립 옮기기와 자르기, 재생 위치, 반복 구간이 박에 맞춰지고, 끄면 자유롭게 놓입니다. Alt를 누른 채 끌면 잠시 끕니다." aria-label="스냅" aria-pressed="true">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#magnet"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#magnet"/></svg>
           </button>
         </span>
         <!-- 트랙 화면 위에 퍼포먼스(#dj-timeline)를 펴고 접는다 -->
         <button type="button" class="cbtn djt-toggle" id="djt-toggle" title="퍼포먼스: 판에서 고른 트랙에 효과 노브, 터치 패드, 효과음 패드로 디제잉 효과를 입힙니다. 다시 누르면 접습니다." aria-label="퍼포먼스" aria-pressed="false" aria-controls="dj-timeline">
-          <svg class="icon" aria-hidden="true"><use href="img/icons.svg#pads"/></svg>
+          <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#pads"/></svg>
         </button>
       </div>
 
@@ -261,25 +261,25 @@
     </header>
 
     <div class="workspace">
-      <!-- 인스펙터 세로 단추 줄: 늘 왼쪽 끝에 있다. 맨 위는 인스펙터 열고 닫기(◀◀ / ▶▶), 그 아래 단추마다 인스펙터에 한 내용만 보인다.
+      <!-- 인스펙터 세로 단추 줄: 늘 왼쪽 끝에 있다. 맨 위는 인스펙터 열고 닫기(« / »), 그 아래 단추마다 인스펙터에 한 내용만 보인다.
            믹스 단추만은 인스펙터 대신 믹스(dj-booth)를 탭 줄의 제 탭에 연다.
            여기 적힌 차례가 처음 순서다. 맨 위 단추를 뺀 나머지는 끌어서 순서를 바꾼다(insp-order.js). -->
       <nav class="insp-bar" id="insp-bar" aria-label="인스펙터">
         <button type="button" class="insp-bar-btn insp-toggle" id="show-inspector" title="인스펙터 닫기 (I)" aria-label="인스펙터 닫기" aria-expanded="true" aria-controls="inspector">
-          <svg class="icon" aria-hidden="true"><use href="img/icons.svg#collapse"/></svg>
+          <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#collapse"/></svg>
         </button>
         <div class="insp-tabs" role="tablist" aria-orientation="vertical" aria-label="인스펙터 내용">
           <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-clip" data-insp="clip" aria-controls="insp-clip" aria-selected="true" title="어레인지" aria-label="어레인지">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#wave"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#wave"/></svg>
           </button>
           <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-dj" data-insp="dj" aria-controls="dj-booth" aria-selected="false" tabindex="-1" title="믹스: 덱 두 개로 두 곡을 이어 섞습니다. 탭이 따로 열립니다." aria-label="믹스">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#dj"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#dj"/></svg>
           </button>
           <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-ext" data-insp="ext" aria-controls="insp-ext" aria-selected="false" tabindex="-1" title="확장" aria-label="확장">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#extension"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#extension"/></svg>
           </button>
           <button type="button" class="insp-bar-btn" role="tab" id="insp-tab-tips" data-insp="tips" aria-controls="insp-tips" aria-selected="false" tabindex="-1" title="도움말" aria-label="도움말">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#info"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#info"/></svg>
           </button>
         </div>
       </nav>
@@ -288,7 +288,7 @@
         <div class="ph-sheet-head">
           <strong id="ph-sheet-name"></strong>
           <button type="button" class="ph-btn" id="ph-sheet-close" aria-label="편집 판 닫기">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#close"/></svg>
           </button>
         </div>
         <!-- 클립: 고른 클립의 위치, 길이, 늘이기 -->
@@ -332,7 +332,7 @@
             <button type="button" class="ibtn" id="ins-pitch-reset" data-tool="pitch" hidden>피치 되돌리기 (0반음)</button>
             <button type="button" class="ibtn" id="ins-gain-reset" data-tool="gain" hidden>게인 초기화 (0dB)</button>
             <button type="button" class="ibtn danger" id="ins-delete">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg>클립 지우기
+              <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#trash"/></svg>클립 지우기
             </button>
           </div>
         </div>
@@ -348,7 +348,7 @@
             <p class="ins-multi-note" id="ins-multi-note" hidden></p>
             <button type="button" class="ibtn" id="ins-multi-transpose">피치 조절…</button>
             <button type="button" class="ibtn danger" id="ins-multi-delete">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg><span id="ins-multi-delete-label">클립 지우기</span>
+              <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#trash"/></svg><span id="ins-multi-delete-label">클립 지우기</span>
             </button>
           </div>
         </div>
@@ -360,8 +360,8 @@
         <div class="insp-ext">
           <p class="insp-ext-note">본인 계정으로 샘플을 찾아 받고, 받은 샘플을 트랙으로 끌어 놓습니다.</p>
           <div class="insp-actions">
-            <button type="button" class="ibtn ext-brand ext-splice" data-sample-site="splice" aria-pressed="false">Splice<svg class="icon ext-open" aria-hidden="true" hidden><use href="img/icons.svg#open-new"/></svg></button>
-            <button type="button" class="ibtn ext-brand ext-samplefocus" data-sample-site="samplefocus" aria-pressed="false">SampleFocus<svg class="icon ext-open" aria-hidden="true" hidden><use href="img/icons.svg#open-new"/></svg></button>
+            <button type="button" class="ibtn ext-brand ext-splice" data-sample-site="splice" aria-pressed="false">Splice<svg class="icon ext-open" aria-hidden="true" hidden><use href="img/studio-icons.svg#open-new"/></svg></button>
+            <button type="button" class="ibtn ext-brand ext-samplefocus" data-sample-site="samplefocus" aria-pressed="false">SampleFocus<svg class="icon ext-open" aria-hidden="true" hidden><use href="img/studio-icons.svg#open-new"/></svg></button>
           </div>
         </div>
         </section>
@@ -397,23 +397,23 @@
 
       <!-- 샘플 브라우저(samples.js): 위는 사이트(PC 앱은 패널 안, 웹은 옆 창 안내), 아래는 받은 샘플 목록 -->
       <aside class="sb-panel" id="sample-panel" aria-label="샘플 브라우저" hidden>
-        <!-- 맨 위 줄에는 인스펙터처럼 ◀◀ 닫기 단추만 둔다(웹, PC 앱 같다). -->
+        <!-- 맨 위 줄에는 인스펙터처럼 « 닫기 단추만 둔다(웹, PC 앱 같다). -->
         <div class="sb-top">
           <button type="button" class="insp-close" id="sb-close" title="샘플 브라우저 닫기 (B)" aria-label="샘플 브라우저 닫기">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#collapse"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#collapse"/></svg>
           </button>
         </div>
         <div class="sb-head">
           <!-- PC 앱만. 왼쪽: 사이트 안에서 오가는 단추(뒤로, 앞으로, 홈)와 사이트 고르기. 오른쪽: 새로 고침 -->
           <span class="sb-tools sb-nav" role="group" aria-label="사이트 이동">
             <button type="button" class="cbtn small sb-back" id="sb-back" title="뒤로" aria-label="뒤로">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
+              <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#chevron"/></svg>
             </button>
             <button type="button" class="cbtn small sb-forward" id="sb-forward" title="앞으로" aria-label="앞으로">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
+              <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#chevron"/></svg>
             </button>
             <button type="button" class="cbtn small" id="sb-home" title="홈으로 가기" aria-label="홈으로 가기">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#home"/></svg>
+              <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#home"/></svg>
             </button>
           </span>
           <span class="seg-group sb-sites" role="group" aria-label="샘플 사이트">
@@ -422,7 +422,7 @@
           </span>
           <span class="sb-tools sb-end">
             <button type="button" class="cbtn small" id="sb-reload" title="새로 고침" aria-label="새로 고침">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#refresh"/></svg>
+              <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#refresh"/></svg>
             </button>
           </span>
         </div>
@@ -439,7 +439,7 @@
             <p class="sb-web-text sb-web-hint" id="sb-web-busy" hidden>SampleFocus는 같은 컴퓨터에서 한 곳에만 열어 둘 수 있습니다. 다른 브라우저 탭에 열려 있으면 닫고 다시 시도하세요.</p>
             <p class="sb-web-text">브라우저가 파일을 받는 폴더(보통 <b>다운로드</b>)를 연결하면, 새로 받은 샘플이 아래 목록에 올라옵니다.</p>
             <button type="button" class="ibtn" id="sb-web-folder">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#folder"/></svg><span id="sb-web-folder-label">받는 폴더 연결…</span>
+              <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#folder"/></svg><span id="sb-web-folder-label">받는 폴더 연결…</span>
             </button>
             <p class="sb-web-text sb-web-warn" id="sb-web-nofolder" hidden>이 브라우저는 폴더 연결을 지원하지 않습니다. 받은 파일을 트랙으로 직접 끌어 놓으세요. PC의 Chrome, Edge나 데스크톱 앱에서는 받은 샘플이 목록에 저절로 올라옵니다.</p>
           </div>
@@ -481,7 +481,7 @@
               <div class="djt-head">
                 <span class="djt-title" aria-hidden="true">퍼포먼스</span>
                 <button type="button" class="dj-rec" aria-pressed="false">
-                  <svg class="icon" aria-hidden="true"><use href="img/icons.svg#record"/></svg>REC
+                  <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#record"/></svg>REC
                 </button>
               </div>
               <label class="djt-target" title="효과 노브와 터치 패드가 걸리는 트랙입니다. 여기에서 고르거나 ↑ ↓ 키로 위아래 트랙으로 옮깁니다. 트랙 화면에서 다른 트랙을 눌러도 바뀌지 않습니다.">
@@ -497,10 +497,10 @@
               <div class="djt-fx"></div>
               <div class="dj-pad-tools">
                 <button type="button" class="ibtn" data-act="kinds" title="패드마다 네다섯 가지 소리를 들어 보고 하나를 고릅니다.">
-                  <svg class="icon" aria-hidden="true"><use href="img/icons.svg#gear"/></svg><span>효과음 종류 설정</span>
+                  <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#gear"/></svg><span>효과음 종류 설정</span>
                 </button>
                 <button type="button" class="ibtn" data-act="hush" title="나고 있는 패드 소리를 모두 멈춥니다." disabled>
-                  <svg class="icon" aria-hidden="true"><use href="img/icons.svg#stop"/></svg>소리 멈춤
+                  <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#stop"/></svg>소리 멈춤
                 </button>
               </div>
               <p class="dj-status" aria-live="polite"></p>
@@ -515,7 +515,7 @@
         <!-- 퍼포먼스의 노브 줄 오른쪽 끝에 두는 ⓘ. 설명 상자(djt-keys-tip)는 판 안에서 잘리지 않게 페이지 끝에 있다. -->
         <template id="djt-keys-btn">
           <button type="button" class="win-tip-btn dj-keys-btn" aria-label="효과 노브 단축키 설명" aria-describedby="djt-keys-tip">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#info"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#info"/></svg>
           </button>
         </template>
 
@@ -523,17 +523,17 @@
              노브와 패드를 늘 움직일 수 있다(.free). -->
         <section class="booth dj free" id="dj-booth" aria-label="믹스" tabindex="-1" hidden>
           <div class="booth-head">
-            <span class="booth-title"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#dj"/></svg>믹스</span>
+            <span class="booth-title"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#dj"/></svg>믹스</span>
             <!-- 노브 단축키 설명 ⓘ. 곡이 없는 덱의 노브 줄은 누를 수 없어서 머리 줄에 둔다. 설명 상자(djp-keys-tip)는 페이지 끝에 있다. -->
             <button type="button" class="win-tip-btn dj-keys-btn" id="djp-keys-btn" aria-label="노브 단축키 설명" aria-describedby="djp-keys-tip">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#info"/></svg>
+              <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#info"/></svg>
             </button>
             <p class="dj-status" aria-live="polite"></p>
             <button type="button" class="dj-rec" id="dj-rec" aria-pressed="false">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#record"/></svg>REC<span class="dj-rec-time" id="dj-rec-time"></span>
+              <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#record"/></svg>REC<span class="dj-rec-time" id="dj-rec-time"></span>
             </button>
             <button type="button" class="cbtn small booth-close" id="dj-close" title="믹스 닫기 (Esc)" aria-label="믹스 닫기">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+              <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#close"/></svg>
             </button>
           </div>
           <!-- 녹음한 소리들(dj-takes.js). 저장하거나 지울 때까지 남는다. -->
@@ -548,10 +548,10 @@
             </div>
             <div class="dj-pad-tools">
               <button type="button" class="ibtn" data-act="kinds" title="패드마다 네다섯 가지 소리를 들어 보고 하나를 고릅니다.">
-                <svg class="icon" aria-hidden="true"><use href="img/icons.svg#gear"/></svg>효과음 종류 설정
+                <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#gear"/></svg>효과음 종류 설정
               </button>
               <button type="button" class="ibtn" data-act="hush" title="나고 있는 패드 소리를 모두 멈춥니다." disabled>
-                <svg class="icon" aria-hidden="true"><use href="img/icons.svg#stop"/></svg>소리 멈춤
+                <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#stop"/></svg>소리 멈춤
               </button>
             </div>
             <div class="booth-pad-deck" data-side="b">
@@ -566,7 +566,7 @@
         <section class="songs" id="dj-songs" aria-labelledby="songs-title" hidden>
           <div class="songs-head">
             <h2 id="songs-title">곡 목록</h2>
-            <button type="button" class="ibtn songs-add" id="songs-add"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#plus"/></svg>곡 추가…</button>
+            <button type="button" class="ibtn songs-add" id="songs-add"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#plus"/></svg>곡 추가…</button>
             <input type="file" id="songs-file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.aif,.aiff" multiple hidden>
           </div>
           <ul class="songs-list" id="songs-list"></ul>
@@ -581,7 +581,7 @@
           <div class="splitter v" id="split-head"></div>
           <!-- 폰 화면: 눈금자 줄의 왼쪽 끝에 스냅 -->
           <button type="button" class="ph-snap" id="ph-snap" data-act="snap" aria-label="스냅" aria-pressed="true">
-            <svg class="icon" aria-hidden="true"><use href="img/icons.svg#magnet"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#magnet"/></svg>
           </button>
         </div>
       </div>
@@ -594,10 +594,10 @@
       <!-- 콘솔을 끝까지 줄이면 이 바만 남는다. 더블클릭하거나 버튼을 누르면 접고 편다. -->
       <div class="console-bar" id="console-bar">
         <span class="console-title">
-          <svg class="icon" aria-hidden="true"><use href="img/icons.svg#sliders"/></svg>콘솔
+          <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#sliders"/></svg>콘솔
         </span>
         <button type="button" class="cbtn small" id="console-fold" aria-expanded="true" title="콘솔 접기" aria-label="콘솔 접기">
-          <svg class="icon fold-icon" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
+          <svg class="icon fold-icon" aria-hidden="true"><use href="img/studio-icons.svg#chevron"/></svg>
         </button>
       </div>
       <!-- 왼쪽은 트랙 스트립, 오른쪽은 마스터 칸. 가운데 경계를 끌어 마스터 칸 폭을 바꾸고, 넘치면 각자 가로로 스크롤한다. -->
@@ -616,7 +616,7 @@
     </button>
     <!-- 폰 화면의 퍼포먼스 바(phone.js): 어레인지에서만 보이고, 누르면 바로 아래(눕히면 왼쪽)에 퍼포먼스를 펴고 접는다 -->
     <button type="button" class="ph-djt" id="ph-djt" data-act="dj-timeline" aria-expanded="false" aria-controls="dj-timeline">
-      <svg class="icon" aria-hidden="true"><use href="img/icons.svg#pads"/></svg><span>퍼포먼스</span><svg class="icon ph-djt-fold" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg>
+      <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#pads"/></svg><span>퍼포먼스</span><svg class="icon ph-djt-fold" aria-hidden="true"><use href="img/studio-icons.svg#chevron"/></svg>
     </button>
     <!-- 세로로 든 폰의 콘솔: BPM과 박자 자리에 곡 전체의 위치 막대를 둔다(phone-seek.js) -->
     <div class="ph-seek" id="ph-seek" role="slider" tabindex="0" aria-label="재생 위치" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-disabled="true">
@@ -627,17 +627,17 @@
     <!-- 폰 화면의 클립 편집 줄(phone.js): 클립을 고르면 재생 줄 위에 뜬다. 넘치면 옆으로 밀어 본다.
          복사한 뒤 고른 클립이 없으면 붙여넣기와 취소만 남는다. 취소는 그때만 보인다. -->
     <div class="ph-tools" id="ph-tools" role="group" aria-label="클립 편집" hidden>
-      <button type="button" class="ph-tool" data-act="cut"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#scissors"/></svg><span>자르기</span></button>
-      <button type="button" class="ph-tool" data-act="fit"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#metronome"/></svg><span id="ph-fit">BPM에 맞추기</span></button>
-      <button type="button" class="ph-tool" data-tool="stretch" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#stretch"/></svg><span>늘이기</span></button>
-      <button type="button" class="ph-tool" data-tool="pitch" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#music"/></svg><span>피치</span></button>
-      <button type="button" class="ph-tool" data-tool="fade" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#fade"/></svg><span>페이드</span></button>
-      <button type="button" class="ph-tool" data-tool="gain" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#chart"/></svg><span>게인</span></button>
-      <button type="button" class="ph-tool" data-act="merge"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#merge"/></svg><span>합치기</span></button>
-      <button type="button" class="ph-tool" data-act="copy"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#copy"/></svg><span>복사</span></button>
-      <button type="button" class="ph-tool" data-act="paste"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#paste"/></svg><span>붙여넣기</span></button>
-      <button type="button" class="ph-tool ph-cancel" id="ph-paste-cancel" aria-label="붙여넣기 취소"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg><span>취소</span></button>
-      <button type="button" class="ph-tool ph-danger" data-act="delete"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg><span>지우기</span></button>
+      <button type="button" class="ph-tool" data-act="cut"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#scissors"/></svg><span>자르기</span></button>
+      <button type="button" class="ph-tool" data-act="fit"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#metronome"/></svg><span id="ph-fit">BPM에 맞추기</span></button>
+      <button type="button" class="ph-tool" data-tool="stretch" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#stretch"/></svg><span>늘이기</span></button>
+      <button type="button" class="ph-tool" data-tool="pitch" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#music"/></svg><span>피치</span></button>
+      <button type="button" class="ph-tool" data-tool="fade" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#fade"/></svg><span>페이드</span></button>
+      <button type="button" class="ph-tool" data-tool="gain" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#chart"/></svg><span>게인</span></button>
+      <button type="button" class="ph-tool" data-act="merge"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#merge"/></svg><span>합치기</span></button>
+      <button type="button" class="ph-tool" data-act="copy"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#copy"/></svg><span>복사</span></button>
+      <button type="button" class="ph-tool" data-act="paste"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#paste"/></svg><span>붙여넣기</span></button>
+      <button type="button" class="ph-tool ph-cancel" id="ph-paste-cancel" aria-label="붙여넣기 취소"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#close"/></svg><span>취소</span></button>
+      <button type="button" class="ph-tool ph-danger" data-act="delete"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#trash"/></svg><span>지우기</span></button>
     </div>
 
     <!-- 폰 화면의 트랙 편집 줄(phone.js): 트랙 머리를 누르면 클립 편집 줄 자리에 뜬다. 좁은 트랙 머리에서 뺀 것을 모두 여기서 한다. -->
@@ -648,25 +648,25 @@
     <div class="ph-tools" id="ph-track-tools" role="group" aria-label="트랙 편집" hidden>
       <button type="button" class="ph-tool ph-ms" data-act="track-mute" aria-pressed="false"><b class="ph-r ph-m" aria-hidden="true">M</b><span>뮤트</span></button>
       <button type="button" class="ph-tool ph-ms" data-act="track-solo" aria-pressed="false"><b class="ph-r ph-s" aria-hidden="true">S</b><span>솔로</span></button>
-      <button type="button" class="ph-tool" id="ph-rename-open" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#pencil"/></svg><span>이름</span></button>
-      <button type="button" class="ph-tool ph-paste" data-act="paste"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#paste"/></svg><span>붙여넣기</span></button>
-      <button type="button" class="ph-tool" data-act="track-lanes" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#envelope"/></svg><span>오토메이션</span></button>
+      <button type="button" class="ph-tool" id="ph-rename-open" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#pencil"/></svg><span>이름</span></button>
+      <button type="button" class="ph-tool ph-paste" data-act="paste"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#paste"/></svg><span>붙여넣기</span></button>
+      <button type="button" class="ph-tool" data-act="track-lanes" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#envelope"/></svg><span>오토메이션</span></button>
       <button type="button" class="ph-tool" data-act="track-read" aria-pressed="true" aria-label="오토메이션 읽기(모든 항목)"><b class="ph-r" aria-hidden="true">R</b><span>읽기</span></button>
-      <button type="button" class="ph-tool" data-act="track-gain" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#chart"/></svg><span>게인 그래프</span></button>
-      <button type="button" class="ph-tool ph-up" data-act="move-track-up" aria-label="트랙 위로 옮기기"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg><span>위로</span></button>
-      <button type="button" class="ph-tool" data-act="move-track-down" aria-label="트랙 아래로 옮기기"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#chevron"/></svg><span>아래로</span></button>
-      <button type="button" class="ph-tool ph-danger" data-act="remove-track" aria-label="트랙 지우기"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#trash"/></svg><span>지우기</span></button>
+      <button type="button" class="ph-tool" data-act="track-gain" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#chart"/></svg><span>게인 그래프</span></button>
+      <button type="button" class="ph-tool ph-up" data-act="move-track-up" aria-label="트랙 위로 옮기기"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#chevron"/></svg><span>위로</span></button>
+      <button type="button" class="ph-tool" data-act="move-track-down" aria-label="트랙 아래로 옮기기"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#chevron"/></svg><span>아래로</span></button>
+      <button type="button" class="ph-tool ph-danger" data-act="remove-track" aria-label="트랙 지우기"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#trash"/></svg><span>지우기</span></button>
     </div>
 
     <!-- 폰 화면의 재생 줄(phone.js): 컨트롤 바 대신 맨 아래에 둔다 -->
     <div class="ph-bar" id="ph-bar" role="group" aria-label="재생과 실행 취소">
-      <button type="button" class="ph-btn" data-act="import" aria-label="오디오 파일 가져오기"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#plus"/></svg></button>
-      <button type="button" class="ph-btn" data-act="undo" aria-label="실행 취소"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#undo"/></svg></button>
-      <button type="button" class="ph-btn" data-act="rewind" aria-label="처음으로"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#rewind"/></svg></button>
-      <button type="button" class="ph-play" id="ph-play" data-act="play" aria-label="재생"><svg class="icon" aria-hidden="true"><use id="ph-playicon" href="img/icons.svg#play"/></svg></button>
-      <button type="button" class="ph-btn" data-act="loop" aria-label="반복 구간" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#loop"/></svg></button>
-      <button type="button" class="ph-btn" data-act="redo" aria-label="다시 실행"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#redo"/></svg></button>
-      <button type="button" class="ph-btn" data-act="metronome" aria-label="메트로놈" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#metronome"/></svg></button>
+      <button type="button" class="ph-btn" data-act="import" aria-label="오디오 파일 가져오기"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#plus"/></svg></button>
+      <button type="button" class="ph-btn" data-act="undo" aria-label="실행 취소"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#undo"/></svg></button>
+      <button type="button" class="ph-btn" data-act="rewind" aria-label="처음으로"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#rewind"/></svg></button>
+      <button type="button" class="ph-play" id="ph-play" data-act="play" aria-label="재생"><svg class="icon" aria-hidden="true"><use id="ph-playicon" href="img/studio-icons.svg#play"/></svg></button>
+      <button type="button" class="ph-btn" data-act="loop" aria-label="반복 구간" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#loop"/></svg></button>
+      <button type="button" class="ph-btn" data-act="redo" aria-label="다시 실행"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#redo"/></svg></button>
+      <button type="button" class="ph-btn" data-act="metronome" aria-label="메트로놈" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#metronome"/></svg></button>
     </div>
   </div>
 
@@ -708,7 +708,7 @@
     <div class="ph-menu-head">
       <strong>DAW</strong>
       <button type="button" class="ph-btn" id="ph-menu-close" aria-label="메뉴 닫기">
-        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#close"/></svg>
       </button>
     </div>
     <div class="ph-menu-body" id="ph-menu-body">
@@ -727,11 +727,11 @@
   <dialog class="win-dialog plug" id="plugin" aria-labelledby="plug-title">
     <div class="win-titlebar plug-bar">
       <button type="button" class="plug-power" data-act="power" aria-pressed="true">
-        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#power"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#power"/></svg>
       </button>
       <h2 id="plug-title"><span class="plug-name"></span> <span class="plug-track"></span></h2>
       <button type="button" class="win-close" data-act="close" title="닫기 (Esc)" aria-label="닫기">
-        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#close"/></svg>
       </button>
     </div>
     <div class="plug-body">
@@ -751,7 +751,7 @@
     <div class="win-titlebar">
       <h2 id="np-title">새 프로젝트</h2>
       <button type="button" class="win-close" data-act="close" title="취소 (Esc)" aria-label="취소">
-        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#close"/></svg>
       </button>
     </div>
     <form class="np-form" id="np-form" novalidate>
@@ -823,7 +823,7 @@
     <div class="win-titlebar">
       <h2 id="fxk-title">효과음 종류 설정</h2>
       <button type="button" class="win-close" data-act="close" title="닫기 (Esc)" aria-label="닫기">
-        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#close"/></svg>
       </button>
     </div>
     <div class="fxk-list" id="fxk-list"></div>
@@ -838,7 +838,7 @@
     <div class="win-titlebar">
       <h2 id="tm-title">템포 바꾸기</h2>
       <button type="button" class="win-close" data-act="close" title="취소 (Esc)" aria-label="취소">
-        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#close"/></svg>
       </button>
     </div>
     <form class="np-form" id="tm-form" novalidate>
@@ -870,7 +870,7 @@
     <div class="win-titlebar">
       <h2 id="tp-title">피치 조절</h2>
       <button type="button" class="win-close" data-act="close" title="취소 (Esc)" aria-label="취소">
-        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#close"/></svg>
       </button>
     </div>
     <form class="tp-form" id="tp-form" novalidate>
@@ -910,7 +910,7 @@
           <label class="tp-label" for="tp-source">키 재설정</label>
           <span class="win-tip">
             <button type="button" class="win-tip-btn" aria-label="키 재설정 설명" aria-describedby="tip-key-reset">
-              <svg class="icon" aria-hidden="true"><use href="img/icons.svg#info"/></svg>
+              <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#info"/></svg>
             </button>
             <span class="win-tip-box" role="tooltip" id="tip-key-reset">
               <span class="win-tip-p">원본 키가 실제와 다를 때 바로잡습니다.<br>소리는 그대로 두고, 키 표시만 바뀝니다.</span>
@@ -934,11 +934,11 @@
     <div class="win-titlebar">
       <h2 id="ask-title"></h2>
       <button type="button" class="win-close" data-act="close" title="취소 (Esc)" aria-label="취소">
-        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#close"/></svg>
       </button>
     </div>
     <div class="ask-body">
-      <svg class="ask-icon" aria-hidden="true"><use href="img/icons.svg#alert"/></svg>
+      <svg class="ask-icon" aria-hidden="true"><use href="img/studio-icons.svg#alert"/></svg>
       <div class="ask-text">
         <p class="ask-message" id="ask-message"></p>
         <ul class="ask-items" id="ask-items" hidden></ul>
@@ -952,7 +952,7 @@
     <div class="win-titlebar">
       <h2 id="saves-title">저장한 프로젝트</h2>
       <button type="button" class="win-close" data-act="close" title="닫기 (Esc)" aria-label="닫기">
-        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#close"/></svg>
       </button>
     </div>
 
@@ -999,7 +999,7 @@
               <!-- 설명은 단추 글자에 넣지 않고, 옆의 ⓘ 단추에 마우스를 올리거나 포커스하면 보인다. -->
               <span class="win-tip">
                 <button type="button" class="win-tip-btn" aria-label="이 브라우저로 가져오기 설명" aria-describedby="tip-receive">
-                  <svg class="icon" aria-hidden="true"><use href="img/icons.svg#info"/></svg>
+                  <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#info"/></svg>
                 </button>
                 <span class="win-tip-box" role="tooltip" id="tip-receive">
                   클라우드에 있는 프로젝트를 <b>이 브라우저의 저장 목록</b>으로 가져옵니다. 가져온 뒤 위 목록에서 엽니다.<br>
@@ -1040,7 +1040,7 @@
     <div class="win-titlebar">
       <h2 id="help-title">단축키와 사용법</h2>
       <button type="button" class="win-close" data-act="close" title="닫기 (Esc)" aria-label="닫기">
-        <svg class="icon" aria-hidden="true"><use href="img/icons.svg#close"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#close"/></svg>
       </button>
     </div>
     <div class="hlp-list" id="help-list" tabindex="0" role="region" aria-labelledby="help-title">

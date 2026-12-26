@@ -117,4 +117,4 @@ The following are not covered by AGPL-3.0.
 - **The .wavmix name, logos, icons, and brand images**: All rights reserved by Plush777. If you distribute a modified version, please use a different name and logo. The files are listed in the [development guide](docs/development.md#라이선스에서-빠지는-파일) (Korean).
 - **Splice and Sample Focus logos**: Trademarks of their respective companies.
 - **DJ sound effects**: These are third-party samples that are not in the repository, and this project does not grant permission to reuse them.
-- **Third-party libraries and fonts**: Each is under its own license. The notices are in [`public/licenses.txt`](public/licenses.txt).
+- **Third-party libraries, fonts, and DAW icons**: Each is under its own license. The notices are in [`public/licenses.txt`](public/licenses.txt).

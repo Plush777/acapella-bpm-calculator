@@ -19,7 +19,7 @@ description: 플레이그라운드(playground.html) 화면에 대화상자, 단�
 | 폰 화면(폭 768px 이하) | `phone.js`와 `playground.css`의 '폰 화면' 구역. 메뉴 서랍은 메뉴 줄에서 옮겨 오므로 따로 고치지 않는다. 인스펙터에 클립 값을 더하면 그 줄에 `data-tool`을 적어야 폰의 편집 판에도 나온다 |
 | 확인 창 | `ask.js` (`confirmAsk`, `ask`). 계산기도 같은 파일과 마크업으로 DAW로 갈지 묻는다(`features/daw.js`) |
 | 저장한 프로젝트 창 | `saves.js` |
-| 아이콘 | `public/img/icons.svg`에 `<symbol id>` 추가 → `<svg class="icon"><use href="img/icons.svg#이름"/></svg>` |
+| 아이콘 | `public/img/studio-icons.svg`에 Phosphor Icons(Bold)의 `<path>`를 `<symbol id>`로 추가 → `<svg class="icon"><use href="img/studio-icons.svg#이름"/></svg>`. 고르는 법은 design-system의 '아이콘' |
 
 ## 부품 고르기
 

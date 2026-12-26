@@ -10,7 +10,7 @@
 
 const escape = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
-const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/icons.svg#${name}"/></svg>`;
+const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#${name}"/></svg>`;
 
 const DOUBLE_CLICK_MS = 400;   // 두 번 누른 것으로 보는 간격
 const TIP_DELAY_MS = 450;      // 마우스를 올리고 툴팁이 뜨기까지

@@ -23,7 +23,7 @@ export const LOOPS = [1, 2, 4, 8, 16, 32];   // 반복 길이(박)
 export const STEPS = [0, 0.25, 0.5, 0.75, 1];
 
 export const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-export const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/icons.svg#${name}"/></svg>`;
+export const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#${name}"/></svg>`;
 export const clockText = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 /** 노브 자리 at(0~1)에서 dir쪽(1은 오른쪽, -1은 왼쪽)으로 다음 단계. 단계 사이에 있으면 가까운 쪽이 아니라 dir쪽 단계다. 끝이면 null */

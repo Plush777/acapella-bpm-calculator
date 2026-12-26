@@ -157,7 +157,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     preview = null;
     listEl.querySelectorAll('.sb-play[aria-pressed="true"]').forEach((b) => {
       b.setAttribute('aria-pressed', 'false');
-      b.querySelector('use').setAttribute('href', 'img/icons.svg#play');
+      b.querySelector('use').setAttribute('href', 'img/studio-icons.svg#play');
     });
   };
 
@@ -174,7 +174,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
       audio.addEventListener('ended', stopPreview);
       await audio.play();
       button.setAttribute('aria-pressed', 'true');
-      button.querySelector('use').setAttribute('href', 'img/icons.svg#stop');
+      button.querySelector('use').setAttribute('href', 'img/studio-icons.svg#stop');
     } catch {
       stopPreview();
       toast('이 샘플을 미리 들을 수 없습니다.');
@@ -186,7 +186,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     svg.setAttribute('class', 'icon');
     svg.setAttribute('aria-hidden', 'true');
     const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-    use.setAttribute('href', `img/icons.svg#${name}`);
+    use.setAttribute('href', `img/studio-icons.svg#${name}`);
     svg.append(use);
     return svg;
   };
@@ -736,7 +736,7 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     if (panel.hidden) setOpen(true);
   };
 
-  // 맨 위 줄의 ◀◀. 웹은 사이트를 옆 창으로만 열어 그 아래 사이트 머리 줄(사이트 고르기, 이동 단추)은 CSS로 숨긴다.
+  // 맨 위 줄의 «. 웹은 사이트를 옆 창으로만 열어 그 아래 사이트 머리 줄(사이트 고르기, 이동 단추)은 CSS로 숨긴다.
   byId('sb-close').addEventListener('click', () => setOpen(false));
   document.querySelectorAll('[data-sample-site]').forEach((button) => {
     button.addEventListener('click', () => openSite(button.dataset.sampleSite));

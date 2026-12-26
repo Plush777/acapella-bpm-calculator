@@ -83,7 +83,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
 
   /** 열 이름 옆 ⓘ 단추. 설명 상자(id)는 창에 있고 bindTips가 띄운다. */
   const tipButton = (id, label) => `<button type="button" class="win-tip-btn in-head" data-tip="${id}" aria-label="${label}" aria-describedby="${id}">`
-    + '<svg class="icon" aria-hidden="true"><use href="img/icons.svg#info"/></svg></button>';
+    + '<svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#info"/></svg></button>';
 
   const emptyRow = (cols, text) => `<tr class="empty"><td colspan="${cols}">${text}</td></tr>`;
 
