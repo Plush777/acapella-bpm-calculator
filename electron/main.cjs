@@ -3,9 +3,15 @@
 const path = require('node:path');
 const { app, BrowserWindow, dialog, ipcMain, session, shell } = require('electron');
 const { SCHEME, ENTRY, registerScheme, handleScheme } = require('./serve.cjs');
+const { APP_PERMISSIONS, limitPermissions } = require('./permissions.cjs');
 const { attachSamples } = require('./samples.cjs');
 
 registerScheme();
+
+// 앱은 하나만 띄운다. 저장 공간(IndexedDB)은 먼저 켠 앱이 잡고 있어서, 하나를 더 켜면 거기서는 프로젝트를 저장할 수도 열 수도 없다.
+// 하나를 더 켜면 그것은 바로 끝나고, 먼저 켠 앱의 창이 앞으로 나온다(맨 아래 'second-instance').
+const isFirst = app.requestSingleInstanceLock();
+let mainWindow = null;
 
 // Mac에서 Cmd+Q로 끝낼 때도 창 닫기가 먼저 막히고 저장 묻기가 뜬다. 그때 Electron은 끝내기를 취소하므로,
 // 다 물은 뒤에는 창만 닫지 말고 앱도 끝내야 한다(창이 모두 닫혀도 Mac은 앱을 남겨 둔다).
@@ -28,8 +34,11 @@ const createWindow = () => {
       preload: path.join(__dirname, 'preload.cjs'),
       // 플레이그라운드의 샘플 브라우저가 패널 안에 사이트를 띄울 때 쓴다. 열 수 있는 사이트는 samples.cjs가 정한다.
       webviewTag: true,
+      additionalArguments: [`--pg-version=${app.getVersion()}`],   // 도움말 메뉴의 '새 버전 확인'에 보일 번호(preload.cjs)
     },
   });
+  mainWindow = win;
+  win.on('closed', () => { if (mainWindow === win) mainWindow = null; });
   attachSamples(win);
   watchClose(win);
 
@@ -105,16 +114,30 @@ const watchDownloads = () => {
   });
 };
 
-app.whenReady().then(() => {
-  handleScheme();
-  watchDownloads();
-  createWindow();
+if (!isFirst) app.quit();
+else {
+  app.whenReady().then(() => {
+    handleScheme();
+    limitPermissions(session.defaultSession, (permission) => APP_PERMISSIONS.has(permission));
+    watchDownloads();
+    createWindow();
 
-  // Mac에서는 창을 모두 닫아도 앱이 남아 있으므로, 독 아이콘을 누르면 창을 다시 연다.
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    // Mac에서는 창을 모두 닫아도 앱이 남아 있으므로, 독 아이콘을 누르면 창을 다시 연다.
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+
+    // 앱을 하나 더 켰을 때. 창이 작업 표시줄에 내려가 있거나 다른 창에 가려 있어도 보이게 한다.
+    app.on('second-instance', () => {
+      if (!mainWindow) {
+        createWindow();
+        return;
+      }
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    });
   });
-});
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
