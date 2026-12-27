@@ -294,7 +294,7 @@ const scheduleClip = (context, { clip, buffer, ready }, destination, pass) => {
   // 늘인 소리가 아직 없으면 원본을 빠르기만 바꿔 임시로 들려준다. 음높이가 조금 달라진다.
   const rate = ready ? 1 : 1 / clip.ratio;
   source.playbackRate.value = rate;
-  const offset = into * rate;
+  const offset = Math.max(0, into * rate);   // 0보다 작으면 start()가 오류를 내서 다른 클립까지 소리가 나지 않는다.
   if (offset >= buffer.duration) return null;
 
   const envelope = context.createGain();
@@ -524,6 +524,7 @@ export const createEngine = ({ getProject, library }) => {
 
   const schedulePass = (pass) => {
     const project = getProject();
+    pass.beat = nextBeat(project, pass.from);   // 먼저 정한다. 아래에서 오류가 나도 메트로놈 예약(scheduleClicks)이 셀 박은 있어야 한다.
     // 다 난 소리는 잊는다. 오래 반복해도 목록이 늘지 않게 한다.
     transport.sounds.forEach((sound) => { if (sound.end < context.currentTime) transport.sounds.delete(sound); });
     scheduleAutomation(project, pass);
@@ -537,7 +538,6 @@ export const createEngine = ({ getProject, library }) => {
       const sound = scheduleClip(context, { clip, ...audio }, clipInput(channel), pass);
       if (sound) transport.sounds.add(sound);
     });
-    pass.beat = nextBeat(project, pass.from);
   };
 
   const scheduleClicks = (pass, until) => {
