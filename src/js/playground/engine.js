@@ -13,7 +13,7 @@
 // 플러그인 가운데 디스토션도 소리를 조금(0.8ms) 늦춘다(plugin-fx.js). 쓴 트랙이 하나라도 있으면 나머지 트랙도 그만큼 늦춰 트랙끼리 맞추고,
 // 메트로놈과 내보내기에서도 리미터와 함께 셈한다.
 
-import { dbToGain, busAudible, isAudible, projectEnd } from './project.js';
+import { dbToGain, busAudible, clamp, clipEnd, isAudible, pitchOf, projectEnd } from './project.js';
 import { bpmAt, nextBeat, tempoEvents, timeOfBeat } from './tempo-map.js';
 import { CLIP_GAIN, dbAt, DJ_PARAMS, isFlat, levelAt, PAN, paramOf, readPoints, scheduleEnvelope, shiftPoints, VOLUME } from './envelope.js';
 import {
@@ -29,6 +29,8 @@ const START_DELAY = 0.06;   // 재생 버튼을 누르고 실제로 소리가 �
 const LOOKAHEAD = 0.3;      // 메트로놈은 이만큼 앞까지 미리 예약한다.
 const AHEAD = 0.5;          // 다음 반복은 지금 반복이 끝나기 이만큼 전에 미리 예약한다.
 const FADE = 0.004;         // 클립 앞뒤의 '틱' 소리를 막는 아주 짧은 페이드
+const STOP_LEAD = 0.02;     // 멈출 때 소리를 줄이기 시작하기까지(초). 소리 장치가 이미 만들고 있는 소리는 바꿀 수 없어 조금 뒤를 잡는다.
+const STOP_FADE = 0.012;    // 멈출 때 소리를 줄이는 시간(초). 바로 끊으면 '틱' 소리가 난다.
 const HANDOFF = 0.03;       // 재생하던 소리를 레코드판에 넘기기까지 둘 여유(초). 그동안 판이 첫 토막을 받는다.
 const RESUME = 0.07;        // 판에서 손을 떼고 보통 재생이 이어받기까지(초). 그동안 판이 손 빠르기에서 제 빠르기로 돌아온다.
 const MIX_MAX_RATE = 96000; // 내보낼 때 섞는 가장 높은 샘플레이트. 모든 브라우저가 만들 수 있는 것이 여기까지다.
@@ -74,17 +76,37 @@ const createMeter = (context, node) => {
 
 /* ---------- 디제잉 효과 ---------- */
 
-const LP_TOP = 20000;      // 필터를 끈 자리의 로우패스 주파수(Hz). 들리는 소리를 거의 건드리지 않는다.
+const LP_TOP = 20000;      // LP를 막 돌리기 시작한 자리의 로우패스 주파수(Hz)
 const LP_BOTTOM = 120;     // LP 100의 주파수
-const HP_BOTTOM = 10;      // 필터를 끈 자리의 하이패스 주파수
+const HP_BOTTOM = 10;      // HP를 막 돌리기 시작한 자리의 하이패스 주파수
 const HP_TOP = 8000;       // HP 100의 주파수
 const FILTER_Q = 3;        // 필터 끝의 울림(dB). DJ 믹서 필터처럼 조금 솟게 한다.
+const FILTER_IN = 0.02;    // 필터 값이 이만큼(LP 2, HP 2) 되면 소리가 모두 그 필터를 지난다. 그 안에서는 원래 소리와 섞어 옮겨 간다.
 export const LIVE_SMOOTH = 0.015;     // 손으로 돌린 값으로 옮겨 가는 시간(초). 딱딱 끊기는 소리를 막는다.
 const MUTE_FADE = 0.03;    // 재생 중에 트랙을 켜고 끌 때(M, S) 소리가 커지고 작아지는 시간(초). 세 배쯤 지나면 다 옮겨 간다.
 
-// 효과 값(필터 -1~1, 나머지 0~1)을 실제 소리 값으로 바꾼다.
-const lpFrequency = (v) => (v < 0 ? LP_TOP * (LP_BOTTOM / LP_TOP) ** -v : LP_TOP);
-const hpFrequency = (v) => (v > 0 ? HP_BOTTOM * (HP_TOP / HP_BOTTOM) ** v : HP_BOTTOM);
+/**
+ * 필터 하나와 그 옆길. 돌리지 않았으면 소리가 필터를 지나지 않고 옆길(dry)로 그대로 간다.
+ * 끝이 솟는 필터라, 다 열어(20kHz) 세워 두기만 해도 18kHz가 2.6dB 커졌다.
+ * turned는 효과 값(-1~1)에서 이 필터를 얼마나 돌렸는지(0~1), from과 to는 막 돌리기 시작한 자리와 다 돌린 자리의 주파수다.
+ */
+const createFilter = (context, type, turned, from, to) => {
+  const [input, dry, wet, output] = Array.from({ length: 4 }, () => context.createGain());
+  const filter = context.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = from;
+  filter.Q.value = FILTER_Q;
+  wet.gain.value = 0;
+  input.connect(dry).connect(output);
+  input.connect(filter).connect(wet).connect(output);
+  const share = (v) => Math.min(1, turned(v) / FILTER_IN);   // 필터를 지난 소리의 몫
+  return {
+    input,
+    output,
+    params: [[filter.frequency, (v) => from * (to / from) ** turned(v)], [wet.gain, share], [dry.gain, (v) => 1 - share(v)]],
+    nodes: [input, dry, wet, output, filter],
+  };
+};
 
 /**
  * 모든 트랙이 함께 쓰는 에코와 리버브(리턴). 트랙은 보내는 양(echo, reverb 노드의 입력)만 정한다.
@@ -102,23 +124,17 @@ export const createReturns = (context, destination) => {
 
 /**
  * 트랙 하나의 디제잉 효과 장치. input → 필터(로우패스, 하이패스) → 플랜저 → 페이저 → output, output에서 에코와 리버브로 보낸다.
- * params는 항목마다 [AudioParam, 효과 값을 소리 값으로 바꾸는 함수] 목록이다.
+ * params는 항목마다 [AudioParam, 효과 값(필터 -1~1, 나머지 0~1)을 소리 값으로 바꾸는 함수] 목록이다.
  * 플랜저와 페이저는 템포(setTempo)와 재생 위치(sync)에 맞춰 휩쓴다.
  */
 const createDjChain = (context, returns) => {
-  const lp = context.createBiquadFilter();
-  const hp = context.createBiquadFilter();
-  lp.type = 'lowpass';
-  hp.type = 'highpass';
-  lp.frequency.value = LP_TOP;
-  hp.frequency.value = HP_BOTTOM;
-  lp.Q.value = FILTER_Q;
-  hp.Q.value = FILTER_Q;
-
+  const lp = createFilter(context, 'lowpass', (v) => Math.max(0, -v), LP_TOP, LP_BOTTOM);
+  const hp = createFilter(context, 'highpass', (v) => Math.max(0, v), HP_BOTTOM, HP_TOP);
   const flanger = createFlanger(context);
   const phaser = createPhaser(context);
   const { output } = phaser;
-  lp.connect(hp).connect(flanger.input);
+  lp.output.connect(hp.input);
+  hp.output.connect(flanger.input);
   flanger.output.connect(phaser.input);
 
   const echoSend = context.createGain();
@@ -129,7 +145,7 @@ const createDjChain = (context, returns) => {
   output.connect(reverbSend).connect(returns.reverb);
 
   const params = {
-    filter: [[lp.frequency, lpFrequency], [hp.frequency, hpFrequency]],
+    filter: [...lp.params, ...hp.params],
     echo: [[echoSend.gain, (v) => v]],
     reverb: [[reverbSend.gain, (v) => v * 0.8]],
     flanger: [[flanger.amount, (v) => v]],
@@ -147,9 +163,9 @@ const createDjChain = (context, returns) => {
 
   const dispose = () => {
     synced.forEach((fx) => fx.dispose());
-    [lp, hp, echoSend, reverbSend].forEach((node) => node.disconnect());
+    [...lp.nodes, ...hp.nodes, echoSend, reverbSend].forEach((node) => node.disconnect());
   };
-  return { input: lp, output, params, setTempo, sync, dispose };
+  return { input: lp.input, output, params, setTempo, sync, dispose };
 };
 
 /** 항목 key의 그래프 값(눈금 값, 필터는 -100~100)을 소리에 넣을 값(-1~1, 0~1)으로 */
@@ -268,28 +284,58 @@ const cutParam = (param, at) => {
   else param.cancelScheduledValues(at);
 };
 
-/** 채널의 항목 key(디제잉 효과)를 효과 값 v로 at부터 바로 정한다(그래프를 지우거나 끌 때). */
-const setEffect = (channel, key, v, at) => {
-  channel.dj?.[key]?.forEach(([param, map]) => {
-    param.cancelScheduledValues(0);
-    param.setValueAtTime(map(v), at);
-  });
+/** 예약해 둔 것을 지우고 오디오 시각 at부터 value로 둔다. at이 지금보다 뒤면 그때까지는 예약한 대로 움직인다. */
+const resetParam = (param, value, at, now) => {
+  if (at > now) cutParam(param, at);
+  else param.cancelScheduledValues(0);
+  param.setValueAtTime(value, at);
 };
 
 /* ---------- 클립 예약 ---------- */
 
 /**
+ * 한 소리를 잘라 나란히 둔 조각들 가운데, 끝이 다음 조각으로 곧바로 이어지는 클립의 id(Set).
+ * 이런 자리에서 앞 조각을 다 줄이고 나서 뒤 조각을 키우면, 자르기만 했는데도 소리가 8dB쯤 푹 꺼졌다 돌아온다.
+ */
+const findJoined = (clips) => {
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const groups = new Map();
+  clips.forEach((clip) => {
+    const key = [clip.trackId, clip.sourceId, clip.ratio, pitchOf(clip)].join();
+    if (groups.has(key)) groups.get(key).push(clip);
+    else groups.set(key, [clip]);
+  });
+  const joined = new Set();
+  groups.forEach((list) => {
+    list.sort((a, b) => a.start - b.start);
+    list.forEach((clip, i) => {
+      const end = clipEnd(clip);
+      for (let k = i + 1; k < list.length && list[k].start < end + 1e-6; k += 1) {
+        if (near(list[k].start, end) && near(list[k].offset, clip.offset + clip.length)) joined.add(clip.id);
+      }
+    });
+  });
+  return joined;
+};
+
+/**
  * 재생 구간(pass) 안에 들어오는 클립 부분을 예약한다.
- * pass는 { at: 소리가 나는 오디오 시각, from, to: 프로젝트 위치 } 이다.
+ * pass는 { at: 소리가 나는 오디오 시각, from, to: 프로젝트 위치 } 이다. joined는 다음 조각으로 이어지는 클립들(findJoined)이다.
  * 예약한 소리 { source, envelope(앞뒤 페이드), when, end(오디오 시각) }를 돌려준다. 낼 소리가 없으면 null이다.
  */
-const scheduleClip = (context, { clip, buffer, ready }, destination, pass) => {
+const scheduleClip = (context, { clip, buffer, ready }, destination, pass, joined) => {
   const s = Math.max(pass.from, clip.start);
-  const e = Math.min(pass.to, clip.start + clip.length);
+  const e = Math.min(pass.to, clipEnd(clip));
   if (e - s < 0.001) return null;
 
-  const when = pass.at + (s - pass.from);
-  const into = clip.offset + (s - clip.start);   // 늘인 소리 안에서의 위치
+  // 샘플에 딱 맞춰 시작하고 끝낸다. 샘플 사이에서 시작하면 브라우저가 이웃한 두 샘플의 가운데를 이어 읽어서, 15kHz가 4dB 넘게 작아진다.
+  // 소리 안의 자리는 시작 시각과의 차이를 맞춰 정한다. 그래야 잘라 나란히 둔 조각들이 자른 자리에서 샘플 하나도 어긋나지 않는다.
+  const { sampleRate } = context;
+  const frameAt = (time) => Math.round((pass.at + (time - pass.from)) * sampleRate);
+  const lag = Math.round((clip.offset - clip.start + pass.from - pass.at) * sampleRate);
+  const when = frameAt(s) / sampleRate;
+  const end = frameAt(e) / sampleRate;
+  const into = (frameAt(s) + lag) / sampleRate;   // 늘인 소리 안에서의 위치
   const source = context.createBufferSource();
   source.buffer = buffer;
 
@@ -300,13 +346,15 @@ const scheduleClip = (context, { clip, buffer, ready }, destination, pass) => {
   if (offset >= buffer.duration) return null;
 
   const envelope = context.createGain();
-  const duration = e - s;
-  const fade = Math.min(FADE, duration / 2);
+  const fade = Math.min(FADE, (end - when) / 2);
+  // 다음 조각으로 이어지면 끝난 뒤에도 조금 더 내면서 줄인다. 그동안 다음 조각의 같은 소리가 커지므로, 둘을 더하면 자르지 않은 것과 같다.
+  const goesOn = joined.has(clip.id) && clipEnd(clip) + 2 * FADE < pass.to;
+  const last = goesOn ? end + fade : end;
   envelope.gain.value = 0;   // 처음 값은 1이라, 그대로 두면 페이드보다 한 샘플 먼저 나온 소리가 '틱' 하고 샌다.
   envelope.gain.setValueAtTime(0, when);
   envelope.gain.linearRampToValueAtTime(1, when + fade);
-  envelope.gain.setValueAtTime(1, when + duration - fade);
-  envelope.gain.linearRampToValueAtTime(0, when + duration);
+  envelope.gain.setValueAtTime(1, last - fade);
+  envelope.gain.linearRampToValueAtTime(0, last);
 
   // 클립 게인 그래프. 점의 시간은 클립 소리 기준이라 프로젝트 시간으로 옮겨서 예약한다.
   let out = envelope;
@@ -326,8 +374,17 @@ const scheduleClip = (context, { clip, buffer, ready }, destination, pass) => {
   source.connect(envelope);
   out.connect(destination);
   source.start(when, offset);
-  source.stop(when + duration);
-  return { source, envelope, when, end: when + duration };
+  source.stop(last);
+  return { source, envelope, when, end: last };
+};
+
+/** 나고 있는 소리(scheduleClip의 값)를 오디오 시각 at부터 length초 동안 줄여 끝낸다. */
+const fadeSound = ({ source, envelope, when, end }, at, length) => {
+  // 줄이기는 바로 앞 예약에서부터 곧게 이어지므로, at의 크기를 적어 두고 거기서부터 줄인다.
+  cutParam(envelope.gain, at);
+  envelope.gain.setValueAtTime(clamp(Math.min((at - when) / FADE, (end - at) / FADE), 0, 1), at);
+  envelope.gain.linearRampToValueAtTime(0, at + length);
+  source.stop(at + length);
 };
 
 /* ---------- 내보내기의 마무리 ---------- */
@@ -422,8 +479,10 @@ export const createEngine = ({ getProject, library }) => {
     const ids = new Set(project.tracks.map((track) => track.id));
     [...channels.keys()].forEach((id) => {
       if (!ids.has(id)) {
-        channels.get(id).dispose();
+        const channel = channels.get(id);
         channels.delete(id);
+        // 방금 멈춘 소리가 잦아들 틈을 준다. 재생하다가 다른 프로젝트 탭으로 가면 트랙이 모두 바뀐다.
+        setTimeout(channel.dispose, (STOP_LEAD + STOP_FADE) * 1000 * 3);
       }
     });
     const latency = longestLatency(project.tracks);
@@ -502,19 +561,19 @@ export const createEngine = ({ getProject, library }) => {
   };
 
   /**
-   * 예약해 둔 오토메이션을 모두 지운다. 다른 위치에서 다시 재생하거나 멈출 때.
+   * 예약해 둔 오토메이션을 모두 지우고 오디오 시각 at(없으면 지금)부터 없는 것으로 둔다. 다른 위치에서 다시 재생하거나 멈출 때.
    * 효과는 끄되, 붙잡아 둔 항목은 그 값으로 둔다(멈출 때는 stop이 먼저 붙잡은 것을 푼다).
    */
-  const clearAutomation = () => {
+  const clearAutomation = (at = 0) => {
     if (!context) return;
     const now = context.currentTime;
+    const time = Math.max(now, at);
     channels.forEach((channel) => {
-      channel.auto.gain.cancelScheduledValues(0);
-      channel.auto.gain.setValueAtTime(1, now);
-      channel.panAuto.offset.cancelScheduledValues(0);
-      channel.panAuto.offset.setValueAtTime(0, now);
-      Object.keys(channel.dj ?? {}).forEach((key) => {
-        setEffect(channel, key, channel.latched.has(key) ? effectOf(key, channel.latched.get(key)) : effectOf(key, 0), now);
+      resetParam(channel.auto.gain, 1, time, now);
+      resetParam(channel.panAuto.offset, 0, time, now);
+      Object.entries(channel.dj ?? {}).forEach(([key, params]) => {
+        const value = effectOf(key, channel.latched.get(key) ?? 0);
+        params.forEach(([param, map]) => resetParam(param, map(value), time, now));
       });
     });
   };
@@ -557,12 +616,13 @@ export const createEngine = ({ getProject, library }) => {
     scheduleAutomation(project, pass);
     // 플랜저와 페이저의 휩쓸기도 이 재생 구간의 위치에 맞춘다. 반복할 때마다 같은 자리에서 같은 소리가 난다.
     scheduleTempo(project, pass);
+    const joined = findJoined(project.clips);
     project.clips.forEach((clip) => {
       // 안 들릴 트랙도 예약하고 소리 크기로 막는다(syncMix). 그래야 재생 중에 M, S를 바꿔도 소리를 끊고 다시 예약하지 않는다.
       const channel = channels.get(clip.trackId);
       const audio = library.bufferFor(clip);
       if (!channel || !audio) return;
-      const sound = scheduleClip(context, { clip, ...audio }, clipInput(channel), pass);
+      const sound = scheduleClip(context, { clip, ...audio }, clipInput(channel), pass, joined);
       if (sound) transport.sounds.add(sound);
     });
   };
@@ -601,17 +661,32 @@ export const createEngine = ({ getProject, library }) => {
     });
   };
 
+  /**
+   * 나던 소리를 아주 짧게 줄여 멈추고, 다 멈추는 오디오 시각을 돌려준다. 바로 끊으면 '틱' 소리가 난다.
+   * 아직 나지 않은 소리와 메트로놈은 그냥 멈춘다.
+   */
+  const hush = () => {
+    const at = context.currentTime + STOP_LEAD;
+    transport.sounds.forEach((sound) => {
+      if (sound.end <= at) return;
+      if (sound.envelope && sound.when < at) fadeSound(sound, at, STOP_FADE);
+      else sound.source.stop();
+    });
+    return at + STOP_FADE;
+  };
+
   const stopSources = () => {
+    let quiet = 0;   // 소리가 다 멈추는 때. 그 전에 볼륨 그래프를 풀면 작게 줄여 둔 소리가 커졌다가 멈춘다.
     if (transport) {
       restAt = position();
       holdTempo(restAt);   // 뒤 구간의 템포를 예약해 둔 것이 멈춘 뒤에 바뀌지 않게
+      quiet = hush();
     }
     held?.record?.end();
     fading?.record.end();
     held = null;
     fading = null;
-    clearAutomation();
-    silence();
+    clearAutomation(quiet);
     transport = null;
   };
 
@@ -817,17 +892,12 @@ export const createEngine = ({ getProject, library }) => {
    */
   const passOn = (at) => {
     transport.sounds.forEach((sound) => {
-      const { source, envelope, when, end } = sound;
-      if (end <= at) return;
-      if (when >= at) {
-        source.stop();
+      if (sound.end <= at) return;
+      if (sound.when >= at) {
+        sound.source.stop();
         transport.sounds.delete(sound);
-      } else if (envelope) {
-        // 줄이기는 바로 앞 예약에서부터 곧게 이어지므로, at의 크기를 적어 두고 거기서부터 줄인다.
-        cutParam(envelope.gain, at);
-        envelope.gain.setValueAtTime(Math.max(0, Math.min(1, (at - when) / FADE, (end - at) / FADE)), at);
-        envelope.gain.linearRampToValueAtTime(0, at + FADE);
-        source.stop(at + FADE);
+      } else if (sound.envelope) {
+        fadeSound(sound, at, FADE);
         sound.end = at;   // 곧바로 다시 부르면 이미 넘긴 소리는 건드리지 않는다
       }
     });
@@ -928,6 +998,7 @@ export const createEngine = ({ getProject, library }) => {
     const fx = createReturns(offline, out.input);
 
     const pass = { at: 0, from: 0, to: Infinity };
+    const joined = findJoined(project.clips);
     const tempos = tempoEvents(project, pass);
     tempos.forEach(({ at, bpm }) => fx.setTempo(bpm, at));
     project.tracks.filter((track) => !onlyTrack || track.id === onlyTrack).forEach((track) => {
@@ -940,7 +1011,7 @@ export const createEngine = ({ getProject, library }) => {
         .filter((clip) => clip.trackId === track.id)
         .forEach((clip) => {
           const audio = library.bufferFor(clip);
-          if (audio) scheduleClip(offline, { clip, ...audio }, channel.input, pass);
+          if (audio) scheduleClip(offline, { clip, ...audio }, channel.input, pass, joined);
         });
     });
     const mix = cut(await offline.startRendering(), latency, length);

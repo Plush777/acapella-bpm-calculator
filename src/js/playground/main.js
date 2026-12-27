@@ -23,7 +23,7 @@ import {
 import { createMenubar } from './menubar.js';
 import { createContextMenu } from './context-menu.js';
 import {
-  AUTO_PARAMS, CLIP_GAIN, copyRange, dbText, defaultPair, isDefault, lanesOf, mergePoints, paramOf, pasteRange, pointsOf, readMap,
+  AUTO_PARAMS, CLIP_GAIN, copyRange, dbText, defaultPair, isDefault, joinRanges, lanesOf, paramOf, pasteRange, pointsOf, readMap,
   readState, removeRange,
 } from './envelope.js';
 import { createSaves, sizeText, timeText } from './saves.js';
@@ -1099,8 +1099,8 @@ const mergePlan = (clips) => {
     if (clip.start > end + SAME) gap = true;
     end = Math.max(end, clipEnd(clip));
   });
-  // 클립 게인 그래프는 조각마다 가진 점을 모은다. 시간 기준이 같아서(자른 자리 관계를 지켰으므로) 그대로 합쳐진다.
-  const gain = mergePoints(clips.map((clip) => clip.gain || []));
+  // 클립 게인 그래프는 조각마다 제 구간의 것을 잇는다. 자른 자리 관계를 지켰으므로 점의 시간 기준(소리 안의 시간)이 모두 같다.
+  const gain = joinRanges(clips.map((clip) => ({ points: clip.gain, from: clip.offset, to: clip.offset + clip.length })), CLIP_GAIN);
   // 페이드는 합친 클립의 양 끝에 오는 것만 남는다: 맨 앞 조각의 페이드 인과 맨 뒤 조각의 페이드 아웃
   const last = clips.reduce((a, b) => (clipEnd(b) > clipEnd(a) ? b : a));
   const { fadeIn } = fadesOf(first);

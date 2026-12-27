@@ -164,10 +164,25 @@ export const ease = (shape, u) => {
   return u;
 };
 
+/**
+ * t보다 뒤에 있는 첫 점의 번호. 없으면 점의 수다. 점은 시간 순서이므로 반씩 나눠 찾는다.
+ * 퍼포먼스를 녹화한 그래프는 점이 만 개를 넘기도 해서, 앞에서부터 하나씩 보면 재생을 예약하는 데 0.6초가 걸려 소리가 늦게 났다.
+ */
+const firstAfter = (points, t) => {
+  let low = 0;
+  let high = points.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (points[middle].t > t) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+};
+
 /** t가 든 구간을 시작하는 점의 번호. 첫 점 앞이나 마지막 점 뒤면 -1 */
 export const segmentAt = (points, t) => {
   if (!points?.length || t < points[0].t || t >= points[points.length - 1].t) return -1;
-  return points.findIndex((p) => p.t > t) - 1;
+  return firstAfter(points, t) - 1;
 };
 
 /** t가 든 구간의 모양 */
@@ -180,7 +195,7 @@ export const levelAt = (points, t, scale) => {
   const last = points[points.length - 1];
   if (t <= first.t) return scale.toLevel(first.db);
   if (t >= last.t) return scale.toLevel(last.db);
-  const i = points.findIndex((p) => p.t > t);
+  const i = firstAfter(points, t);
   const a = points[i - 1];
   const b = points[i];
   const from = scale.toLevel(a.db);
@@ -250,7 +265,7 @@ export const dbAt = (points, t, scale) => scale.toValue(levelAt(points, t, scale
 /** 0dB에서 벗어난 점이 있는지. 없으면 소리에 아무 영향이 없다. */
 export const isFlat = (points) => !points?.length || points.every((p) => Math.abs(p.db) < 0.05);
 
-/** 시간 순서로 줄 세우고, 같은 자리에 겹친 점은 하나만 남긴다(클립을 합칠 때). */
+/** 시간 순서로 줄 세우고, 같은 자리에 겹친 점은 하나만 남긴다(템포를 바꿔 점을 옮길 때). */
 export const mergePoints = (lists) => [...lists.flat()]
   .sort((a, b) => a.t - b.t)
   .filter((p, i, all) => i === 0 || p.t - all[i - 1].t > SAME_TIME);
@@ -313,6 +328,51 @@ export const pasteRange = (points, copied, at, scale, min = 0) => {
   const right = end + KEEP;
   if (Math.abs(dbAt(list, right, scale) - pasted[pasted.length - 1].db) > 0.05) keep.push(pointAt(list, right, scale));
   return [...before, ...keep, ...pasted, ...after].sort((a, b) => a.t - b.t);
+};
+
+/** 두 그래프가 t 둘레에서 같은 선인지(양옆의 점이 같은지) */
+const sameLine = (a, b, t) => {
+  if (isFlat(a) && isFlat(b)) return true;
+  const same = (p, q) => (p && q
+    ? Math.abs(p.t - q.t) < 1e-6 && Math.abs(p.db - q.db) < 0.05 && (p.shape || 'linear') === (q.shape || 'linear')
+    : !p && !q);
+  const [i, j] = [firstAfter(a, t), firstAfter(b, t)];
+  return same(a[i - 1], b[j - 1]) && same(a[i], b[j]);
+};
+
+/**
+ * 조각마다 제 구간의 그래프만 떼어 하나로 잇는다(클립을 합칠 때). pieces는 시간 순서로 놓은 { points, from, to }이고, 셋의 시간 기준은 같다.
+ * 두 조각의 값이 만나는 자리에서 다르면 그 자리에서 바로 바뀌게 점프를 둔다. 점을 그냥 모으면 뒤 조각의 값이 점이 없는 앞 조각에까지 번진다.
+ * 자른 뒤 고치지 않은 조각들은 같은 그래프를 나눠 갖고 있으므로 점이 늘지 않고 자르기 전과 같아진다.
+ * 조각이 겹친 곳은 앞 조각, 사이가 빈 곳도 앞 조각의 그래프를 따른다.
+ */
+export const joinRanges = (pieces, scale) => {
+  const parts = [];
+  let end = -Infinity;
+  pieces.forEach(({ points, from, to }) => {
+    if (to <= end + SAME_TIME) return;   // 앞 조각에 다 가린 조각
+    parts.push({ points: points || [], from: Math.max(from, end) });
+    end = to;
+  });
+  const joined = [];
+  parts.forEach(({ points, from }, i) => {
+    const next = parts[i + 1];
+    const before = parts[i - 1];
+    const until = next ? next.from - SAME_TIME : Infinity;
+    if (!before || sameLine(before.points, points, from)) {
+      joined.push(...points.filter((p) => (!before || p.t >= from - SAME_TIME) && p.t < until));
+      return;
+    }
+    const start = pointAt(points, from, scale);
+    const left = from - KEEP;
+    const held = dbAt(before.points, left, scale);
+    if (Math.abs(held - start.db) > 0.05) {
+      while (joined.length && joined[joined.length - 1].t > left - SAME_TIME) joined.pop();
+      joined.push({ t: left, db: held, shape: 'jump' });
+    }
+    joined.push(start, ...points.filter((p) => p.t > from + SAME_TIME && p.t < until));
+  });
+  return joined;
 };
 
 /** 점의 시간을 늘이거나 줄인다(클립을 타임 스트레치할 때). */
