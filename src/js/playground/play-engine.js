@@ -10,6 +10,7 @@
 // - 에코와 리버브도 덱마다 따로 둔다. 에코 간격이 그 덱의 템포를 따라야 하기 때문이다.
 // - 템포를 바꾸면 레코드판처럼 음높이도 함께 바뀐다.
 // - SYNC를 켠 덱은 다른 덱의 템포를 따라가고, 재생을 시작하거나 자리를 옮길 때 박을 맞춘다.
+//   멈춰 있는 덱이 소리 나는 덱의 빠르기를 바꾸지는 않는다(keepPace).
 // - 녹음(startTape)은 마스터에서 나가는 소리를 그대로 16비트로 받아 WAV로 만든다.
 
 import { beatNear } from './dj-beats.js';
@@ -136,6 +137,17 @@ export const createPlayEngine = ({ engine }) => {
       last = { ...last, pos: position(now) + by, time: now };
     };
 
+    /**
+     * 멈춰 있는 이 덱의 곡이나 템포가 달라지기 전에 부른다. 소리가 나는 다른 덱이 이 덱을 따라가고(SYNC) 있으면 거꾸로 이 덱이 따라가게 한다.
+     * 그대로 두면 다음 곡을 올리는 순간 듣고 있던 소리의 빠르기가 바뀐다.
+     */
+    const keepPace = () => {
+      const mate = other();
+      if (last.playing || !mate.sync || !mate.isPlaying()) return;
+      mate.sync = false;
+      deck.sync = true;
+    };
+
     /** 휩쓸기 효과(플랜저, 페이저)를 곡의 자리에 맞춘다. */
     const syncFx = (at, time) => channel.fx.sync(time, at / deck.tempo);
 
@@ -156,6 +168,7 @@ export const createPlayEngine = ({ engine }) => {
         trim.gain.value = dbToGain(songGain(song.loudness));
         post('load', { channels }, channels.map((channel_) => channel_.buffer));
         last = { pos: 0, speed: 0, mode: 'stop', playing: false, time: 0 };
+        keepPace();
         if (deck.sync) deck.tempo = matched() ?? 1;
         applyTempo();
         other().follow();
@@ -219,6 +232,7 @@ export const createPlayEngine = ({ engine }) => {
       },
       /** 템포를 원래 빠르기의 몇 배로 할지. 손으로 바꾸면 SYNC가 풀린다. */
       setTempo: (tempo) => {
+        keepPace();
         deck.sync = false;
         deck.tempo = clamp(tempo, 1 - MAX_TEMPO, 1 + MAX_TEMPO);
         applyTempo();
@@ -244,6 +258,7 @@ export const createPlayEngine = ({ engine }) => {
       },
       /** 곡 목록에서 템포를 고쳤다. */
       retempo: () => {
+        keepPace();
         if (deck.sync) deck.tempo = matched() ?? deck.tempo;
         applyTempo();
         other().follow();
