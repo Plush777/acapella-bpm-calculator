@@ -25,7 +25,8 @@ export const cloudEnabled = Boolean(config.apiKey && config.projectId && config.
 let ready = null;
 let dataReady = null;
 
-// 로그인(Auth)은 페이지를 열 때 로그인 상태를 보려고 바로 불러온다.
+// 로그인(Auth) 코드. 폰과 Safari에서는 불러오자마자 로그인 창을 준비하려고 Google에 연결한다.
+// 로그인하지 않을 방문자까지 연결되지 않게, 로그인해 둔 사람이거나 곧 로그인할 수 있을 때(prepareSignIn)만 불러온다.
 const sdk = () => {
   ready ??= (async () => {
     const [{ initializeApp }, auth] = await Promise.all([
@@ -34,7 +35,10 @@ const sdk = () => {
     ]);
     const app = initializeApp(config);
     return { app, auth, authApp: auth.getAuth(app) };
-  })();
+  })().catch((error) => {
+    ready = null;   // 불러오기에 실패했으면 다음에 다시 시도한다
+    throw error;
+  });
   return ready;
 };
 
@@ -117,16 +121,65 @@ const uid = async () => {
 // Google 계정으로만 로그인한다. 이메일 확인과 대량 가입 막기는 Google이 맡는다.
 // 보안 규칙도 Google로 로그인한 계정만 받는다(firestore.rules, storage.rules).
 
-/** 로그인 상태가 바뀔 때마다 cb(user | null)를 부른다. user는 { email, name, photo }. */
-export const watchUser = async (cb) => {
-  const { auth, authApp } = await sdk();
-  return auth.onAuthStateChanged(authApp, (user) => cb(user
-    ? { email: user.email, name: user.displayName || user.email, photo: user.photoURL || '' }
-    : null));
+const SIGNED_KEY = 'acapella-playground-signed-in';   // 이 브라우저에 로그인해 있으면 '1', 로그아웃했으면 '0'
+const watchers = new Set();
+let watching = null;
+let shown;   // 마지막으로 알린 user. 아직 모르면 undefined
+
+/** 로그인 코드를 불러와 로그인 상태가 바뀔 때마다 watchers에 알린다. 여러 번 불러도 한 번만 한다. */
+const watch = () => {
+  watching ??= (async () => {
+    const { auth, authApp } = await sdk();
+    auth.onAuthStateChanged(authApp, (user) => {
+      try {
+        localStorage.setItem(SIGNED_KEY, user ? '1' : '0');
+      } catch {
+        // 적지 못하는 브라우저에서는 다음에도 로그인 코드를 불러와 확인한다(wasSignedIn).
+      }
+      shown = user ? { email: user.email, name: user.displayName || user.email, photo: user.photoURL || '' } : null;
+      watchers.forEach((cb) => cb(shown));
+    });
+  })().catch((error) => {
+    watching = null;
+    throw error;
+  });
+  return watching;
 };
+
+/** 로그인해 둔 브라우저인지. 적어 둔 것이 없으면(적기 전에 로그인했거나 처음 온 사람) Firebase가 로그인 상태를 두는 저장소가 있는지 본다. */
+const wasSignedIn = async () => {
+  try {
+    const noted = localStorage.getItem(SIGNED_KEY);
+    if (noted !== null) return noted === '1';
+    const stores = await indexedDB.databases();
+    return stores.some(({ name }) => name === 'firebaseLocalStorageDb');
+  } catch {
+    return true;   // 알 수 없으면 확인한다. 그래야 로그인이 이어진다.
+  }
+};
+
+/** 로그인 상태가 바뀔 때마다 cb(user | null)를 부른다. user는 { email, name, photo }. 부르기 전에는 로그인하지 않은 것이다. */
+export const watchUser = async (cb) => {
+  watchers.add(cb);
+  if (shown !== undefined) cb(shown);
+  if (await wasSignedIn()) await watch();
+};
+
+/** 로그인 단추가 보이는 메뉴나 창을 열 때 부른다. 단추를 누른 뒤에 불러오면 늦어서 Safari가 로그인 창을 막는다. */
+export const prepareSignIn = () => {
+  watch().catch(() => {});   // 실패하면 단추를 누를 때 다시 하고 그때 알린다
+};
+
+// 다른 창에서 로그인하면 이 창도 로그인한 상태가 되게 한다. 로그아웃은 Firebase가 창마다 알려 준다.
+if (cloudEnabled) {
+  window.addEventListener('storage', ({ key, newValue }) => {
+    if (key === SIGNED_KEY && newValue === '1') prepareSignIn();
+  });
+}
 
 /** Google 로그인 창을 띄운다. 클릭 처리 안에서 불러야 브라우저가 창을 막지 않는다. */
 export const signIn = async () => {
+  await watch();
   const { auth, authApp } = await sdk();
   const provider = new auth.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });   // 여러 계정이 있으면 고르게 한다.
@@ -157,13 +210,18 @@ export const deleteAccount = async () => {
   const { auth, authApp } = await sdk();
   const { list } = await paths('_');
   const { store, storage, db, bucket } = await data();
-  // 목록에 없는 파일(올리다 만 것)도 남지 않게 폴더에 있는 것을 모두 지운다.
-  const [{ items }, { docs }] = await Promise.all([
-    storage.listAll(storage.ref(bucket, list)),
-    store.getDocs(store.collection(db, list)),
-  ]);
-  await Promise.all(items.map(removeFile));
-  await Promise.all(docs.map((doc) => store.deleteDoc(doc.ref)));
+  // 지우는 사이에 다른 창에서 올리던 것이 끝날 수 있어, 남은 것이 없는지 보고 있으면 또 지운다.
+  // 계속 올라오면 끝나지 않으므로 다섯 번까지만 한다.
+  for (let left = 5; left > 0; left -= 1) {
+    // 목록에 없는 파일(올리다 만 것)도 남지 않게 폴더에 있는 것을 모두 지운다.
+    const [{ items }, { docs }] = await Promise.all([
+      storage.listAll(storage.ref(bucket, list)),
+      store.getDocs(store.collection(db, list)),
+    ]);
+    if (!items.length && !docs.length) break;
+    await Promise.all(items.map(removeFile));
+    await Promise.all(docs.map((doc) => store.deleteDoc(doc.ref)));
+  }
   await auth.deleteUser(authApp.currentUser);
 };
 

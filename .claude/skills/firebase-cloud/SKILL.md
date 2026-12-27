@@ -15,7 +15,8 @@ description: 플레이그라운드의 클라우드 저장(Firebase Auth, Firesto
 - Storage `users/{uid}/projects/{id}.abpm` = 프로젝트 파일 (200MB 미만, 이름 `[A-Za-z0-9_-]+[.]abpm`)
 - `id`는 이 브라우저 저장 목록의 칸 id와 같다. 다시 올리면 덮어쓴다.
 - SDK는 `cloud.js`에서 `import()`로 필요할 때만 불러온다. Firestore는 `firebase/firestore/lite`.
-  Auth는 페이지를 열 때(`sdk()`), Firestore·Storage·App Check는 로그인한 사람이 처음 클라우드를 쓸 때(`data()`) 불러온다.
+  Auth는 로그인해 둔 브라우저이거나 로그인 단추가 보이는 메뉴나 창을 열 때(`prepareSignIn()`), Firestore, Storage, App Check는 로그인한 사람이 처음 클라우드를 쓸 때(`data()`) 불러온다.
+  폰과 Safari에서는 Auth를 불러오는 것만으로 `apis.google.com`에 연결된다. 로그인하지 않은 방문자에게 먼저 불러오지 않는다(개인정보처리방침 2-1에 적은 범위).
 - App Check: reCAPTCHA Enterprise 웹 키(`VITE_FIREBASE_APPCHECK_SITE_KEY`, Google Cloud → 보안 → Fraud Defense).
   로그인하지 않은 방문자에게는 돌리지 않는다(개인정보처리방침 2-1에 적은 범위). 개발 서버는 디버그 토큰.
   시행은 서비스 단위라, 앱(Android는 Play Integrity, Electron은 공식 제공자 없음)에서 클라우드를 켜기 전에 토큰 받는 방법부터 정한다.

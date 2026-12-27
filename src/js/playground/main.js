@@ -36,7 +36,8 @@ import { changePlugin, createPlugin, PLUGIN_TYPES, pluginOf, PLUGINS } from './p
 import { createPluginWindow } from './plugin-window.js';
 import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
 import {
-  cloudEnabled, cloudMessage, confirmUser, deleteAccount, deleteCloud, downloadCloud, findCloud, listCloud, signIn, signOut, uploadCloud, watchUser,
+  cloudEnabled, cloudMessage, confirmUser, deleteAccount, deleteCloud, downloadCloud, findCloud, listCloud, prepareSignIn, signIn, signOut, uploadCloud,
+  watchUser,
 } from './cloud.js';
 import {
   forgetAllSynced, isTooBig, markSynced, onlyHere, onlyInCloud, sameName,
@@ -88,6 +89,7 @@ const view = {
   dirty: false,
   saveId: null,         // 저장 목록에서 지금 프로젝트가 들어 있는 칸(처음 저장하는 중이면 들어갈 칸). 아직 저장하지 않았으면 null
   savedAt: null,        // 그 칸에서 이 탭이 마지막으로 열거나 저장한 버전(저장한 시각). 칸에 다른 버전이 들어 있으면 다른 창에서 고친 것이다(writeTab).
+  savedName: null,      // 그때 칸의 이름. 저장한 시각은 같고 이름만 다르면 다른 창에서 이름만 바꾼 것이다(followName).
   exporting: null,      // 파일로 내보내는 중인 프로젝트. 탭과 상관없이 한 번에 하나만 내보낸다.
 };
 const history = { past: [], future: [] };
@@ -1390,7 +1392,9 @@ const turnToCopy = (tab, id) => {
  */
 const writeTab = async (tab) => {
   let saved = projectOf(tab);
-  let { saveId: id, savedAt: base } = stateOf(tab);
+  let { saveId: id } = stateOf(tab);
+  const { savedAt, savedName } = stateOf(tab);
+  let base = savedAt === null ? null : { savedAt, name: savedName };
   let isNew = !id;
   if (isNew) {
     id = newId('p');
@@ -1405,10 +1409,17 @@ const writeTab = async (tab) => {
         entry = result;
         break;
       }
-      const choice = await askOtherWindow(saved.name, base, result.other);
+      const { other } = result;
+      if (other.savedAt === base?.savedAt) {   // 내용은 그대로이고 이름만 바뀌었다
+        followName(tab, other.name);
+        saved = projectOf(tab);
+        base = { savedAt: other.savedAt, name: other.name };
+        continue;
+      }
+      const choice = await askOtherWindow(saved.name, savedAt, other);
       if (choice === 'keep') return null;
       if (choice === 'over') {
-        base = result.other.savedAt;   // 묻는 사이에 또 바뀌었으면 다시 묻는다
+        base = { savedAt: other.savedAt, name: other.name };   // 묻는 사이에 또 바뀌었으면 다시 묻는다
       } else {
         id = newId('p');
         base = null;
@@ -1424,7 +1435,7 @@ const writeTab = async (tab) => {
   }
   // 저장하는 동안 '새 이름으로 저장'을 했거나 목록에서 지웠으면 이 탭은 이제 그 칸의 것이 아니다.
   if (stateOf(tab).saveId === id) {
-    stateOf(tab).savedAt = entry.savedAt;
+    Object.assign(stateOf(tab), { savedAt: entry.savedAt, savedName: entry.name });
     if (projectOf(tab) === saved) stateOf(tab).dirty = false;
   }
   renderTitle();
@@ -1475,8 +1486,8 @@ const save = async () => {
  */
 const saveCopy = async () => {
   settleTyping();
-  project = { ...project, name: `${project.name} 사본` };
   Object.assign(view, { saveId: null, savedAt: null, dirty: true });   // 사본은 아직 어디에도 저장하지 않았다
+  nameTab(activeTab, `${project.name} 사본`);
   renderTitle();
   const id = await save();
   if (!id) return;
@@ -1499,7 +1510,8 @@ const openSaved = async (id) => {
     const opened = tabs.find((tab) => tabInfo(tab).saveId === id);
     if (opened) {
       await selectTab(opened.id);
-      const { dirty, savedAt } = stateOf(opened);
+      const { dirty, savedAt, savedName } = stateOf(opened);
+      if (entry?.savedAt === savedAt && entry.name !== savedName) followName(opened, entry.name);
       if (activeTab !== opened || dirty || !entry || entry.savedAt === savedAt) {
         saves.close();
         return;
@@ -1526,16 +1538,36 @@ const openSaved = async (id) => {
   }
 };
 
-/** 저장 칸 id를 연 탭들의 프로젝트 이름을 칸의 이름과 맞춘다. */
-const nameTabs = (id, name) => {
-  if (id === view.saveId) {
-    project = { ...project, name };
+/**
+ * 탭의 프로젝트 이름을 칸의 이름과 맞춘다. 실행 취소할 수 있는 편집이 아니므로 기록에 있는 프로젝트들의 이름도 함께 바꾼다.
+ * 그대로 두면 다른 편집을 실행 취소할 때 옛 이름이 돌아오고, 저장하면 칸의 이름까지 되돌아간다.
+ */
+const nameTab = (tab, name) => {
+  const named = (item) => ({ ...item, name });
+  const steps = tab === activeTab ? history : tab.history;
+  steps.past = steps.past.map(named);
+  steps.future = steps.future.map(named);
+  stateOf(tab).savedName = name;
+  if (tab === activeTab) {
+    project = named(project);
     renderBar();
+  } else {
+    tab.project = named(tab.project);
   }
+};
+
+/** 저장 칸 id를 연 탭들의 이름을 바꾼다. */
+const nameTabs = (id, name) => {
   tabs.forEach((tab) => {
-    if (tab !== activeTab && tab.state.saveId === id) tab.project = { ...tab.project, name };
+    if (stateOf(tab).saveId === id) nameTab(tab, name);
   });
   renderTitle();
+};
+
+/** 다른 창에서 이 탭의 칸을 name으로 이름만 바꿨을 때 따라간다. 이 창에서도 이름을 고쳤으면 이 창의 것을 그대로 둔다. */
+const followName = (tab, name) => {
+  if (projectOf(tab).name === stateOf(tab).savedName) nameTabs(stateOf(tab).saveId, name);
+  else stateOf(tab).savedName = name;
 };
 
 const renameSaved = async (id, name) => {
@@ -1791,6 +1823,7 @@ const withdraw = async () => {
     ))) return;
     withdrawing = true;
     await confirmUser();
+    await finishUploads();   // 묻는 창이 뜨기 전에 저장했으면 아직 올리는 중일 수 있다. 지운 뒤에 다 올라가면 프로젝트가 남는다.
     toast('클라우드에 있는 것을 지우는 중…', 60000);
     await deleteAccount();
     forgetAllSynced();
@@ -1807,6 +1840,8 @@ const withdraw = async () => {
 if (cloudEnabled) {
   byId('mb-account').hidden = false;
   renderAccount();
+  // 계정 메뉴를 열면 로그인 단추가 보인다. 폰의 메뉴 서랍에서는 계정 묶음을 펼칠 때다(createPhone의 onGroup).
+  byId('mb-account').addEventListener('focusin', () => { if (!cloudUser) prepareSignIn(); });
   watchUser((user) => {
     cloudUser = user;
     if (!user) {
@@ -1957,7 +1992,7 @@ const receiveCloud = async (item) => {
     const { project: loaded } = await unpackProject(blob);
     const { other } = await putSave(item.id, { ...loaded, name: item.name }, blob, {
       savedAt: item.savedAt,
-      base: choice === 'both' ? null : local?.savedAt ?? null,
+      base: choice === 'both' || !local ? null : { savedAt: local.savedAt },
     });
     if (other) {
       toast(`가져오는 동안 '${other.name}' 프로젝트를 저장해서, 저장한 것을 그대로 두었습니다. 다시 가져와 주세요.`, 5000);
@@ -1995,6 +2030,7 @@ const saves = createSaves(byId('saves'), {
   download: downloadSaved,
 }, cloudEnabled ? {
   watchUser,
+  prepareSignIn,
   signIn: signInAndSync,
   signOut: signOutAndAsk,
   list: listCloud,
@@ -2016,13 +2052,13 @@ const saves = createSaves(byId('saves'), {
 // 믹스 탭을 보는 동안에도 activeTab은 마지막에 보던 프로젝트이고, 그 탭을 누르면 돌아온다. 보이고 감추는 일은 showDj가 한다.
 
 const TABS_KEY = 'acapella-playground-tabs';   // 다음에 다시 열 탭들 (저장 목록 칸 id)
-const TAB_FIELDS = ['selection', 'selected', 'lanes', 'gainEdit', 'track', 'djTrack', 'playhead', 'playFrom', 'dirty', 'saveId', 'savedAt', 'pps', 'envSel'];
+const TAB_FIELDS = ['selection', 'selected', 'lanes', 'gainEdit', 'track', 'djTrack', 'playhead', 'playFrom', 'dirty', 'saveId', 'savedAt', 'savedName', 'pps', 'envSel'];
 
 const makeTab = (tabProject = createProject(calculator.bpm.bi)) => ({
   id: newId('tab'),
   project: tabProject,
   history: { past: [], future: [] },
-  state: { selection: [], selected: null, lanes: [], gainEdit: [], track: null, djTrack: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, savedAt: null, pps: view.pps, envSel: null, scroll: [0, 0] },
+  state: { selection: [], selected: null, lanes: [], gainEdit: [], track: null, djTrack: null, playhead: 0, playFrom: 0, dirty: false, saveId: null, savedAt: null, savedName: null, pps: view.pps, envSel: null, scroll: [0, 0] },
 });
 
 // 처음에는 열린 탭이 없는 빈 화면으로 시작한다. 지난번에 열어 둔 탭이 있으면 아래 시작 부분에서 다시 연다.
@@ -2396,7 +2432,7 @@ const loadProject = async (blob, tab, { name, saveId = null, savedAt = null, bef
   target.project = opened;
   target.history = { past: [], future: [] };
   Object.assign(target.state, {
-    selection: [], selected: null, track: null, djTrack: null, playhead: 0, playFrom: 0, dirty: false, saveId, savedAt, gainEdit: [], envSel: null,
+    selection: [], selected: null, track: null, djTrack: null, playhead: 0, playFrom: 0, dirty: false, saveId, savedAt, savedName: opened.name, gainEdit: [], envSel: null,
     // 오토메이션 그래프가 있는 트랙은 레인을 펼쳐서 연다. 그래프가 있는 것을 바로 알 수 있게
     // 처음 한 쌍 그대로(0dB, 팬은 C)인 그래프는 그래프가 없는 것으로 본다.
     lanes: opened.tracks
@@ -2892,6 +2928,7 @@ const bindMenubar = () => {
     selectTab: pickTab,
     closeTab: dropTab,
     shiftGain,
+    onGroup: (id) => { if (id === 'mb-user' && cloudEnabled && !cloudUser) prepareSignIn(); },
     onTool: (tool) => arranger.setStretchTool(tool === 'stretch'),
     // 줄이나 판이 떠서 트랙 화면이 낮아지거나 좁아지면 고른 클립이나 트랙이 가려질 수 있다. 자리가 바뀐 다음 보이는 데로 옮긴다.
     onRoom: () => requestAnimationFrame(() => {

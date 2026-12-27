@@ -33,7 +33,7 @@ const timeCell = (ms) => {
 /**
  * @param {HTMLDialogElement} dialog
  * @param {{ list, currentId, openIds?, open, rename, remove, download }} actions
- * @param {{ watchUser, signIn, signOut, list, upload, uploading, failed, receive, remove, message } | null} cloud
+ * @param {{ watchUser, prepareSignIn, signIn, signOut, list, upload, uploading, failed, receive, remove, message } | null} cloud
  */
 export const createSaves = (dialog, actions, cloud = null) => {
   const $ = (selector) => dialog.querySelector(selector);
@@ -498,6 +498,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
     await render();
     if (dialog.open) return;
     dialog.showModal();
+    if (!user) cloud?.prepareSignIn();   // 창에 로그인 단추가 보인다
     // 열자마자 닫기(X) 단추에 포커스 테두리가 생기지 않게 이 브라우저 목록에 포커스를 둔다. 바로 화살표로 고를 수 있다.
     localWrap.focus();
     scrollToSelected(localWrap);

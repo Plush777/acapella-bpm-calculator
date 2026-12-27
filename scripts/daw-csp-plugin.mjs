@@ -11,7 +11,8 @@ import { basename } from 'node:path';
 const PAGE = 'playground.html';
 const OUTSIDE = [   // 클라우드(Firebase)가 불러오는 Google 스크립트
   'https://apis.google.com',   // 로그인 창
-  'https://www.google.com/recaptcha/', 'https://www.gstatic.com/recaptcha/',   // App Check
+  // App Check. google.com/recaptcha/ 폴더를 다 열면 그 안의 소개 페이지(about)가 쓰는 AngularJS까지 불러올 수 있어, 화면에 끼어든 글이 코드로 실행된다.
+  'https://www.google.com/recaptcha/enterprise.js', 'https://www.gstatic.com/recaptcha/',
 ];
 
 const CHARSET = '<meta charset="utf-8">';

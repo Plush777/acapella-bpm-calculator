@@ -123,7 +123,8 @@ const update = (id, change) => transact(SAVES, 'readwrite', (store) => {
 
 /**
  * 프로젝트를 칸에 넣는다. 같은 id가 있으면 덮어쓴다. savedAt은 클라우드에서 받을 때 올린 시각을 그대로 쓰려고 넘긴다.
- * base를 넘기면 칸에 그 버전(savedAt)이 들어 있을 때만 덮어쓴다(빈 칸이어야 하면 null). 다른 버전이 들어 있으면 쓰지 않고 other로 알린다.
+ * base를 넘기면 칸에 그 버전 { savedAt, name }이 들어 있을 때만 덮어쓴다(빈 칸이어야 하면 null). 다른 버전이 들어 있으면 쓰지 않고 other로 알린다.
+ * 이름만 바꾸면 저장한 시각은 그대로라서(renameSave) 이름도 본다. 그냥 덮어쓰면 다른 창에서 바꾼 이름이 되돌아간다. name을 빼고 넘기면 이름은 보지 않는다.
  * @returns 넣은 칸의 정보. 넣지 않았으면 { other: 칸에 들어 있는 것의 정보 }
  */
 export const putSave = async (id, project, blob, { savedAt = Date.now(), base } = {}) => {
@@ -136,7 +137,8 @@ export const putSave = async (id, project, blob, { savedAt = Date.now(), base } 
     size: blob.size,
     blob,
   };
-  const isOther = (stored) => base !== undefined && stored && stored.savedAt !== base;
+  const isOther = (stored) => base !== undefined && stored
+    && (stored.savedAt !== base?.savedAt || (base.name !== undefined && stored.name !== base.name));
   const before = await update(id, (store, stored) => {
     if (!isOther(stored)) store.put(entry);
   });
