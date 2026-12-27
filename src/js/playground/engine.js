@@ -21,6 +21,7 @@ import {
 } from './dj-fx.js';
 import { fadeCurve, scheduleFades } from './fade.js';
 import { createRack, latencyOf, loadPlugins, longestLatency } from './plugin-fx.js';
+import { changeRate } from './resample-job.js';
 import { startShot } from './one-shot.js';
 import { createRecord, RECORD } from './turntable.js';
 
@@ -30,6 +31,7 @@ const AHEAD = 0.5;          // 다음 반복은 지금 반복이 끝나기 이�
 const FADE = 0.004;         // 클립 앞뒤의 '틱' 소리를 막는 아주 짧은 페이드
 const HANDOFF = 0.03;       // 재생하던 소리를 레코드판에 넘기기까지 둘 여유(초). 그동안 판이 첫 토막을 받는다.
 const RESUME = 0.07;        // 판에서 손을 떼고 보통 재생이 이어받기까지(초). 그동안 판이 손 빠르기에서 제 빠르기로 돌아온다.
+const MIX_MAX_RATE = 96000; // 내보낼 때 섞는 가장 높은 샘플레이트. 모든 브라우저가 만들 수 있는 것이 여기까지다.
 
 const EQ_BANDS = {
   low: { type: 'lowshelf', frequency: 200 },
@@ -326,6 +328,31 @@ const scheduleClip = (context, { clip, buffer, ready }, destination, pass) => {
   source.start(when, offset);
   source.stop(when + duration);
   return { source, envelope, when, end: when + duration };
+};
+
+/* ---------- 내보내기의 마무리 ---------- */
+
+/** 소리에서 from번째 샘플부터 length개만 남긴다. */
+const cut = (buffer, from, length) => {
+  const { numberOfChannels, sampleRate } = buffer;
+  const out = new AudioBuffer({ numberOfChannels, length, sampleRate });
+  for (let c = 0; c < numberOfChannels; c += 1) out.copyToChannel(buffer.getChannelData(c).subarray(from, from + length), c);
+  return out;
+};
+
+/** 다 섞은 소리를 마스터 리미터에 통과시킨다. */
+const limitWhole = async (buffer) => {
+  const { numberOfChannels, length, sampleRate } = buffer;
+  const latency = limiterLatency(sampleRate);
+  const offline = new OfflineAudioContext(numberOfChannels, length + latency, sampleRate);
+  await loadDjFx(offline);
+  const limiter = createLimiter(offline);
+  const source = offline.createBufferSource();
+  source.buffer = buffer;
+  source.connect(limiter.input);
+  limiter.output.connect(offline.destination);
+  source.start();
+  return cut(await offline.startRendering(), latency, length);
 };
 
 /* ---------- 메트로놈 소리 ---------- */
@@ -879,19 +906,24 @@ export const createEngine = ({ getProject, library }) => {
     const reason = project.clips.filter(isHeard).map((clip) => library.failure(clip)).find(Boolean);
     if (reason) throw new Error(`늘이거나 피치를 조절하지 못한 클립이 있어 내보내지 않았습니다. ${reason}`);
 
-    // 프로젝트 설정의 샘플레이트로 만든다. 원본 소리의 샘플레이트가 달라도 Web Audio가 맞춰 바꾼다.
+    // 불러온 소리는 모두 소리 장치의 샘플레이트로 풀려 있으므로 섞기도 그 샘플레이트로 한다. 프로젝트 설정의 것이 다르면 다 섞은 뒤 한 번만 바꾼다.
+    // 처음부터 설정의 샘플레이트로 섞으면 브라우저가 클립마다 샘플 사이를 곧은 선으로 이어 읽어서, 높은 소리가 작아지고 없던 소리가 섞인다.
     const { sampleRate } = project.exportFormat;
+    let rate = ensureContext().sampleRate;
+    while (rate > MIX_MAX_RATE) rate /= 2;   // 딱 반이면 샘플을 하나씩 건너 읽으므로 곧은 선으로 잇지 않는다
+    const direct = rate === sampleRate;
     // 끝에 에코와 리버브 꼬리가 잘리지 않게 그만큼 더 만든다(그 효과를 쓴 트랙이 있을 때만).
     const uses = (key) => project.tracks.some((track) => readPoints(track, key).some((p) => p.db));
     const tail = Math.max(0.05, uses('echo') ? echoTail(bpmAt(project, end)) : 0, uses('reverb') ? reverbTail() : 0);
-    const length = Math.ceil((end + tail) * sampleRate);
+    const length = Math.ceil((end + tail) * rate);
     // 플러그인과 마스터 리미터가 소리를 늦추는 만큼 더 만들고, 다 만든 뒤 앞을 그만큼 잘라 낸다(처리기를 쓸 수 없을 때도 같은 만큼 늦춘다).
+    // 샘플레이트를 바꾸면 소리의 꼭대기가 조금 달라지므로, 그때는 리미터를 바꾼 뒤에 따로 거친다.
     const trackLatency = longestLatency(project.tracks);
-    const latency = trackLatency + limiterLatency(sampleRate);
-    const offline = new OfflineAudioContext(2, length + latency, sampleRate);
+    const latency = trackLatency + (direct ? limiterLatency(rate) : 0);
+    const offline = new OfflineAudioContext(2, length + latency, rate);
     // 들을 때와 같은 처리기로 만든다.
     await Promise.all([loadDjFx(offline), project.tracks.some((track) => track.plugins.length) && loadPlugins(offline)]);
-    const out = createChannel(offline, offline.destination, false, null, { limit: true });
+    const out = createChannel(offline, offline.destination, false, null, { limit: direct });
     out.apply(project.master);   // 마스터 M·S는 재생할 때만 쓴다. 내보내기는 늘 소리를 낸다.
     const fx = createReturns(offline, out.input);
 
@@ -911,12 +943,8 @@ export const createEngine = ({ getProject, library }) => {
           if (audio) scheduleClip(offline, { clip, ...audio }, channel.input, pass);
         });
     });
-    const rendered = await offline.startRendering();
-    const trimmed = new AudioBuffer({ numberOfChannels: rendered.numberOfChannels, length, sampleRate });
-    for (let c = 0; c < rendered.numberOfChannels; c += 1) {
-      trimmed.copyToChannel(rendered.getChannelData(c).subarray(latency, latency + length), c);
-    }
-    return trimmed;
+    const mix = cut(await offline.startRendering(), latency, length);
+    return direct ? mix : limitWhole(await changeRate(mix, sampleRate, Math.ceil((end + tail) * sampleRate)));
   };
 
   return {
