@@ -18,8 +18,8 @@ import { createRetimer } from './tempo-move.js';
 import { createTempoChange } from './tempo-change.js';
 import { coherenceOf, modeKey, modeOf, STRETCH_MODES } from './stretch-modes.js';
 import {
-  clearSaves, deleteSave, download, EXTENSION, getCurrentSave, getSave, listSaves, migrateLegacy, moveSave, packProject, putSave, renameSave,
-  safeName, setCurrentSave, unpackProject,
+  clearSaves, deleteSave, download, EXTENSION, getCurrentSave, getSave, listSaves, migrateLegacy, moveSave, packProject, putSave, readProject,
+  renameSave, safeName, setCurrentSave, unpackProject,
 } from './project-file.js';
 import { createMenubar } from './menubar.js';
 import { createContextMenu } from './context-menu.js';
@@ -2058,8 +2058,7 @@ const receiveCloud = async (item) => {
   try {
     if (choice === 'both') uploadSaved(await moveToCopy(local), { quiet: true });
     const blob = await downloadCloud(item.id);
-    const { project: loaded } = await unpackProject(blob);
-    const { other } = await putSave(item.id, { ...loaded, name: item.name }, blob, {
+    const { other } = await putSave(item.id, { ...await readProject(blob), name: item.name }, blob, {
       savedAt: item.savedAt,
       base: choice === 'both' || !local ? null : { savedAt: local.savedAt },
     });

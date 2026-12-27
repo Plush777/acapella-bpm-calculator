@@ -118,7 +118,20 @@ export const createLibrary = ({ onFail, inUse }) => {
   const listeners = new Set();
   let uses = 0;   // 만든 소리를 쓴 순서를 적는 번호
 
-  const notify = () => listeners.forEach((listener) => listener());
+  let telling = false;   // 곧 알리려고 하는지
+
+  /**
+   * 달라졌다고 구독자에게 알린다. 프로젝트를 열며 클립을 모두 맡길 때처럼 잇달아 부르면 끝난 뒤 한 번만 알린다.
+   * 알릴 때마다 화면을 다시 그리고 재생을 다시 예약하므로, 클립마다 알리면 여는 동안 화면이 멈춘다.
+   */
+  const notify = () => {
+    if (telling) return;
+    telling = true;
+    queueMicrotask(() => {
+      telling = false;
+      listeners.forEach((listener) => listener());
+    });
+  };
 
   const entryOf = (clip) => sources.get(clip.sourceId)?.stretched.get(renderKey(clip));
 
