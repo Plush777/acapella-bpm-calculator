@@ -4012,6 +4012,25 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .win-table .c-state { width: 104px; }
 
+/* 목록이 좁으면(폰) 이름이 읽히는 폭이 남도록 트랙과 클립 수, 크기의 순서로 열을 빼고, 저장한 시각을 짧게 적는다(saves.js의 timeCell) */
+.win-list { container: win-list / inline-size; }
+
+@container win-list (max-width: 540px) {
+  .win-table .c-num:not(.c-size) { display: none; }
+
+  .win-table:has(tr.empty) thead { display: none; }   /* 빈 목록의 안내는 여러 열에 걸친 칸이라, 뺀 열의 자리가 남아 열 이름이 밀린다 */
+}
+
+@container win-list (max-width: 440px) {
+  .win-table :is(.c-size, .c-far) { display: none; }
+
+  .win-table :is(th, td) { padding-inline: 6px; }
+
+  .win-table .c-time { width: 98px; }
+
+  .win-table .c-state { width: 86px; }
+}
+
 .win-table tbody tr { cursor: default; }
 
 .win-table tbody tr[data-id]:hover td { background: rgb(255 255 255 / 0.05); }
@@ -5315,6 +5334,8 @@ select.np-input { width: 132px; }
   }
 
   .ph-step:active { background: linear-gradient(#414145, #515155); box-shadow: var(--key-down); }
+
+  .win-keys { display: none; }   /* 저장한 프로젝트 창의 더블클릭과 Enter 안내. 폰에서는 열기 단추로 연다 */
 
   /* 콘솔: 트랙 화면과 겹쳐 띄우지 않고 한 화면을 다 쓴다. 트랙 화면은 없애지 않고 가려 두어야 스크롤한 자리가 남는다. */
   .pg-app > .console { display: none; }

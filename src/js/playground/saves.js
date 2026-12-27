@@ -19,6 +19,17 @@ export const timeText = (ms) => new Date(ms).toLocaleString('ko-KR', {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
 });
 
+/** 목록에 적는 저장 시각. 목록이 좁으면 올해 것은 연도를, 지난해까지의 것은 시각을 감춘다(playground.css의 .c-far). */
+const timeCell = (ms) => {
+  const text = timeText(ms);
+  if (new Date(ms).getFullYear() === new Date().getFullYear()) {
+    const at = text.indexOf(' ') + 1;
+    return `<span class="c-far">${text.slice(0, at)}</span>${text.slice(at)}`;
+  }
+  const at = text.lastIndexOf(' ');
+  return `${text.slice(0, at)}<span class="c-far">${text.slice(at)}</span>`;
+};
+
 /**
  * @param {HTMLDialogElement} dialog
  * @param {{ list, currentId, openIds?, open, rename, remove, download }} actions
@@ -130,7 +141,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
       const selected = item.id === selectedLocal;
       return `<tr data-id="${escape(item.id)}" class="${selected ? 'selected' : ''}${current ? ' current' : ''}" aria-selected="${selected}">
         <td class="c-name"><span class="name">${escape(item.name)}</span>${note ? `<span class="row-note">(${note})</span>` : ''}</td>
-        <td class="c-time">${timeText(item.savedAt)}</td>
+        <td class="c-time">${timeCell(item.savedAt)}</td>
         <td class="c-num">${item.tracks}</td>
         <td class="c-num">${item.clips}</td>
         <td class="c-num c-size">${sizeText(item.size)}</td>
@@ -160,7 +171,7 @@ export const createSaves = (dialog, actions, cloud = null) => {
       const selected = item.id === selectedCloud;
       return `<tr data-id="${escape(item.id)}" class="${selected ? 'selected' : ''}" aria-selected="${selected}">
         <td class="c-name"><span class="name">${escape(item.name)}</span></td>
-        <td class="c-time">${timeText(item.savedAt)}</td>
+        <td class="c-time">${timeCell(item.savedAt)}</td>
         <td class="c-num">${item.tracks}</td>
         <td class="c-num">${item.clips}</td>
         <td class="c-num c-size">${sizeText(item.size)}</td>
