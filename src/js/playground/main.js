@@ -54,7 +54,7 @@ import { clearPads, countPads, createDj, playPadOf } from './dj.js';
 import { clearSongs, countSongs } from './dj-songs.js';
 import { playControlOf } from './dj-play.js';
 import { knobKeyOf } from './dj-deck.js';
-import { isApp, SITE } from './platform.js';
+import { isApp, LATEST_RELEASE, SITE } from './platform.js';
 import { createSoloPlay } from '../features/solo-play.js';
 import { createHiddenClock } from './hidden-clock.js';
 
@@ -2614,7 +2614,8 @@ const downloadProject = async () => {
   settleTyping();
   const filename = `${safeName(project.name)}${EXTENSION}`;
   const saved = await download(packProject(project, library.all()), filename);
-  toast(saved ? `'${filename}' 파일로 내보냈습니다. 다운로드 폴더를 확인하세요.` : NOT_SAVED, 4000);
+  // PC 앱은 저장할 곳을 사용자가 골랐으므로 다운로드 폴더를 말하지 않는다.
+  toast(saved ? `'${filename}' 파일로 내보냈습니다.${window.pgApp ? '' : ' 다운로드 폴더를 확인하세요.'}` : NOT_SAVED, 4000);
 };
 /** 단축키와 사용법 창. 그냥 열면 브라우저가 창 안의 단추에 포커스를 주며 그리로 스크롤하므로, 목록에 포커스를 두고 늘 맨 위부터 보인다. */
 const openHelp = () => {
@@ -2769,6 +2770,8 @@ const bindMenubar = () => {
     home: goCalculator,
     // 작업 중인 화면을 떠나지 않게 새 창으로 연다. 앱에는 이 페이지가 없어 웹사이트를 기본 브라우저로 연다.
     privacy: () => window.open(isApp() ? `${SITE}privacy.html` : 'privacy.html', '_blank', 'noopener'),
+    // PC 앱에만 보인다. 앱은 스스로 새 버전을 찾지 않으므로(인터넷에 접속하지 않는다), 받는 곳을 브라우저로 열어 번호를 견주게 한다.
+    update: () => window.open(LATEST_RELEASE, '_blank', 'noopener'),
     undo,
     redo,
     delete: deleteSelected,
@@ -2819,11 +2822,17 @@ const bindMenubar = () => {
     'track-gain': () => actions.setClipEdit(view.track, view.gainEdit.includes(view.track) ? 'clips' : 'gain'),
   };
   // 열린 프로젝트가 없어도 쓸 수 있는 명령. 나머지는 보이는 프로젝트가 있어야 하므로 끈다.
-  const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'withdraw', 'import', 'home', 'help', 'privacy', 'dj-play']);
+  const withoutTabs = new Set(['new', 'open', 'saves', 'sign-in', 'sign-out', 'withdraw', 'import', 'home', 'help', 'update', 'privacy', 'dj-play']);
   const withDj = new Set(['dj-kinds', 'samples']);   // 프로젝트가 없어도 믹스를 보고 있으면 쓸 수 있는 명령
   // 믹스에서는 트랙 화면과 프로젝트 재생이 보이지 않으므로, 보이지 않는 것을 바꾸는 명령은 끈다.
   const notInPlay = ['undo', 'redo', 'copy', 'paste', 'delete', 'merge', 'cut', 'fit', 'transpose', 'select-all', 'deselect', 'tempo', 'snap', 'zoom-in', 'zoom-out',
     'add-track', 'move-track-up', 'move-track-down', 'remove-track', 'remove-all-tracks', ...PLUGIN_TYPES.map((type) => `plugin-${type}`), 'play', 'rewind', 'back', 'forward', 'loop', 'metronome'];
+
+  if (window.pgApp?.version) {
+    const update = byId('menubar').querySelector('[data-act="update"]');
+    update.hidden = false;
+    update.firstElementChild.textContent = `새 버전 확인 (지금 ${window.pgApp.version})`;
+  }
 
   // 로고도 계산기로 가기 전에 저장하지 않은 것을 묻는다. Ctrl, 가운데 단추로 새 탭에 여는 것은 막지 않는다.
   byId('mb-app').addEventListener('click', (event) => {

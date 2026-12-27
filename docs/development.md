@@ -27,6 +27,10 @@ npm run desktop:mac             # Mac 설치 파일 만들기 (Mac에서)
 
 설치 파일은 `electron/release` 폴더에 만들어진다. Windows에서는 프로젝트 폴더 경로가 너무 길면 앱이 실행되지 않으니 `C:\dev\acapella-bpm-calculator`처럼 짧은 경로에 둔다.
 
+- 새 버전을 낼 때는 먼저 `electron/package.json`의 `version`을 올린다. 앱의 도움말 메뉴에 이 번호가 `새 버전 확인 (지금 1.0.0)`처럼 보이고, 사용자는 GitHub 릴리스의 번호와 견준다. 앱이 스스로 새 버전을 찾거나 받지는 않는다.
+- `electron` 폴더에 파일을 더하면 `package.json`의 `build.files`에도 적는다. 적지 않으면 설치한 앱에 들어가지 않아 앱이 켜지지 않는다.
+- `electron/build/installer.nsh`는 Windows 설치 파일에 더해진다. 앱을 지울 때 저장한 프로젝트도 함께 지울지 묻는다.
+
 ### 안드로이드 앱 (Capacitor)
 
 Android Studio에 들어 있는 Java가 25 이상이면 빌드 도구가 지원하지 않는다. Java 21(예: [Eclipse Temurin 21](https://adoptium.net/temurin/releases/?version=21))을 설치하고 Android Studio의 **Settings > Build, Execution, Deployment > Build Tools > Gradle > Gradle JDK**를 21로 바꾼다. 명령으로 빌드할 때는 `JAVA_HOME`을 Java 21 폴더로 지정한다.
@@ -111,7 +115,7 @@ npm run android          # Android Studio로 열기
 | `public` | 빌드할 때 그대로 복사하는 파일. 파비콘, 아이콘(플레이그라운드와 계산기는 `img/studio-icons.svg`, 나머지 페이지는 `img/icons.svg`), 저작권 고지(`licenses.txt`) |
 | `assets` | 로고, 앱 아이콘, 시작 화면, 물결 그림의 원본 |
 | `scripts` | 그림, 영상, 글꼴, 효과음, 고지, 안드로이드 빌드용 스크립트 |
-| `electron` | PC 앱. 샘플 브라우저의 사이트 창은 `samples.cjs`, `preload.cjs`, 브라우저 창으로 열기는 `external-browser.cjs` |
+| `electron` | PC 앱. 샘플 브라우저의 사이트 창은 `samples.cjs`, `preload.cjs`, 브라우저 창으로 열기는 `external-browser.cjs`, 마이크나 위치 같은 권한은 `permissions.cjs`, Windows 설치 파일에 더하는 것은 `build/installer.nsh` |
 | `android`, `ios`, `capacitor.config.json` | 모바일 앱 프로젝트와 설정 |
 | `store` | 플레이스토어 등록 자료 |
 | `vite.config.js` | 웹용과 앱용(`--mode app`)에 담을 화면을 나눈다. DAW 페이지에는 실행할 수 있는 스크립트를 정한 규칙(CSP)을 적어 넣는다(`scripts/daw-csp-plugin.mjs`). 다른 사이트의 스크립트를 새로 쓰려면 그 파일에 주소를 더한다 |

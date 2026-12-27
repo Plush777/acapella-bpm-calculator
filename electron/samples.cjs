@@ -6,6 +6,7 @@ const fs = require('node:fs/promises');
 const { mkdirSync } = require('node:fs');
 const path = require('node:path');
 const { app, BrowserWindow, ipcMain, session, shell } = require('electron');
+const { SITE_PERMISSIONS, limitPermissions } = require('./permissions.cjs');
 const { createDock, downloadDirOf, findBrowser, openInBrowser, restartBrowser } = require('./external-browser.cjs');
 
 // 플레이그라운드 창마다 브라우저 창 도킹 관리자 하나(webContents id -> dock)
@@ -21,6 +22,7 @@ const AUDIO_FILE = /\.(mp3|wav|wave|ogg|oga|opus|m4a|aac|flac|webm|aif|aiff)$/i;
 
 // Splice 웹은 "Splice 앱에서 열기"처럼 splice:// 주소로 데스크톱 앱에 넘기기도 한다. 이런 주소만 운영체제에 넘긴다.
 const EXTERNAL_SCHEMES = new Set(['splice:']);
+const isExternal = (url) => URL.canParse(url) && EXTERNAL_SCHEMES.has(new URL(url).protocol);
 
 const rootDir = () => path.join(app.getPath('userData'), 'samples');
 
@@ -188,6 +190,9 @@ const attachSamples = (win) => {
     // 샘플 사이트 세션에서만 일반 Chrome과 같은 값으로 보낸다. 사람 확인은 사용자가 직접 한다.
     const ses = session.fromPartition(SITES[site].partition);
     ses.setUserAgent(browserUserAgent(ses.getUserAgent()));
+    // 사이트가 마이크, 위치, 알림 같은 것을 물으면 거절한다. 다른 앱을 여는 것(openExternal)은 위에 적은 주소만 된다.
+    limitPermissions(ses, (permission, details) => SITE_PERMISSIONS.has(permission)
+      || (permission === 'openExternal' && isExternal(details.externalURL)));
   }
 
   // 화면이 만드는 <webview>는 정해 둔 사이트와 세션으로만 열고, Node나 미리 읽는 스크립트를 넣지 못하게 막는다.
