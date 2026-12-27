@@ -190,6 +190,7 @@ const remember = (previous, to = history) => {
  */
 const commit = (next, { clips = false, record = true } = {}) => {
   if (next === project) return;
+  endTurn();
   if (record) remember(project);
   project = next;
   markDirty();
@@ -209,11 +210,23 @@ const turn = (next, final) => {
   project = next;
   markDirty();
   engine.syncMix();
-  if (final) {
-    remember(mixBase);
-    mixBase = null;
-    renderPhone();   // 실행 취소 단추
-  }
+  if (final) endTurn();
+};
+
+/** 콘솔에서 바꾸는 값들. 끄는 동안 바뀌지 않는 오토메이션 그래프는 길 수 있어 뺀다. */
+const mixText = ({ tracks, master, metronomeBus }) => JSON.stringify([tracks.map(({ automation, ...track }) => track), master, metronomeBus]);
+
+/**
+ * 끌던 페이더나 노브의 값을 실행 취소 기록에 남긴다. 끌었다가 처음 자리에 도로 놓았으면 남기지 않는다.
+ * 브라우저는 처음 자리에 도로 놓은 페이더를 바뀐 것으로 알리지 않는다(change). 그래서 손을 떼면 늘 부른다(bindSettle).
+ */
+const endTurn = () => {
+  if (!mixBase) return;
+  const base = mixBase;
+  mixBase = null;
+  if (mixText(base) === mixText(project)) project = base;
+  else remember(base);
+  renderPhone();   // 실행 취소 단추
 };
 
 const replaceClip = (clip) => replaceClips([clip]);
@@ -247,6 +260,7 @@ const selectedClips = () => view.selection
 const pruneSelection = () => setSelection(view.selection.filter((id) => clipOf(project, id)), view.selected);
 
 const undo = () => {
+  endTurn();
   if (!history.past.length) return;
   history.future.push(project);
   project = history.past.pop();
@@ -254,6 +268,7 @@ const undo = () => {
 };
 
 const redo = () => {
+  endTurn();
   if (!history.future.length) return;
   history.past.push(project);
   project = history.future.pop();
@@ -285,6 +300,28 @@ let pressing = false;   // 마우스나 손가락으로 무언가 누르고 있�
  */
 const handsOff = async () => {
   while (pressing) await new Promise((resolve) => { setTimeout(resolve, 50); });
+};
+
+/* ---------- 누르고 있는 동안 그리기 미루기 ---------- */
+//
+// 화면을 새로 그리면 누르고 있는 단추나 클립이 새것으로 바뀌어 클릭과 끌기가 사라진다.
+// 글자 칸에 치던 값을 다른 곳을 누를 때 넣으면(bindSettle) 바로 이 일이 생기므로, 손을 뗄 때까지 그리기를 미뤄 둔다.
+
+let putOff = null;   // 미뤄 둔 그리기(Set). 미루지 않을 때는 null
+
+/** 화면을 통째로 새로 그리는 함수가 맨 먼저 부른다. 미루는 중이면 적어 두고 true를 돌려준다. */
+const waits = (draw) => {
+  putOff?.add(draw);
+  return Boolean(putOff);
+};
+
+/** 미뤄 둔 그리기를 지금 한다. */
+const drawNow = () => {
+  if (!putOff) return;
+  const draws = putOff;
+  putOff = null;
+  draws.forEach((draw) => draw());
+  arranger.freeze(false);
 };
 
 const baseName = (name) => name.replace(/\.[^.]+$/, '');
@@ -386,6 +423,7 @@ const renderTransport = () => {
 
 const startPlay = () => {
   view.playFrom = view.playhead;
+  arranger.catchUp();
   // 늘이거나 피치를 조절하지 못한 클립은 재생을 누를 때 다시 해 본다. 메모리가 비었거나 인터넷이 다시 이어졌을 수 있다.
   project.clips.filter((clip) => library.failure(clip)).forEach((clip) => library.prepare(clip));
   engine.play(view.playhead);
@@ -421,6 +459,7 @@ const togglePlay = () => (engine.isPlaying() ? stopTransport() : startPlay());
 
 const seek = (time) => {
   view.playhead = Math.max(0, time);
+  arranger.catchUp();
   if (engine.isPlaying()) {
     view.playFrom = view.playhead;
     engine.play(view.playhead);
@@ -785,12 +824,16 @@ const pluginWindow = createPluginWindow(byId('plugin'), { getProject, actions, s
 /* ---------- 퍼포먼스와 믹스 (dj.js) ---------- */
 
 /**
- * 퍼포먼스의 녹화 한 번을 마친다. 녹화를 시작하기 전 상태(base)를 실행 취소 기록에 하나만 남겨 한 번에 되돌린다.
+ * 퍼포먼스의 녹화 한 번을 마친다. 실행 취소 기록에 하나만 남겨, 녹화한 것을 한 번에 되돌린다.
  * 녹화 중에 놓은 효과음 클립은 기록 없이 이미 들어가 있고, 노브 움직임(next)은 여기서 넣는다.
+ * without(p)는 프로젝트 p에서 이번 녹화가 놓은 것을 뺀 것이다. 녹화하는 동안 따로 한 편집(이름 바꾸기, 클립 옮기기 등)은 되돌리지 않고 남겨야 하고,
+ * 그 편집들의 기록에도 그때까지 놓은 효과음 클립이 함께 찍혀 있어, 거기서도 뺀다. 그러지 않으면 더 되돌렸을 때 효과음이 되살아난다.
  * written은 그래프를 남긴 트랙마다 { trackId, keys(남긴 항목들) }다.
  */
-const finishDjTake = (base, next, { written, clips }) => {
-  remember(base);
+const finishDjTake = (without, next, { written, clips }) => {
+  endTurn();
+  history.past = history.past.map(without);
+  remember(without(project));
   view.lanes = [...new Set([...view.lanes, ...written.map(({ trackId }) => trackId)])];   // 남긴 그래프가 보이게 레인을 편다
   if (next !== project) commit(next, { clips: true, record: false });
   else {
@@ -861,10 +904,9 @@ const deleteSelected = () => {
 };
 
 /** Delete 키. 고른 클립이나 그래프 구간이 있으면 그것을 지우고, 없으면 고른 트랙을 지울지 묻는다. */
-const deleteByKey = (event) => {
+const deleteByKey = () => {
   if (view.envSel || view.selection.length) deleteSelected();
-  // 클립을 지우고도 키를 누르고 있었다고 트랙까지 묻지 않게, 되풀이되는 입력은 받지 않는다.
-  else if (!event.repeat) actions.removeTrack(view.track);
+  else actions.removeTrack(view.track);
 };
 
 /** 고른 클립들을 복사해 둔다. 붙여넣기 전에 원본 클립을 바꾸거나 지워도 복사한 내용은 그대로다. */
@@ -878,14 +920,15 @@ const copySelected = () => {
     toast('복사할 클립을 클릭해 먼저 골라 주세요.');
     return;
   }
-  view.clipboard = clips.map((clip) => ({ ...clip }));
+  // row: 몇 번째 트랙의 클립인지. 다른 탭에 붙여 넣으면 그 프로젝트에는 이 트랙이 없으므로, 트랙 사이의 간격을 이것으로 안다.
+  view.clipboard = clips.map((clip) => ({ ...clip, row: project.tracks.findIndex(({ id }) => id === clip.trackId) }));
   view.copied = 'clips';
   const what = clips.length === 1 ? `'${clips[0].name}' 클립을` : `클립 ${clips.length}개를`;
   toast(`${what} 복사했습니다. 붙여넣을 트랙을 누르고 Ctrl+V를 누르세요.`);
 };
 
 /**
- * 복사한 클립들을 고른 트랙의 재생선 위치에 놓는다. 고른 트랙이 없으면 원래 트랙에 놓는다.
+ * 복사한 클립들을 고른 트랙의 재생선 위치에 놓는다. 고른 트랙이 없으면 원래 트랙에, 다른 탭에서 복사했으면 첫 트랙부터 놓는다.
  * 여러 개를 복사했으면 서로의 간격과 트랙 차이를 그대로 지킨다. 맨 앞 클립이 재생선에,
  * 가장 위 트랙의 클립이 고른 트랙에 온다. 트랙이 모자라면 새로 만든다.
  */
@@ -900,20 +943,21 @@ const pasteClip = () => {
     return;
   }
   let next = project;
-  // 복사한 트랙이 이 프로젝트에 없으면(다른 탭에서 복사) 모두 같은 트랙에 놓는다.
-  const indexOf = (trackId) => Math.max(0, next.tracks.findIndex((t) => t.id === trackId));
-  const top = Math.min(...copied.map((clip) => indexOf(clip.trackId)));
+  // 복사한 트랙이 모두 이 프로젝트에 있으면 지금 그 트랙들의 자리를, 하나라도 없으면(다른 탭에서 복사했거나 그사이 지웠으면) 복사할 때의 자리를 쓴다.
+  const here = copied.every((clip) => trackOf(project, clip.trackId));
+  const rowOf = (clip) => (here ? project.tracks.findIndex((t) => t.id === clip.trackId) : clip.row);
+  const top = Math.min(...copied.map(rowOf));
   const target = next.tracks.findIndex((t) => t.id === view.track);
-  const base = target >= 0 ? target : top;
+  const base = target >= 0 ? target : (here ? top : 0);
   const first = Math.min(...copied.map((clip) => clip.start));
   const trackAt = (index) => {
     while (next.tracks.length <= index) next = { ...next, tracks: [...next.tracks, createTrack(next.tracks.length)] };
     return next.tracks[index];
   };
-  const clips = copied.map((clip) => ({
+  const clips = copied.map(({ row, ...clip }) => ({
     ...clip,
     id: newId('c'),
-    trackId: trackAt(base + indexOf(clip.trackId) - top).id,
+    trackId: trackAt(base + rowOf({ ...clip, row }) - top).id,
     start: view.playhead + clip.start - first,
   }));
   const track = trackAt(base);
@@ -1333,6 +1377,7 @@ const renderBar = () => {
 };
 
 const renderAll = () => {
+  if (waits(renderAll)) return;
   renderBar();
   renderTitle();
   arranger.render();
@@ -2110,6 +2155,7 @@ const tabStrip = createTabs(byId('tabstrip'), {
   // + 단추와 탭 줄 빈 곳 더블클릭도 메뉴의 '새 프로젝트'처럼 설정 창을 먼저 연다.
   add: () => newProject(),
   rename: renameTab,
+  redraw: () => renderTabs(),
 });
 
 /** 탭 줄에 그릴 탭들. 폰 화면의 메뉴 서랍도 이 목록을 보인다. */
@@ -2124,6 +2170,7 @@ const tabList = () => {
 };
 
 const renderTabs = () => {
+  if (waits(renderTabs)) return;
   const inDj = isDjMode();
   const strip = tabList();
   tabStrip.render(strip);
@@ -2177,12 +2224,14 @@ const keepScroll = () => {
 };
 const applyScroll = () => {
   if (isDjMode()) return;
+  drawNow();   // 트랙 화면의 폭이 이 프로젝트에 맞아야 그 자리까지 밀린다
   const arrangerEl = byId('arranger');
   [arrangerEl.scrollLeft, arrangerEl.scrollTop] = activeTab.state.scroll;
 };
 
 /** 지금 탭(activeTab)의 상태를 탭에 넣어 둔다. */
 const stash = () => {
+  endTurn();
   activeTab.project = project;
   activeTab.history = { past: history.past, future: history.future };
   TAB_FIELDS.forEach((key) => { activeTab.state[key] = view[key]; });
@@ -3622,20 +3671,53 @@ const bindSelects = () => {
   });
 };
 
+const CLICK_WAIT = 100;   // 손을 떼고 클릭이 오기까지(ms). 손가락은 마우스보다 조금 늦게 온다
+
+/**
+ * 글자 칸(인스펙터, 템포, 트랙과 프로젝트 이름, 그래프 점의 값)에 치다가 곧바로 다른 곳을 누르면, 누른 일보다 치던 값을 먼저 넣는다.
+ * 트랙 화면은 누르기를 스스로 다뤄서 칸이 포커스를 놓지 않는다. 그대로 두면 클립 A에 치던 값이 그다음에 고른 클립 B에 들어가고,
+ * 이어서 누른 Space 같은 단축키도 칸이 가져간다. 값을 넣으면 화면을 새로 그리므로 손을 뗄 때까지 미룬다(putOff).
+ */
+const bindSettle = () => {
+  const settle = async ({ target }) => {
+    const field = document.activeElement;
+    if (!isTyping(field) || field.contains(target) || field.closest('dialog')) return;
+    putOff ??= new Set();
+    arranger.freeze(true);
+    settleTyping();
+    do {
+      await handsOff();
+      await new Promise((resolve) => { setTimeout(resolve, CLICK_WAIT); });
+    } while (pressing);
+    drawNow();
+  };
+  // 손가락으로 단추를 누를 때는 뗄 때 넣는다. 닿자마자 칸을 벗어나면 폰의 자판이 내려가며 화면이 밀려, 엉뚱한 단추가 눌린다.
+  window.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch' || byId('arranger').contains(event.target)) settle(event);
+  }, true);
+  window.addEventListener('pointerup', (event) => {
+    if (event.pointerType === 'touch') settle(event);
+  }, true);
+  // 페이더의 change는 손을 뗀 바로 뒤에 온다. 그 뒤에도 끝나지 않은 것만 마무리한다. 그사이 다른 것을 끌기 시작했으면 그 손을 뗄 때 한다.
+  ['pointerup', 'pointercancel'].forEach((type) => window.addEventListener(type, () => {
+    setTimeout(() => { if (!pressing) endTurn(); });
+  }, true));
+};
+
 const bindKeys = () => {
   window.addEventListener('keydown', (event) => {
     const mod = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
     if (mod && key === 's') {
       event.preventDefault();
-      if (!tabs.length) return;   // 빈 화면에서는 저장할 프로젝트가 보이지 않는다.
+      if (!tabs.length || event.repeat) return;   // 빈 화면에서는 저장할 프로젝트가 보이지 않는다.
       if (event.shiftKey) downloadProject();
       else save();
       return;
     }
     if (mod && key === 'o') {
       event.preventDefault();
-      byId('file-project').click();
+      if (!event.repeat) byId('file-project').click();
       return;
     }
     if (event.key === 'F1') {
@@ -3719,14 +3801,16 @@ const bindKeys = () => {
       KeyX: toggleConsole,
       KeyB: samples.toggle,
       Home: () => seek(0),
-      Delete: () => deleteByKey(event),
-      Backspace: () => deleteByKey(event),
+      Delete: deleteByKey,
+      Backspace: deleteByKey,
       Escape: () => actions.select(null),
     };
     const handle = handlers[event.code];
     if (!handle) return;
     event.preventDefault();
-    handle();
+    // 누르고 있어 되풀이되는 입력은 받지 않는다. 재생이 수십 번 새로 시작하고, M과 L은 실행 취소 기록을 다 채워 그 전의 편집을 되돌릴 수 없게 되고,
+    // Delete는 클립을 지운 다음 트랙까지 지울지 묻는다.
+    if (!event.repeat) handle();
   });
 
   window.addEventListener('beforeunload', (event) => {
@@ -3798,6 +3882,7 @@ bindBar();
 bindInspector();
 bindLayout();
 bindKeys();
+bindSettle();
 bindSelects();
 bindDeselect();
 renderAll();

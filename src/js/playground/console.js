@@ -367,7 +367,7 @@ export const bindMixControls = (root, change) => {
   root.addEventListener('keydown', (event) => {
     const knob = event.target.closest('.knob');
     const dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
-    if (!knob || !dir) return;
+    if (!knob || !dir || event.ctrlKey || event.metaKey || event.altKey) return;   // Ctrl+← →는 트랙 화면의 확대, 축소다
     event.preventDefault();
     const step = Number(knob.dataset.step) * (event.shiftKey ? 10 : 1);
     const value = quantize(knob, Number(knob.dataset.value) + dir * step);

@@ -79,6 +79,7 @@ const FADE_HIT = 5;        // 페이드 선을 오른쪽 클릭한 것으로 보
 const FADE_GRIP = 14;      // 페이드 손잡이의 폭(px). playground.css의 .fade-grip과 맞춘다.
 const FADE_ROOM = 44;      // 클립이 이보다 좁으면(px) 페이드 손잡이를 숨긴다. 옮기고 자를 자리가 남아야 한다.
 const TIP_HIT = 6;         // 오토메이션 선 값을 툴팁으로 보이는 거리(px)
+const WHEEL_LINE = 33;     // 휠을 줄 수로 알리는 브라우저(Firefox)에서 한 줄을 몇 px로 볼지. 휠 한 칸이 세 줄이라 다른 브라우저의 100px과 같아진다.
 const SHOT_LINGER = 900;   // 효과음이 끝난 뒤 그 모양을 더 두는 시간(ms). 0.2초짜리 Clap도 길이를 읽을 수 있게 한다. playground.css의 .shot-clip.done과 맞춘다.
 
 /** 누른 곳이 el의 스크롤바인지. 스크롤바를 눌러도 이벤트는 el 자신을 누른 것으로 들어온다. */
@@ -424,6 +425,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   };
 
   let naming = null;   // 이름을 고치는 중이라 다시 그리지 않고 남겨 둔 트랙 헤더
+  let frozen = false;  // 다시 그리기를 미루는 중인지(freeze)
 
   /**
    * 트랙 화면을 새로 그린 것으로 바꾼다. 트랙 이름을 고치는 중이면 그 트랙 헤더만 그대로 두고 앞뒤를 바꾼다.
@@ -447,7 +449,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   };
 
   const render = () => {
-    if (dragging) {
+    if (dragging || frozen) {
       deferred = true;
       return;
     }
@@ -495,6 +497,21 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     movePlayhead(view.playhead);
     // 새로 만든 헤더의 미터는 비어 있다. 다음 화면까지 두면 콘솔 높이를 끄는 동안 미터 피크가 -∞로 깜빡이므로 바로 채운다.
     drawMeters();
+  };
+
+  /** on이면 다시 그리기를 미루고, 아니면 미뤄 둔 것을 그린다. 누르고 있는 단추나 클립이 새것으로 바뀌면 클릭과 끌기가 사라지기 때문이다. */
+  const freeze = (on) => {
+    frozen = on;
+    if (!on && deferred) render();
+  };
+
+  /**
+   * 끄는 동안 화면이 밀려도(휠) 손이 가리키는 자리는 바뀌므로 run을 부른다. run은 마지막 손 위치로 다시 맞춘다.
+   * 그만 듣는 함수를 돌려준다.
+   */
+  const whileScrolling = (run) => {
+    root.addEventListener('scroll', run);
+    return () => root.removeEventListener('scroll', run);
   };
 
   const drawClip = (el, draft) => {
@@ -654,8 +671,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   const dragPoint = (event, spec, index) => {
     const { scale, svg, pad, holder } = spec;
     const points = (spec.points || []).map((p) => ({ ...p }));
-    const rect = svg.getBoundingClientRect();
-    const dbOf = (clientY) => scale.toValue(levelOfY(clientY - rect.top, rect.height, pad));
+    const dbOf = (clientY) => {
+      const { top, height } = svg.getBoundingClientRect();   // 끄는 동안 화면이 위아래로 밀릴 수 있어 그때그때 잰다
+      return scale.toValue(levelOfY(clientY - top, height, pad));
+    };
     const timeOf = (ev) => clamp(spec.snapT(spec.toT(ev.clientX), ev), spec.range[0], spec.range[1]);
     const startX = event.clientX;
     const startY = event.clientY;
@@ -685,15 +704,19 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     const look = scale === CLIP_GAIN ? 'gain' : '';
     showTip(event.clientX, event.clientY, scale.text(points[i].db), look);
 
+    let last = event;
     const onMove = (ev) => {
+      last = ev;
       if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_START) return;
       moved = true;
       place(ev);
       spec.draw(points);
       showTip(ev.clientX, ev.clientY, scale.text(points[i].db), look);
     };
+    const stopScroll = whileScrolling(() => { if (moved) onMove(last); });
 
     const onUp = () => {
+      stopScroll();
       holder.removeEventListener('pointermove', onMove);
       holder.removeEventListener('pointerup', onUp);
       holder.removeEventListener('pointercancel', onUp);
@@ -723,14 +746,18 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     dragging = true;
     hideTip();
 
+    let last = event;
     const onMove = (ev) => {
+      last = ev;
       if (!draftSel && Math.abs(ev.clientX - startX) < DRAG_START) return;
       const to = pick(ev);
       draftSel = { ...spec.ref, from: Math.min(from, to), to: Math.max(from, to) };
       spec.redraw();
     };
+    const stopScroll = whileScrolling(() => { if (draftSel) onMove(last); });
 
     const onUp = () => {
+      stopScroll();
       holder.removeEventListener('pointermove', onMove);
       holder.removeEventListener('pointerup', onUp);
       holder.removeEventListener('pointercancel', onUp);
@@ -1188,11 +1215,29 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     if (px(time) > parseFloat(sheet.style.getPropertyValue('--lane')) - 200) render();
   };
 
-  /** 재생선이 화면 밖으로 나가면 따라간다. */
+  let seenLeft = 0;     // follow가 마지막으로 본 가로 스크롤 자리. 그사이 달라졌으면 사용자가 화면을 민 것이다.
+  let astray = false;   // 사용자가 재생선이 없는 곳으로 화면을 밀어 두고 보는 중인지
+
+  /**
+   * 재생선이 화면 밖으로 나가면 따라간다. 매 화면마다 부른다.
+   * 사용자가 화면을 밀어 다른 곳을 보고 있으면 재생선이 다시 보일 때까지 따라가지 않는다. 바로 되돌려 놓으면 재생하는 동안 다른 곳을 볼 수 없다.
+   * 클립이나 그래프를 끄는 동안에도 따라가지 않는다. 놓을 자리가 손 밑에서 밀려난다.
+   */
   const follow = (time) => {
+    if (dragging) return;
     const x = px(time);
     const visible = root.clientWidth - head();
-    if (x < root.scrollLeft || x > root.scrollLeft + visible - 40) root.scrollLeft = Math.max(0, x - 40);
+    const out = x < root.scrollLeft || x > root.scrollLeft + visible - 40;
+    if (!out) astray = false;
+    else if (root.scrollLeft !== seenLeft) astray = true;
+    else if (!astray) root.scrollLeft = Math.max(0, x - 40);
+    seenLeft = root.scrollLeft;
+  };
+
+  /** 다른 곳을 보고 있었어도 다음 follow부터 다시 따라가게 한다(재생을 시작하거나 재생선을 옮겼을 때). */
+  const catchUp = () => {
+    astray = false;
+    seenLeft = root.scrollLeft;
   };
 
   /* ---------- 나고 있는 효과음 (퍼포먼스의 패드) ---------- */
@@ -1290,6 +1335,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     drawShots();
     added.forEach(({ start, length }) => {
       extend(start + length);
+      catchUp();
       follow(start);   // 멈춘 채 다른 곳을 보고 있었으면 누른 자리가 보이게 옮긴다
     });
   };
@@ -1298,12 +1344,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
 
   const trackLanes = () => [...sheet.querySelectorAll('.lane[data-track]')];
 
+  /** 그 높이에 있는 트랙의 줄. 펼친 오토메이션 레인 위면 그 레인의 트랙이다. */
   const laneAt = (clientY) => {
     const lanes = trackLanes();
-    return lanes.find((lane) => {
-      const rect = lane.getBoundingClientRect();
-      return clientY >= rect.top && clientY < rect.bottom;
-    }) || (clientY < lanes[0].getBoundingClientRect().top ? lanes[0] : lanes[lanes.length - 1]);
+    return lanes.filter((lane) => lane.getBoundingClientRect().top <= clientY).pop() ?? lanes[0];
   };
 
   const place = (el, clip) => {
@@ -1351,6 +1395,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     const source = library.get(clip.sourceId);
     const startX = event.clientX;
     const startY = event.clientY;
+    const startLeft = root.scrollLeft;
     // 함께 바꿀 클립들과 그 화면 요소. 옮기기와 페이드는 고른 클립 모두, 끝 자르기와 스트레치는 누른 클립만 바꾼다.
     const fade = Boolean(FADES[mode]);
     const group = mode === 'move' || fade ? actions.dragGroup(clip.id) : [clip];
@@ -1364,10 +1409,12 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     els.forEach((clipEl) => clipEl.classList.add('dragging', `drag-${mode}`));
     if (mode === 'stretch') root.classList.add('stretching');
 
+    let last = event;
     const onMove = (ev) => {
+      last = ev;
       if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_START) return;
       moved = true;
-      const dx = (ev.clientX - startX) / view.pps;
+      const dx = (ev.clientX - startX + root.scrollLeft - startLeft) / view.pps;   // 끄는 동안 화면이 밀린 만큼도 옮긴 것이다
       const snap = (time) => (ev.altKey ? time : snapTime(project, time));
 
       if (mode === 'move') {
@@ -1396,8 +1443,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       }
       place(el, draft);
     };
+    const stopScroll = whileScrolling(() => { if (moved) onMove(last); });
 
     const onUp = (ev) => {
+      stopScroll();
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onUp);
@@ -1439,7 +1488,9 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
 
     ruler.setPointerCapture(event.pointerId);
 
+    let last = event;
     const onMove = (ev) => {
+      last = ev;
       if (!loop && Math.abs(ev.clientX - startX) < DRAG_START) return;
       const snap = (time) => (ev.altKey ? time : snapTime(project, time));
       const a = snap(from);
@@ -1449,8 +1500,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       range.style.left = `${px(loop.start)}px`;
       range.style.width = `${px(loop.end - loop.start)}px`;
     };
+    const stopScroll = whileScrolling(() => { if (loop) onMove(last); });
 
     const onUp = (ev) => {
+      stopScroll();
       ruler.removeEventListener('pointermove', onMove);
       ruler.removeEventListener('pointerup', onUp);
       ruler.removeEventListener('pointercancel', onUp);
@@ -1876,10 +1929,24 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   // 다른 트랙의 이름 칸으로 바로 옮겨 갔으면 이번에는 그 칸을 남기도록, 포커스가 옮겨 간 뒤에 그린다.
   sheet.addEventListener('focusout', () => { if (naming) setTimeout(render); });
 
+  // Ctrl+휠로 확대, 축소한다. 터치패드에서 두 손가락을 벌리고 오므리는 것도 Ctrl을 누른 휠로 들어오는데, 한 번에 조금씩 아주 여러 번 온다.
+  // 그래서 굴린 만큼만 바꾸고(마우스 휠 한 칸은 늘 25%), 다시 그리기는 화면이 바뀔 때 한 번만 한다.
+  let wheelZoom = 1;
+  let wheelAt = 0;
   root.addEventListener('wheel', (event) => {
     if (!event.ctrlKey) return;
     event.preventDefault();
-    actions.zoom(event.deltaY < 0 ? 1.25 : 0.8, event.clientX);
+    if (dragging) return;   // 끄는 중에 배율이 바뀌면 끌던 자리가 어긋난다
+    if (wheelZoom === 1) {
+      requestAnimationFrame(() => {
+        const factor = wheelZoom;
+        wheelZoom = 1;
+        actions.zoom(factor, wheelAt);
+      });
+    }
+    const amount = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaY : event.deltaY * WHEEL_LINE;
+    wheelZoom *= clamp(Math.exp(-amount / 100), 0.8, 1.25);
+    wheelAt = event.clientX;
   }, { passive: false });
 
   /** 고른 클립의 오른쪽 끝을 스트레치 모양으로 보일지: Ctrl과 Shift를 함께 누르고 있거나, 폰의 편집 판에서 늘이기를 열어 두었을 때 */
@@ -1990,6 +2057,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     const time = (root.scrollLeft + offset) / oldPps;
     render();
     root.scrollLeft = Math.max(0, time * view.pps - offset);
+    if (clientX === null) seenLeft = root.scrollLeft;   // 키보드로 확대한 것은 화면을 민 것이 아니므로 재생선을 계속 따라간다
   };
 
   /** 트랙 헤더의 가로 미터와 미터 피크. 값은 콘솔이 모은 것(levelOf)을 그대로 쓴다. 매 화면마다, 그리고 다시 그린 뒤 바로 부른다. */
@@ -2008,6 +2076,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   const visibleEnd = () => (root.scrollLeft + root.clientWidth - head()) / view.pps;
 
   return {
-    render, pickTrack, revealClip, deselectAll, movePlayhead, follow, extend, zoomAround, visibleEnd, drawMeters, drawLaneValues, setShots, fillShots, setStretchTool,
+    render, freeze, pickTrack, revealClip, deselectAll, movePlayhead, follow, catchUp, extend, zoomAround, visibleEnd,
+    drawMeters, drawLaneValues, setShots, fillShots, setStretchTool,
   };
 };

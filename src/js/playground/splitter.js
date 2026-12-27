@@ -66,7 +66,7 @@ export const attachSplitter = (handle, { axis, get, set, min, max, initial, inve
   handle.addEventListener('keydown', (event) => {
     const keys = axis === 'x' ? { ArrowLeft: -1, ArrowRight: 1 } : { ArrowUp: -1, ArrowDown: 1 };
     const dir = keys[event.key];
-    if (!dir) return;
+    if (!dir || event.ctrlKey || event.metaKey || event.altKey) return;   // Ctrl+← →는 트랙 화면의 확대, 축소다
     event.preventDefault();
     const step = (event.shiftKey ? BIG_STEP : STEP) * dir * (invert ? -1 : 1);
     apply(get() + step);
