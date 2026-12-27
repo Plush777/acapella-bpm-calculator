@@ -28,6 +28,14 @@ export const clearSongs = () => db(['songs', 'files'], 'readwrite', (songs, file
   files.clear();
 });
 
+/** 두 파일의 내용이 같은지 */
+const sameBytes = (a, b) => {
+  const [x, y] = [new Uint8Array(a), new Uint8Array(b)];
+  if (x.length !== y.length) return false;
+  for (let i = 0; i < x.length; i += 1) if (x[i] !== y[i]) return false;
+  return true;
+};
+
 /** 곡의 템포. 파일 이름에 있으면 그대로 믿고, 없으면 어림해 소수점까지 다듬는다. */
 const tempoOf = (name, peaks, perPeak) => {
   const named = bpmFromName(name);
@@ -78,25 +86,48 @@ export const createSongs = ({ root, host, load, loaded, onTempo }) => {
 
   let fresh = null;   // 방금 더한 곡의 풀어 둔 소리 { id, buffer }. 더하자마자 덱에 올릴 때 두 번 풀지 않는다.
 
+  /** 가져온 곡의 파일. 다른 창에서 목록에서 뺐으면 undefined */
+  const fileOf = async (song) => bytes.get(song.id) ?? db('files', 'readonly', (files) => files.get(song.id));
+
+  /** 곡을 목록과 이 브라우저에서 지운다. */
+  const drop = async (song) => {
+    songs = songs.filter((s) => s.id !== song.id);
+    bytes.delete(song.id);
+    render();
+    await db(['songs', 'files'], 'readwrite', (meta, files) => {
+      meta.delete(song.id);
+      files.delete(song.id);
+    }).catch(() => {});
+  };
+
+  /** 곡을 푼 소리. 파일이 없으면 null */
   const bufferOf = async (song) => {
     if (song.source) return library.get(song.source).buffer;
     if (fresh?.id === song.id) return fresh.buffer;
-    const file = bytes.get(song.id) ?? await db('files', 'readonly', (files) => files.get(song.id));
-    return engine.ensureContext().decodeAudioData(file.slice(0));
+    const file = await fileOf(song);
+    return file ? engine.ensureContext().decodeAudioData(file.slice(0)) : null;
   };
 
   /**
-   * 바뀐 곡 정보를 이 브라우저에 다시 적는다. 그사이 목록에서 뺐거나 파일을 담지 못한 곡은 적지 않는다.
-   * 정보만 남으면 다음에 열리지 않는 곡이 목록에 생긴다.
+   * 바뀐 곡 정보를 이 브라우저에 다시 적는다. 적어 둔 것이 있을 때만 고친다.
+   * 그사이 목록에서 뺐거나(다른 창에서 뺀 것은 여기서 모른다) 파일을 담지 못한 곡을 적으면, 다음에 열리지 않는 곡이 목록에 생긴다.
    */
-  const remember = async (song) => {
-    if (songs.includes(song) && !bytes.has(song.id)) await db('songs', 'readwrite', (meta) => meta.put(song, song.id)).catch(() => {});
-  };
+  const remember = (song) => db('songs', 'readwrite', (meta) => {
+    const known = meta.getKey(song.id);
+    known.onsuccess = () => { if (known.result !== undefined) meta.put(song, song.id); };
+  }).catch(() => {});
 
-  /** 덱에 넘길 곡의 소리(왼쪽, 오른쪽). 처리기로 넘기면 사라지므로 늘 새로 베낀다. 처음이면 곡의 음량(song.loudness)도 잰다. */
+  /**
+   * 덱에 넘길 곡의 소리(왼쪽, 오른쪽). 처리기로 넘기면 사라지므로 늘 새로 베낀다. 처음이면 곡의 음량(song.loudness)도 잰다.
+   * 곡의 파일이 이 브라우저에 없으면(다른 창에서 뺐으면) 목록에서 빼고 null
+   */
   const channelsOf = async (song) => {
     const buffer = await bufferOf(song);
     fresh = null;
+    if (!buffer) {
+      drop(song);
+      return null;
+    }
     if (song.loudness === undefined) {
       song.loudness = await loudnessOf(buffer);
       if (song.loudness !== undefined) remember(song);
@@ -106,10 +137,21 @@ export const createSongs = ({ root, host, load, loaded, onTempo }) => {
 
   /* ---------- 더하기와 빼기 ---------- */
 
+  /** 목록에 이미 있는 같은 파일의 곡. 이름과 크기가 같아도 다른 곡일 수 있어(길이가 같은 WAV는 크기도 같다) 내용까지 견준다. */
+  const knownOf = async (file, data) => {
+    for (const song of songs.filter((s) => s.file === file.name && s.size === file.size)) {
+      // eslint-disable-next-line no-await-in-loop
+      const had = await fileOf(song).catch(() => null);
+      if (had && sameBytes(had, data)) return song;
+    }
+    return null;
+  };
+
+  /** 파일 하나를 목록에 더한다. 이 브라우저에 담지 못했으면 그 까닭(error)을 함께 돌려준다. */
   const addOne = async (file) => {
-    const known = songs.find((song) => song.file === file.name && song.size === file.size);
-    if (known) return known;
     const data = await file.arrayBuffer();
+    const known = await knownOf(file, data);
+    if (known) return { song: known };
     const buffer = await engine.ensureContext().decodeAudioData(data.slice(0));
     const { peaks, perPeak } = computePeaks(buffer);
     const song = {
@@ -123,11 +165,11 @@ export const createSongs = ({ root, host, load, loaded, onTempo }) => {
         meta.put(song, song.id);
         files.put(data, song.id);
       });
-    } catch {
+    } catch (error) {
       bytes.set(song.id, data);
-      toast(`'${song.name}' 곡을 이 브라우저에 기억해 두지 못했습니다(저장 공간 부족). 창을 닫기 전까지는 쓸 수 있습니다.`, 5000);
+      return { song, error };
     }
-    return song;
+    return { song };
   };
 
   /** 오디오 파일들을 목록에 더하고 더한 곡들을 돌려준다. 이미 있는 파일이면 있던 곡을 쓴다. */
@@ -139,32 +181,36 @@ export const createSongs = ({ root, host, load, loaded, onTempo }) => {
     }
     await ready;
     const added = [];
-    const failed = [];
+    const failed = [];    // 열 수 없는 파일의 이름
+    const unkept = [];    // 이 브라우저에 담지 못한 곡 { song, error }
     for (const [i, file] of audio.entries()) {
       toast(audio.length > 1 ? `곡을 불러오는 중… (${i + 1}/${audio.length})` : `'${baseName(file.name)}' 곡을 불러오는 중…`, 60000);
       try {
         // eslint-disable-next-line no-await-in-loop
-        added.push(await addOne(file));
+        const one = await addOne(file);
+        added.push(one.song);
+        if (bytes.has(one.song.id)) unkept.push(one);
       } catch {
         failed.push(file.name);
       }
       render();
     }
-    if (failed.length) toast(`열 수 없는 파일: ${failed.join(', ')}`, 5000);
+    // 알림은 한 번에 하나만 보이므로 잘못된 것을 모아 마지막에 알린다.
+    const problems = [];
+    if (unkept.length) {
+      const what = unkept.length > 1 ? `${unkept.length}곡을` : `'${unkept[0].song.name}' 곡을`;
+      const why = unkept.some(({ error }) => error?.name === 'QuotaExceededError') ? '(저장 공간 부족)' : '';
+      problems.push(`${what} 이 브라우저에 기억해 두지 못했습니다${why}. 창을 닫기 전까지는 쓸 수 있습니다.`);
+    }
+    if (failed.length) problems.push(`열 수 없는 파일: ${failed.join(', ')}`);
+    if (problems.length) toast(problems.join(' '), 6000);
     else toastDone(audio.length > 1 ? `${added.length}곡을 목록에 넣었습니다.` : `'${added[0].name}' 곡을 목록에 넣었습니다.`);
     return added;
   };
 
   const remove = async (song) => {
     const ok = await confirmAsk('곡 빼기', `'${song.name}' 곡을 목록에서 뺄까요? 이 브라우저에 기억해 둔 것만 지우고, 원래 파일은 그대로 있습니다.`, { ok: '빼기', danger: true });
-    if (!ok) return;
-    songs = songs.filter((s) => s.id !== song.id);
-    bytes.delete(song.id);
-    render();
-    await db(['songs', 'files'], 'readwrite', (meta, files) => {
-      meta.delete(song.id);
-      files.delete(song.id);
-    }).catch(() => {});
+    if (ok) await drop(song);
   };
 
   /* ---------- 그리기 ---------- */
@@ -248,10 +294,18 @@ export const createSongs = ({ root, host, load, loaded, onTempo }) => {
     if (files.length) add(files);
   });
 
+  /** 이 브라우저에 기억해 둔 곡들. 파일 없이 정보만 남은 것(창을 두 개 열고 쓰면 생기던 것)은 열 수 없으므로 지운다. */
+  const savedSongs = async () => {
+    const saved = await db('songs', 'readonly', (meta) => meta.getAll());
+    const kept = new Set(await db('files', 'readonly', (files) => files.getAllKeys()));
+    saved.filter(({ id }) => !kept.has(id)).forEach(drop);
+    return saved.filter(({ id }) => kept.has(id)).sort((a, b) => b.addedAt - a.addedAt);
+  };
+
   /** 처음 열 때 기억해 둔 곡들을 불러온다. */
   const open = () => {
-    ready ??= db('songs', 'readonly', (meta) => meta.getAll()).catch(() => []).then((saved) => {
-      songs = [...songs, ...saved.sort((a, b) => b.addedAt - a.addedAt)];
+    ready ??= savedSongs().catch(() => []).then((saved) => {
+      songs = [...songs, ...saved];
       render();
     });
     render();

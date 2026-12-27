@@ -20,6 +20,7 @@ import {
   createEcho, createFlanger, createLimiter, createPhaser, createReverb, djFxReady, echoTail, limiterLatency, loadDjFx, reverbTail,
 } from './dj-fx.js';
 import { fadeCurve, scheduleFades } from './fade.js';
+import { missingFile } from './missing-file.js';
 import { createRack, latencyOf, loadPlugins, longestLatency } from './plugin-fx.js';
 import { changeRate } from './resample-job.js';
 import { startShot } from './one-shot.js';
@@ -397,12 +398,23 @@ const cut = (buffer, from, length) => {
   return out;
 };
 
+/**
+ * 내보낼 장치 offline에 소리 처리기를 불러온다. 처리기 파일을 받지 못했으면(인터넷이 끊겼을 때) 비슷한 효과로 대신하지 않고 그만둔다.
+ * 대신하면 효과가 들을 때와 다르고, 효과가 없어도 리미터를 대신하는 압축기가 맨 앞 0.15초를 작게 낸다.
+ */
+const loadForExport = async (offline, plugins = false) => {
+  const loaded = await Promise.all([loadDjFx(offline), !plugins || loadPlugins(offline)]);
+  if (offline.audioWorklet && loaded.includes(false)) {
+    throw new Error(missingFile('내보내는'));
+  }
+};
+
 /** 다 섞은 소리를 마스터 리미터에 통과시킨다. */
 const limitWhole = async (buffer) => {
   const { numberOfChannels, length, sampleRate } = buffer;
   const latency = limiterLatency(sampleRate);
   const offline = new OfflineAudioContext(numberOfChannels, length + latency, sampleRate);
-  await loadDjFx(offline);
+  await loadForExport(offline);
   const limiter = createLimiter(offline);
   const source = offline.createBufferSource();
   source.buffer = buffer;
@@ -991,8 +1003,7 @@ export const createEngine = ({ getProject, library }) => {
     const trackLatency = longestLatency(project.tracks);
     const latency = trackLatency + (direct ? limiterLatency(rate) : 0);
     const offline = new OfflineAudioContext(2, length + latency, rate);
-    // 들을 때와 같은 처리기로 만든다.
-    await Promise.all([loadDjFx(offline), project.tracks.some((track) => track.plugins.length) && loadPlugins(offline)]);
+    await loadForExport(offline, project.tracks.some((track) => track.plugins.length));   // 들을 때와 같은 처리기로 만든다.
     const out = createChannel(offline, offline.destination, false, null, { limit: direct });
     out.apply(project.master);   // 마스터 M·S는 재생할 때만 쓴다. 내보내기는 늘 소리를 낸다.
     const fx = createReturns(offline, out.input);

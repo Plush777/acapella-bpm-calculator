@@ -350,7 +350,8 @@ export const createPlay = ({ host, root, onChange }) => {
     try {
       const channels = await songs.channelsOf(song);
       if (loading[to] !== song) return;
-      if (deckOf(to).isPlaying()) toast(`${nameOf(to)}가 재생 중이라 '${song.name}' 곡을 올리지 않았습니다.`);
+      if (!channels) toast(`'${song.name}' 곡의 파일이 이 브라우저에 없어 목록에서 뺐습니다. 다시 쓰려면 파일을 더해 주세요.`, 5000);
+      else if (deckOf(to).isPlaying()) toast(`${nameOf(to)}가 재생 중이라 '${song.name}' 곡을 올리지 않았습니다.`);
       else deckOf(to).load(song, channels);
     } catch {
       toast(`'${song.name}' 곡을 열 수 없습니다.`, 4000);
@@ -721,7 +722,7 @@ export const createPlay = ({ host, root, onChange }) => {
   /* ---------- 열고 닫기 ---------- */
 
   return {
-    /** 믹스를 연다. 소리 처리기를 쓸 수 없는 브라우저면 false */
+    /** 믹스를 연다. 소리 처리기를 쓸 수 없는 브라우저이거나 처리기 파일을 받지 못했으면 false */
     open: async () => {
       if (!(await sound.open())) return false;
       if (!built) build();
