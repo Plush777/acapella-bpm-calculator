@@ -130,3 +130,4 @@ npm run android          # Android Studio로 열기
 
 `public/licenses.txt`는 웹과 앱에 함께 나가는 저작권 고지다. 앱에 담는 라이브러리나 글꼴을 더하거나 판을 올렸으면 `npm run licenses`로 다시 만든다.
 MP3 변환에는 [LAME](https://lame.sourceforge.io)(LGPL)을 웹용으로 옮긴 [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders)(MIT)를 쓴다.
+타임 스트레치와 피치 조절의 표준, 믹스, 믹스 고급 방식에는 [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/)(MIT)를 쓴다. 나머지 방식은 이 저장소의 코드다. élastique, Radius 같은 상용 엔진과 GPL이라 앱 스토어에 올리기 까다로운 Rubber Band는 쓰지 않는다.

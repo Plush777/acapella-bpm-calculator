@@ -1,5 +1,6 @@
 // 프로젝트의 모양과 계산. 시간 단위는 초, 볼륨은 dB, 팬은 -1(왼쪽)부터 1(오른쪽)까지다.
 
+import { DEFAULT_COHERENCE, DEFAULT_MODE } from './stretch-modes.js';
 import { nearestBeatTime, sectionAt } from './tempo-map.js';
 
 export const TRACK_COLORS = ['#4a90e2', '#e2574c', '#57b65f', '#e8a93b', '#9c6ade', '#3fb5c2', '#e5743c', '#8f9ba8'];
@@ -160,6 +161,8 @@ export const createClip = ({ trackId, sourceId, name, start, duration }) => ({
   length: duration,     // 클립 길이 (늘인 뒤 기준)
   ratio: 1,             // 늘인 비율. 1.1이면 원본보다 10% 길다.
   pitch: 0,             // 피치(반음). 길이는 그대로 두고 음높이만 바꾼다. 이 값이 없는 예전 파일은 0이다.
+  stretchMode: DEFAULT_MODE,      // 늘이거나 피치를 조절할 때 소리를 만드는 방식(stretch-modes.js)
+  coherence: DEFAULT_COHERENCE,   // 음높이 일관성(0~100). '믹스 고급' 방식에만 쓴다.
   gain: [],             // 클립 게인 그래프 [{ t: 늘인 소리 안의 시간(offset과 같은 기준), db }]. 비면 0dB
   fadeIn: { ...NO_FADE },    // 페이드 인. 클립 처음부터 잰 길이(초)와 곡선. 이 값이 없는 예전 파일은 페이드가 없다.
   fadeOut: { ...NO_FADE },   // 페이드 아웃. 클립 끝에서부터 잰 길이(초)와 곡선
@@ -222,6 +225,9 @@ export const pitchOf = (clip) => clamp(Math.round(clip.pitch) || 0, MIN_PITCH, M
 
 /** 길이를 늘이거나 줄인 클립인지. 아니면 길이는 원본 그대로다(피치만 조절했을 수 있다). */
 export const isStretched = (clip) => Math.abs(clip.ratio - 1) >= 1e-6;
+
+/** 원본 소리를 그대로 쓰는 클립인지(늘이지도 피치를 조절하지도 않았는지) */
+export const isPlain = (clip) => !isStretched(clip) && !pitchOf(clip);
 
 /** 피치를 semitones(반음)로 정한다. 정수로 맞추고, 범위 밖이면 끝 값으로 맞춘다. */
 export const transposeClip = (clip, semitones) => ({

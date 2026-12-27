@@ -1,6 +1,7 @@
 // 불러온 소리를 모아 둔다. 원본 파일, 풀어 놓은 소리, 파형 요약, 늘이거나 피치를 조절한 소리를 함께 보관한다.
 
-import { newId, pitchOf } from './project.js';
+import { isPlain, newId, pitchOf } from './project.js';
+import { coherenceOf, modeKey, modeOf } from './stretch-modes.js';
 import { bpmFromName, estimateBpm } from './tempo.js';
 import { keyFromName } from './key.js';
 import { keyFromTag } from './key-tag.js';
@@ -26,40 +27,77 @@ export const computePeaks = (buffer) => {
   return { peaks, perPeak: PEAK_SAMPLES / buffer.sampleRate };
 };
 
-// 늘인 비율과 피치가 같은 클립은 만든 소리를 함께 쓴다.
-const renderKey = (clip) => `${clip.ratio.toFixed(5)}|${pitchOf(clip)}`;
+// 만든 소리의 길이와 음높이. 방식만 다른 소리끼리는 이것이 같다.
+const shapeKey = (clip) => `${clip.ratio.toFixed(5)}|${pitchOf(clip)}|`;
 
-/** 원본 소리를 그대로 쓰는 클립인지(늘이지도 피치를 조절하지도 않았는지) */
-const isPlain = (clip) => Math.abs(clip.ratio - 1) < 1e-6 && !pitchOf(clip);
+// 늘인 비율과 피치, 방식이 같은 클립은 만든 소리를 함께 쓴다.
+const renderKey = (clip) => shapeKey(clip) + modeKey(clip);
+
+// 메모리와 코어가 넉넉한 기기에서는 클립 둘을 함께 늘이고, 실행 취소에 쓸 소리도 더 많이 남겨 둔다. 메모리 크기를 알려 주지 않는 브라우저는 적은 것으로 본다.
+const ROOMY = navigator.deviceMemory >= 8 && navigator.hardwareConcurrency >= 6;
+const SPARE_BYTES = (ROOMY ? 300 : 100) * 2 ** 20;   // 지금 쓰지 않는 만든 소리를 남겨 두는 크기. 4분짜리 스테레오 하나가 90MB쯤이다.
 
 /**
- * 워커에 소리를 하나씩 차례로 맡긴다. 앞의 것이 끝난 뒤에 다음 것을 보내므로, 베낀 소리가 한꺼번에 쌓이지 않고 무엇이 실패했는지도 안다.
+ * 워커에 소리를 맡긴다. 한꺼번에 most개까지만 하고 나머지는 기다리게 해서, 베낀 소리가 쌓이지 않고 무엇이 실패했는지도 안다.
  * 실패하면(메모리가 모자라거나 워커 파일을 받지 못했을 때) 그것만 오류로 끝내고, 다음 것은 새 워커에 맡긴다.
  * @param {() => Worker} open 워커를 새로 만드는 함수
+ * @param {{ most?: number, pick?: (waiting: object[]) => object }} options pick: 기다리는 일 가운데 다음에 할 것. 없으면 맡긴 순서대로다.
+ * @returns {(buffer: AudioBuffer, options?: object) => { done: Promise, stop: () => void }}
+ *   stop은 기다리던 일이면 빼고, 하던 일이면 그만둔다. 그러면 done은 null로 끝난다.
  */
-const createJobs = (open) => {
-  let worker = null;
-  let last = Promise.resolve();
+const createJobs = (open, { most = 1, pick = ([first]) => first } = {}) => {
+  const waiting = new Set();
+  const resting = [];   // 일을 마치고 쉬는 워커
+  let running = 0;
 
-  const send = (buffer, options) => new Promise((resolve, reject) => {
-    const fail = (error) => {
-      worker.terminate();
-      worker = null;
-      reject(error);
+  const startNext = () => {
+    if (running >= most || !waiting.size) return;
+    const job = pick([...waiting]);
+    waiting.delete(job);
+    running += 1;
+    let worker = null;
+    let over = false;
+    const end = (settle, value, reuse = false) => {
+      if (over) return;
+      over = true;
+      running -= 1;
+      if (reuse) resting.push(worker);
+      else worker?.terminate();
+      settle(value);
+      queueMicrotask(startNext);   // 여럿을 한꺼번에 그만둘 때, 곧 그만둘 일을 시작하지 않게 뒤로 미룬다.
     };
-    worker ??= open();
-    worker.onmessage = ({ data }) => resolve(data);
-    worker.onerror = fail;
-    worker.onmessageerror = () => fail(new Error('결과를 읽지 못함'));
-    const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).slice());
-    worker.postMessage({ ...options, channels, sampleRate: buffer.sampleRate }, channels.map((channel) => channel.buffer));
-  });
+    job.stop = () => end(job.resolve, null);
+    try {
+      worker = resting.pop() ?? open();
+      worker.onmessage = ({ data }) => end(job.resolve, data, true);
+      worker.onerror = (error) => end(job.reject, error);
+      worker.onmessageerror = () => end(job.reject, new Error('결과를 읽지 못함'));
+      const { buffer, options } = job;
+      const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).slice());
+      worker.postMessage({ ...options, channels, sampleRate: buffer.sampleRate }, channels.map((channel) => channel.buffer));
+    } catch (error) {
+      end(job.reject, error);
+    }
+  };
 
   return (buffer, options) => {
-    const job = last.then(() => send(buffer, options));
-    last = job.catch(() => {});
+    const job = { buffer, options };
+    job.done = new Promise((resolve, reject) => { Object.assign(job, { resolve, reject }); });
+    job.stop = () => {
+      waiting.delete(job);
+      job.resolve(null);
+    };
+    waiting.add(job);
+    queueMicrotask(startNext);
     return job;
   };
+};
+
+/** 워커가 만든 채널들을 재생할 수 있는 소리로 바꾼다. */
+const toBuffer = (channels, sampleRate) => {
+  const out = new AudioBuffer({ length: channels[0].length, numberOfChannels: channels.length, sampleRate });
+  channels.forEach((channel, c) => out.copyToChannel(channel, c));
+  return out;
 };
 
 /** 소리를 만들지 못한 까닭과 할 일. 워커 파일을 받지 못했을 때는 브라우저가 오류에 글(message)을 주지 않는다. 나머지는 거의 메모리가 모자란 것이다. */
@@ -70,30 +108,32 @@ const failText = (error) => (error.message
 /** 이 브라우저가 풀지 못한 소리를 쓰는 클립에 보일 글 */
 const UNREAD_TEXT = '이 브라우저가 이 소리를 열지 못해 들리지 않습니다. 클립과 원본 파일은 저장해도 사라지지 않으니, 소리를 넣었던 브라우저에서 열면 다시 들립니다.';
 
-/** @param {{ onFail: (clip: object, reason: string) => void }} options onFail: 늘이거나 피치를 조절하지 못했을 때 부른다. */
-export const createLibrary = ({ onFail }) => {
+/**
+ * @param {object} options
+ * @param {(clip: object, reason: string) => void} options.onFail 늘이거나 피치를 조절하지 못했을 때 부른다.
+ * @param {() => object[]} options.inUse 지금 쓰는 클립들(급한 것부터). 여기에 없는 클립의 계산은 그만두고, 만들어 둔 소리는 오래된 것부터 지운다.
+ */
+export const createLibrary = ({ onFail, inUse }) => {
   const sources = new Map();
   const listeners = new Set();
+  let uses = 0;   // 만든 소리를 쓴 순서를 적는 번호
 
   const notify = () => listeners.forEach((listener) => listener());
 
+  const entryOf = (clip) => sources.get(clip.sourceId)?.stretched.get(renderKey(clip));
+
+  /** 지금 쓰는 클립들의 만든 소리(만드는 중인 것도). 급한 것부터다. */
+  const entriesInUse = () => new Set(inUse().map(entryOf).filter(Boolean));
+
   // 키 감지 워커는 늘이기 워커와 따로 두어 서로 기다리지 않게 한다.
-  const stretch = createJobs(() => new Worker(new URL('./stretch-worker.js', import.meta.url), { type: 'module' }));
+  const stretch = createJobs(() => new Worker(new URL('./stretch-worker.js', import.meta.url), { type: 'module' }), {
+    most: ROOMY ? 2 : 1,
+    pick: (waiting) => [...entriesInUse()].map((entry) => entry.job).find((job) => waiting.includes(job)) ?? waiting[0],
+  });
   const findKey = createJobs(() => new Worker(new URL('./key-worker.js', import.meta.url), { type: 'module' }));
 
-  const runStretch = async (buffer, ratio, pitch) => {
-    const result = await stretch(buffer, { ratio, pitch });
-    const out = new AudioBuffer({
-      length: result[0].length,
-      numberOfChannels: result.length,
-      sampleRate: buffer.sampleRate,
-    });
-    result.forEach((channel, c) => out.copyToChannel(channel, c));
-    return out;
-  };
-
   /** 소리의 키를 워커에서 감지한다. 감지하지 못하면 null로 끝난다. */
-  const runDetectKey = (buffer) => findKey(buffer).catch(() => null);
+  const runDetectKey = (buffer) => findKey(buffer).done.catch(() => null);
 
   /**
    * 파일 내용을 풀어 소리로 만든다. 보관은 따로 한다(keep). 풀리는 대로 보관하면, 나머지를 푸는 동안 다른 탭을 닫을 때
@@ -128,8 +168,10 @@ export const createLibrary = ({ onFail }) => {
     return source;
   };
 
-  /** 푼 소리를 보관한다. 이때부터 클립에서 쓸 수 있다. */
+  /** 푼 소리를 보관한다. 이때부터 클립에서 쓸 수 있다. 같은 프로젝트를 또 열어 벌써 있는 소리면 늘여 둔 것까지 그대로 쓴다. */
   const keep = (source) => {
+    const known = sources.get(source.id);
+    if (known?.buffer) return known;
     sources.set(source.id, source);
     return source;
   };
@@ -155,8 +197,15 @@ export const createLibrary = ({ onFail }) => {
   /** 이 브라우저가 풀지 못한 소리를 쓰는 클립인지 */
   const isUnread = (clip) => sources.get(clip.sourceId)?.buffer === null;
 
+  /** 방식만 다르게 만들어 둔 소리 가운데 마지막에 쓴 것. 새 방식의 소리를 만드는 동안 대신 들려준다. */
+  const standIn = (stretched, clip) => [...stretched]
+    .filter(([key, { buffer }]) => buffer && key.startsWith(shapeKey(clip)))
+    .map(([, entry]) => entry)
+    .sort((a, b) => b.used - a.used)[0];
+
   /**
-   * 클립에서 쓸 소리. 늘이거나 피치를 조절한 소리가 아직 준비되지 않았으면 원본을 돌려주고, 계산을 시작한다.
+   * 클립에서 쓸 소리. 늘이거나 피치를 조절한 소리가 아직 준비되지 않았으면 계산을 시작하고, 방식만 다른 소리나 원본을 돌려준다.
+   * ready가 false면 늘이지 않은 원본이라, 쓰는 쪽이 빠르기를 바꿔 길이를 맞춘다.
    * @returns {{ buffer: AudioBuffer, ready: boolean } | null} 낼 소리가 없으면 null
    */
   const bufferFor = (clip) => {
@@ -164,11 +213,42 @@ export const createLibrary = ({ onFail }) => {
     if (!source?.buffer) return null;
     if (isPlain(clip)) return { buffer: source.buffer, ready: true };
 
-    const entry = source.stretched.get(renderKey(clip));
-    if (entry?.buffer) return { buffer: entry.buffer, ready: true };
+    const entry = entryOf(clip);
     // 만들지 못한 것(failed)은 여기서 다시 하지 않는다. 재생을 예약할 때마다 불려서 끝없이 되풀이된다.
     if (!entry) prepare(clip);
-    return { buffer: source.buffer, ready: false };
+    const made = entry?.buffer ? entry : standIn(source.stretched, clip);
+    if (!made) return { buffer: source.buffer, ready: false };
+    made.used = (uses += 1);
+    return { buffer: made.buffer, ready: true };
+  };
+
+  /** 만든 소리를 지운다. 만드는 중이면 그만둔다. */
+  const drop = (stretched, key) => {
+    const { job } = stretched.get(key);
+    stretched.delete(key);
+    job.stop();
+  };
+
+  /** 쓰는 클립이 없어진 계산을 그만둔다. 늘이기 비율이나 방식을 잇달아 바꾸면 마지막 것만 만들면 된다. */
+  const dropStale = () => {
+    const wanted = entriesInUse();
+    sources.forEach(({ stretched }) => stretched.forEach((entry, key) => {
+      if (!wanted.has(entry) && !entry.buffer && !entry.failed) drop(stretched, key);
+    }));
+  };
+
+  /** 지금 쓰지 않는 만든 소리(실행 취소하면 다시 쓰는 것 등)가 SPARE_BYTES를 넘으면 쓴 지 오래된 것부터 지운다. 지운 것은 쓸 때 다시 만든다. */
+  const dropOld = () => {
+    const wanted = entriesInUse();
+    let bytes = 0;
+    [...sources.values()]
+      .flatMap(({ stretched }) => [...stretched].map(([key, entry]) => ({ stretched, key, entry })))
+      .filter(({ entry }) => entry.buffer && !wanted.has(entry))
+      .sort((a, b) => b.entry.used - a.entry.used)
+      .forEach(({ stretched, key, entry: { buffer } }) => {
+        bytes += buffer.length * buffer.numberOfChannels * 4;
+        if (bytes > SPARE_BYTES) drop(stretched, key);
+      });
   };
 
   /**
@@ -178,23 +258,24 @@ export const createLibrary = ({ onFail }) => {
   const prepare = (clip) => {
     const source = sources.get(clip.sourceId);
     if (!source?.buffer || isPlain(clip)) return Promise.resolve();
-    const key = renderKey(clip);
-    const existing = source.stretched.get(key);
+    const existing = entryOf(clip);
     if (existing && !existing.failed) return existing.promise;
 
-    const entry = { buffer: null, failed: null, promise: null };
-    entry.promise = runStretch(source.buffer, clip.ratio, pitchOf(clip)).then((buffer) => {
-      entry.buffer = buffer;
-    }, (error) => {
+    const job = stretch(source.buffer, { ratio: clip.ratio, pitch: pitchOf(clip), mode: modeOf(clip), coherence: coherenceOf(clip) });
+    const entry = { buffer: null, failed: null, promise: null, job, used: (uses += 1) };
+    entry.promise = job.done.then((channels) => {
+      if (!channels) return;   // 그만둔 계산이다.
+      entry.buffer = toBuffer(channels, source.buffer.sampleRate);
+      dropOld();
+    }).catch((error) => {
       entry.failed = failText(error);
       onFail(clip, entry.failed);
     }).then(notify);
-    source.stretched.set(key, entry);
+    source.stretched.set(renderKey(clip), entry);
+    queueMicrotask(dropStale);   // 부른 쪽이 이 클립을 프로젝트에 넣은 다음에 본다.
     notify();
     return entry.promise;
   };
-
-  const entryOf = (clip) => sources.get(clip.sourceId)?.stretched.get(renderKey(clip));
 
   const isPending = (clip) => {
     const entry = entryOf(clip);
@@ -204,24 +285,13 @@ export const createLibrary = ({ onFail }) => {
   /** 소리를 열지 못했거나, 늘이거나 피치를 조절하지 못한 클립이면 그 까닭과 할 일(화면에 보일 글), 아니면 null */
   const failure = (clip) => (isUnread(clip) ? UNREAD_TEXT : entryOf(clip)?.failed ?? null);
 
-  /** 쓰지 않는 소리와, 늘이거나 피치를 조절한 소리를 지운다. */
+  /** clips가 쓰지 않는 소리와, 늘이거나 피치를 조절한 소리를 지운다. */
   const prune = (clips) => {
-    const used = new Map();
-    clips.forEach((clip) => {
-      if (!used.has(clip.sourceId)) used.set(clip.sourceId, new Set());
-      used.get(clip.sourceId).add(renderKey(clip));
-    });
-    [...sources.keys()].forEach((id) => {
-      if (!used.has(id)) {
-        sources.delete(id);
-        return;
-      }
-      const keys = used.get(id);
-      const { stretched } = sources.get(id);
-      [...stretched.keys()].forEach((key) => {
-        const { buffer, failed } = stretched.get(key);
-        if (!keys.has(key) && (buffer || failed)) stretched.delete(key);
-      });
+    const ids = new Set(clips.map((clip) => clip.sourceId));
+    const used = new Set(clips.map(entryOf));
+    sources.forEach(({ stretched }, id) => {
+      stretched.forEach((entry, key) => { if (!used.has(entry)) drop(stretched, key); });
+      if (!ids.has(id)) sources.delete(id);
     });
   };
 

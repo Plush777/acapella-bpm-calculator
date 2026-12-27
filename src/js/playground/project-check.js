@@ -12,6 +12,7 @@ import { normalizePlugins } from './plugins.js';
 import {
   clamp, createProject, createTrack, MAX_DB, MAX_RATIO, MIN_DB, MIN_RATIO, newId, normalizeFormat, pitchOf,
 } from './project.js';
+import { coherenceOf, modeOf } from './stretch-modes.js';
 import { MAX_BPM, MIN_BPM, normalizeTempoChanges } from './tempo-map.js';
 
 const MAX_TIME = 24 * 60 * 60;   // 클립과 반복 구간을 둘 수 있는 가장 먼 자리(초). 터무니없이 먼 값도 눈금을 그리다가 멈추게 한다.
@@ -81,6 +82,8 @@ const cleanClip = (clip, trackId) => ({
   length: Math.min(clip.length, MAX_TIME),
   ratio: asNumber(clip.ratio, 1, MIN_RATIO, MAX_RATIO),
   pitch: pitchOf(clip),
+  stretchMode: modeOf(clip),   // 늘이기 방식을 고르는 기능 전에 만든 파일에는 없다.
+  coherence: coherenceOf(clip),
   gain: cleanPoints(clip.gain, CLIP_GAIN),
 });
 

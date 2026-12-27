@@ -8,7 +8,7 @@ import { createConsole, drawLevelBar } from './console.js';
 import { createEngine } from './engine.js';
 import { createLibrary } from './library.js';
 import {
-  barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, FADES, fadesOf, formatDb, formatText, isStretched, maxFade,
+  barsBeats, clamp, clipEnd, clipOf, clock, createClip, createProject, createTrack, FADES, fadesOf, formatDb, formatText, isPlain, isStretched, maxFade,
   MAX_PITCH, MAX_RATIO, MIN_PITCH, MIN_RATIO, newId, pitchOf, pitchText, projectEnd, snapTime, splitClip, stretchClip, trackOf,
   transposeClip, withFade,
 } from './project.js';
@@ -16,6 +16,7 @@ import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
 import { nearestBar, sectionAt, tempoSections, withoutTempo, withTempo } from './tempo-map.js';
 import { createRetimer } from './tempo-move.js';
 import { createTempoChange } from './tempo-change.js';
+import { coherenceOf, modeKey, modeOf, STRETCH_MODES } from './stretch-modes.js';
 import {
   clearSaves, deleteSave, download, EXTENSION, getCurrentSave, getSave, listSaves, migrateLegacy, moveSave, packProject, putSave, renameSave,
   safeName, setCurrentSave, unpackProject,
@@ -69,6 +70,7 @@ const calculator = hydrate(load());
 
 const library = createLibrary({
   onFail: (clip, reason) => toast(`'${clip.name}' 클립${isStretched(clip) ? '을 늘이지' : '의 피치를 조절하지'} 못했습니다. ${reason}`, 6000),
+  inUse: () => clipsInUse(),
 });
 let project = createProject(calculator.bpm.bi);
 const view = {
@@ -262,6 +264,8 @@ const afterHistory = () => {
   markDirty();
   pruneSelection();
   engine.syncMix();
+  // 되돌린 클립의 늘인 소리는 지워졌을 수 있어 미리 다시 만든다(library.js의 dropOld). 만들지 못했던 것은 재생을 누를 때 다시 해 본다.
+  project.clips.filter((clip) => !library.failure(clip)).forEach((clip) => library.prepare(clip));
   engine.refresh();
   renderAll();
 };
@@ -1076,7 +1080,7 @@ const SAME = 1e-3;   // 이보다 작은 차이는 같은 위치로 본다(초).
  * 고른 클립들을 하나로 합칠 수 있는지 보고, 합친 클립을 만든다.
  * 한 클립을 잘라 만든 조각들이 원래 자리 관계를 지키고 있어야 합친다. 그대로 두었거나
  * 함께 옮겼으면 된다. 원본 소리 안의 위치와 트랙 위 위치가 맞아야(start - offset이 같아야) 하고,
- * 같은 트랙, 같은 늘이기 비율이어야 한다. 사이에 빈 곳이 있으면 원래 소리로 채워진다(gap).
+ * 같은 트랙, 같은 늘이기 비율과 방식이어야 한다. 사이에 빈 곳이 있으면 원래 소리로 채워진다(gap).
  * 합칠 수 없으면 { reason }을 돌려준다.
  */
 const mergePlan = (clips) => {
@@ -1086,6 +1090,8 @@ const mergePlan = (clips) => {
   if (clips.some((clip) => clip.trackId !== first.trackId)) return { reason: '같은 트랙에 있는 클립만 합칠 수 있습니다.' };
   if (clips.some((clip) => Math.abs(clip.ratio - first.ratio) > 1e-6)) return { reason: '늘이기 비율이 같은 클립만 합칠 수 있습니다.' };
   if (clips.some((clip) => pitchOf(clip) !== pitchOf(first))) return { reason: '피치가 같은 클립만 합칠 수 있습니다.' };
+  // 원본 그대로인 클립은 방식이 달라도 소리가 같다.
+  if (!isPlain(first) && clips.some((clip) => modeKey(clip) !== modeKey(first))) return { reason: '늘이기 방식이 같은 클립만 합칠 수 있습니다.' };
   const anchor = first.start - first.offset;
   if (clips.some((clip) => Math.abs(clip.start - clip.offset - anchor) > SAME)) {
     return { reason: '자른 뒤 따로 옮긴 클립은 합칠 수 없습니다. 자른 그대로 있거나 함께 옮긴 클립만 합칠 수 있습니다.' };
@@ -1133,6 +1139,13 @@ const setRatio = (ratio) => {
   const clip = selectedClip();
   if (!clip || !Number.isFinite(ratio)) return;
   actions.updateClip(stretchClip(clip, ratio), true);
+};
+
+/** 고른 클립들의 늘이기 방식이나 음높이 일관성(change: { stretchMode } 또는 { coherence })을 바꾼다. 실행 취소도 한 번에 된다. */
+const setMode = (change) => {
+  const clips = selectedClips().map((clip) => ({ ...clip, ...change }));
+  clips.forEach((clip) => library.prepare(clip));
+  commit(replaceClips(clips), { clips: true });
 };
 
 /** 고른 클립을 재생선 자리에서 둘로 자른다(폰 화면의 자르기 단추). 재생선이 클립 밖이면 어떻게 하는지 알린다. */
@@ -1230,6 +1243,8 @@ const renderMultiInspector = (clips) => {
   byId('ins-multi-name').textContent = `클립 ${clips.length}개`;
   byId('ins-multi-start').textContent = `${barsBeats(project, start).split('.').join(' ')}\n${clock(start)}`;
   byId('ins-multi-length').textContent = `${(end - start).toFixed(3)}초`;
+  const modes = new Set(clips.map(modeOf));
+  byId('ins-multi-mode').value = modes.size > 1 ? '' : modeOf(clips[0]);   // 서로 다르면 '여러 가지'
   const plan = mergePlan(clips);
   byId('ins-merge').disabled = Boolean(plan.reason);
   const note = byId('ins-multi-note');
@@ -1272,6 +1287,15 @@ const renderInspector = () => {
   });
   const input = byId('ins-ratio');
   if (document.activeElement !== input) input.value = (clip.ratio * 100).toFixed(2);
+  // 늘이기 방식. 어떤 소리에 맞는지는 마우스를 올리면 보이고, 마우스가 없는 폰에서는 칸 아래에 보인다.
+  const modeSelect = byId('ins-mode');
+  const mode = STRETCH_MODES[modeOf(clip)];
+  modeSelect.value = modeOf(clip);
+  modeSelect.title = `늘이기 방식: ${mode.label}\n${mode.about}\n지지직거리거나 뭉개져 들리면 소리에 맞는 방식으로 바꿔 보세요. 피치를 조절할 때도 이 방식을 씁니다.`;
+  byId('ins-mode-about').textContent = mode.about;
+  byId('ins-coherence-row').hidden = !mode.coherence;   // 음높이 일관성은 그 값을 쓰는 방식일 때만 보인다.
+  const coherenceInput = byId('ins-coherence');
+  if (document.activeElement !== coherenceInput) coherenceInput.value = String(coherenceOf(clip));
   // 피치: 원래 음에서 모두 몇 반음 옮겼는지. 피치 조절 창에서 더한 만큼이 쌓여 보인다.
   const pitch = pitchOf(clip);
   const pitchInput = byId('ins-pitch');
@@ -2210,15 +2234,18 @@ const addTab = async (tabProject = createProject(calculator.bpm.bi)) => {
   return tab;
 };
 
-/** 모든 탭(실행 취소 기록 포함), 복사한 클립, 내보내는 중인 프로젝트가 쓰지 않는 소리를 지운다. */
+/** 지금 쓰는 클립들. 소리를 먼저 만들 것부터다: 내보내는 중인 프로젝트, 보이는 탭, 다른 탭들, 복사한 클립 */
+const clipsInUse = () => [
+  ...(view.exporting?.clips || []), ...project.clips, ...tabs.flatMap((tab) => projectOf(tab).clips), ...(view.clipboard || []),
+];
+
+/** 지금 쓰지도 않고 실행 취소 기록에도 없는 소리를 지운다. */
 const pruneLibrary = () => {
-  const clips = [...(view.clipboard || []), ...(view.exporting?.clips || [])];
-  tabs.forEach((tab) => {
-    const current = tab === activeTab;
-    const tabHistory = current ? history : tab.history;
-    [current ? project : tab.project, ...tabHistory.past, ...tabHistory.future].forEach((p) => clips.push(...p.clips));
+  const past = tabs.flatMap((tab) => {
+    const tabHistory = tab === activeTab ? history : tab.history;
+    return [...tabHistory.past, ...tabHistory.future].flatMap(({ clips }) => clips);
   });
-  library.prune(clips);
+  library.prune([...clipsInUse(), ...past]);
 };
 
 /**
@@ -3437,6 +3464,12 @@ const bindLayout = () => {
   window.addEventListener('resize', fit);
 };
 
+/** 늘이기 방식 셀렉트의 항목. 어떤 소리에 맞는지로 묶는다. */
+const MODE_OPTIONS = [...new Set(Object.values(STRETCH_MODES).map(({ group }) => group))].map((group) => {
+  const options = Object.entries(STRETCH_MODES).filter(([, mode]) => mode.group === group);
+  return `<optgroup label="${group}">${options.map(([id, { label }]) => `<option value="${id}">${label}</option>`).join('')}</optgroup>`;
+}).join('');
+
 const bindInspector = () => {
   on('ins-ratio', 'change', ({ target }) => {
     const percent = parseFloat(target.value);
@@ -3445,6 +3478,18 @@ const bindInspector = () => {
     renderInspector();
   });
   on('ins-ratio', 'keydown', (event) => {
+    if (event.key === 'Enter') event.target.blur();
+  });
+  byId('ins-mode').innerHTML = MODE_OPTIONS;
+  byId('ins-multi-mode').innerHTML = `<option value="" hidden>여러 가지</option>${MODE_OPTIONS}`;
+  ['ins-mode', 'ins-multi-mode'].forEach((id) => on(id, 'change', ({ target }) => setMode({ stretchMode: target.value })));
+  on('ins-coherence', 'change', ({ target }) => {
+    const value = Number(target.value);
+    if (target.value.trim() !== '' && value >= 0 && value <= 100) setMode({ coherence: Math.round(value) });
+    else toast('음높이 일관성은 0부터 100까지 넣을 수 있습니다.');
+    renderInspector();
+  });
+  on('ins-coherence', 'keydown', (event) => {
     if (event.key === 'Enter') event.target.blur();
   });
   on('ins-fit', 'click', () => {

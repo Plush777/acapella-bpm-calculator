@@ -35,7 +35,7 @@ If the beat is 67 BPM and the acapella is 73 BPM, simply layering them makes the
 ## Features
 
 - **BPM calculator**: Works out the length ratio for the acapella from the BPMs of both songs, and lets you compare the difference with a metronome and a graph.
-- **DAW**: Place audio files on tracks, then cut and move them. Supports time stretching that keeps the pitch, pitch shifting, fades, and automation.
+- **DAW**: Place audio files on tracks, then cut and move them. Supports time stretching that keeps the pitch (with modes to suit each sound), pitch shifting, fades, and automation.
 - **Console and plugins**: Every track has EQ, pan, volume, and a meter, and you can add a bass booster or distortion.
 - **Mix**: Mix from one song into another and record it. Includes filter, echo, reverb, flanger, phaser, and sound effect pads.
 - **Export**: Save as WAV or MP3.
@@ -72,7 +72,7 @@ See the [development guide](docs/development.md) (Korean) for app build requirem
 Built with plain JavaScript and CSS, without a framework.
 
 - Build: [Vite](https://vite.dev)
-- Audio: Web Audio API, [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders) (MP3 encoding)
+- Audio: Web Audio API, [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (time stretching and pitch shifting), [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders) (MP3 encoding)
 - Apps: [Electron](https://www.electronjs.org), [Capacitor](https://capacitorjs.com)
 - Cloud: [Firebase](https://firebase.google.com)
 
