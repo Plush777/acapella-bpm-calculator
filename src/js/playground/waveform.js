@@ -9,10 +9,10 @@ const MAX_CANVAS = 8192;   // 캔버스 폭의 한계. 더 넓은 클립은 늘�
  * @param {{ peaks: Float32Array, perPeak: number }} source
  * @param {string} color
  * @param {(t: number) => number} [gainAt] 클립 기준 시간(offset과 같은 기준)의 게인 배율. 없으면 1
+ * @param {{ width: number, height: number }} [size] 화면에서의 캔버스 크기(px). 여러 개를 한꺼번에 그릴 때는 미리 모두 재어 준다.
  */
-export const drawWaveform = (canvas, clip, source, color, gainAt) => {
-  const cssWidth = canvas.clientWidth;
-  const cssHeight = canvas.clientHeight;
+export const drawWaveform = (canvas, clip, source, color, gainAt, size) => {
+  const { width: cssWidth, height: cssHeight } = size ?? { width: canvas.clientWidth, height: canvas.clientHeight };
   if (!cssWidth || !cssHeight || !source) return;
 
   const scale = Math.min(window.devicePixelRatio || 1, 2);
@@ -21,7 +21,8 @@ export const drawWaveform = (canvas, clip, source, color, gainAt) => {
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
 
-  const ctx = canvas.getContext('2d');
+  // willReadFrequently: 그림을 그래픽 카드에 따로 두지 않는다. 따로 두면 화면을 그릴 때마다 클립 수만큼 겹쳐야 해서, 클립이 많으면 재생하는 동안 끊긴다.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = color;
 

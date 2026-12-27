@@ -55,6 +55,7 @@ import { bpmText, clipTempo, TEMPO_FROM } from './tempo.js';
 import { nearestBar, tempoSections } from './tempo-map.js';
 import { camelotOf, clipKey, KEY_FROM, keyName } from './key.js';
 import { drawWaveform } from './waveform.js';
+import { elementOf, fill } from './dom.js';
 import { drawLevelBar, PEAK_TITLE } from './console.js';
 import { SAMPLE_TYPE } from './samples.js';
 import { isPhone } from './phone.js';
@@ -80,6 +81,8 @@ const FADE_GRIP = 14;      // 페이드 손잡이의 폭(px). playground.css의 
 const FADE_ROOM = 44;      // 클립이 이보다 좁으면(px) 페이드 손잡이를 숨긴다. 옮기고 자를 자리가 남아야 한다.
 const TIP_HIT = 6;         // 오토메이션 선 값을 툴팁으로 보이는 거리(px)
 const WHEEL_LINE = 33;     // 휠을 줄 수로 알리는 브라우저(Firefox)에서 한 줄을 몇 px로 볼지. 휠 한 칸이 세 줄이라 다른 브라우저의 100px과 같아진다.
+const NEAR = 300;          // 보이는 곳에서 이만큼 떨어진 클립까지 파형을 미리 그린다(px).
+const FAR = 3000;          // 이보다 멀어진 클립은 파형을 비운다(px). 크게 확대하면 파형 하나가 4MB까지 되어, 모두 두면 폰에서는 메모리가 모자란다.
 const SHOT_LINGER = 900;   // 효과음이 끝난 뒤 그 모양을 더 두는 시간(ms). 0.2초짜리 Clap도 길이를 읽을 수 있게 한다. playground.css의 .shot-clip.done과 맞춘다.
 
 /** 누른 곳이 el의 스크롤바인지. 스크롤바를 눌러도 이벤트는 el 자신을 누른 것으로 들어온다. */
@@ -142,6 +145,7 @@ const yOfLevel = (level, height, pad) => pad + (1 - level) * (height - 2 * pad);
 const escape = (text) => String(text).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/studio-icons.svg#${name}"/></svg>`;
+
 
 export const percentText = (ratio) => `${(ratio * 100).toFixed(2)}%`;
 
@@ -245,38 +249,33 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
 
   /**
    * 키 표시. BPM처럼 늘 지금 키(피치를 조절했으면 옮긴 뒤의 키)를 '8B C major'로 보인다. 피치를 조절한 클립은 보라(.shifted).
-   * 키를 모르면 숨기고, 모르는데 피치를 조절했으면 '+3반음'처럼 반음만 보인다.
+   * 키를 모르면 보이지 않고, 모르는데 피치를 조절했으면 '+3반음'처럼 반음만 보인다.
    */
-  const fillKey = (el, clip) => {
+  const keyTagHtml = (clip) => {
     const semitones = pitchOf(clip);
     const key = clipKey(getProject(), clip, library.get(clip.sourceId), semitones);
-    el.hidden = !key && !semitones;
-    el.classList.toggle('shifted', Boolean(semitones));
-    el.textContent = key ? `${camelotOf(key.key)} ${keyName(key.key)}` : `${pitchText(semitones)}반음`;
+    if (!key && !semitones) return '';
+    const text = key ? `${camelotOf(key.key)} ${keyName(key.key)}` : `${pitchText(semitones)}반음`;
     const from = key ? `원본 ${camelotOf(key.source)} ${keyName(key.source)}(${KEY_FROM[key.from]})` : '원본 키 모름';
-    el.title = semitones
+    const title = semitones
       ? `${from}에서 피치를 ${pitchText(semitones)}반음 조절했습니다. 길이는 그대로입니다.`
       : `${from}. 오른쪽 클릭해 '피치 조절…'을 고르면 키를 옮기거나 원본 키를 고칠 수 있습니다.`;
+    return `<span class="clip-key${semitones ? ' shifted' : ''}" title="${escape(title)}">${escape(text)}</span>`;
   };
 
   /** 늘인 비율, 지금 템포, 지금 키 표시. 템포가 클립이 놓인 자리의 프로젝트 템포와 같으면 초록, 다르면 주황. 피치를 조절한 키는 보라 */
-  const fillTags = (tags, clip) => {
+  const tagsHtml = (clip) => {
     const project = getProject();
-    const ratio = tags.querySelector('.clip-ratio');
-    const bpm = tags.querySelector('.clip-bpm');
-    ratio.hidden = Math.abs(clip.ratio - 1) < 1e-6;
-    ratio.textContent = percentText(clip.ratio);
-    fillKey(tags.querySelector('.clip-key'), clip);
+    const stretched = Math.abs(clip.ratio - 1) >= 1e-6;
+    const ratio = stretched ? `<span class="clip-ratio">${percentText(clip.ratio)}</span>` : '';
     const tempo = clipTempo(project, clip, library.get(clip.sourceId));
-    bpm.hidden = !tempo;
-    if (!tempo) return;
-    bpm.textContent = `${bpmText(tempo.bpm)} BPM`;
-    bpm.classList.toggle('match', tempo.match);
-    bpm.title = [
+    if (!tempo) return ratio + keyTagHtml(clip);
+    const title = [
       `원본 ${bpmText(tempo.source)} BPM(${TEMPO_FROM[tempo.from]})`,
-      ratio.hidden ? '' : `을 ${percentText(clip.ratio)}로 늘여 ${bpmText(tempo.bpm)} BPM`,
+      stretched ? `을 ${percentText(clip.ratio)}로 늘여 ${bpmText(tempo.bpm)} BPM` : '',
       `. ${tempoSections(project).length > 1 ? '이 구간의' : '프로젝트'} 템포 ${bpmText(tempo.target)} BPM과 ${tempo.match ? '같습니다' : '다릅니다'}.`,
     ].join('');
+    return `${ratio}<span class="clip-bpm${tempo.match ? ' match' : ''}" title="${escape(title)}">${bpmText(tempo.bpm)} BPM</span>${keyTagHtml(clip)}`;
   };
 
   /** 클립의 소리를 계산하는 동안, 또는 소리를 열거나 계산하지 못했을 때 보이는 글. 못 한 까닭과 할 일은 툴팁으로 보인다. */
@@ -287,17 +286,18 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     return `<span class="clip-busy" title="${escape(failure)}">${library.isUnread(clip) ? '소리를 열지 못함' : failed}</span>`;
   };
 
+  /** 클립 하나. 자리와 길이, 비율과 템포, 키 표시(.clip-tags)는 seat가 채운다. */
   const clipHtml = (clip) => {
     const classes = ['clip'];
     if (actions.isSelected(clip.id)) classes.push('sel');
     if (library.isPending(clip)) classes.push('pending');
     if (library.failure(clip)) classes.push('failed');
-    return `<div class="${classes.join(' ')}" data-clip="${escape(clip.id)}" style="left:${px(clip.start)}px;width:${px(clip.length)}px">
+    return `<div class="${classes.join(' ')}" data-clip="${escape(clip.id)}">
       <canvas aria-hidden="true"></canvas>
       <span class="clip-name">${escape(clip.name)}</span>
       <svg class="fade-env" aria-hidden="true"></svg>
       <svg class="gain-env" aria-hidden="true"></svg>
-      <span class="clip-tags"><span class="clip-ratio" hidden></span><span class="clip-bpm" hidden></span><span class="clip-key" hidden></span></span>
+      <span class="clip-tags"></span>
       ${busyHtml(clip)}
       <span class="edge l" data-edge="l"></span><span class="edge r" data-edge="r"></span>
       ${gripHtml('fadeIn')}${gripHtml('fadeOut')}
@@ -427,33 +427,88 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   let naming = null;   // 이름을 고치는 중이라 다시 그리지 않고 남겨 둔 트랙 헤더
   let frozen = false;  // 다시 그리기를 미루는 중인지(freeze)
 
+  /* 다시 그릴 때 바뀐 것만 고친다. 클립이 수백 개면 모두 새로 만들어 그리는 데 1초 가까이 걸려, 클립을 하나 고를 때마다 화면이 멈춘다.
+     - 클립의 요소: 만든 HTML(looks)이 같으면 전에 만든 것을 그대로 쓴다.
+     - 자리, 표시, 파형, 그래프: 무엇으로 그렸는지를 적어 두고(once), 같으면 다시 그리지 않는다.
+     - 파형과 그래프는 화면 가까이 있는 클립만 그린다(drawNear). 나머지는 화면을 밀어 가까이 왔을 때 그린다. */
+
+  const looks = new WeakMap();      // 클립 요소 → 그 요소를 만든 HTML
+  const drawn = new WeakMap();      // 클립 요소 → { 그린 것의 이름: 그릴 때 쓴 값들 }
+  const previews = new Map();       // 끌고 있는 클립의 요소 → 끄는 동안의 클립(아직 프로젝트에 넣지 않은 모습). 다시 그리면 비운다.
+
+  /** el의 kind를 parts로 그린다. 지난번에도 같은 값으로 그렸으면 그대로 둔다. */
+  const once = (el, kind, parts, draw) => {
+    if (!drawn.has(el)) drawn.set(el, {});
+    const past = drawn.get(el);
+    if (past[kind]?.every((part, i) => part === parts[i])) return;
+    past[kind] = parts;
+    draw();
+  };
+
+  /** 클립 요소를 clip의 자리와 길이로 놓고, 비율과 템포, 키를 적는다. */
+  const seat = (el, clip) => {
+    once(el, 'spot', [px(clip.start), px(clip.length)], () => {
+      el.style.left = `${px(clip.start)}px`;
+      el.style.width = `${px(clip.length)}px`;
+    });
+    const tags = tagsHtml(clip);
+    once(el, 'tags', [tags], () => { el.querySelector('.clip-tags').innerHTML = tags; });
+  };
+
+  /** 트랙 id → 그 트랙의 줄에 놓을 클립 요소들 */
+  const clipRows = (project) => {
+    const before = new Map([...sheet.querySelectorAll('.clip')].map((el) => [el.dataset.clip, el]));
+    const rows = new Map(project.tracks.map(({ id }) => [id, []]));
+    project.clips.forEach((clip) => {
+      const row = rows.get(clip.trackId);
+      if (!row) return;
+      const html = clipHtml(clip);
+      let el = before.get(clip.id);
+      if (!el || looks.get(el) !== html) {
+        el = elementOf(html);
+        looks.set(el, html);
+      }
+      seat(el, clip);
+      row.push(el);
+    });
+    return rows;
+  };
+
   /**
-   * 트랙 화면을 새로 그린 것으로 바꾼다. 트랙 이름을 고치는 중이면 그 트랙 헤더만 그대로 두고 앞뒤를 바꾼다.
-   * 파일을 다 불러왔을 때처럼 사용자가 고르지 않은 때에도 다시 그리는데, 입력 칸을 새로 만들면 적던 글과 커서가 사라진다.
+   * 트랙 화면을 새로 만든 것(html)으로 바꾼다. 트랙의 줄은 전에 만든 것을 그대로 쓰고, 그 안을 rows의 클립들로 채운다.
+   * 트랙 이름을 고치는 중이면 그 트랙 헤더도 그대로 둔다. 파일을 다 불러왔을 때처럼 사용자가 고르지 않은 때에도 다시 그리는데,
+   * 입력 칸을 새로 만들면 적던 글과 커서가 사라진다.
    */
-  const refill = (html) => {
+  const refill = (html, rows) => {
     const fresh = document.createElement('template');
     fresh.innerHTML = html;
     const input = document.activeElement;
     naming = input?.matches('.tname') && sheet.contains(input) ? input.closest('.thead') : null;
-    const nodes = [...fresh.content.childNodes];
-    const at = naming ? nodes.findIndex((node) => node.dataset?.track === naming.dataset.track) : -1;
-    if (at < 0) {
-      naming = null;
-      sheet.replaceChildren(...nodes);
-      return;
-    }
-    [...sheet.childNodes].forEach((node) => { if (node !== naming) node.remove(); });
-    naming.before(...nodes.slice(0, at));
-    naming.after(...nodes.slice(at + 1));
+    const lanes = new Map(trackLanes().map((lane) => [lane.dataset.track, lane]));
+    const nodes = [...fresh.content.children].map((node) => {
+      const { track } = node.dataset;
+      if (naming && naming.dataset.track === track && node.matches('.thead')) return naming;
+      if (!rows.has(track) || !node.matches('.lane')) return node;
+      const lane = lanes.get(track) ?? node;
+      ['class', 'style'].forEach((name) => {
+        const value = node.getAttribute(name);
+        if (lane.getAttribute(name) !== value) lane.setAttribute(name, value);
+      });
+      fill(lane, rows.get(track));
+      return lane;
+    });
+    if (!nodes.includes(naming)) naming = null;
+    fill(sheet, nodes);
   };
 
-  const render = () => {
+  /** 화면을 지금 프로젝트에 맞춘다. 파형과 클립의 그래프는 아직 그리지 않는다(drawNear). 미뤄 두었으면 false */
+  const rebuild = () => {
     if (dragging || frozen) {
       deferred = true;
-      return;
+      return false;
     }
     deferred = false;
+    previews.clear();
     // 이미 끝나 사라지던 효과음은 다시 그리지 않는다. 다른 프로젝트로 옮겨 왔을 때 앞 프로젝트의 것이 남지 않게도 한다.
     ghosts.forEach(({ done }, id) => { if (done) ghosts.delete(id); });
     const project = getProject();
@@ -461,9 +516,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     sheet.style.setProperty('--lane', `${width}px`);
     drawGrid(project, width);
 
-    const rows = project.tracks.map((track, i) => {
-      const clips = project.clips.filter((clip) => clip.trackId === track.id).map(clipHtml).join('');
-      const lane = `<div class="lane${trackClass(track)}" ${ownerOf(track)}>${clips}</div>`;
+    const tracks = project.tracks.map((track, i) => {
+      const lane = `<div class="lane${trackClass(track)}" ${ownerOf(track)}></div>`;
       return headHtml(track, i) + lane + (lanesOpen(track) ? autoHtml(track) : '');
     }).join('');
     // 오토메이션 레인은 트랙 줄보다 낮으므로 줄마다 높이를 정해 준다. 그 아래(트랙 추가 줄)는 기본 높이다.
@@ -479,25 +533,25 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
         <button type="button" class="cbtn small" data-act="remove" aria-label="고른 트랙 지우기">${icon('trash')}</button>
       </div>
       ${rulerHtml(project, width)}
-      ${rows}
+      ${tracks}
       <div class="thead add-row"><button type="button" class="add-track" data-act="add">${icon('plus')}<span>트랙 추가</span></button></div>
       <div class="lane drop-lane"></div>
       ${loop.on ? `<div class="loop-shade" style="left:${head() + px(loop.start)}px;width:${px(loop.end - loop.start)}px"></div>` : ''}
       ${tempoSections(project).slice(1).map(({ start }) => `<div class="tempo-line" style="left:${head() + px(start)}px"></div>`).join('')}
       <div class="playhead" id="playhead"></div>
-    `);
+    `, clipRows(project));
 
-    sheet.querySelectorAll('.clip').forEach((el) => {
-      fillTags(el.querySelector('.clip-tags'), clipOf(project, el.dataset.clip));
-      drawClip(el);
-    });
-    sheet.querySelectorAll('.auto-lane').forEach((lane) => drawAuto(lane));
+    drawAutos();
     showRemove();
     drawShots();
     movePlayhead(view.playhead);
     // 새로 만든 헤더의 미터는 비어 있다. 다음 화면까지 두면 콘솔 높이를 끄는 동안 미터 피크가 -∞로 깜빡이므로 바로 채운다.
     drawMeters();
+    if (sheet.querySelector('.cut-line')) showCutLine();   // 자른 클립에 남은 선은 지금 마우스 자리로 옮기거나 지운다
+    return true;
   };
+
+  const render = () => { if (rebuild()) drawNear(); };
 
   /** on이면 다시 그리기를 미루고, 아니면 미뤄 둔 것을 그린다. 누르고 있는 단추나 클립이 새것으로 바뀌면 클릭과 끌기가 사라지기 때문이다. */
   const freeze = (on) => {
@@ -514,21 +568,62 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     return () => root.removeEventListener('scroll', run);
   };
 
-  const drawClip = (el, draft) => {
-    const project = getProject();
-    const clip = draft || clipOf(project, el.dataset.clip);
-    // 색을 채운 클립 위에 어두운 파형을 그린다. 클립 게인과 페이드만큼 파형 높이도 바뀐다.
-    const level = isFlat(clip.gain) ? null : (t) => CLIP_GAIN.toParam(levelAt(clip.gain, t, CLIP_GAIN));
-    const fade = fadeCurve(clip);
-    const gainAt = fade ? (t) => (level ? level(t) : 1) * fade(t - clip.offset) : level;
-    drawWaveform(el.querySelector('canvas'), clip, library.get(clip.sourceId), WAVE_COLOR, gainAt);
-    drawFades(el, clip);
-    drawGain(el, clip);
+  /** 클립들의 파형, 페이드, 게인 그래프를 그린다. 크기를 모두 읽고 나서 그린다. 번갈아 하면 클립마다 화면 배치를 다시 계산한다. */
+  const paint = (els) => {
+    const sizes = els.map((el) => {
+      const canvas = el.querySelector('canvas');
+      return {
+        box: { width: el.clientWidth, height: el.clientHeight },
+        wave: { width: canvas.clientWidth, height: canvas.clientHeight },
+        gain: el.querySelector('.gain-env').getBoundingClientRect(),
+      };
+    });
+    els.forEach((el, i) => {
+      const clip = previews.get(el) ?? clipOf(getProject(), el.dataset.clip);
+      if (clip) drawClip(el, clip, sizes[i]);
+    });
+  };
+
+  /** 보이는 곳 가까이에 있는 클립만 그린다. 다시 그린 뒤와 화면을 밀 때 부른다. */
+  const drawNear = () => {
+    const { left, right, top, bottom } = root.getBoundingClientRect();
+    const within = (box, room) => box.right > left - room && box.left < right + room && box.bottom > top - room && box.top < bottom + room;
+    const near = [];
+    const far = [];
+    sheet.querySelectorAll('.clip').forEach((el) => {
+      const box = el.getBoundingClientRect();
+      if (within(box, NEAR)) near.push(el);
+      else if (!within(box, FAR)) far.push(el);
+    });
+    far.forEach((el) => {
+      if (!drawn.get(el)?.wave) return;
+      drawn.get(el).wave = null;
+      el.querySelector('canvas').width = 0;
+    });
+    paint(near);
+  };
+  root.addEventListener('scroll', drawNear);
+
+  const drawClip = (el, clip, { box, wave, gain }) => {
+    const source = library.get(clip.sourceId);
+    const { fadeIn, fadeOut } = fadesOf(clip);
+    const fades = [clip.length, fadeIn.length, fadeIn.shape, fadeOut.length, fadeOut.shape];
+    const sound = [source?.peaks, clip.offset, clip.ratio, clip.gain, ...fades];
+    once(el, 'wave', [...sound, wave.width, wave.height, window.devicePixelRatio], () => {
+      // 색을 채운 클립 위에 어두운 파형을 그린다. 클립 게인과 페이드만큼 파형 높이도 바뀐다.
+      const level = isFlat(clip.gain) ? null : (t) => CLIP_GAIN.toParam(levelAt(clip.gain, t, CLIP_GAIN));
+      const fade = fadeCurve(clip);
+      const gainAt = fade ? (t) => (level ? level(t) : 1) * fade(t - clip.offset) : level;
+      drawWaveform(el.querySelector('canvas'), clip, source, WAVE_COLOR, gainAt, wave);
+    });
+    once(el, 'fades', [...fades, box.width, box.height], () => drawFades(el, clip, box));
+    const edit = gainEdit(clip.trackId);
+    const [from, to] = (edit && selOf('gain', clip.id)) || [];
+    once(el, 'gain', [edit, clip.gain, clip.offset, view.pps, gain.width, gain.height, from, to], () => drawGain(el, clip, gain));
   };
 
   /** 클립의 페이드 선을 그리고, 손잡이를 페이드가 끝나는(시작하는) 자리에 놓는다. 페이드가 없으면 손잡이는 모서리에 있다. */
-  const drawFades = (el, clip) => {
-    const { clientWidth: width, clientHeight: height } = el;
+  const drawFades = (el, clip, { width, height }) => {
     el.querySelector('.fade-env').innerHTML = fadeSvg(clip, width, height);
     el.classList.toggle('fade-tight', width < FADE_ROOM);
     const fades = fadesOf(clip);
@@ -562,11 +657,8 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
 
   /** 다시 그리지 않고 그래프만 새로 그린다(누르는 순간 고른 구간을 풀 때. 다시 그리면 누른 요소가 사라진다). */
   const redrawGraphs = () => {
-    sheet.querySelectorAll('.auto-lane').forEach((lane) => drawAuto(lane));
-    sheet.querySelectorAll('.clip').forEach((el) => {
-      const clip = clipOf(getProject(), el.dataset.clip);
-      if (clip) drawGain(el, clip);
-    });
+    drawAutos();
+    drawNear();
   };
 
   const clearEnvSel = () => {
@@ -575,11 +667,18 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     redrawGraphs();
   };
 
+  const laneSize = (lane) => ({ width: lane.clientWidth, height: lane.clientHeight });
+
+  /** 펼친 오토메이션 레인의 그래프를 모두 그린다. 클립처럼 크기를 모두 읽고 나서 그린다. */
+  const drawAutos = () => {
+    const lanes = [...sheet.querySelectorAll('.auto-lane')];
+    const sizes = lanes.map(laneSize);
+    lanes.forEach((lane, i) => drawAuto(lane, autoPoints(lane), sizes[i]));
+  };
+
   /** 오토메이션 레인의 그래프를 그린다. points를 주면(끄는 중) 그 점으로 그린다. */
-  const drawAuto = (lane, points = autoPoints(lane)) => {
+  const drawAuto = (lane, points = autoPoints(lane), { width, height } = laneSize(lane)) => {
     const svg = lane.querySelector('.env');
-    const width = lane.clientWidth;
-    const height = lane.clientHeight;
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.setAttribute('width', String(width));
     svg.setAttribute('height', String(height));
@@ -593,14 +692,13 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
    * 클립 게인 그래프를 클립 위에 그린다. 트랙 헤더의 클립 편집 대상이 '게인'인 트랙만 보이고, 그 밖은 숨긴다.
    * (게인은 숨겨도 파형 높이에는 늘 들어가 있다.)
    */
-  const drawGain = (el, clip) => {
+  const drawGain = (el, clip, { width, height }) => {
     const svg = el.querySelector('.gain-env');
     el.classList.toggle('has-gain', !isFlat(clip.gain));
     if (!gainEdit(clip.trackId)) {
       svg.innerHTML = '';
       return;
     }
-    const { width, height } = svg.getBoundingClientRect();
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.innerHTML = envelopeSvg({
       points: clip.gain,
@@ -841,7 +939,10 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       toT: (clientX) => toClip(timeAt(clientX)),
       range: [clip.offset, clip.offset + clip.length],
       snapT: (t, ev) => (freeKey(ev) ? t : toClip(snapTime(getProject(), t + clip.start - clip.offset))),
-      draw: (next) => drawClip(el, { ...clip, gain: next }),   // 끄는 동안 파형도 함께 바뀐다
+      draw: (next) => {   // 끄는 동안 파형도 함께 바뀐다
+        previews.set(el, { ...clip, gain: [...next] });   // 끄는 동안 같은 배열을 고쳐 쓰므로, 베껴 두어야 바뀐 것을 안다(once)
+        paint([el]);
+      },
       save: (next) => actions.setClipGain(clip.id, next),
     }, index);
   };
@@ -859,7 +960,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       toT: (clientX) => toClip(timeAt(clientX)),
       range: [clip.offset, clip.offset + clip.length],
       snapT: (t, ev) => (freeKey(ev) ? t : toClip(snapTime(getProject(), t + clip.start - clip.offset))),
-      redraw: () => drawGain(el, clip),
+      redraw: () => paint([el]),
       onClick: () => {
         if (view.selected !== clip.id || view.selection.length !== 1) actions.select(clip.id);
         else if (deferred) render();
@@ -1358,11 +1459,13 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     return lanes.filter((lane) => lane.getBoundingClientRect().top <= clientY).pop() ?? lanes[0];
   };
 
-  const place = (el, clip) => {
-    el.style.left = `${px(clip.start)}px`;
-    el.style.width = `${px(clip.length)}px`;
-    fillTags(el.querySelector('.clip-tags'), clip);
-    drawClip(el, clip);
+  /** 끄는 동안의 모습을 보인다. pairs: [클립 요소, 끄는 동안의 클립]들 */
+  const place = (pairs) => {
+    pairs.forEach(([el, clip]) => {
+      previews.set(el, clip);
+      seat(el, clip);
+    });
+    paint(pairs.map(([el]) => el));
   };
 
   /**
@@ -1427,16 +1530,14 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
 
       if (mode === 'move') {
         drafts = moveGroup(group, clip, dx, ev.clientY, snap);
-        drafts.forEach(({ clip: next, from, to }) => {
-          const clipEl = els.get(next.id);
-          clipEl.style.transform = `translateY(${to.offsetTop - from.offsetTop}px)`;
-          place(clipEl, next);
-        });
+        const rises = drafts.map(({ from, to }) => to.offsetTop - from.offsetTop);   // 여기서도 읽기를 먼저 모두 한다
+        drafts.forEach(({ clip: next }, i) => { els.get(next.id).style.transform = `translateY(${rises[i]}px)`; });
+        place(drafts.map(({ clip: next }) => [els.get(next.id), next]));
         return;
       }
       if (fade) {
         drafts = fadeGroup(group, clip, mode, dx, snap);
-        drafts.forEach(({ clip: next }) => place(els.get(next.id), next));
+        place(drafts.map(({ clip: next }) => [els.get(next.id), next]));
         const mine = drafts.find((d) => d.clip.id === clip.id).clip;
         showTip(ev.clientX, ev.clientY, `${FADES[mode]} ${fadesOf(mine)[mode].length.toFixed(2)}초`, 'fade');
         return;
@@ -1449,7 +1550,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
         const length = Math.max(MIN_CLIP, snap(clipEnd(clip) + dx) - clip.start);
         draft = stretchClip(clip, (clip.ratio * length) / clip.length);
       }
-      place(el, draft);
+      place([[el, draft]]);
     };
     const stopScroll = whileScrolling(() => { if (moved) onMove(last); });
 
@@ -2086,8 +2187,9 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     const anchor = clientX ?? root.getBoundingClientRect().left + head() + (root.clientWidth - head()) / 2;
     const offset = anchor - root.getBoundingClientRect().left - head();
     const time = (root.scrollLeft + offset) / oldPps;
-    render();
+    const ready = rebuild();
     root.scrollLeft = Math.max(0, time * view.pps - offset);
+    if (ready) drawNear();   // 자리를 맞춘 뒤에 그린다. 먼저 그리면 맞추기 전에 보이던 클립까지 그린다.
     if (clientX === null) seenLeft = root.scrollLeft;   // 키보드로 확대한 것은 화면을 민 것이 아니므로 재생선을 계속 따라간다
   };
 

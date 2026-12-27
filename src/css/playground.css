@@ -3101,8 +3101,6 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .clip-key.shifted { color: #c9a2ff; }
 
-.clip-tags [hidden] { display: none; }
-
 /* 프로젝트 템포와 다르면 주황, 같으면 초록 */
 .clip-bpm { color: #ffad66; }
 

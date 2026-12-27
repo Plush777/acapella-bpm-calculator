@@ -2,6 +2,7 @@
 // 맨 아래 이름표를 두고 오른쪽 마스터 칸에 마스터와 메트로놈을 둔다. 두 칸 사이 경계(main.js)를 끌어 마스터 칸 폭을 바꾼다.
 
 import { beatLampsHtml, drawBeatLamps } from './beat-lamp.js';
+import { elementOf, fill } from './dom.js';
 import { PLUGIN_TYPES, PLUGINS, plugText } from './plugins.js';
 import { beatAt, busAudible, formatDb, formatPan, gainToDb, MAX_DB, MIN_DB } from './project.js';
 import { createVu, vuHtml } from './vu.js';
@@ -420,12 +421,30 @@ export const createConsole = ({ root, getProject, actions }) => {
   const { hold, get: levelOf } = createHolds();   // levelOf: 칸 하나(트랙 id, 'master', 'metronome')의 지금 소리 크기와 미터 피크
   const moveVu = createVu();
 
+  const looks = new WeakMap();   // 채널 스트립 → 그것을 만든 HTML. 노브나 페이더를 움직여 모습이 달라지면 지운다.
+
+  /**
+   * pane의 채널 스트립들을 htmls에 맞춘다. 그대로인 것은 두고 바뀐 것만 새로 만든다.
+   * 클립을 고칠 때도 콘솔을 함께 그리는데, 스트립마다 노브와 눈금이 많아 모두 새로 만들면 트랙이 많을 때 화면이 멈칫한다.
+   */
+  const showStrips = (pane, htmls) => {
+    const old = [...pane.children];
+    fill(pane, htmls.map((html, i) => {
+      if (old[i] && looks.get(old[i]) === html) return old[i];
+      const strip = elementOf(html);
+      looks.set(strip, html);
+      return strip;
+    }));
+  };
+
   const render = () => {
     const project = getProject();
     // 두 칸과 그 사이 경계는 playground.html에 있다. 경계에 붙은 끌기 처리가 사라지지 않게 칸 안만 바꾼다.
-    root.querySelector('.strip-list').innerHTML = project.tracks.map(stripHtml).join('');
-    root.querySelector('.bus-pane').innerHTML = masterHtml(project.master)
-      + metronomeHtml(project.metronomeBus ?? { volume: 0 }, project.metronome, project.beatsPerBar);
+    showStrips(root.querySelector('.strip-list'), project.tracks.map(stripHtml));
+    showStrips(root.querySelector('.bus-pane'), [
+      masterHtml(project.master),
+      metronomeHtml(project.metronomeBus ?? { volume: 0 }, project.metronome, project.beatsPerBar),
+    ]);
   };
 
   const stripOf = (el) => el.closest('.strip');
@@ -439,6 +458,7 @@ export const createConsole = ({ root, getProject, actions }) => {
   const change = (el, value, final) => {
     const strip = stripOf(el);
     const { k: key } = el.dataset;
+    looks.delete(strip);
     showValue(strip, key, value);
     actions.mix(strip.dataset.id, key, toModel(key, value), final);
   };

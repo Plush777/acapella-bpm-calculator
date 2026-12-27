@@ -46,18 +46,24 @@ const readHeader = async (blob) => {
   return { header, size };
 };
 
-/** @returns {Promise<{ project, sources: { id, name, type, bytes }[] }>} */
+/** 파일에 든 프로젝트만 읽는다. 소리는 읽지 않는다. */
+export const readProject = async (blob) => normalizeProject((await readHeader(blob)).header.project);
+
+/**
+ * 프로젝트와 소리를 모두 꺼낸다. 소리는 하나씩 읽는다. 파일을 통째로 읽으면 브라우저가 한 번에 읽을 수 있는 2GB를 넘는 프로젝트는 열리지 않고,
+ * 그보다 작아도 소리가 메모리에 두 벌씩 올라간다.
+ * @returns {Promise<{ project, sources: { id, name, type, bytes }[] }>}
+ */
 export const unpackProject = async (blob) => {
   const { header, size: headerSize } = await readHeader(blob);
-  const bytes = await blob.arrayBuffer();
-
+  const sources = [];
   let offset = 12 + headerSize;
-  const sources = header.sources.map(({ id, name, type, size, sealed }) => {
-    const part = bytes.slice(offset, offset + size);
+  for (const { id, name, type, size, sealed } of header.sources) {
+    const part = await blob.slice(offset, offset + size).arrayBuffer();
     offset += size;
     // 암호화하기 전에 저장한 파일에는 sealed가 없다.
-    return { id: String(id), name: String(name ?? ''), type: String(type ?? ''), bytes: sealed ? unseal(part, PAD_KEY) : part };
-  });
+    sources.push({ id: String(id), name: String(name ?? ''), type: String(type ?? ''), bytes: sealed ? unseal(part, PAD_KEY) : part });
+  }
   return { project: normalizeProject(header.project), sources };
 };
 
