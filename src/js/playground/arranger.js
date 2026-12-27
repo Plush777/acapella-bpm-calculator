@@ -37,12 +37,12 @@
 //   눈금자 오른쪽 클릭            그 마디부터 템포를 바꾸거나, 바꾼 것을 고치고 지우는 메뉴
 //   눈금자의 템포 표시 누르기      그 구간의 템포 고치기. 표시는 템포를 한 번이라도 바꾼 프로젝트에만 보인다.
 //
-// 폰 화면의 손가락 (phone.js의 isPhone)
+// 손가락과 펜 (폰과 태블릿, 터치가 되는 노트북. 창의 폭과 상관없다)
 //   끌기                          화면을 민다. 고르지 않은 클립 위에서 끌어도 클립은 움직이지 않는다.
-//   톡 누르기                     클립이나 트랙 고르기, 빈 곳이면 재생선 옮기기. 트랙 머리를 누르면 트랙 편집 줄(phone.js)을 띄운다.
+//   톡 누르기                     클립이나 트랙 고르기, 빈 곳이면 재생선 옮기기. 폰 화면에서 트랙 머리를 누르면 트랙 편집 줄(phone.js)을 띄운다.
 //   고른 클립 끌기, 양 끝 끌기    옮기기, 앞뒤 자르기. 편집 판에서 늘이기를 열어 두었으면 오른쪽 끝은 타임 스트레치다.
 //   눈금자                        누르면 재생선, 끌면 반복 구간(마우스와 같다)
-//   두 손가락으로 벌리고 오므리기 확대, 축소
+//   두 손가락으로 벌리고 오므리기 확대, 축소. 첫 손가락으로 끌던 것(클립, 그래프의 점, 반복 구간)은 없던 일로 한다.
 //
 // 퍼포먼스에서 누른 효과음은 소리가 나는 동안 'DJ 효과음' 트랙 자리에 클립 모양으로 보인다(아래 '나고 있는 효과음').
 
@@ -164,7 +164,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   const multiKey = (event) => event.ctrlKey || event.metaKey || event.shiftKey || held.ctrl || held.shift;
   let dragging = false;      // 끄는 동안에는 다시 그리지 않고 미뤄 둔다.
   let deferred = false;
-  let dropDrag = () => {};   // 클립이나 눈금자를 끌던 것을 없던 일로 한다(끄는 중에 두 번째 손가락이 닿았을 때).
+  let dropDrag = () => {};   // 끌던 것(클립, 그래프의 점, 구간, 눈금자, 트랙)을 없던 일로 한다. 끄는 중에 두 번째 손가락이 닿았을 때 부른다.
   let stretchTool = false;   // 폰의 편집 판에서 늘이기를 열어 두었는지. 고른 클립의 오른쪽 끝을 끌면 Ctrl+Shift를 누른 것처럼 늘인다.
   const timeAt = (clientX) => (clientX - sheet.getBoundingClientRect().left - head()) / view.pps;
   // 맨 앞 몇 픽셀 안을 누르면 0초로 본다. 헤더 경계 바로 옆이라 정확히 누르기 어렵다.
@@ -666,7 +666,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
    * 그래프의 점 하나를 끈다. index가 null이면 누른 자리에 새 점을 만들어 끈다.
    * spec: { points, scale, svg(그래프 상자), pad, holder(누른 요소), toT(clientX), range: [처음, 끝],
    *         snapT(t, event), draw(points), save(points) }
-   * 점은 앞뒤 점을 넘어가지 못한다. 손을 떼면 save로 한 번에 저장한다(실행 취소 한 번).
+   * 점은 앞뒤 점을 넘어가지 못한다. 손을 떼면 save로 한 번에 저장하고(실행 취소 한 번), 끊기면 원래 그래프로 되돌린다.
    */
   const dragPoint = (event, spec, index) => {
     const { scale, svg, pad, holder } = spec;
@@ -715,20 +715,23 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     };
     const stopScroll = whileScrolling(() => { if (moved) onMove(last); });
 
-    const onUp = () => {
+    const onUp = (ev) => {
       stopScroll();
       holder.removeEventListener('pointermove', onMove);
       holder.removeEventListener('pointerup', onUp);
       holder.removeEventListener('pointercancel', onUp);
+      dropDrag = () => {};
       dragging = false;
       hideTip();
-      if (added || moved) spec.save(points);
+      if (ev.type === 'pointercancel') render();
+      else if (added || moved) spec.save(points);
       else if (deferred) render();
     };
 
     holder.addEventListener('pointermove', onMove);
     holder.addEventListener('pointerup', onUp);
     holder.addEventListener('pointercancel', onUp);
+    dropDrag = () => onUp({ type: 'pointercancel' });
   };
 
   const freeKey = (ev) => ev.altKey || held.alt;
@@ -756,15 +759,17 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     };
     const stopScroll = whileScrolling(() => { if (draftSel) onMove(last); });
 
-    const onUp = () => {
+    const onUp = (ev) => {
       stopScroll();
       holder.removeEventListener('pointermove', onMove);
       holder.removeEventListener('pointerup', onUp);
       holder.removeEventListener('pointercancel', onUp);
+      dropDrag = () => {};
       dragging = false;
       const sel = draftSel;
       draftSel = null;
-      if (sel && sel.to - sel.from > SAME_TIME) actions.setEnvSelection(sel);
+      if (ev.type === 'pointercancel') render();
+      else if (sel && sel.to - sel.from > SAME_TIME) actions.setEnvSelection(sel);
       else if (sel) {
         spec.redraw();
         if (deferred) render();
@@ -774,6 +779,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     holder.addEventListener('pointermove', onMove);
     holder.addEventListener('pointerup', onUp);
     holder.addEventListener('pointercancel', onUp);
+    dropDrag = () => onUp({ type: 'pointercancel' });
   };
 
   /**
@@ -1004,6 +1010,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       headEl.removeEventListener('pointerup', onEnd);
       headEl.removeEventListener('pointercancel', onEnd);
       root.removeEventListener('scroll', onScroll);
+      dropDrag = () => {};
       dragging = false;
       if (!tag) {
         if (deferred) render();
@@ -1021,6 +1028,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     headEl.addEventListener('pointerup', onEnd);
     headEl.addEventListener('pointercancel', onEnd);
     root.addEventListener('scroll', onScroll);
+    dropDrag = () => onEnd({ type: 'pointercancel' });
   };
 
   /* ---------- 그래프 오른쪽 클릭 메뉴와 값 입력 ---------- */
@@ -1487,6 +1495,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     let loop = null;
 
     ruler.setPointerCapture(event.pointerId);
+    dragging = true;   // 끄는 사이 키 감지나 늘이기가 끝나 다시 그리면, 잡고 있던 눈금자가 사라져 끌던 것이 없어진다.
 
     let last = event;
     const onMove = (ev) => {
@@ -1508,9 +1517,13 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       ruler.removeEventListener('pointerup', onUp);
       ruler.removeEventListener('pointercancel', onUp);
       dropDrag = () => {};
+      dragging = false;
       if (ev.type === 'pointercancel') render();   // 끊겼으면 원래 반복 구간으로 되돌린다
       else if (loop && loop.end - loop.start > 0.05) actions.setLoop(loop);
-      else actions.seek(from);
+      else {
+        actions.seek(from);
+        if (loop || deferred) render();   // 너무 짧게 끌었을 때도 되돌린다
+      }
     };
 
     ruler.addEventListener('pointermove', onMove);
@@ -1658,9 +1671,21 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     if (event.target.closest('.lane') || onEmpty) actions.seek(seekTimeAt(event.clientX, event.altKey));
   };
 
-  /* ---------- 폰 화면의 손가락 ---------- */
+  /* ---------- 손가락과 펜 ---------- */
 
-  const byFinger = (event) => isPhone() && event.pointerType === 'touch';
+  // 펜도 손가락처럼 화면을 미는 데 쓴다. 브라우저의 touch-action도 둘을 나누지 않는다.
+  const byFinger = (event) => event.pointerType !== 'mouse';
+
+  // 트랙 화면에 닿아 있는 손가락들. 퍼포먼스의 터치 패드처럼 다른 곳을 누르고 있는 손가락은 세지 않는다.
+  const fingers = new Set();
+  root.addEventListener('pointerdown', ({ pointerType, pointerId, isPrimary }) => {
+    if (pointerType !== 'touch') return;
+    if (isPrimary) fingers.clear();   // 화면에 처음 닿은 손가락이다. 떼는 것을 놓친 손가락이 남아 있으면 지운다.
+    fingers.add(pointerId);
+  }, true);
+  ['pointerup', 'pointercancel'].forEach((type) => {
+    window.addEventListener(type, ({ pointerId }) => fingers.delete(pointerId), true);
+  });
 
   /** 제 할 일이 따로 있는 것. 폰의 트랙 머리를 덮는 단추(.ph-more)는 트랙 머리를 누른 것으로 본다. */
   const CONTROLS = 'button:not(.ph-more), input, select';
@@ -1687,18 +1712,21 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     const el = target.closest('.clip');
     if (el) actions.select(el.dataset.clip);
     else pressEmpty(event);
-    actions.tapHead(Boolean(target.closest('.thead[data-track]')), again);
+    if (isPhone()) actions.tapHead(Boolean(target.closest('.thead[data-track]')), again);
   };
 
+  /** 트랙 화면에 닿아 있는 터치들. 다시 그려 사라진 요소를 누르고 있는 것도 여기에 닿은 것이다. */
+  const touchesHere = ({ touches }) => [...touches].filter(({ target }) => root.contains(target) || !target.isConnected);
+
   /** 두 손가락 사이가 벌어진 만큼 확대하고 좁아진 만큼 축소한다. 두 손가락의 가운데에 있던 시간이 제자리에 남는다. */
-  const pinch = (event) => {
+  const pinch = (touches) => {
     const spread = ([a, b]) => Math.max(PINCH_MIN, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
     const middle = ([a, b]) => (a.clientX + b.clientX) / 2;
     // 확대하면 화면을 다시 그려 손가락 밑의 요소가 사라진다. 사라진 요소의 터치는 위로 올라오지 않으므로, 처음 닿은 요소에 직접 건다.
-    const targets = new Set([...event.touches].map(({ target }) => target));
-    let before = spread(event.touches);
+    const targets = new Set(touches.map(({ target }) => target));
+    let before = spread(touches);
     let now = before;
-    let at = middle(event.touches);
+    let at = middle(touches);
     let frame = 0;
     const apply = () => {
       frame = 0;
@@ -1706,10 +1734,11 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       before = now;
     };
     const onMove = (ev) => {
-      if (ev.touches.length < 2) return;
+      const moved = touchesHere(ev);
+      if (moved.length < 2) return;
       if (ev.cancelable) ev.preventDefault();
-      now = spread(ev.touches);
-      at = middle(ev.touches);
+      now = spread(moved);
+      at = middle(moved);
       if (!frame) frame = requestAnimationFrame(apply);   // 다시 그리기는 화면이 바뀔 때 한 번만
     };
     const listen = (method) => targets.forEach((el) => {
@@ -1726,14 +1755,16 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   };
 
   root.addEventListener('touchstart', (event) => {
-    if (!isPhone() || event.touches.length !== 2) return;
+    const touches = touchesHere(event);
+    if (touches.length !== 2) return;
     if (event.cancelable) event.preventDefault();
     dropDrag();
-    pinch(event);
+    pinch(touches);
   }, { passive: false });
 
   sheet.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return;
+    // 두 번째 손가락은 확대하려는 것이라, 누른 것으로 치지 않는다.
+    if (event.button !== 0 || fingers.size > 1) return;
     // 손가락은 화면을 밀려고 댄 것일 수 있으므로 뗄 때까지 기다린다. 눈금자, 오토메이션 레인, 이미 고른 클립만 바로 끈다(playground.css의 touch-action과 맞춘다).
     if (byFinger(event) && !event.target.closest('.ruler, .auto-lane, .clip.sel')) {
       onTap(event, () => tap(event));
@@ -1803,7 +1834,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
   // 트랙이 적어 시트가 화면 아래까지 닿지 않으면 그 밑은 바깥 상자(root)다. 여기를 눌러도 그 자리로 옮긴다.
   // 왼쪽 헤더 칸 아래는 고른 것만 푼다. 스크롤바를 누른 것은 화면을 옮기려는 것이라 고른 것도 그대로 둔다.
   root.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || event.target !== root || onScrollbar(root, event)) return;
+    if (event.button !== 0 || fingers.size > 1 || event.target !== root || onScrollbar(root, event)) return;
     const press = () => {
       deselectAll();
       if (timeAt(event.clientX) >= 0) actions.seek(seekTimeAt(event.clientX, event.altKey));

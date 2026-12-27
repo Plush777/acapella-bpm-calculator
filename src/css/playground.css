@@ -3047,7 +3047,6 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   border: 1px solid color-mix(in srgb, var(--c), #000 55%);
   border-radius: 4px;
   cursor: default;   /* 손바닥 모양은 헷갈려서 기본 화살표로 둔다. 양 끝에서만 바뀐다. */
-  touch-action: none;
 }
 
 .clip canvas {
@@ -3221,6 +3220,33 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6);
   pointer-events: none;
   z-index: 1;
+}
+
+/* 손가락 조작: 화면은 아무 데나 밀어 옮기고, 고른 클립과 눈금자만 끈다(arranger.js의 byFinger와 맞춘다). 마우스에는 상관없다. */
+.arranger, .clip { touch-action: pan-x pan-y; }
+
+.clip.sel, .ruler { touch-action: none; }
+
+/* 손가락으로 쓰는 화면에서는 고른 클립의 양 끝에 흰 손잡이를 보이고, 누르는 자리를 넓힌다. */
+@media (max-width: 900px), (pointer: coarse) {
+  .clip.sel .edge, .stretch-mode .clip.sel .edge.r { width: min(22px, 28%); }
+
+  .clip.sel .edge::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 4px;
+    height: 24px;
+    max-height: 60%;
+    background: #fff;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45);
+    translate: 0 -50%;
+  }
+
+  .clip.sel .edge.l::after { left: 4px; }
+
+  .clip.sel .edge.r::after { right: 4px; }
 }
 
 /* 나고 있는 효과음(퍼포먼스의 패드). 클립과 같은 모양이지만 누른 패드의 색(--pc)으로 불이 켜져 있고, 난 만큼 왼쪽부터 밝아진다.
@@ -5222,30 +5248,6 @@ select.np-input { width: 132px; }
 
   .auto-value { display: none; }
 
-  /* 손가락 조작: 화면은 아무 데나 밀어 옮기고, 고른 클립과 눈금자만 끈다(arranger.js의 byFinger와 맞춘다). */
-  .arranger, .clip { touch-action: pan-x pan-y; }
-
-  .clip.sel, .ruler { touch-action: none; }
-
-  .clip.sel .edge, .stretch-mode .clip.sel .edge.r { width: min(22px, 28%); }
-
-  .clip.sel .edge::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    width: 4px;
-    height: 24px;
-    max-height: 60%;
-    background: #fff;
-    border-radius: 2px;
-    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45);
-    translate: 0 -50%;
-  }
-
-  .clip.sel .edge.l::after { left: 4px; }
-
-  .clip.sel .edge.r::after { right: 4px; }
-
   .clip .fade-grip { display: none; }   /* 끝 자르기와 겹친다. 페이드는 편집 판에서 정한다. */
 
   /* 편집 판: 인스펙터를 트랙 화면 아래로 내리고, 고른 도구의 줄만 남긴다. 닫혀 있거나 다른 내용을 보던 인스펙터여도 연다. */
@@ -5341,6 +5343,25 @@ select.np-input { width: 132px; }
   .ph-step:active { background: linear-gradient(#414145, #515155); box-shadow: var(--key-down); }
 
   .win-keys { display: none; }   /* 저장한 프로젝트 창의 더블클릭과 Enter 안내. 폰에서는 열기 단추로 연다 */
+
+  /* 글자가 16px보다 작은 칸을 누르면 아이폰이 화면을 키우고, 다 쓴 뒤에도 그대로 둔다. 대화상자, 목록, 그래프의 글 칸과 고르기 칸을 모두 16px로 맞춘다. */
+  .np-input, .win-input, .env-input, .take-name, input.songs-bpm, .dj-track { font-size: 16px; }
+
+  .np-input { height: 36px; }
+
+  .win-input { height: 24px; }
+
+  .env-input { width: 88px; height: 32px; }
+
+  /* 곡 목록의 템포는 옆의 길이와 크기가 맞게 모양만 줄인다. */
+  input.songs-bpm {
+    justify-self: end;
+    width: calc(100% / 0.75);
+    height: calc(24px / 0.75);
+    margin: -4px 0;
+    transform: scale(0.75);
+    transform-origin: 100% 50%;
+  }
 
   /* 콘솔: 트랙 화면과 겹쳐 띄우지 않고 한 화면을 다 쓴다. 트랙 화면은 없애지 않고 가려 두어야 스크롤한 자리가 남는다. */
   .pg-app > .console { display: none; }
