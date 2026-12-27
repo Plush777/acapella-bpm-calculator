@@ -341,24 +341,35 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
     webFolderButton.title = connected ? `'${folder.name}' 폴더를 연결했습니다. 바꾸거나 끊으려면 아래 목록 머리의 단추를 쓰세요.` : '';
   };
 
+  /**
+   * 살피는 사이에 지우거나 옮긴 파일, 열 수 없는 하위 폴더는 그것만 건너뛴다. 하나 때문에 목록이 통째로 비면 안 된다.
+   * 폴더를 읽는 허락이 풀린 것이면 나머지도 읽을 수 없으므로 그대로 멈춘다.
+   */
+  const skipLost = (error) => {
+    if (error?.name === 'NotAllowedError') throw error;
+    return null;
+  };
+
   /** 폴더 안의 오디오 파일을 찾는다. 바뀌지 않은 파일은 지난번에 읽은 것을 쓴다. */
   const scanFolder = async () => {
     if (!folder || !folderReady || scanning) return;
     scanning = true;
+    const target = folder;
     let budget = SCAN_BUDGET;
     const seen = new Set();
     const found = [];
     const walk = async (dir, prefix, depth) => {
       for await (const [name, handle] of dir.entries()) {
-        if (--budget <= 0) return;
+        if (--budget <= 0 || folder !== target) return;
         if (name.startsWith('.')) continue;
         const path = `${prefix}${name}`;
         if (handle.kind === 'directory') {
-          if (depth < SCAN_DEPTH) await walk(handle, `${path}/`, depth + 1);
+          if (depth < SCAN_DEPTH) await walk(handle, `${path}/`, depth + 1).catch(skipLost);
           continue;
         }
         if (!AUDIO_FILE.test(name)) continue;   // 받는 중인 .crdownload 같은 파일도 여기서 빠진다.
-        const file = await handle.getFile();
+        const file = await handle.getFile().catch(skipLost);
+        if (!file) continue;
         seen.add(path);
         const cached = fileCache.get(path);
         if (!cached || cached.time !== file.lastModified || cached.file.size !== file.size) {
@@ -370,7 +381,8 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
       }
     };
     try {
-      await walk(folder, '', 1);
+      await walk(target, '', 1);
+      if (folder !== target) return;   // 살피는 사이에 다른 폴더로 바꾸거나 연결을 끊었다
       scannedOnce = true;
       for (const path of fileCache.keys()) if (!seen.has(path)) fileCache.delete(path);
       folderEntries = found.map((path) => {
@@ -378,12 +390,14 @@ export const createSamples = ({ toast, confirmAsk, place, onToggle }) => {
         return { id: `folder:${path}`, file, name: file.name, size: file.size, time: file.lastModified, label: folder.name };
       });
     } catch {
+      if (folder !== target) return;
       // 폴더가 지워졌거나 허락이 풀렸다.
       folderReady = false;
       folderEntries = [];
       renderFolder();
     } finally {
       scanning = false;
+      if (folder !== target) scanFolder();   // 바꾼 폴더는 다음 차례를 기다리지 않고 바로 살핀다
     }
     renderList();
   };

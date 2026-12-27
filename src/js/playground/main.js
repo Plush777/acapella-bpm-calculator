@@ -48,6 +48,7 @@ import { attachSplitter } from './splitter.js';
 import { createPhone, isPhone } from './phone.js';
 import { createPhoneSeek } from './phone-seek.js';
 import { createInspectorOrder } from './insp-order.js';
+import { missingFile } from './missing-file.js';
 import { encodeMp3, MP3_KBPS } from './mp3.js';
 import { encodeWav } from './wav.js';
 import { countFolders, createSamples, forgetFolder } from './samples.js';
@@ -126,9 +127,23 @@ const tempoDialog = createTempoChange(byId('tempo-change'));
 
 let toastTimer = 0;
 let toastBusy = false;   // '불러오는 중…'처럼 일이 끝날 때까지 길게(20초 이상) 띄운 알림인지
+
+/**
+ * 대화상자가 열려 있으면 알림을 그 위에 올린다. 대화상자는 맨 위 층에 뜨므로 z-index로는 넘지 못해, 창이 낮으면 알림이 대화상자 밑에 깔려 보이지 않는다.
+ * 툴팁(tooltip.js)처럼 popover로 올린다. popover가 없는 옛 브라우저에서는 그대로 둔다.
+ */
+const raiseToast = (el) => {
+  if (!el.showPopover) return;
+  el.removeAttribute('popover');   // 떠 있던 알림은 그 뒤에 연 대화상자보다 아래라서 내렸다가 다시 올린다
+  if (!document.querySelector('dialog:modal')) return;
+  el.setAttribute('popover', 'manual');
+  el.showPopover();
+};
+
 const toast = (message, ms = 2600) => {
   const el = byId('toast');
   el.textContent = keyless(message);
+  raiseToast(el);
   el.classList.add('show');
   toastBusy = ms >= 20000;
   clearTimeout(toastTimer);
@@ -1438,6 +1453,12 @@ const drawMasterBar = () => {
 /* ---------- 저장, 열기, 내보내기 ---------- */
 
 /**
+ * 이 브라우저에 쓰지 못한 까닭이 저장 공간인지. 아니면 브라우저가 저장을 받아 주지 않은 것이라, 공간을 비워도 소용이 없다.
+ * Safari의 개인정보 보호 창이 그렇다. 소리가 든 프로젝트(Blob)를 IndexedDB에 넣지 못한다(webkit.org/b/156347).
+ */
+const isFull = (error) => error?.name === 'QuotaExceededError';
+
+/**
  * 저장하려는 칸에 다른 창에서 저장한 버전(other)이 들어 있을 때, 덮어쓸지 둘 다 남길지 묻는다. openedAt은 이 탭이 연 버전이다.
  * @returns {Promise<'keep' | 'over' | 'both'>}
  */
@@ -1497,9 +1518,11 @@ const writeTab = async (tab) => {
         saved = projectOf(tab);
       }
     }
-  } catch {
+  } catch (error) {
     if (isNew && stateOf(tab).saveId === id) stateOf(tab).saveId = null;
-    toast('저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.', 4000);
+    toast(isFull(error)
+      ? '저장하지 못했습니다. 브라우저 저장 공간이 모자랍니다. 파일 → 저장한 프로젝트에서 안 쓰는 것을 지우거나, 파일 → 파일로 내보내기(.abpm)로 남겨 두세요.'
+      : '저장하지 못했습니다. 개인정보 보호 창에서는 저장되지 않을 수 있습니다. 파일 → 파일로 내보내기(.abpm)로 남겨 두세요.', 8000);
     return null;
   }
   // 저장하는 동안 '새 이름으로 저장'을 했거나 목록에서 지웠으면 이 탭은 이제 그 칸의 것이 아니다.
@@ -2061,6 +2084,13 @@ const receiveCloud = async (item) => {
     const { other } = await putSave(item.id, { ...await readProject(blob), name: item.name }, blob, {
       savedAt: item.savedAt,
       base: choice === 'both' || !local ? null : { savedAt: local.savedAt },
+    }).catch((error) => {
+      // 받기는 했지만 이 브라우저에 쓰지 못했다. 클라우드나 인터넷 탓으로 알리지 않는다.
+      throw Object.assign(new Error('not stored'), {
+        userMessage: isFull(error)
+          ? '가져오지 못했습니다. 브라우저 저장 공간이 모자랍니다. 이 브라우저의 저장 목록에서 안 쓰는 것을 지우고 다시 가져와 주세요.'
+          : '가져오지 못했습니다. 개인정보 보호 창에서는 저장되지 않을 수 있습니다. 일반 창에서 다시 가져와 주세요.',
+      });
     });
     if (other) {
       toast(`가져오는 동안 '${other.name}' 프로젝트를 저장해서, 저장한 것을 그대로 두었습니다. 다시 가져와 주세요.`, 5000);
@@ -2073,7 +2103,7 @@ const receiveCloud = async (item) => {
     const opened = tab && await loadProject(blob, tab, { name: item.name, saveId: item.id, savedAt: item.savedAt, before: before.get(tab) ?? null });
     tellOpened(`'${item.name}' 프로젝트를 이 브라우저 저장 목록으로 가져왔습니다.`, opened ? [opened] : [], toast);
   } catch (error) {
-    toast(cloudMessage(error, '클라우드에서 받지 못했습니다.'), 4000);
+    toast(cloudMessage(error, '클라우드에서 받지 못했습니다.'), 6000);
   }
 };
 
@@ -2596,8 +2626,8 @@ const mixToMp3 = async (buffer) => {
   };
   try {
     return await encodeMp3(encodeWav(buffer, 16), { sampleRate: buffer.sampleRate, onProgress }).done;
-  } catch {
-    throw new Error('MP3로 바꾸지 못했습니다. WAV로 내보내 주세요.');
+  } catch (error) {
+    throw new Error(error.message ? 'MP3로 바꾸지 못했습니다. WAV로 내보내 주세요.' : missingFile('MP3로 바꾸는', 'WAV로 내보내거나, 저장하고 페이지를 새로 고치세요'));
   }
 };
 
@@ -2625,7 +2655,7 @@ const exportMix = async (ext) => {
     const file = ext === 'mp3' ? await mixToMp3(buffer) : encodeWav(buffer, exportFormat.bitDepth);
     toast(await download(file, `${safeName(name)}.${ext}`) ? `${type} 파일로 내보냈습니다. (${format})` : NOT_SAVED);
   } catch (error) {
-    toast(error?.message || '내보내지 못했습니다.', 4000);
+    toast(error?.message || '내보내지 못했습니다.', 7000);
   } finally {
     view.exporting = null;
     pruneLibrary();
@@ -2677,7 +2707,7 @@ const exportStems = async () => {
     const saved = await download(createZip(files), `${safeName(exported.name)} 스템.zip`);
     toast(saved ? `트랙 ${tracks.length}개를 WAV로 내보냈습니다. ZIP을 풀고 DAW에서 모두 0초 위치에 놓으세요.` : NOT_SAVED, 5000);
   } catch (error) {
-    toast(error?.message || '내보내지 못했습니다.', 4000);
+    toast(error?.message || '내보내지 못했습니다.', 7000);
   } finally {
     view.exporting = null;
     pruneLibrary();

@@ -6,7 +6,8 @@ export const MP3_KBPS = 320;
 /**
  * @param {Blob} wav wav.js의 wavHeader로 만든 스테레오 16비트 WAV
  * @param {{ sampleRate: number, onProgress?: (ratio: number) => void }} options onProgress는 다 된 만큼(0~1)을 알려 준다
- * @returns {{ done: Promise<Blob>, cancel: () => void }} cancel하면 done은 끝나지 않는다
+ * @returns {{ done: Promise<Blob>, cancel: () => void }} cancel하면 done은 끝나지 않는다.
+ *   워커 파일을 받지 못해 실패하면 오류에 글(message)이 없다. 브라우저가 까닭을 알려 주지 않기 때문이다.
  */
 export const encodeMp3 = (wav, { sampleRate, onProgress }) => {
   const worker = new Worker(new URL('./mp3-worker.js', import.meta.url), { type: 'module' });

@@ -12,7 +12,8 @@
   /* 글자 */
   --tx-1: #e6e6e8;
   --tx-2: #a9a9ae;
-  --tx-3: #7c7c82;
+  --tx-3: #98989e;
+  --tx-off: #7c7c82;      /* 꺼진 단추와 메뉴 */
 
   /* 강조 */
   --blue: #3f8cf0;
@@ -156,7 +157,7 @@
 .win-btn.default:hover { background: linear-gradient(#5aa0f7, #3a82e8); }
 
 .win-btn:disabled,
-.win-btn:disabled:hover { color: var(--tx-3); background: linear-gradient(#3e3e42, #37373a); border-color: #1d1d1f; box-shadow: none; opacity: 0.6; cursor: default; }
+.win-btn:disabled:hover { color: var(--tx-off); background: linear-gradient(#3e3e42, #37373a); border-color: #1d1d1f; box-shadow: none; opacity: 0.6; cursor: default; }
 
 .win-btn.wide { padding: 0 14px; }
 
@@ -313,7 +314,7 @@
   padding: 0 8px;
   font-size: 11px;
   font-weight: 600;
-  color: var(--tx-3);
+  color: var(--tx-2);
   text-align: left;
   white-space: nowrap;
   background: linear-gradient(#36363a, #2f2f32);
@@ -369,3 +370,6 @@
 }
 
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* 열린 대화상자 위에 올린 알림(playground/main.js의 raiseToast). 브라우저가 popover를 화면 가운데에 놓으려고 주는 값을 되돌린다. */
+.toast[popover] { right: auto; bottom: auto; overflow: visible; }

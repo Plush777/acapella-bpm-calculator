@@ -3,6 +3,7 @@
 // 저장하거나 버릴 때까지 남아 있고, 창을 닫으면 사라진다(저장하지 않은 것이 있으면 main.js가 닫기 전에 묻는다).
 
 import { clockText, escapeHtml, icon } from './dj-deck.js';
+import { missingFile } from './missing-file.js';
 import { encodeMp3, MP3_KBPS } from './mp3.js';
 import { newId } from './project.js';
 import { download, safeName } from './project-file.js';
@@ -97,8 +98,10 @@ export const createTakes = ({ root, toast, confirmAsk, place }) => {
         frame();
         try {
           take.mp3 = await done;
-        } catch {
-          toast('MP3로 바꾸지 못했습니다. WAV로 저장해 주세요.', 5000);
+        } catch (error) {
+          // 녹음은 이 창에만 있어서, 파일을 받지 못했을 때도 페이지를 새로 고치라고 하지 않는다.
+          if (error.message) toast('MP3로 바꾸지 못했습니다. WAV로 저장해 주세요.', 5000);
+          else toast(missingFile('MP3로 바꾸는', 'WAV로 저장하세요'), 7000);
           return;
         } finally {
           take.job = null;
