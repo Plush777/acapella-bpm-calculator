@@ -63,12 +63,13 @@ const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="img/stud
  * @param {(id: string) => void} deps.selectTab
  * @param {(id: string) => void} deps.closeTab
  * @param {(amount: number) => void} deps.shiftGain   고른 클립의 게인을 amount dB만큼 옮긴다
+ * @param {(id: string) => void} deps.onGroup   메뉴 서랍에서 묶음을 펼쳤다. id는 메뉴 줄에 있는 그 메뉴 단추의 id
  * @param {(tool: string | null) => void} deps.onTool   편집 판의 도구가 바뀌었다(판을 닫으면 null)
  * @param {() => void} deps.onRoom   편집 줄이나 판이 떠서 트랙 화면이 낮아졌거나, 고른 트랙의 자리가 바뀌었다
  * @param {() => void} deps.onChange   폰 화면이 되거나 넓은 화면으로 돌아갔다
  */
 export const createPhone = ({
-  onAction, getState, renameTrack, showView, getTabs, selectTab, closeTab, shiftGain, onTool, onRoom, onChange,
+  onAction, getState, renameTrack, showView, getTabs, selectTab, closeTab, shiftGain, onGroup, onTool, onRoom, onChange,
 }) => {
   const tools = byId('ph-tools');
   const trackTools = byId('ph-track-tools');
@@ -361,7 +362,9 @@ export const createPhone = ({
     }
   });
   menuBody.addEventListener('toggle', ({ target }) => {
-    if (target.open) openGroup = target.dataset.group;
+    if (!target.open) return;
+    openGroup = target.dataset.group;
+    onGroup(openGroup);
   }, true);
 
   // 창을 넓히면 넓은 화면으로 돌아간다. 폰에서만 뜨는 것은 닫는다. 폰을 눕히거나 세우는 것은 여전히 폰 화면이라 여기로 오지 않고, 보던 것이 그대로 남는다.
