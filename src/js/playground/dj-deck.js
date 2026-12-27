@@ -141,17 +141,6 @@ export const touchHtml = (name, pick = fxPickHtml(name)) => `<div class="deck-to
     </div>`;
 
 /**
- * 고르기(select)를 마우스로 바꿨으면 포커스를 놓는다. 포커스가 남아 있으면 이어서 누르는 단축키(Space, 효과, 패드)를 고르기가 가져간다.
- * 키보드로 고르는 중이면 이어서 고를 수 있게 그대로 둔다.
- */
-export const freeSelect = (select) => {
-  let byMouse = false;
-  select.addEventListener('pointerdown', () => { byMouse = true; });
-  select.addEventListener('keydown', () => { byMouse = false; });
-  select.addEventListener('change', () => { if (byMouse) select.blur(); });
-};
-
-/**
  * 레코드판. title은 마우스를 올리면 보일 설명이다.
  * letter는 판 가운데에 적을 글자이고 판과 함께 돈다. 흰 눈금과 가운데 핀이 판이 도는 것을 보인다.
  * hub를 켜면(믹스) 곡이 있는 동안 그 가운데를 템포 칸(.deck-hub)으로 바꾼다. 곡이 없는 덱(.deck.empty)은 위와 같은 모양이다.
@@ -490,7 +479,6 @@ export const bindTouch = (el, {
     showFx();
     draw();
   });
-  freeSelect(fx);
   showFx();
 
   pad.addEventListener('pointerdown', (event) => {

@@ -14,7 +14,7 @@ import {
 } from './project.js';
 import { bpmText, clipTempo, MAX_BPM, MIN_BPM, TEMPO_FROM } from './tempo.js';
 import { nearestBar, sectionAt, tempoSections, withoutTempo, withTempo } from './tempo-map.js';
-import { retime } from './tempo-move.js';
+import { createRetimer } from './tempo-move.js';
 import { createTempoChange } from './tempo-change.js';
 import {
   clearSaves, deleteSave, download, EXTENSION, getCurrentSave, getSave, listSaves, migrateLegacy, moveSave, packProject, putSave, renameSave,
@@ -1031,11 +1031,13 @@ const pasteEnvelope = (target = pasteTarget()) => {
 // 한 프로젝트 안에서 마디마다 템포를 다르게 할 수 있다. LCD의 템포는 재생선이 있는 구간의 것이고, 고치면 그 구간만 바뀐다.
 // 앞 구간의 템포나 박자를 고쳐 뒤 구간의 마디가 밀리면, 뒤 구간의 클립과 그래프도 함께 옮긴다.
 
+const retime = createRetimer();
+
 /** 템포나 박자(changes)를 바꾼다. message는 알림의 첫 문장이고, 없으면 함께 옮긴 클립이 있을 때만 알린다. */
 const applyTempo = (changes, message = '') => {
-  const { project: next, moved, shift } = retime(project, changes);
+  const { project: next, moved, playhead } = retime(project, changes, view.playhead);
   view.envSel = null;   // 고른 그래프 구간은 자리가 밀렸을 수 있다.
-  if (!engine.isPlaying()) view.playhead = shift(view.playhead);   // 멈춘 재생선도 있던 마디에 그대로 둔다.
+  if (!engine.isPlaying()) view.playhead = playhead;   // 멈춘 재생선도 있던 마디에 그대로 둔다.
   commit(next, { clips: true });
   const parts = [message, moved && `뒤 구간의 클립 ${moved}개도 마디를 따라 옮겼습니다.`].filter(Boolean);
   if (moved) toast(`${parts.join(' ')} Ctrl+Z로 되돌릴 수 있습니다.`, 4500);
@@ -2610,6 +2612,11 @@ const bindBar = () => {
       toast(`BPM은 ${MIN_BPM}부터 ${MAX_BPM}까지 넣을 수 있습니다.`);
     }
   });
+  // Enter로 넣으면 칸에서 나온다. 포커스가 남으면 Ctrl+Z가 프로젝트가 아니라 칸의 글자를 되돌리고, Space로 재생할 수 없다. Esc는 고치지 않고 나온다.
+  on('bpm', 'keydown', ({ key, target }) => {
+    if (key === 'Escape') target.value = String((tempoSections(project).find(({ bar }) => bar === tempoBar) ?? sectionAt(project, view.playhead)).bpm);
+    if (key === 'Enter' || key === 'Escape') target.blur();
+  });
   on('meter', 'change', ({ target }) => applyTempo({ beatsPerBar: Number(target.value) }));
 
   on('file-audio', 'change', async ({ target }) => {
@@ -3554,6 +3561,20 @@ const bindDeselect = () => {
   });
 };
 
+/**
+ * 고르기(select. 박자, 클립 편집 대상, 페이드 곡선, 퍼포먼스의 트랙과 FX 등)를 마우스로 바꿨으면 포커스를 놓는다.
+ * 포커스가 남아 있으면 이어서 누르는 단축키(Space, 효과, 패드)를 고르기가 가져간다. 키보드로 고르는 중이면 이어서 고를 수 있게 그대로 둔다.
+ */
+const bindSelects = () => {
+  const app = document.querySelector('.pg-app');
+  let byPointer = false;
+  app.addEventListener('pointerdown', () => { byPointer = true; }, true);
+  app.addEventListener('keydown', () => { byPointer = false; }, true);
+  app.addEventListener('change', ({ target }) => {
+    if (byPointer && target.matches('select')) target.blur();
+  });
+};
+
 const bindKeys = () => {
   window.addEventListener('keydown', (event) => {
     const mod = event.ctrlKey || event.metaKey;
@@ -3730,6 +3751,7 @@ bindBar();
 bindInspector();
 bindLayout();
 bindKeys();
+bindSelects();
 bindDeselect();
 renderAll();
 byId('boot').remove();
