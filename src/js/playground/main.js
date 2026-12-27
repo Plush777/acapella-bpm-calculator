@@ -307,14 +307,14 @@ const importFiles = async (files, trackId, time, tab = activeTab) => {
   await placeFiles(files, trackId, time, tab);
 };
 
-/** 오디오 파일을 트랙에 놓는다(importFiles 참고). */
+/** 오디오 파일을 트랙에 놓고(importFiles 참고) 놓은 개수를 돌려준다. */
 const placeFiles = async (files, trackId, time, tab = activeTab) => {
   const audio = files.filter((file) => file.type.startsWith('audio/') || AUDIO_FILE.test(file.name));
   if (!audio.length) {
     // 샘플 사이트에서 그림 같은 것을 바로 끌어 온 경우가 많으므로, 샘플 브라우저가 열려 있으면 먼저 받으라고 알린다.
     if (samples.isOpen()) warnNotDownloaded();
     else toast('mp3, wav 같은 오디오 파일만 놓을 수 있습니다.');
-    return;
+    return 0;
   }
 
   toast(`${audio.length}개 파일을 불러오는 중…`, 60000);
@@ -332,7 +332,7 @@ const placeFiles = async (files, trackId, time, tab = activeTab) => {
   await handsOff();
   if (tab.closed) {
     toast('불러오는 동안 탭을 닫아서 파일을 놓지 않았습니다.', 4000);
-    return;
+    return 0;
   }
 
   // 여기부터는 기다리는 곳 없이 한 번에 한다.
@@ -364,6 +364,7 @@ const placeFiles = async (files, trackId, time, tab = activeTab) => {
   if (failed.length) toast(`${where}${sounds.length}개를 놓았습니다. 열 수 없는 파일: ${failed.join(', ')}`, 5000);
   else if (where) toast(`${where}${sounds.length}개 파일을 놓았습니다.`, 5000);
   else toastDone(`${sounds.length}개 파일을 놓았습니다.`);
+  return sounds.length;
 };
 
 const warnNotDownloaded = () => {
@@ -1461,13 +1462,17 @@ const saveTab = async (tab) => {
 };
 
 /** 지금 프로젝트를 저장한다. 열린 탭이 없는 빈 화면에서는 저장할 것이 없다. */
-const save = async () => (tabs.length ? saveTab(activeTab) : null);
+const save = async () => {
+  settleTyping();
+  return tabs.length ? saveTab(activeTab) : null;
+};
 
 /**
  * 저장 목록에 '이름 사본'으로 새 칸을 만들고, 목록 창을 열어 바로 이름을 고칠 수 있게 한다. 원래 칸은 그대로 남는다.
  * 데스크톱 앱(Electron)은 window.prompt를 지원하지 않아서 이름은 목록 창에서 받는다.
  */
 const saveCopy = async () => {
+  settleTyping();
   project = { ...project, name: `${project.name} 사본` };
   Object.assign(view, { saveId: null, savedAt: null, dirty: true });   // 사본은 아직 어디에도 저장하지 않았다
   renderTitle();
@@ -1675,7 +1680,7 @@ const signInFromMenu = async () => {
   }
 };
 
-let leaving = false;   // 지우고 새로고침할 때는 '저장하지 않은 내용' 경고를 띄우지 않는다.
+let leaving = false;   // 다 물었거나(계산기로 가기, 창 닫기) 지우고 새로고침할 때는 '저장하지 않은 내용' 경고를 띄우지 않는다.
 
 /**
  * 이 브라우저에 남는 사용자의 것들. 로그아웃할 때 있으면(count) 지울지 묻고, 지우기로 하면 모두 지운다(clear).
@@ -2237,17 +2242,52 @@ const askSaveBeforeClose = async (tab) => {
   return !hasUnsaved(tab);   // 저장하는 동안 다른 탭으로 갔을 수 있어서 지금 탭(view)이 아니라 닫으려던 탭을 본다
 };
 
+/** 퍼포먼스를 녹화하던 중이면 마친다. 녹화한 것은 마칠 때 프로젝트에 들어가므로, 저장할지 묻기 전에 부른다. */
+const finishTaking = () => {
+  if (dj.isTaking()) stopProject();
+};
+
+/** 지금 나가면 잃는 것이 있는지. 저장하지 않은 프로젝트와 녹음, 녹화하는 중인 퍼포먼스, 만드는 중인 파일, 클라우드에 올리는 중인 것 */
+const hasUnfinished = () => tabs.some((tab) => hasUnsaved(tab)) || dj.isTaking() || dj.play.hasUnsaved()
+  || Boolean(view.exporting) || uploads.size > 0;
+
 /**
- * 플레이그라운드를 떠나기 전에(PC 앱의 창 닫기, 계산기로 가기) 저장하지 않은 프로젝트마다 저장할지 묻는다.
- * 모두 답하면(저장 또는 저장 안 함) true, 하나라도 취소하면 false.
+ * 플레이그라운드를 떠나기 전에(PC 앱의 창 닫기, 계산기로 가기) 저장하지 않은 프로젝트마다 저장할지 묻고, 녹음과 만드는 중인 파일도 묻는다.
+ * 모두 답하면(저장 또는 저장 안 함) true, 하나라도 취소하면 false. 클라우드에 올리는 중인 것은 settleUploads가 맡는다.
  */
 const confirmLeave = async () => {
+  settleTyping();
+  finishTaking();
   for (const tab of tabs.filter((t) => hasUnsaved(t))) {
     // eslint-disable-next-line no-await-in-loop
     if (!(await askSaveBeforeClose(tab))) return false;
   }
-  if (!dj.play.hasUnsaved()) return true;
-  return confirmAsk('저장하지 않은 녹음', '믹스에서 녹음한 소리를 파일로 저장하지 않았습니다. 그대로 나가면 사라집니다.', { ok: '나가기', danger: true });
+  if (dj.play.hasUnsaved() && !(await confirmAsk(
+    '저장하지 않은 녹음',
+    '믹스에서 녹음한 소리를 파일로 저장하지 않았습니다. 그대로 나가면 사라집니다.',
+    { ok: '나가기', danger: true },
+  ))) return false;
+  return !view.exporting || confirmAsk('내보내는 중', '파일을 만드는 중입니다. 지금 나가면 파일이 만들어지지 않습니다.', { ok: '나가기', danger: true });
+};
+
+const UPLOAD_WAIT_MS = 3000;   // 이만큼은 묻지 않고 기다린다. 방금 저장하고 나갈 때는 대개 이 안에 다 올라간다.
+
+/** 클라우드에 올리는 중이면 기다리고, 오래 걸리면 다 올리고 나갈지 묻는다. 지금 나가면 올리다 만다. 나가지 않기로 했으면 false */
+const settleUploads = async () => {
+  if (!uploads.size) return true;
+  await Promise.race([finishUploads(), new Promise((resolve) => { setTimeout(resolve, UPLOAD_WAIT_MS); })]);
+  if (!uploads.size) return true;
+  const choice = await ask({
+    title: '클라우드에 올리는 중',
+    message: '아직 다 올리지 못했습니다. 지금 나가면 이 브라우저에는 남지만 클라우드에는 올라가지 않습니다.',
+    buttons: [
+      { label: '그대로 나가기', value: 'go' },
+      { label: '다 올리고 나가기', value: 'wait', kind: 'default' },
+    ],
+    cancelValue: 'cancel',
+  });
+  if (choice === 'wait') await finishUploads();
+  return choice !== 'cancel';
 };
 
 /**
@@ -2255,7 +2295,7 @@ const confirmLeave = async () => {
  * 웹과 앱 모두 저장하지 않은 것이 있으면 먼저 직접 묻는다.
  */
 const goCalculator = async () => {
-  if (!(await confirmLeave())) return;
+  if (!(await confirmLeave()) || !(await settleUploads())) return;
   leaving = true;
   window.location.href = 'calculator.html';
 };
@@ -2264,6 +2304,7 @@ const goCalculator = async () => {
 const closeTab = async (id, { force = false } = {}) => {
   const tab = tabs.find((t) => t.id === id);
   if (!tab) return;
+  if (!force && tab === activeTab) finishTaking();
   if (!force && hasUnsaved(tab) && !(await askSaveBeforeClose(tab))) return;
   if (tab === activeTab) {
     if (tabs.length === 1 && djTab) await showDj(true);
@@ -2450,8 +2491,11 @@ const mixToMp3 = async (buffer) => {
 // 파일을 만드는 데 몇 초씩 걸리고, 그동안 편집하거나 다른 탭으로 가거나 그 탭을 닫을 수 있다. 그래서 시작할 때의 프로젝트(exported)로
 // 끝까지 만들고, 다 만들 때까지 그 소리를 지우지 않는다(pruneLibrary). 닫은 탭의 소리는 다 만든 뒤에 지운다.
 
+const NOT_SAVED = '파일로 저장하지 않았습니다.';   // PC 앱의 저장 창에서 취소했을 때
+
 /** 프로젝트 전체를 하나로 섞어 내려받는다. ext는 'wav'나 'mp3' */
 const exportMix = async (ext) => {
+  settleTyping();
   const exported = project;
   if (!exported.clips.length) {
     toast('내보낼 클립이 없습니다.');
@@ -2466,8 +2510,7 @@ const exportMix = async (ext) => {
   try {
     const buffer = await engine.renderMix(exported);
     const file = ext === 'mp3' ? await mixToMp3(buffer) : encodeWav(buffer, exportFormat.bitDepth);
-    download(file, `${safeName(name)}.${ext}`);
-    toast(`${type} 파일로 내보냈습니다. (${format})`);
+    toast(await download(file, `${safeName(name)}.${ext}`) ? `${type} 파일로 내보냈습니다. (${format})` : NOT_SAVED);
   } catch (error) {
     toast(error?.message || '내보내지 못했습니다.', 4000);
   } finally {
@@ -2482,6 +2525,7 @@ const exportMix = async (ext) => {
  * 트랙의 플러그인, 볼륨, 팬, EQ, 위상과 마스터 볼륨이 들어가고, 뮤트와 솔로는 따지지 않는다.
  */
 const exportStems = async () => {
+  settleTyping();
   const exported = project;
   const tracks = exported.tracks.filter((track) => exported.clips.some((clip) => clip.trackId === track.id));
   if (!tracks.length) {
@@ -2517,8 +2561,8 @@ const exportStems = async () => {
     ].join('\r\n');
     // 윈도우 메모장에서 한글이 깨지지 않게 맨 앞에 BOM을 붙인다.
     files.push({ name: '읽어 주세요.txt', data: `\ufeff${info}\r\n` });
-    download(createZip(files), `${safeName(exported.name)} 스템.zip`);
-    toast(`트랙 ${tracks.length}개를 WAV로 내보냈습니다. ZIP을 풀고 DAW에서 모두 0초 위치에 놓으세요.`, 5000);
+    const saved = await download(createZip(files), `${safeName(exported.name)} 스템.zip`);
+    toast(saved ? `트랙 ${tracks.length}개를 WAV로 내보냈습니다. ZIP을 풀고 DAW에서 모두 0초 위치에 놓으세요.` : NOT_SAVED, 5000);
   } catch (error) {
     toast(error?.message || '내보내지 못했습니다.', 4000);
   } finally {
@@ -2528,10 +2572,11 @@ const exportStems = async () => {
 };
 
 /** 지금 화면의 프로젝트(저장하지 않은 수정 포함)를 .abpm 파일로 내려받는다. 저장 목록과는 따로다. */
-const downloadProject = () => {
+const downloadProject = async () => {
+  settleTyping();
   const filename = `${safeName(project.name)}${EXTENSION}`;
-  download(packProject(project, library.all()), filename);
-  toast(`'${filename}' 파일로 내보냈습니다. 다운로드 폴더를 확인하세요.`, 4000);
+  const saved = await download(packProject(project, library.all()), filename);
+  toast(saved ? `'${filename}' 파일로 내보냈습니다. 다운로드 폴더를 확인하세요.` : NOT_SAVED, 4000);
 };
 /** 단축키와 사용법 창. 그냥 열면 브라우저가 창 안의 단추에 포커스를 주며 그리로 스크롤하므로, 목록에 포커스를 두고 늘 맨 위부터 보인다. */
 const openHelp = () => {
@@ -3465,6 +3510,11 @@ const bindInspector = () => {
 const isTyping = (target) =>
   target.matches?.('input:not([type=range]):not([type=checkbox]), select, textarea');
 
+/** 글자 칸에 치던 값(템포, 이름 등)을 프로젝트에 넣는다. 칸은 벗어날 때 값을 넘기므로, 저장하거나 내보내거나 나가기 전에 칸에서 나온다. */
+const settleTyping = () => {
+  if (isTyping(document.activeElement)) document.activeElement.blur();
+};
+
 /** 방향키를 포커스가 있는 페이더, 노브, 탭이 썼거나 쓸 것인지. 그러면 단축키로 쓰지 않는다. */
 const arrowTaken = (event) => event.defaultPrevented || Boolean(event.target.closest?.('input, [role="slider"], [role="tab"]'));
 
@@ -3612,9 +3662,12 @@ const bindKeys = () => {
   });
 
   window.addEventListener('beforeunload', (event) => {
-    if (leaving) return;   // 로그아웃하며 이 브라우저의 프로젝트를 지우고 새로고침할 때
-    if (tabs.some((tab) => hasUnsaved(tab)) || dj.play.hasUnsaved()) event.preventDefault();
+    if (leaving) return;
+    settleTyping();
+    if (hasUnfinished()) event.preventDefault();
   });
+  // 계산기에 갔다가 '뒤로'로 돌아오면 브라우저가 떠날 때의 화면을 그대로 되살린다. leaving이 켜진 채로 남으면 다음에 나갈 때 묻지 않는다.
+  window.addEventListener('pageshow', () => { leaving = false; });
 
   // PC 앱: 저장하지 않은 프로젝트 때문에 창 닫기가 막히면, 탭을 닫을 때와 같은 창으로 프로젝트마다 저장할지 묻는다.
   // 모두 답하면(저장 또는 저장 안 함) 창을 닫고, 하나라도 취소하면 그대로 둔다.

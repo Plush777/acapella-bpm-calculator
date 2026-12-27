@@ -10,9 +10,11 @@ const listen = (channel) => (callback) => {
 };
 
 // 창 닫기: 저장하지 않은 프로젝트가 있어 닫기가 막히면 알려 주고(onCloseRequest), 물은 뒤 닫는다(close).
+// 파일 내보내기: 저장 창에서 저장했는지 취소했는지 알려 준다(onDownloadDone).
 contextBridge.exposeInMainWorld('pgApp', {
   onCloseRequest: listen('app:close-request'),
   close: () => ipcRenderer.send('app:close'),
+  onDownloadDone: listen('app:download-done'),
 });
 
 contextBridge.exposeInMainWorld('pgSamples', {

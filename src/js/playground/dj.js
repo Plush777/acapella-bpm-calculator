@@ -843,6 +843,8 @@ export const createDj = (host) => {
       if (mode !== 'play') hush();
     },
     setMode,
+    /** 퍼포먼스를 녹화하고 있고 그사이 돌리거나 누른 것이 있는지. 녹화를 마쳐야 프로젝트에 들어가므로, 그 전에 나가면 사라진다. */
+    isTaking: () => Boolean(take && (take.segs.size || take.clips)),
     /** 보이는 화면: 'timeline'(퍼포먼스), 'play'(믹스). 둘 다 닫혀 있으면 null */
     mode: () => mode,
     timeline,

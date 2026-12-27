@@ -15,10 +15,10 @@ const defaultName = (date = new Date()) => `믹스 ${date.getFullYear()}-${two(d
 const sizeText = (bytes) => `${(bytes / 2 ** 20).toFixed(bytes < 10 * 2 ** 20 ? 1 : 0)}MB`;
 
 /**
- * @param {object} deps root: 줄을 놓을 칸, toast, confirmAsk, place(file): 프로젝트의 새 트랙에 놓기
+ * @param {object} deps root: 줄을 놓을 칸, toast, confirmAsk, place(file): 프로젝트의 새 트랙에 놓기. 놓은 개수를 돌려준다(놓지 못하면 0)
  */
 export const createTakes = ({ root, toast, confirmAsk, place }) => {
-  let takes = [];      // { id, blob, seconds, sampleRate, name, kept(저장하거나 놓았는지), audio, url,
+  let takes = [];      // { id, blob, seconds, sampleRate, name, kept(남겨 둔 곳: 'file' 파일로 내보냄, 'track' 트랙에 놓음, 아직이면 null), audio, url,
   //   mp3(바꿔 둔 MP3. 이름만 고쳐 다시 저장할 때 또 바꾸지 않는다), job(MP3로 바꾸는 중 { ratio, cancel }) }
 
   const render = () => {
@@ -58,10 +58,21 @@ export const createTakes = ({ root, toast, confirmAsk, place }) => {
     take.audio.play().catch(() => toast('이 브라우저에서 녹음을 들려줄 수 없습니다. 파일로 저장해 들어 보세요.'));
   };
 
-  const drop = async (take) => {
+  /**
+   * 지워도 되는지. 트랙에 놓은 것은 프로젝트에 있으므로 묻지 않는다.
+   * 파일로 내보낸 것은 한 번 묻는다. 브라우저의 저장 창에서 취소해도 여기서는 알 수 없어, 저장한 줄 알고 지울 수 있다.
+   */
+  const canDrop = (take) => {
+    if (take.kept === 'track' && !take.job) return true;
+    if (take.kept && !take.job) {
+      return confirmAsk('녹음 지우기', `'${take.name}' 녹음을 이 목록에서 지울까요? 내보낸 파일은 그대로 남습니다. 파일이 잘 저장됐는지 먼저 확인하세요.`, { ok: '지우기' });
+    }
     const ask = take.job ? 'MP3로 바꾸는 것을 그만두고 지울까요?' : '저장하지 않고 지울까요?';
-    const ok = (take.kept && !take.job) || await confirmAsk('녹음 지우기', `'${take.name}' 녹음을 ${ask} 되돌릴 수 없습니다.`, { ok: '지우기', danger: true });
-    if (!ok) return;
+    return confirmAsk('녹음 지우기', `'${take.name}' 녹음을 ${ask} 되돌릴 수 없습니다.`, { ok: '지우기', danger: true });
+  };
+
+  const drop = async (take) => {
+    if (!(await canDrop(take))) return;
     take.job?.cancel();
     stop(take);
     if (take.url) URL.revokeObjectURL(take.url);
@@ -71,9 +82,9 @@ export const createTakes = ({ root, toast, confirmAsk, place }) => {
 
   const acts = {
     play: toggle,
-    save: (take) => {
-      download(take.blob, `${safeName(take.name)}.wav`);
-      take.kept = true;
+    save: async (take) => {
+      if (!(await download(take.blob, `${safeName(take.name)}.wav`))) return;   // PC 앱의 저장 창에서 취소했다
+      take.kept ??= 'file';
       toast(`'${take.name}' 녹음을 WAV 파일로 내보냈습니다.`);
     },
     mp3: async (take) => {
@@ -94,14 +105,13 @@ export const createTakes = ({ root, toast, confirmAsk, place }) => {
           frame();
         }
       }
-      download(take.mp3, `${safeName(take.name)}.mp3`);
-      take.kept = true;
+      if (!(await download(take.mp3, `${safeName(take.name)}.mp3`))) return;
+      take.kept ??= 'file';
       toast(`'${take.name}' 녹음을 MP3 파일로 내보냈습니다.`);
     },
     place: async (take) => {
       stop(take);
-      await place(new File([take.blob], `${safeName(take.name)}.wav`, { type: 'audio/wav' }));
-      take.kept = true;
+      if (await place(new File([take.blob], `${safeName(take.name)}.wav`, { type: 'audio/wav' }))) take.kept = 'track';
     },
     drop,
   };
@@ -143,7 +153,7 @@ export const createTakes = ({ root, toast, confirmAsk, place }) => {
   return {
     /** 녹음한 소리({ blob, seconds, sampleRate })를 한 줄 더한다. */
     add: (recorded) => {
-      takes = [...takes, { ...recorded, id: newId('take'), name: defaultName(), kept: false, audio: null, url: null, mp3: null, job: null }];
+      takes = [...takes, { ...recorded, id: newId('take'), name: defaultName(), kept: null, audio: null, url: null, mp3: null, job: null }];
       render();
     },
     frame,

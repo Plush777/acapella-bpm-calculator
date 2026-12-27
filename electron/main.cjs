@@ -92,17 +92,22 @@ ipcMain.on('app:close', (event) => {
 /**
  * 플레이그라운드의 파일 내보내기(.abpm, WAV, MP3, 스템 zip)는 웹처럼 <a download>로 받는다.
  * Electron은 저장할 곳을 묻는 창을 띄우는데, 제목에 blob:app://… 주소가 그대로 보여서 알아보기 쉬운 제목을 준다.
+ * 그 창에서 취소할 수도 있으므로 끝나면 저장했는지 화면에 알린다. 알리지 않으면 화면은 저장한 줄 알고 '내보냈습니다'라고 한다.
  * 샘플 사이트의 다운로드는 사이트별 세션(samples.cjs)에서 따로 다룬다.
  */
-const nameDownloads = () => {
-  session.defaultSession.on('will-download', (_event, item) => {
+const watchDownloads = () => {
+  session.defaultSession.on('will-download', (_event, item, contents) => {
+    const url = item.getURL();
     item.setSaveDialogOptions({ title: '파일로 저장' });
+    item.once('done', (_done, state) => {
+      if (!contents.isDestroyed()) contents.send('app:download-done', { url, saved: state === 'completed' });
+    });
   });
 };
 
 app.whenReady().then(() => {
   handleScheme();
-  nameDownloads();
+  watchDownloads();
   createWindow();
 
   // Mac에서는 창을 모두 닫아도 앱이 남아 있으므로, 독 아이콘을 누르면 창을 다시 연다.

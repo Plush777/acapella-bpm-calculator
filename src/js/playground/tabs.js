@@ -112,7 +112,7 @@ export const createTabs = (root, actions) => {
       if (keep && name && name !== info.title) actions.rename(id, name);
     };
     input.addEventListener('keydown', (event) => {
-      event.stopPropagation();   // 탭 줄의 ← → 이동과 전역 단축키가 받지 않게
+      if (!event.ctrlKey && !event.metaKey) event.stopPropagation();   // 탭 줄의 ← → 이동과 전역 단축키가 받지 않게. Ctrl+S는 저장으로 넘긴다
       if (event.key === 'Enter') finish(true);
       else if (event.key === 'Escape') finish(false);
     });

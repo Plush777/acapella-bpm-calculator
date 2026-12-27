@@ -220,13 +220,26 @@ export const setCurrentSave = (id) => {
 
 /* ---------- 파일 내려받기 ---------- */
 
-export const download = (blob, filename) => {
+/**
+ * 파일로 내려받고 저장했는지 알려 준다. PC 앱은 저장할 곳을 묻는 창에서 취소할 수 있어, 그 결과를 기다린다.
+ * 브라우저는 저장했는지 알려 주지 않으므로 늘 true다.
+ * @returns {Promise<boolean>}
+ */
+export const download = (blob, filename) => new Promise((resolve) => {
   const url = URL.createObjectURL(blob);
+  const app = window.pgApp;
+  if (app?.onDownloadDone) {
+    const forget = app.onDownloadDone((done) => {
+      if (done.url !== url) return;
+      forget();
+      resolve(done.saved);
+    });
+  } else resolve(true);
   const link = Object.assign(document.createElement('a'), { href: url, download: filename });
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
+});
 
 export const safeName = (name) => (name || '프로젝트').replace(/[\\/:*?"<>|]+/g, '_').trim() || '프로젝트';
