@@ -237,12 +237,17 @@ export const trimEnd = (clip, length, duration) => {
   return { ...clip, length: clamp(length, MIN_CLIP, full - clip.offset) };
 };
 
-/** 왼쪽 끝을 끌어 시작 위치를 바꾼다. 끝 위치는 그대로다. */
+/**
+ * 왼쪽 끝을 끌어 시작 위치를 바꾼다. 끝 위치는 그대로다. 소리가 있는 곳까지만 늘어난다.
+ * offset은 0보다 작아지지 않게 한다. 끝까지 되돌리면 소수 계산 때문에 -0.0000000000000001 같은 값이 나오는데,
+ * 브라우저는 0보다 작은 자리에서 소리를 내지 못하고 재생이 통째로 멈춘다.
+ */
 export const trimStart = (clip, start) => {
   const end = clipEnd(clip);
   const earliest = Math.max(0, clip.start - clip.offset);
-  const next = clamp(start, earliest, end - MIN_CLIP);
-  return { ...clip, start: next, offset: clip.offset + (next - clip.start), length: end - next };
+  const latest = Math.max(earliest, end - MIN_CLIP);   // MIN_CLIP보다 짧은 소리는 earliest가 더 뒤에 있다.
+  const next = clamp(start, earliest, latest);
+  return { ...clip, start: next, offset: Math.max(0, clip.offset + (next - clip.start)), length: end - next };
 };
 
 /**

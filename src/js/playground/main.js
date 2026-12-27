@@ -3623,6 +3623,7 @@ const keepSound = () => {
 };
 
 const frame = () => {
+  requestAnimationFrame(frame);   // 먼저 예약한다. 끝에서 하면 아래에서 오류가 한 번만 나도 화면이 새로고침할 때까지 멈춘다.
   keepSound();
   const position = engine.position();
   if (position !== null) {
@@ -3640,7 +3641,6 @@ const frame = () => {
   arranger.drawLaneValues(view.playhead);   // 레인 값 상자: 재생선 자리의 실제 값(재생하면 그래프를 따라간다)
   dj.frame();   // 퍼포먼스와 믹스: 레코드판, 효과 노브 표시
   arranger.fillShots();   // 나고 있는 효과음이 얼마나 났는지
-  requestAnimationFrame(frame);
 };
 
 /* ---------- 시작 ---------- */
