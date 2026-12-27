@@ -1507,9 +1507,10 @@ const openSaved = async (id) => {
     const tab = reused ? (await leaveTab()) && activeTab : await addTab();
     if (!tab) return;
     if (!reused) added = tab;
-    if (!(await loadProject(entry.blob, tab, { name: entry.name, saveId: id, savedAt: entry.savedAt }))) return;
+    const loaded = await loadProject(entry.blob, tab, { name: entry.name, saveId: id, savedAt: entry.savedAt });
+    if (!loaded) return;
     saves.close();
-    toastDone(`'${entry.name}' 프로젝트를 열었습니다.`);
+    tellOpened(`'${entry.name}' 프로젝트를 열었습니다.`, [loaded]);
   } catch (error) {
     if (added && isPristine(added)) await closeTab(added.id, { force: true });
     toast(error?.message || '프로젝트를 열지 못했습니다.', 4000);
@@ -1959,8 +1960,8 @@ const receiveCloud = async (item) => {
     clearFailure(item.id);
     // 탭에 열려 있는 프로젝트를 받았으면 그 탭도 받은 것으로 바꾼다. 받는 동안 새로 연 탭(before에 없다)은 고쳤다고 보고 남긴다.
     const tab = tabs.find((t) => tabInfo(t).saveId === item.id);
-    if (tab) await loadProject(blob, tab, { name: item.name, saveId: item.id, savedAt: item.savedAt, before: before.get(tab) ?? null });
-    toast(`'${item.name}' 프로젝트를 이 브라우저 저장 목록으로 가져왔습니다.`);
+    const opened = tab && await loadProject(blob, tab, { name: item.name, saveId: item.id, savedAt: item.savedAt, before: before.get(tab) ?? null });
+    tellOpened(`'${item.name}' 프로젝트를 이 브라우저 저장 목록으로 가져왔습니다.`, opened ? [opened] : [], toast);
   } catch (error) {
     toast(cloudMessage(error, '클라우드에서 받지 못했습니다.'), 4000);
   }
@@ -2291,9 +2292,23 @@ const isPristine = (tab = activeTab) => {
   return !clips && !saveId && !(tab === activeTab ? history : tab.history).past.length;
 };
 
+/** 이 브라우저가 열지 못한 소리의 파일 이름들(library의 keepUnread) */
+const unreadNames = (clips) => [...new Set(clips.filter((clip) => library.isUnread(clip)).map((clip) => library.get(clip.sourceId).name))];
+
+/**
+ * 프로젝트들(opened)을 열었다고 알린다. 열지 못한 소리가 있으면 한 알림에 함께 적는다.
+ * 알림은 한 번에 하나만 보여서, 따로 띄우면 '열었습니다'가 그 말을 바로 덮는다. show는 열지 못한 소리가 없을 때 띄우는 방법이다.
+ */
+const tellOpened = (message, opened, show = toastDone) => {
+  const names = unreadNames(opened.flatMap(({ clips }) => clips));
+  if (names.length) toast(`${message} 이 브라우저가 열지 못한 소리 ${names.length}개는 들리지 않지만, 저장해도 사라지지 않습니다: ${names.join(', ')}`, 9000);
+  else show(message);
+};
+
 /**
  * 프로젝트 파일을 풀어 tab에 연다. 여는 동안 다른 탭으로 옮겨 갔어도 tab에 들어간다('파일 불러오기' 설명 참고).
  * 여는 동안 tab에서 한 작업이 있으면 그것은 그 탭에 남기고, 연 프로젝트는 바로 옆 새 탭에 넣는다.
+ * 이 브라우저가 풀지 못한 소리도 빼지 않고 파일 그대로 보관한다. 빼면 그대로 저장했을 때 원본까지 사라진다. 알리는 일은 부른 쪽이 한다(tellOpened).
  * name은 저장 목록의 이름(없으면 파일에 적힌 이름), saveId와 savedAt은 저장 목록의 칸과 그 버전(파일에서 열었으면 null),
  * before는 열기 시작할 때 tab에 있던 프로젝트다. 다 열었을 때 tab에 있는 것이 이것과 다르면 그사이 작업한 것이다.
  * @returns 연 프로젝트. 여는 동안 탭을 닫았으면 null
@@ -2303,13 +2318,13 @@ const loadProject = async (blob, tab, { name, saveId = null, savedAt = null, bef
   if (!tab.closed) adoptTab(tab);   // 빈 화면에서 열었으면 이 프로젝트를 탭으로 올린다.
   const context = engine.ensureContext();
   const sounds = [];
-  const failed = [];
+  const unread = [];
   for (const source of sources) {
     if (tab.closed) break;
     try {
       sounds.push(await library.decode(context, source));
     } catch {
-      failed.push(source.name);
+      unread.push(source);
     }
   }
   await handsOff();
@@ -2330,6 +2345,10 @@ const loadProject = async (blob, tab, { name, saveId = null, savedAt = null, bef
   }
   // 소리는 모든 탭이 함께 쓰므로 비우지 않는다. 안 쓰는 소리는 탭을 닫을 때 지운다.
   sounds.forEach((source) => library.keep(source));
+  unread.forEach((source) => {
+    const reach = loaded.clips.filter((clip) => clip.sourceId === source.id).map((clip) => (clip.offset + clip.length) / clip.ratio);
+    library.keepUnread(source, Math.max(0, ...reach));
+  });
   const opened = { ...loaded, name: name ?? loaded.name, clips: loaded.clips.filter((clip) => library.get(clip.sourceId)) };
   target.project = opened;
   target.history = { past: [], future: [] };
@@ -2348,7 +2367,6 @@ const loadProject = async (blob, tab, { name, saveId = null, savedAt = null, bef
     persistTabs();
   }
   opened.clips.forEach((clip) => library.prepare(clip));
-  if (failed.length) toast(`열지 못한 소리가 있습니다: ${failed.join(', ')}`, 5000);
   return opened;
 };
 
@@ -2360,7 +2378,7 @@ const openProjectFile = async (file) => {
   try {
     // 파일에서 연 프로젝트는 저장하면 목록에 새 칸으로 들어간다.
     const opened = await loadProject(file, tab);
-    if (opened) toastDone(`'${opened.name}' 프로젝트를 열었습니다.`);
+    if (opened) tellOpened(`'${opened.name}' 프로젝트를 열었습니다.`, [opened]);
   } catch (error) {
     if (!reused && isPristine(tab)) await closeTab(tab.id, { force: true });
     toast(error?.message || '프로젝트를 열지 못했습니다.', 4000);
@@ -3740,6 +3758,6 @@ async function restoreTabs() {
   }
   const target = tabs.find((tab) => tabInfo(tab).saveId === active);
   if (target) await selectTab(target.id);
-  if (opened > 1) toastDone(`지난번에 열어 둔 프로젝트 ${opened}개를 탭으로 다시 엽니다.`);
-  else if (opened === 1 && project.clips.length) toastDone(`저장해 둔 '${project.name}' 프로젝트를 이어서 엽니다.`);
+  if (opened > 1) tellOpened(`지난번에 열어 둔 프로젝트 ${opened}개를 탭으로 다시 엽니다.`, tabs.map(projectOf));
+  else if (opened === 1 && project.clips.length) tellOpened(`저장해 둔 '${project.name}' 프로젝트를 이어서 엽니다.`, [project]);
 }

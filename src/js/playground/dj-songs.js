@@ -56,7 +56,8 @@ export const createSongs = ({ root, host, load, loaded, onTempo }) => {
   const projectSongs = () => {
     const project = host.getProject();
     const ids = [...new Set(project.clips.map((clip) => clip.sourceId))];
-    return ids.map((id) => library.get(id)).filter((source) => source && !/dj-pad/.test(source.type)).map((source) => {
+    // 이 브라우저가 열지 못한 소리(buffer가 없는 것)는 덱에 올릴 수 없다.
+    return ids.map((id) => library.get(id)).filter((source) => source?.buffer && !/dj-pad/.test(source.type)).map((source) => {
       const tempo = sourceTempo(project, source);
       const known = fromProject.get(source.id);
       if (known && known.given === (tempo?.bpm ?? null)) return known;

@@ -869,9 +869,13 @@ export const createEngine = ({ getProject, library }) => {
   const renderMix = async (project, onlyTrack = null) => {
     const end = projectEnd(project);
     if (end <= 0) throw new Error('내보낼 클립이 없습니다.');
-    await Promise.all(project.clips.map((clip) => library.prepare(clip)));
-    // 늘이거나 피치를 조절하지 못한 클립은 음높이가 다르게 들어가므로, 그런 파일을 만들지 않고 까닭을 알린다. 소리가 안 나는 트랙의 클립은 상관없다.
+    // 소리가 빠지거나 음높이가 다르게 들어간 파일은 만들지 않고 까닭을 알린다. 소리가 안 나는 트랙의 클립은 상관없다.
     const isHeard = (clip) => Boolean(onlyTrack) || project.tracks.some((track) => track.id === clip.trackId && isAudible(project, track));
+    const unread = project.clips.find((clip) => isHeard(clip) && library.isUnread(clip));
+    if (unread) {
+      throw new Error(`이 브라우저가 열지 못한 소리가 있어 내보내지 않았습니다. '${unread.name}' 클립을 ${onlyTrack ? '지우면' : '지우거나 그 트랙을 뮤트하면'} 나머지를 내보낼 수 있습니다.`);
+    }
+    await Promise.all(project.clips.map((clip) => library.prepare(clip)));
     const reason = project.clips.filter(isHeard).map((clip) => library.failure(clip)).find(Boolean);
     if (reason) throw new Error(`늘이거나 피치를 조절하지 못한 클립이 있어 내보내지 않았습니다. ${reason}`);
 
