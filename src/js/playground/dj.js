@@ -121,7 +121,7 @@ const simplify = (points, scale, eps = SIMPLIFY) => {
  *   confirmAsk(title, message, options), menu(html, x, y, label, onPick), placeFile(file): 새 트랙에 놓기,
  *   showShots(shots): 나고 있는 효과음을 트랙 화면에 클립 모양으로 보이기(arranger.js의 setShots),
  *   sampleFile(id): 받은 샘플을 File로, apply(next): 실행 취소 기록 없이 바꾸기,
- *   finishTake(base, next, info): 녹화 한 번을 실행 취소 한 번으로 남기기
+ *   finishTake(without, next, info): 녹화 한 번을 실행 취소 한 번으로 남기기. without(p)는 프로젝트 p에서 녹화가 놓은 것을 뺀 것
  */
 export const createDj = (host) => {
   const { engine, library } = host;
@@ -137,7 +137,7 @@ export const createDj = (host) => {
   const fileInput = document.getElementById('dj-pad-file');
 
   let armed = false;      // 녹화 단추를 켰는지. 켠 채로 재생하는 동안 기록한다.
-  let take = null;        // 기록 중인 녹화 { base, segs: Map(트랙 id → Map(항목 → 구간들)), clips }
+  let take = null;        // 기록 중인 녹화 { segs: Map(트랙 id → Map(항목 → 구간들)), clips: 놓은 클립 id들, track: 새로 만든 'DJ 효과음' 트랙 id }
   let mode = null;        // 보이는 화면: 'timeline'(퍼포먼스), 'play'(믹스), 둘 다 닫혀 있으면 null
 
   const padTrack = (project = host.getProject()) => project.tracks.find((track) => track.djPads) || null;
@@ -214,7 +214,15 @@ export const createDj = (host) => {
 
   const startTake = () => {
     if (take) return;
-    take = { base: host.getProject(), segs: new Map(), clips: 0 };
+    take = { segs: new Map(), clips: new Set(), track: null };
+  };
+
+  /** 프로젝트 p에서 이번 녹화가 놓은 효과음 클립과, 그것만 있던 새 트랙을 뺀다. 뺄 것이 없으면 p를 그대로 돌려준다. */
+  const withoutTake = ({ clips, track }) => (p) => {
+    const left = p.clips.filter(({ id }) => !clips.has(id));
+    const emptied = Boolean(track) && p.tracks.some(({ id }) => id === track) && !left.some(({ trackId }) => trackId === track);
+    if (left.length === p.clips.length && !emptied) return p;
+    return { ...p, clips: left, tracks: emptied ? p.tracks.filter(({ id }) => id !== track) : p.tracks };
   };
 
   /** 녹화를 마친다. 모은 움직임을 움직인 트랙의 그래프에 넣고, 녹화 한 번을 실행 취소 한 번으로 남긴다. */
@@ -259,8 +267,9 @@ export const createDj = (host) => {
       written.push({ trackId, keys: [...byKey.keys()] });
     });
     render();
-    if (!written.length && !done.clips) return;
-    host.finishTake(done.base, next, { written, clips: done.clips });
+    const placed = next.clips.filter(({ id }) => done.clips.has(id)).length;   // 녹화하는 동안 되돌리거나 지운 것은 빼고 센다
+    if (!written.length && !placed) return;
+    host.finishTake(withoutTake(done), next, { written, clips: placed });
   };
 
   /** 프로젝트에 들을 것이 있는지. 없으면 REC를 켤 수 없다. */
@@ -385,6 +394,7 @@ export const createDj = (host) => {
     const project = host.getProject();
     const track = { ...createTrack(project.tracks.length, PAD_TRACK_NAME), djPads: true };
     host.apply({ ...project, tracks: [...project.tracks, track] });
+    if (take) take.track = track.id;
     return track.id;
   };
 
@@ -526,7 +536,7 @@ export const createDj = (host) => {
     if (sound.db) clip.gain = defaultPair(0, source.duration).map((point) => ({ ...point, db: sound.db }));
     shot.clipId = clip.id;
     showShots();   // 이제 진짜 클립이 보인다
-    take.clips += 1;
+    take.clips.add(clip.id);
     host.apply({ ...project, clips: [...project.clips, clip] });
   };
 
@@ -844,7 +854,7 @@ export const createDj = (host) => {
     },
     setMode,
     /** 퍼포먼스를 녹화하고 있고 그사이 돌리거나 누른 것이 있는지. 녹화를 마쳐야 프로젝트에 들어가므로, 그 전에 나가면 사라진다. */
-    isTaking: () => Boolean(take && (take.segs.size || take.clips)),
+    isTaking: () => Boolean(take && (take.segs.size || take.clips.size)),
     /** 보이는 화면: 'timeline'(퍼포먼스), 'play'(믹스). 둘 다 닫혀 있으면 null */
     mode: () => mode,
     timeline,

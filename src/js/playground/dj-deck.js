@@ -406,7 +406,7 @@ export const createKnobs = (el, { read, write, live, note = '', keys = {} }) => 
     const knob = event.target.closest('.dj-knob');
     if (!knob) return;
     const dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
-    if (!dir && event.key !== 'Home') return;
+    if ((!dir && event.key !== 'Home') || event.ctrlKey || event.metaKey || event.altKey) return;   // Ctrl+← →는 트랙 화면의 확대, 축소다
     event.preventDefault();
     event.stopPropagation();
     move(knob.dataset.k, dir ? Number(knob.dataset.value) + dir * (event.shiftKey ? 10 : 2) : 0);
