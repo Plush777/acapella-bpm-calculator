@@ -35,7 +35,7 @@
 ## 主な機能
 
 - **BPM計算機**: 2曲のBPMからアカペラの長さの比率を計算し、メトロノームとグラフで違いを比べられます。
-- **DAW**: 音声ファイルをトラックに置き、切ったり動かしたりできます。音の高さを保つタイムストレッチ、ピッチ調整、フェード、オートメーションに対応しています。
+- **DAW**: 音声ファイルをトラックに置き、切ったり動かしたりできます。音の高さを保つタイムストレッチ(音に合わせて方式を選べます)、ピッチ調整、フェード、オートメーションに対応しています。
 - **コンソールとプラグイン**: トラックごとにEQ、パン、音量、メーターがあり、ベースブースターとディストーションをかけられます。
 - **ミックス**: 2曲をつなげてミックスし、録音します。フィルター、エコー、リバーブ、フランジャー、フェイザーと効果音パッドがあります。
 - **書き出し**: WAVとMP3で保存します。
@@ -72,7 +72,7 @@ npm run dev
 フレームワークを使わず、素のJavaScriptとCSSで作っています。
 
 - ビルド: [Vite](https://vite.dev)
-- オーディオ: Web Audio API、[wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders)(MP3変換)
+- オーディオ: Web Audio API、[Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/)(タイムストレッチとピッチ調整)、[wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders)(MP3変換)
 - アプリ: [Electron](https://www.electronjs.org)、[Capacitor](https://capacitorjs.com)
 - クラウド: [Firebase](https://firebase.google.com)
 

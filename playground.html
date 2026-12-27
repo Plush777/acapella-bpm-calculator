@@ -332,6 +332,16 @@
               <dd class="insp-ratio"><input id="ins-bpm" type="number" inputmode="decimal" min="20" max="400" step="0.01" placeholder="BPM"><span>BPM</span></dd>
             </div>
             <div data-tool="stretch"><dt>템포</dt><dd class="insp-tempo" id="ins-tempo"></dd></div>
+            <!-- 늘이기 방식의 항목과 쓰임새 글은 stretch-modes.js에서 채운다. -->
+            <div data-tool="stretch">
+              <dt><label for="ins-mode">방식</label></dt>
+              <dd class="insp-ratio"><select id="ins-mode" aria-describedby="ins-mode-about"></select></dd>
+              <dd class="insp-about" id="ins-mode-about"></dd>
+            </div>
+            <div data-tool="stretch" id="ins-coherence-row" hidden>
+              <dt><label for="ins-coherence">일관성</label></dt>
+              <dd class="insp-ratio"><input id="ins-coherence" type="number" inputmode="numeric" min="0" max="100" step="1" title="음높이 일관성입니다(0 ~ 100). 올리면 목소리가 또렷하고, 낮추면 화음이 고릅니다."></dd>
+            </div>
             <div data-tool="pitch">
               <dt><label for="ins-pitch">피치</label></dt>
               <dd class="insp-ratio"><input id="ins-pitch" type="number" min="-12" max="12" step="1" title="원래 음에서 몇 반음 옮겼는지입니다. 숫자를 넣으면 그만큼 음이 오르내리고 길이는 그대로입니다(-12 ~ +12)."><span>반음</span></dd>
@@ -354,6 +364,10 @@
           <dl class="insp-rows">
             <div><dt>위치</dt><dd id="ins-multi-start"></dd></div>
             <div><dt>길이</dt><dd id="ins-multi-length"></dd></div>
+            <div>
+              <dt><label for="ins-multi-mode">방식</label></dt>
+              <dd class="insp-ratio"><select id="ins-multi-mode" title="고른 클립 모두의 늘이기 방식입니다."></select></dd>
+            </div>
           </dl>
           <div class="insp-actions">
             <button type="button" class="ibtn accent" id="ins-merge">클립 합치기</button>
@@ -386,6 +400,7 @@
           <li><kbd>Ctrl</kbd>/<kbd>Shift</kbd> + 클릭: <b>여러 개 고르기</b>, 끌면 함께 옮기기</li>
           <li><kbd>Ctrl</kbd><kbd>J</kbd>: 자른 클립 <b>합치기</b></li>
           <li><kbd>Ctrl</kbd><kbd>Shift</kbd> + 오른쪽 끝 끌기: <b>타임 스트레치</b></li>
+          <li>인스펙터의 <b>방식</b>: 늘인 소리가 지지직거리면 소리에 맞게 바꾸기(목소리 하나는 솔로 보컬, 화음은 믹스)</li>
           <li>클립 오른쪽 클릭, <b>피치 조절…</b>: 길이는 두고 넣은 숫자(반음)만큼 음을 올리거나 내리기</li>
           <li>끝 끌기: 자르기</li>
           <li>클립 위쪽 모서리 끌기: 왼쪽은 <b>페이드 인</b>, 오른쪽은 <b>페이드 아웃</b>. 오른쪽 클릭으로 곡선 고르기</li>
@@ -1069,7 +1084,7 @@
             <div><dt>고른 클립 끌기</dt><dd>위치 옮기기. 양 끝을 끌면 앞뒤를 자릅니다.</dd></div>
             <div><dt>자르기 단추</dt><dd>재생선 자리에서 클립을 둘로 자릅니다. 위쪽 눈금자를 눌러 재생선을 먼저 옮기세요.</dd></div>
             <div><dt>BPM에 맞추기 단추</dt><dd>클립을 프로젝트 템포에 맞게 늘이거나 줄입니다. 음높이는 그대로입니다.</dd></div>
-            <div><dt>늘이기 단추</dt><dd>늘이기 비율과 원본 템포를 고칩니다. 열어 둔 동안 고른 클립의 오른쪽 끝을 끌면 자르는 대신 늘입니다.</dd></div>
+            <div><dt>늘이기 단추</dt><dd>늘이기 비율과 원본 템포, 늘이기 방식을 고칩니다. 늘인 소리가 지지직거리면 방식을 소리에 맞게 바꿉니다. 열어 둔 동안 고른 클립의 오른쪽 끝을 끌면 자르는 대신 늘입니다.</dd></div>
             <div><dt>복사 단추</dt><dd>고른 클립을 복사합니다. 붙여넣을 트랙의 자리를 누르면 아래에 <b>붙여넣기</b>와 <b>취소</b>가 남습니다. 잘못 복사했으면 취소를 누르세요.</dd></div>
             <div><dt>트랙 머리 누르기</dt><dd>왼쪽의 트랙 아이콘을 누르면 아래에 트랙 편집 줄을 띄웁니다. 뮤트, 솔로, 이름 바꾸기, 오토메이션, 게인 그래프, 순서 옮기기, 지우기가 있습니다. 다시 누르면 닫힙니다.</dd></div>
             <div><dt>눈금자 끌기</dt><dd>반복 구간을 정합니다.</dd></div>
@@ -1107,6 +1122,7 @@
             <div><dt>클립 끝 끌기</dt><dd>앞뒤 자르기</dd></div>
             <div><dt>클립 위쪽 모서리 끌기</dt><dd>왼쪽 모서리를 오른쪽으로 끌면 <b>페이드 인</b>(소리가 서서히 커짐), 오른쪽 모서리를 왼쪽으로 끌면 <b>페이드 아웃</b>(서서히 작아짐)이 생깁니다. 클립에 마우스를 올리거나 클립을 고르면 모서리에 흰 삼각형 손잡이가 보입니다. 손잡이를 다시 끌면 길이가 바뀌고, 더블클릭하면 지웁니다. 손잡이나 페이드 선을 오른쪽 클릭하면 곡선(직선, 느린 곡선, 빠른 곡선)을 고릅니다. 여러 클립을 고르고 끌면 모두 같은 길이가 됩니다. 인스펙터에서 초 단위로 넣을 수도 있습니다.</dd></div>
             <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> + 오른쪽 끝 끌기</dt><dd>고른 클립을 타임 스트레치 (음높이는 그대로, 길이만 바뀝니다)</dd></div>
+            <div><dt>늘이기 방식</dt><dd>늘이거나 피치를 조절한 소리를 어떻게 만들지 클립마다 정합니다. 인스펙터의 <b>방식</b> 칸에서 고릅니다. 소리가 지지직거리거나 뭉개져 들리면 바꿔 보세요. 한 사람이 부르는 아카펠라는 <b>솔로 보컬</b>, 화음이나 울림이 섞였으면 <b>표준</b>이나 <b>믹스</b>, 랩처럼 박자가 또렷하면 <b>그루브</b>가 맞습니다. 여러 클립을 고르면 한 번에 바꿉니다.</dd></div>
             <div><dt><kbd>Alt</kbd> + 클립 누르기</dt><dd>누른 자리에서 클립을 둘로 자르기. <kbd>Alt</kbd>를 누르면 커서가 가위로 바뀝니다.</dd></div>
             <div><dt><kbd>Ctrl</kbd> <kbd>J</kbd></dt><dd>고른 클립 합치기. 한 클립을 잘라 만든 조각들을 다시 하나로 붙입니다. 자른 그대로 있거나 함께 옮긴 조각만 합쳐지고, 사이의 빈 곳은 잘라 내기 전의 소리로 채워집니다.</dd></div>
             <div><dt>스냅 버튼</dt><dd>켜면 클립 옮기기·자르기, 페이드, 재생 위치, 반복 구간이 박에 맞춰집니다. 끄면 박과 상관없이 자유롭게 놓입니다.</dd></div>

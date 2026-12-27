@@ -782,7 +782,7 @@ select.lcd-input option { color: #000; }
 
 .insp-fade input::-webkit-inner-spin-button { appearance: none; margin: 0; }
 
-.insp-fade select {
+.insp-ratio select {
   height: 22px;
   padding: 0 2px;
   font: 500 11px var(--pg-font);
@@ -794,6 +794,9 @@ select.lcd-input option { color: #000; }
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4);
   cursor: pointer;
 }
+
+/* 고른 늘이기 방식이 어떤 소리에 맞는지. 넓은 화면에서는 방식 칸의 툴팁으로 보이므로 폰에서만 보인다. */
+.insp-about { display: none; }
 
 .insp-tempo.match { color: #6fe39a; }
 
@@ -5297,6 +5300,8 @@ select.np-input { width: 132px; }
   .inspector .insp-rows dt { margin-left: 0; font-size: 13px; color: var(--tx-2); text-align: left; }
 
   .inspector .insp-rows dd { font-size: 13px; }
+
+  .inspector .insp-rows .insp-about { display: block; grid-column: 1 / -1; font-family: var(--pg-font); line-height: 1.4; color: var(--tx-3); }
 
   .inspector .insp-ratio { flex-wrap: wrap; gap: 6px; }
 

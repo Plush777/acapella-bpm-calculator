@@ -39,6 +39,7 @@ const TOOLS = { stretch: '늘이기', pitch: '피치', fade: '페이드', gain: 
 const STEPS = {
   'ins-ratio': { by: 1, from: 100, name: '늘이기 비율' },
   'ins-bpm': { by: 1, from: 120, name: '원본 템포' },
+  'ins-coherence': { by: 10, from: 50, name: '음높이 일관성' },
   'ins-pitch': { by: 1, from: 0, name: '피치' },
   'ins-fade-in': { by: 0.1, from: 0, name: '페이드 인' },
   'ins-fade-out': { by: 0.1, from: 0, name: '페이드 아웃' },

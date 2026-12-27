@@ -35,7 +35,7 @@
 ## 主要功能
 
 - **BPM 计算器**：根据两首歌的 BPM 计算人声的长度比例，并用节拍器和图表比较差异。
-- **DAW**：把音频文件放到轨道上，进行剪切和移动。支持保持音高的时间拉伸、音高调整、淡入淡出和自动化。
+- **DAW**：把音频文件放到轨道上，进行剪切和移动。支持保持音高的时间拉伸（可按声音选择方式）、音高调整、淡入淡出和自动化。
 - **调音台和插件**：每条轨道都有 EQ、声像、音量和电平表，还可以加上低音增强和失真。
 - **混音**：把两首歌衔接混音并录制下来。提供滤波、回声、混响、镶边、移相效果和音效垫。
 - **导出**：保存为 WAV 或 MP3。
@@ -72,7 +72,7 @@ npm run dev
 不使用框架，仅用原生 JavaScript 和 CSS 编写。
 
 - 构建：[Vite](https://vite.dev)
-- 音频：Web Audio API、[wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders)（MP3 编码）
+- 音频：Web Audio API、[Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/)（时间拉伸和音高调整）、[wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders)（MP3 编码）
 - 应用：[Electron](https://www.electronjs.org)、[Capacitor](https://capacitorjs.com)
 - 云端：[Firebase](https://firebase.google.com)
 

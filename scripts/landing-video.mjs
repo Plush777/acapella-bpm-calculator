@@ -552,6 +552,7 @@ const launch = async (name, args = []) => {
   chrome = await openChrome(path.join(work, `profile-${name}`), args);
   ({ send, run } = chrome);
   await send('Page.enable');
+  await send('Page.setBypassCSP', { enabled: true });   // DAW 페이지의 규칙(daw-csp-plugin.mjs)이 화면 칸에서 식을 돌리는 것(inside)을 막는다. 찍는 브라우저에서만 끈다.
 };
 
 const remember = (values) => run(`Object.entries(${JSON.stringify(values)}).forEach(([key, value]) => localStorage.setItem(key, value))`);
@@ -728,7 +729,7 @@ const flowVideo = async () => {
   await run('localStorage.clear()');
   await remember({
     'acapella-playground-inspector-pane': 'clip',
-    'acapella-playground-layout': JSON.stringify({ inspector: 228, head: 232, console: 333, busShare: 0.3, samples: 380, sampleList: 220 }),
+    'acapella-playground-layout': JSON.stringify({ inspector: 228, head: 232, console: 322, busShare: 0.3, samples: 380, sampleList: 220 }),
   });
   await send('Page.navigate', { url: `${base}playground.html?daw` });
   await wait(2500);

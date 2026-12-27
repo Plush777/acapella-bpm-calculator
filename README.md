@@ -35,7 +35,7 @@
 ## 주요 기능
 
 - **박자 계산기**: 두 곡의 BPM으로 아카펠라의 길이 비율을 계산하고, 메트로놈과 그래프로 차이를 비교합니다.
-- **DAW**: 오디오 파일을 트랙에 얹고 자르고 옮깁니다. 음높이를 지키는 타임 스트레치, 피치 조절, 페이드, 오토메이션을 지원합니다.
+- **DAW**: 오디오 파일을 트랙에 얹고 자르고 옮깁니다. 음높이를 지키는 타임 스트레치(소리에 맞는 방식 고르기), 피치 조절, 페이드, 오토메이션을 지원합니다.
 - **콘솔과 플러그인**: 트랙마다 EQ, 팬, 볼륨, 미터가 있고 Bass 부스터와 디스토션을 걸 수 있습니다.
 - **믹스**: 두 곡을 이어 섞어 녹음합니다. 필터, 에코, 리버브, 플랜저, 페이저와 효과음 패드가 있습니다.
 - **내보내기**: WAV와 MP3로 저장합니다.
@@ -72,7 +72,7 @@ npm run dev
 프레임워크 없이 순수 JavaScript와 CSS로 만들었습니다.
 
 - 빌드: [Vite](https://vite.dev)
-- 오디오: Web Audio API, [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders)(MP3 변환)
+- 오디오: Web Audio API, [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/)(타임 스트레치와 피치 조절), [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders)(MP3 변환)
 - 앱: [Electron](https://www.electronjs.org), [Capacitor](https://capacitorjs.com)
 - 클라우드: [Firebase](https://firebase.google.com)
 
