@@ -99,7 +99,7 @@ export const createRecord = ({ context, library, project, inputs, near }) => {
   const tracks = project.tracks.filter((track) => inputs.has(track.id)).map((track) => {
     const clips = project.clips.filter((clip) => clip.trackId === track.id);
     // 모노 클립만 있으면 모노로 보낸다. 팬 노브가 모노와 스테레오를 다르게 다루므로 재생할 때와 같게 한다.
-    const mono = clips.every((clip) => (library.get(clip.sourceId)?.buffer.numberOfChannels ?? 1) === 1);
+    const mono = clips.every((clip) => (library.get(clip.sourceId)?.buffer?.numberOfChannels ?? 1) === 1);
     return { id: track.id, clips, channels: mono ? 1 : 2 };
   }).filter(({ clips }) => clips.length);
   if (!tracks.length) return null;

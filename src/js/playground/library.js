@@ -67,6 +67,9 @@ const failText = (error) => (error.message
   ? '메모리가 모자랄 수 있으니 다른 탭이나 앱을 닫고 다시 재생해 보세요.'
   : '인터넷 연결을 확인하고 다시 재생해 보세요. 그래도 안 되면 저장하고 페이지를 새로 고치세요.');
 
+/** 이 브라우저가 풀지 못한 소리를 쓰는 클립에 보일 글 */
+const UNREAD_TEXT = '이 브라우저가 이 소리를 열지 못해 들리지 않습니다. 클립과 원본 파일은 저장해도 사라지지 않으니, 소리를 넣었던 브라우저에서 열면 다시 들립니다.';
+
 /** @param {{ onFail: (clip: object, reason: string) => void }} options onFail: 늘이거나 피치를 조절하지 못했을 때 부른다. */
 export const createLibrary = ({ onFail }) => {
   const sources = new Map();
@@ -131,15 +134,34 @@ export const createLibrary = ({ onFail }) => {
     return source;
   };
 
+  /**
+   * 이 브라우저가 풀지 못한 소리(다른 브라우저에서 넣은 AIFF 등)를 파일 그대로 보관한다. buffer가 없는 소리가 된다.
+   * 클립은 소리 없이 자리를 지키고, 저장하면 파일이 그대로 들어가서 이 형식을 푸는 브라우저에서 열면 다시 들린다.
+   * 같은 프로젝트를 연 다른 탭에서 벌써 풀어 두었으면 그것을 쓴다.
+   * @param {{ id, name, type, bytes }} file
+   * @param {number} duration 소리의 길이(초). 알 수 없으므로 클립들이 쓰는 데까지로 본다.
+   */
+  const keepUnread = (file, duration) => {
+    const known = sources.get(file.id);
+    if (known?.buffer) return;
+    sources.set(file.id, {
+      ...file, buffer: null, duration: Math.max(duration, known?.duration ?? 0), peaks: new Float32Array(0), perPeak: 1, stretched: new Map(),
+      bpm: null, bpmFrom: 'detect', key: null, keyFrom: 'detect',
+    });
+  };
+
   const get = (id) => sources.get(id);
+
+  /** 이 브라우저가 풀지 못한 소리를 쓰는 클립인지 */
+  const isUnread = (clip) => sources.get(clip.sourceId)?.buffer === null;
 
   /**
    * 클립에서 쓸 소리. 늘이거나 피치를 조절한 소리가 아직 준비되지 않았으면 원본을 돌려주고, 계산을 시작한다.
-   * @returns {{ buffer: AudioBuffer, ready: boolean }}
+   * @returns {{ buffer: AudioBuffer, ready: boolean } | null} 낼 소리가 없으면 null
    */
   const bufferFor = (clip) => {
     const source = sources.get(clip.sourceId);
-    if (!source) return null;
+    if (!source?.buffer) return null;
     if (isPlain(clip)) return { buffer: source.buffer, ready: true };
 
     const entry = source.stretched.get(renderKey(clip));
@@ -155,7 +177,7 @@ export const createLibrary = ({ onFail }) => {
    */
   const prepare = (clip) => {
     const source = sources.get(clip.sourceId);
-    if (!source || isPlain(clip)) return Promise.resolve();
+    if (!source?.buffer || isPlain(clip)) return Promise.resolve();
     const key = renderKey(clip);
     const existing = source.stretched.get(key);
     if (existing && !existing.failed) return existing.promise;
@@ -179,8 +201,8 @@ export const createLibrary = ({ onFail }) => {
     return Boolean(entry && !entry.buffer && !entry.failed);
   };
 
-  /** 늘이거나 피치를 조절하지 못한 클립이면 그 까닭과 할 일(화면에 보일 글), 아니면 null */
-  const failure = (clip) => entryOf(clip)?.failed ?? null;
+  /** 소리를 열지 못했거나, 늘이거나 피치를 조절하지 못한 클립이면 그 까닭과 할 일(화면에 보일 글), 아니면 null */
+  const failure = (clip) => (isUnread(clip) ? UNREAD_TEXT : entryOf(clip)?.failed ?? null);
 
   /** 쓰지 않는 소리와, 늘이거나 피치를 조절한 소리를 지운다. */
   const prune = (clips) => {
@@ -212,5 +234,5 @@ export const createLibrary = ({ onFail }) => {
     return () => listeners.delete(listener);
   };
 
-  return { decode, keep, get, all, bufferFor, prepare, isPending, failure, prune, clear, subscribe };
+  return { decode, keep, keepUnread, get, all, bufferFor, prepare, isPending, isUnread, failure, prune, clear, subscribe };
 };

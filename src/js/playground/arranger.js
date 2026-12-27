@@ -278,11 +278,12 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
     ].join('');
   };
 
-  /** 클립의 소리를 계산하는 동안, 또는 계산하지 못했을 때 보이는 글. 못 한 까닭과 할 일은 툴팁으로 보인다. */
+  /** 클립의 소리를 계산하는 동안, 또는 소리를 열거나 계산하지 못했을 때 보이는 글. 못 한 까닭과 할 일은 툴팁으로 보인다. */
   const busyHtml = (clip) => {
     const [busy, failed] = isStretched(clip) ? ['늘이는 중…', '늘이지 못함'] : ['피치 조절하는 중…', '피치 조절 못 함'];
     const failure = library.failure(clip);
-    return failure ? `<span class="clip-busy" title="${escape(failure)}">${failed}</span>` : `<span class="clip-busy">${busy}</span>`;
+    if (!failure) return `<span class="clip-busy">${busy}</span>`;
+    return `<span class="clip-busy" title="${escape(failure)}">${library.isUnread(clip) ? '소리를 열지 못함' : failed}</span>`;
   };
 
   const clipHtml = (clip) => {
