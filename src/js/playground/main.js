@@ -3224,7 +3224,7 @@ const bindLayout = () => {
   const isFolded = () => consolePanel.classList.contains('folded');
 
   /**
-   * 콘솔을 이 높이로 보인다. 안쪽 배치는 그대로 둔 채 아래가 가려진다.
+   * 콘솔을 이 높이로 보인다. 안쪽은 이 창에서 올릴 수 있는 가장 큰 높이에 맞춰 두므로, 끌어서 낮추면 아래가 가려지고 끝까지 올리면 다 보인다.
    * 아주 낮게 줄이려 했을 때(wanted)만 접어 바를 남긴다. 창이 낮아 바란 높이보다 덜 보이는 것(wanted가 height보다 크다)은 접은 것이 아니다.
    */
   const setConsole = (height, wanted) => {
@@ -3232,6 +3232,7 @@ const bindLayout = () => {
     const next = folded ? CONSOLE_BAR : height;
     consoleNow = next;
     consolePanel.style.height = `${next}px`;
+    consolePanel.style.setProperty('--console-full', `${consoleMax()}px`);   // 낮은 창에서는 페이더를 줄여 단추와 이름까지 보인다
     document.body.style.setProperty('--console-now', `${next}px`);   // 겹쳐 뜬 콘솔의 경계 손잡이가 따라간다
     consolePanel.classList.toggle('folded', folded);
     fold.setAttribute('aria-expanded', String(!folded));
