@@ -16,7 +16,7 @@
 //   터치 패드 옆에는 고른 효과음 패드 네 개까지를 함께 두어, 문지르면서 다른 손가락으로 칠 수 있다(dj.js의 quick).
 
 import {
-  bindTouch, createKnobs, escapeHtml, freeSelect, fxKeysOf, fxPickHtml, fxRowHtml, touchHtml,
+  bindTouch, createKnobs, escapeHtml, fxKeysOf, fxPickHtml, fxRowHtml, touchHtml,
 } from './dj-deck.js';
 import { bindKeysTip, createKnobKeys } from './dj-knob-keys.js';
 import { DJ_PARAMS } from './envelope.js';
@@ -78,7 +78,6 @@ export const createTimeline = ({ host, root, fx }) => {
     renderTarget();
   };
 
-  freeSelect(picker);
   picker.addEventListener('change', () => pick(picker.value));
 
   // 노브 줄 오른쪽 끝의 단축키 설명 ⓘ
