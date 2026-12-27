@@ -534,7 +534,7 @@ export const createArranger = ({ root, sheet, getProject, view, library, levelOf
       </div>
       ${rulerHtml(project, width)}
       ${tracks}
-      <div class="thead add-row"><button type="button" class="add-track" data-act="add">${icon('plus')}<span>트랙 추가</span></button></div>
+      <div class="thead add-row"><button type="button" class="add-track" data-act="add" aria-label="트랙 추가">${icon('plus')}<span>트랙 추가</span></button></div>
       <div class="lane drop-lane"></div>
       ${loop.on ? `<div class="loop-shade" style="left:${head() + px(loop.start)}px;width:${px(loop.end - loop.start)}px"></div>` : ''}
       ${tempoSections(project).slice(1).map(({ start }) => `<div class="tempo-line" style="left:${head() + px(start)}px"></div>`).join('')}

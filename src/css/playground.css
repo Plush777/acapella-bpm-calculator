@@ -131,7 +131,7 @@ select.lcd-input option { color: #000; }
 .master-view > :is(.master-lab, .master-db) { flex: none; }
 
 /* 미터 왼쪽의 작은 이름표 */
-.master-lab { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; color: var(--tx-3); }
+.master-lab { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; color: var(--tx-2); }
 
 .hmeter { width: 120px; height: 11px; }
 
@@ -556,7 +556,8 @@ select.lcd-input option { color: #000; }
 .mb-menu [role^="menuitem"]:hover:not(:disabled) kbd,
 .mb-menu [role^="menuitem"]:focus-visible kbd { color: rgb(255 255 255 / 0.8); }
 
-.mb-menu [role^="menuitem"]:disabled { color: var(--tx-3); }
+.mb-menu [role^="menuitem"]:disabled,
+.mb-menu [role^="menuitem"]:disabled kbd { color: var(--tx-off); }
 
 /* 켜져 있는 기능에는 체크 표시 */
 .mb-menu [aria-checked="true"]::before {
@@ -1432,9 +1433,11 @@ body[data-ph-view="decks"] .booth-fx-fold::before { content: ""; position: absol
 .djt-main .dj-pads { grid-template-columns: repeat(10, minmax(0, 1fr)); }
 
 /* 왼쪽 칸의 고르기 두 줄: 이름(트랙, FX)의 폭을 맞춰 고르기의 왼쪽 끝을 나란히 둔다. 트랙 줄에는 그 트랙의 색 조각을 둔다. */
-.djt-target { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 10px; font-weight: 700; color: var(--tx-3); }
+.djt-target { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 10px; font-weight: 700; color: var(--tx-2); }
 
 .djt-target span, .djt-fx .deck-fx label span { flex: none; width: 20px; }
+
+.djt-fx .deck-fx { color: var(--tx-2); }   /* 바로 위 줄의 '트랙'과 같은 밝기로 */
 
 .djt-target i { flex: none; width: 8px; height: 22px; background: var(--c); border-radius: 2px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3); }
 
@@ -1443,7 +1446,7 @@ body[data-ph-view="decks"] .booth-fx-fold::before { content: ""; position: absol
 
 .djt-target .dj-key + .dj-key { margin-left: -4px; }
 
-.djt-target .dj-track:disabled { color: var(--tx-3); cursor: default; }
+.djt-target .dj-track:disabled { color: var(--tx-off); cursor: default; }
 
 /* 두 단추: 글자 폭만큼 나란히 두고 칸의 폭에 맞춘다. 트랙 헤더를 넓혀도 옆으로 길게 퍼지지 않고, 좁히면 위아래로 놓인다. */
 .djt-side .dj-pad-tools { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -3012,6 +3015,8 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .thead.tsel .tname { color: #fff; }
 
+.thead.tsel .tnum { color: var(--tx-1); }
+
 .lane.tsel { background-color: #46464b; }
 
 /* 뮤트·솔로 상태: 버튼을 안 봐도 트랙 모양으로 알 수 있게 한다.
@@ -3530,7 +3535,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .plug-add:hover:not(:disabled) { color: var(--tx-1); background: #29292c; }
 
-.plug-add:disabled { color: color-mix(in srgb, var(--tx-3) 45%, transparent); cursor: default; }   /* 옆의 빈 칸과 홈의 색이 같도록 글자만 흐리게 */
+.plug-add:disabled { color: color-mix(in srgb, var(--tx-off) 45%, transparent); cursor: default; }   /* 옆의 빈 칸과 홈의 색이 같도록 글자만 흐리게 */
 
 .plug-lamp {
   display: grid;
@@ -4069,7 +4074,7 @@ input.songs-bpm:focus { color: var(--tx-1); background: #1e1e20; border-color: v
 
 .win-table .row-note { margin-left: 4px; color: var(--win-muted); }
 
-.win-table tr.selected .row-note { color: inherit; opacity: 0.75; }
+.win-table tr.selected .row-note { color: inherit; }
 
 .win-table .c-state.ok { color: #5fd38a; }
 
@@ -5519,7 +5524,7 @@ select.np-input { width: 132px; }
 
   .ph-menu-list button { min-height: 44px; padding-left: 44px; font-weight: 400; }
 
-  .ph-menu-list button:disabled { color: var(--tx-3); opacity: 0.6; }
+  .ph-menu-list button:disabled { color: var(--tx-off); opacity: 0.6; }
 
   .ph-menu-list [aria-checked="true"]::after { content: "켜짐"; margin-left: auto; font-size: 12px; font-weight: 600; color: #7fb6ff; }
 
