@@ -763,7 +763,7 @@ class DeckProcessor extends AudioWorkletProcessor {
       this.playing = false;
       if (this.mode !== 'stop') this.mode = 'cut';
     } else if (data.type === 'seek') this.jump(data.to);
-    else if (data.type === 'nudge') this.jump(this.pos + data.by);
+    else if (data.type === 'nudge') this.shift(data.by);
     else if (data.type === 'loop') this.loop = data.loop;
     else if (data.type === 'rate') this.rate = data.rate;
     else if (data.type === 'grab') {
@@ -789,6 +789,15 @@ class DeckProcessor extends AudioWorkletProcessor {
       this.fresh = 0;
     }
     this.pos = to;
+  }
+
+  /** 자리를 by만큼 건너뛴다. 손으로 잡고 있으면 손이 있는 자리도 함께 옮긴다. 그대로 두면 판이 손을 따라 되돌아간다. */
+  shift(by) {
+    this.jump(this.pos + by);
+    if (this.mode !== 'hand') return;
+    this.mid = Math.max(0, this.mid + by);
+    this.to = Math.max(0, this.to + by);
+    this.goal = Math.max(0, this.goal + by);
   }
 
   /** 하는 일에 맞춰 빠르기를 정하고, 그때의 소리 크기를 돌려준다. */
@@ -847,10 +856,13 @@ class DeckProcessor extends AudioWorkletProcessor {
       }
       this.fresh = Math.min(1, this.fresh + this.fade);
 
+      // 반복 끝을 지나면 처음으로 돌아간다. 판이 느려지며 서는 동안이나 손에 잡혀 있는 동안에 지나도 그렇게 한다.
+      // 끝을 넘긴 채로 서면 다시 틀었을 때 반복이 풀린다.
+      const { loop } = this;
+      if (loop && from < loop.end && to >= loop.end) this.shift(loop.start - loop.end);
+
       if (this.mode === 'play') {
-        const { loop } = this;
-        if (loop && from < loop.end && to >= loop.end) this.jump(to - (loop.end - loop.start));
-        else if (to >= this.length) {
+        if (this.pos >= this.length) {
           // 곡이 끝났다. 판을 끝 자리에 세운다.
           Object.assign(this, { pos: this.length, speed: 0, mode: 'stop', playing: false, loud: 0, tail: null });
           this.changed = true;

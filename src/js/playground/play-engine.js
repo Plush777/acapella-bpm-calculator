@@ -86,12 +86,16 @@ export const createPlayEngine = ({ engine }) => {
       if (ended) deck.onEnd?.();
     };
 
+    /** 자리 from에서 to로 갈 때 반복 끝을 지나면 처음으로 돌린 자리. 끝을 넘긴 채로 두면 반복이 풀린다. */
+    const inLoop = (from, to) => {
+      const { loop } = deck;
+      return loop && from < loop.end && to >= loop.end ? loop.start + ((to - loop.start) % (loop.end - loop.start)) : to;
+    };
+
     /** 오디오 시각 time(없으면 지금)에 판이 있을 자리(곡의 초) */
     const position = (time = context.currentTime) => {
       const at = last.pos + last.speed * (time - last.time > 0 ? time - last.time : 0);
-      const { loop } = deck;
-      const round = loop && last.playing && last.pos < loop.end && at >= loop.end;   // 소식이 온 뒤에 반복 끝을 지났다
-      return round ? loop.start + ((at - loop.start) % (loop.end - loop.start)) : Math.min(at, deck.song?.duration ?? 0);
+      return Math.min(inLoop(last.pos, at), deck.song?.duration ?? 0);
     };
 
     const bpm = () => (deck.song?.bpm ? deck.song.bpm * deck.tempo : null);
@@ -127,14 +131,19 @@ export const createPlayEngine = ({ engine }) => {
       return wrap(since(mate, theirs) - since(deck, at), beat) * deck.tempo;
     };
 
+    /** 자리를 at에서 to로 조금 옮긴다. 판을 잡고 있을 때도 된다. */
+    const nudge = (at, to, time = context.currentTime) => {
+      post('nudge', { by: (to - at) * rate });
+      last = { ...last, pos: to, time };
+    };
+
     /** SYNC가 켜져 있고 두 덱이 함께 돌고 있으면 박을 맞춘다. */
     const align = () => {
       if (!deck.sync || held || last.mode !== 'play' || !other().isPlaying()) return;
       const now = context.currentTime;
-      const by = offBeat(position(now), now);
-      if (Math.abs(by) < 0.002) return;
-      post('nudge', { by: by * rate });
-      last = { ...last, pos: position(now) + by, time: now };
+      const at = position(now);
+      const by = offBeat(at, now);
+      if (Math.abs(by) >= 0.002) nudge(at, inLoop(at, at + by), now);
     };
 
     /**
@@ -185,7 +194,7 @@ export const createPlayEngine = ({ engine }) => {
         let at = position();
         if (at >= deck.song.duration - 0.01) at = 0;   // 끝까지 들은 곡은 처음부터
         const when = now + START;
-        if (deck.sync && other().isPlaying()) at += offBeat(at, when);
+        if (deck.sync && other().isPlaying()) at = inLoop(at, at + offBeat(at, when));
         post('play', { from: at * rate, when });
         last = { pos: at, speed: deck.tempo, mode: 'play', playing: true, time: when };
         syncFx(at, when);
@@ -303,7 +312,10 @@ export const createPlayEngine = ({ engine }) => {
         sendLoop();
         // 짧게 줄여 지금 자리가 구간 밖에 남으면 박을 지키며 구간 안으로 옮긴다.
         const at = position();
-        if (at >= deck.loop.end) deck.seek(start + ((at - start) % length));
+        if (at < deck.loop.end) return;
+        const to = start + ((at - start) % length);
+        if (held) nudge(at, to);
+        else deck.seek(to);
       },
     });
 
@@ -355,7 +367,7 @@ export const createPlayEngine = ({ engine }) => {
 
   /* ---------- 믹서 ---------- */
 
-  /** 처음 열 때 장치를 만든다. 처리기를 쓸 수 없는 브라우저면 false */
+  /** 처음 열 때 장치를 만든다. 처리기를 쓸 수 없는 브라우저이거나 처리기 파일을 받지 못했으면 false. 다음에 열 때 다시 해 본다. */
   const open = async () => {
     context = engine.ensureContext();
     if (master) return true;

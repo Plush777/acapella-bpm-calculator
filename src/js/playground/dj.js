@@ -33,6 +33,7 @@ import { createDb } from './idb.js';
 import { computePeaks } from './library.js';
 import { padGain } from './loudness.js';
 import { loudnessOf } from './loudness-job.js';
+import { missingFile } from './missing-file.js';
 import { isPhone } from './phone.js';
 import { SAMPLE_TYPE } from './samples.js';
 import { createClip, createTrack, dbToGain, newId, PAD_TRACK_NAME } from './project.js';
@@ -783,7 +784,9 @@ export const createDj = (host) => {
   const setMode = async (next) => {
     if (next === mode) return true;
     if (next === 'play' && !(await play.open())) {
-      host.toast('이 브라우저에서는 믹스를 쓸 수 없습니다. Chrome이나 Edge 최신 버전에서 열어 주세요.', 5000);
+      host.toast(engine.ensureContext().audioWorklet
+        ? missingFile('믹스를 여는')
+        : '이 브라우저에서는 믹스를 쓸 수 없습니다. Chrome이나 Edge 최신 버전에서 열어 주세요.', 5000);
       return false;
     }
     if (next === mode) return true;   // 여는 동안 또 눌러 이미 열렸다. 이대로 가면 아래에서 방금 연 믹스를 닫아 곡 목록이 숨는다

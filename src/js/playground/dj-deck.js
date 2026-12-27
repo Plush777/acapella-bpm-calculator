@@ -256,6 +256,39 @@ export const moveDeck = (el, ratio, seconds) => {
 
 export const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
+/* ---------- 누르고 끌기 ---------- */
+
+// 끌던 것이 끝났음을 알리는 이벤트. 돌리는 중에 믹스의 배치가 바뀌어 노브가 옮겨지면(dj-play.js의 fitStack) 떼는 것이 오지 않아 lostpointercapture도 본다.
+const DRAG_ENDS = ['pointerup', 'pointercancel', 'lostpointercapture'];
+const hands = new WeakMap();   // 누르고 있는 것 → 누른 손가락(마우스)의 pointerId
+
+/** 이미 다른 손가락이 누르고 있는지 */
+const isTaken = (el) => hands.has(el) && el.hasPointerCapture(hands.get(el));
+
+/**
+ * 누른 손가락 하나만 뗄 때까지 따라간다. 그동안 같은 것을 누른 다른 손가락은 모른 척한다(isTaken).
+ * 둘을 함께 따라가면 값이 두 손가락 사이를 오가고, 하나만 떼도 뗀 것으로 안다.
+ * @param {Element} el 누른 것
+ * @param {PointerEvent} event 누른 이벤트
+ * @param {object} hand move(event): 움직였다, end(): 뗐다, held: 누르는 동안 el에 붙일 클래스
+ */
+const follow = (el, { pointerId }, { move, end, held = 'held' }) => {
+  const onMove = (event) => { if (event.pointerId === pointerId) move(event); };
+  const onEnd = (event) => {
+    if (event.pointerId !== pointerId) return;
+    el.removeEventListener('pointermove', onMove);
+    DRAG_ENDS.forEach((type) => el.removeEventListener(type, onEnd));
+    hands.delete(el);
+    el.classList.remove(held);
+    end();
+  };
+  el.setPointerCapture(pointerId);
+  hands.set(el, pointerId);
+  el.classList.add(held);
+  el.addEventListener('pointermove', onMove);
+  DRAG_ENDS.forEach((type) => el.addEventListener(type, onEnd));
+};
+
 /* ---------- 효과 노브 ---------- */
 
 const KNOB_TIPS = {
@@ -356,33 +389,23 @@ export const createKnobs = (el, { read, write, live, note = '', keys = {} }) => 
   const turnKnob = (event, knob) => {
     event.preventDefault();
     knob.focus();
-    knob.setPointerCapture(event.pointerId);
-    knob.classList.add('turning');
     const { scale } = paramOf(knob.dataset.k);
     const startY = event.clientY;
     const start = Number(knob.dataset.value);
     let turned = false;
-    const onMove = (ev) => {
+    const turn = (ev) => {
       const travel = ev.shiftKey ? KNOB_TRAVEL * 4 : KNOB_TRAVEL;
       const value = scale.fit(start + ((startY - ev.clientY) * (scale.max - scale.min)) / travel);
       if (value === Number(knob.dataset.value)) return;
       turned = true;
       move(knob.dataset.k, value);
     };
-    const onUp = () => {
-      knob.removeEventListener('pointermove', onMove);
-      knob.removeEventListener('pointerup', onUp);
-      knob.removeEventListener('pointercancel', onUp);
-      knob.removeEventListener('lostpointercapture', onUp);
-      knob.classList.remove('turning');
+    const end = () => {
       // 돌리지 않고 누르기만 했으면 단축키처럼 기다리던 세팅값을 건다.
       const { ready } = read(knob.dataset.k);
       if (!turned && ready) move(knob.dataset.k, ready);
     };
-    knob.addEventListener('pointermove', onMove);
-    knob.addEventListener('pointerup', onUp);
-    knob.addEventListener('pointercancel', onUp);
-    knob.addEventListener('lostpointercapture', onUp);   // 돌리는 중에 믹스의 배치가 바뀌어 노브가 옮겨지면(dj-play.js의 fitStack) 떼는 것이 여기로 오지 않는다
+    follow(knob, event, { move: turn, end, held: 'turning' });
   };
 
   /** 누른 자리가 돌릴 노브. 폰에서는 노브가 손가락보다 작아 칸 어디를 끌어도 돈다(화살표 단추는 빼고). 그런 칸인지는 CSS의 touch-action이 정한다. */
@@ -394,7 +417,7 @@ export const createKnobs = (el, { read, write, live, note = '', keys = {} }) => 
 
   el.addEventListener('pointerdown', (event) => {
     const knob = event.button === 0 && knobAtPoint(event.target);
-    if (knob) turnKnob(event, knob);
+    if (knob && !isTaken(knob)) turnKnob(event, knob);
   });
   // 더블클릭하면 효과를 끈다(0).
   el.addEventListener('dblclick', (event) => {
@@ -482,7 +505,7 @@ export const bindTouch = (el, {
   showFx();
 
   pad.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || isTaken(pad)) return;
     event.preventDefault();
     const key = fx.value;
     const before = ['filter', key].map((param) => [param, heard(param)]);
@@ -496,18 +519,7 @@ export const bindTouch = (el, {
       return touch('filter', Math.abs(filter) < CENTER ? 0 : filter) && touch(key, (1 - y) * 100);
     };
     if (!move(event)) return;   // 지금은 효과를 걸 수 없다
-    pad.setPointerCapture(event.pointerId);
-    pad.classList.add('held');
-    const end = () => {
-      pad.removeEventListener('pointermove', move);
-      pad.removeEventListener('pointerup', end);
-      pad.removeEventListener('pointercancel', end);
-      pad.classList.remove('held');
-      untouch(before);
-    };
-    pad.addEventListener('pointermove', move);
-    pad.addEventListener('pointerup', end);
-    pad.addEventListener('pointercancel', end);
+    follow(pad, event, { move, end: () => untouch(before) });
   });
 
   return { draw };
@@ -521,10 +533,8 @@ export const bindTouch = (el, {
 export const bindPlatter = (el, { grab, turn, release }) => {
   const platter = el.querySelector('.deck-platter');
   platter.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || grab() === false) return;
+    if (event.button !== 0 || isTaken(platter) || grab() === false) return;
     event.preventDefault();
-    platter.setPointerCapture(event.pointerId);
-    platter.classList.add('held');
     const { left, top, width } = platter.getBoundingClientRect();
     const angle = (ev) => Math.atan2(ev.clientY - (top + width * 0.53), ev.clientX - (left + width * 0.47));
     let last = angle(event);
@@ -536,16 +546,7 @@ export const bindPlatter = (el, { grab, turn, release }) => {
       last = now;
       if (by) turn((by / (2 * Math.PI)) * TURN);
     };
-    const end = () => {
-      platter.removeEventListener('pointermove', move);
-      platter.removeEventListener('pointerup', end);
-      platter.removeEventListener('pointercancel', end);
-      platter.classList.remove('held');
-      release();
-    };
-    platter.addEventListener('pointermove', move);
-    platter.addEventListener('pointerup', end);
-    platter.addEventListener('pointercancel', end);
+    follow(platter, event, { move, end: release });
   });
 };
 
@@ -555,10 +556,8 @@ export const bindPlatter = (el, { grab, turn, release }) => {
  */
 export const bindWave = (wave, go) => {
   wave.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || isTaken(wave)) return;
     event.preventDefault();
-    wave.setPointerCapture(event.pointerId);
-    wave.classList.add('held');
     const { left, width } = wave.getBoundingClientRect();
     const ratio = (ev) => clamp((ev.clientX - left) / width, 0, 1);
     let last = ratio(event);
@@ -566,16 +565,7 @@ export const bindWave = (wave, go) => {
       last = ratio(ev);
       go(last, false);
     };
-    const end = () => {
-      wave.removeEventListener('pointermove', move);
-      wave.removeEventListener('pointerup', end);
-      wave.removeEventListener('pointercancel', end);
-      wave.classList.remove('held');
-      go(last, true);
-    };
-    wave.addEventListener('pointermove', move);
-    wave.addEventListener('pointerup', end);
-    wave.addEventListener('pointercancel', end);
+    follow(wave, event, { move, end: () => go(last, true) });
     go(last, false);
   });
 };

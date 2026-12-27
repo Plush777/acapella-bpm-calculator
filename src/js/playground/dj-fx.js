@@ -91,7 +91,7 @@ const setFrom = (param, value, at) => {
   param.setValueAtTime(value, at);
 };
 
-/** 이 오디오 장치에 효과 처리기를 불러온다. 쓸 수 있으면 true. 여러 번 불러도 한 번만 불러온다. */
+/** 이 오디오 장치에 효과 처리기를 불러온다. 쓸 수 있으면 true. 여러 번 불러도 한 번만 불러오고, 받지 못했으면 다음에 부를 때 다시 받는다. */
 export const loadDjFx = loader.load;
 
 /** 처리기를 이미 다 불러와 바로 쓸 수 있는지(레코드판은 기다렸다가 낼 수 없다) */
